@@ -41,7 +41,7 @@ public sealed class PlayerWeaponViewCtrl : MonoBehaviour
     private GameObject _preparedThirdPersonWeapon;
     private Quaternion _defaultHandFrame;
     private bool _hasDefaultHandFrame;
-    private PlayerInputCtrl _localInputCtrl;
+    private PlayerControlAuthorityCtrl _controlAuthority;
     private readonly List<Renderer> _firstPersonRenderers = new List<Renderer>();
     private bool _hideFirstPersonPresentation;
 
@@ -146,6 +146,10 @@ public sealed class PlayerWeaponViewCtrl : MonoBehaviour
         // Unity 在 Play Mode 脚本热重载后只重新调用 OnEnable，非序列化字段会丢失，
         // 但旧的暂存根仍在场景中。重新接管它，避免再创建一套根或让加载中的枪直接露出。
         RefreshOwnerVisibilityPolicy();
+        if (_controlAuthority)
+        {
+            _controlAuthority.AuthorityChanged += HandleAuthorityChanged;
+        }
         if (!_firstPersonStagingRoot && _firstPersonView && _firstPersonView.WeaponRoot)
         {
             _firstPersonStagingRoot = GetOrCreateStagingRoot(_firstPersonView.WeaponRoot);
@@ -167,6 +171,10 @@ public sealed class PlayerWeaponViewCtrl : MonoBehaviour
 
     private void OnDisable()
     {
+        if (_controlAuthority)
+        {
+            _controlAuthority.AuthorityChanged -= HandleAuthorityChanged;
+        }
         if (_weaponActionCtrl)
         {
             _weaponActionCtrl.WeaponChanged -= ReceiveWeaponChanged;
@@ -673,11 +681,22 @@ public sealed class PlayerWeaponViewCtrl : MonoBehaviour
 
     private void RefreshOwnerVisibilityPolicy()
     {
-        if (!_localInputCtrl)
+        if (!_controlAuthority)
         {
-            TryGetComponent(out _localInputCtrl);
+            TryGetComponent(out _controlAuthority);
         }
-        _hideFirstPersonPresentation = !_localInputCtrl || !_localInputCtrl.enabled;
+        _hideFirstPersonPresentation = !_controlAuthority ||
+            !_controlAuthority.IsLocallyControlled;
+    }
+
+    private void HandleAuthorityChanged(PlayerControlAuthority authority)
+    {
+        RefreshOwnerVisibilityPolicy();
+        SetFirstPersonRenderersHidden(_hideFirstPersonPresentation);
+        if (_firstPersonWeapon)
+        {
+            _firstPersonWeapon.SetActive(!_hideFirstPersonPresentation);
+        }
     }
 
     private static Transform GetOrCreateStagingRoot(Transform parent)

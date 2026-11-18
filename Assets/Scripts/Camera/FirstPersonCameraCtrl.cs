@@ -58,6 +58,10 @@ public class FirstPersonCameraCtrl : MonoBehaviour
     private bool _forcedHeightActive;
 
     public bool IsThirdPerson => _isThirdPerson;
+    public Vector3 ThirdPersonOffset
+    {
+        get { return _thirdPersonOffset; }
+    }
     public Camera ViewCamera
     {
         get { return _viewCamera; }
@@ -409,6 +413,12 @@ public class FirstPersonCameraCtrl : MonoBehaviour
         }
         RefreshViewOffset();
         ViewChanged?.Invoke(enabledView);
+    }
+
+    public void SetThirdPersonOffset(Vector3 offset)
+    {
+        _thirdPersonOffset = offset;
+        RefreshViewOffset();
     }
 
     public void RefreshCharacterVisibility()

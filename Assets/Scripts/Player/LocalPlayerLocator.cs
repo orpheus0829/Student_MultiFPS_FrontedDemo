@@ -4,17 +4,10 @@ public static class LocalPlayerLocator
 {
     public static bool TryGet(out GameObject player)
     {
-        PlayerLifeCtrl[] candidates = Object.FindObjectsByType<PlayerLifeCtrl>(
-            FindObjectsInactive.Exclude, FindObjectsSortMode.None);
-        for (int i = 0; i < candidates.Length; i++)
+        if (PlayerControlAuthorityCtrl.TryGetLocal(
+                out PlayerControlAuthorityCtrl authority))
         {
-            PlayerLifeCtrl candidate = candidates[i];
-            if (!candidate || candidate.GetComponent<AIPlayerCtrl>())
-            {
-                continue;
-            }
-
-            player = candidate.gameObject;
+            player = authority.gameObject;
             return true;
         }
 

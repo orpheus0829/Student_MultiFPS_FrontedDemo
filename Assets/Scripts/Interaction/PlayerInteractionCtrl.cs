@@ -17,6 +17,7 @@ public sealed class PlayerInteractionCtrl : MonoBehaviour
     private readonly RaycastHit[] _hits = new RaycastHit[32];
 
     private PlayerActionCtrl _actionCtrl;
+    private LobbyPlayerInputCtrl _lobbyInput;
     private FirstPersonCameraCtrl _cameraCtrl;
     private ResourceMgr _resources;
     private Camera _camera;
@@ -31,7 +32,7 @@ public sealed class PlayerInteractionCtrl : MonoBehaviour
     private Sprite _keySprite;
     private string _lastBindingText;
     private bool _promptCreated;
-    private bool _isAi;
+    private PlayerControlAuthorityCtrl _controlAuthority;
     private WorldInteractable _commandTarget;
 
     public bool HasCommandTarget
@@ -45,11 +46,12 @@ public sealed class PlayerInteractionCtrl : MonoBehaviour
     private void Awake()
     {
         TryGetComponent(out _actionCtrl);
+        TryGetComponent(out _lobbyInput);
         _cameraCtrl = GetComponentInChildren<FirstPersonCameraCtrl>(true);
-        _camera = _cameraCtrl ? _cameraCtrl.ViewCamera : null;
+        _camera = _cameraCtrl ? _cameraCtrl.ViewCamera : GetComponentInChildren<Camera>(true);
         _resources = ResourceMgr.instance;
-        _isAi = TryGetComponent(out AIPlayerCtrl _);
-        if (!_actionCtrl || (!_isAi && !_camera))
+        TryGetComponent(out _controlAuthority);
+        if ((!_actionCtrl && !_lobbyInput) || !_camera)
         {
             enabled = false;
             return;
@@ -62,11 +64,16 @@ public sealed class PlayerInteractionCtrl : MonoBehaviour
         {
             _actionCtrl.CommandReceived += HandleCommand;
         }
+        if (_lobbyInput)
+        {
+            _lobbyInput.CommandIssued += HandleLobbyCommand;
+        }
     }
 
     private void Update()
     {
-        if (_isAi || !_camera || !_camera.gameObject.activeInHierarchy)
+        if ((_controlAuthority && !_controlAuthority.IsLocallyControlled) ||
+            !_camera || !_camera.gameObject.activeInHierarchy)
         {
             SetPromptVisible(false);
             return;
@@ -82,6 +89,10 @@ public sealed class PlayerInteractionCtrl : MonoBehaviour
         if (_actionCtrl)
         {
             _actionCtrl.CommandReceived -= HandleCommand;
+        }
+        if (_lobbyInput)
+        {
+            _lobbyInput.CommandIssued -= HandleLobbyCommand;
         }
 
         SetPromptVisible(false);
@@ -122,6 +133,11 @@ public sealed class PlayerInteractionCtrl : MonoBehaviour
         }
 
         target.Execute(gameObject);
+    }
+
+    private void HandleLobbyCommand(PlayerInputCommand command)
+    {
+        HandleCommand(command);
     }
 
     public void SetCommandTarget(WorldInteractable target)

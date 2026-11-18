@@ -86,6 +86,41 @@ public static class GunDemoAddressableConfigurator
             report);
         Register(
             settings,
+            groups[CharactersGroup],
+            "Assets/Prefabs/Characters/LobbyPlayer.prefab",
+            "character.lobby_player.prefab",
+            new[] { "type.prefab", "type.character", "player.leisure" },
+            configuredGuids,
+            report);
+        Register(
+            settings,
+            groups[CharactersGroup],
+            "Assets/Resource/Animations/Leisure/PlayerLeisure.controller",
+            "player.leisure.controller",
+            new[] { "type.animator", "player.leisure" },
+            configuredGuids,
+            report);
+        Register(
+            settings,
+            groups[CharactersGroup],
+            "Assets/SO/Player/LeisureMovementData.asset",
+            "player.leisure.movement.data",
+            new[] { "type.data", "player.leisure" },
+            configuredGuids,
+            report);
+        RemoveEntriesUnderFolder(settings, "Assets/Resource/Animations/Leisure/Kawaii100");
+        RemoveEntriesByAddressPrefix(settings, "animation.leisure.", "animation.leisure.movementanimsetpro.");
+        const string leisureAnimationFolder = "Assets/Resource/Animations/Leisure/MovementAnimsetPro";
+        string[] leisureAnimationGuids = AssetDatabase.FindAssets("t:Model", new[] { leisureAnimationFolder });
+        for (int i = 0; i < leisureAnimationGuids.Length; i++)
+        {
+            string animationPath = AssetDatabase.GUIDToAssetPath(leisureAnimationGuids[i]);
+            Register(settings, groups[CharactersGroup], animationPath,
+                "animation.leisure.movementanimsetpro." + Normalize(Path.GetFileNameWithoutExtension(animationPath)),
+                new[] { "type.animation", "player.leisure", "player.leisure.movementanimsetpro" }, configuredGuids, report);
+        }
+        Register(
+            settings,
             groups[LocalCommonGroup],
             BombPrefabPath,
             BombPrefabAddress,
@@ -964,6 +999,33 @@ public static class GunDemoAddressableConfigurator
             entry.SetLabel(labels[i], true, true, false);
         }
         return address;
+    }
+
+    private static void RemoveEntriesUnderFolder(AddressableAssetSettings settings, string folder)
+    {
+        var remove = new List<string>();
+        foreach (AddressableAssetGroup group in settings.groups)
+        {
+            if (!group) continue;
+            foreach (AddressableAssetEntry entry in group.entries)
+            {
+                string path = AssetDatabase.GUIDToAssetPath(entry.guid);
+                if (!string.IsNullOrEmpty(path) && path.StartsWith(folder + "/", StringComparison.Ordinal)) remove.Add(entry.guid);
+            }
+        }
+        foreach (string guid in remove) settings.RemoveAssetEntry(guid);
+    }
+
+    private static void RemoveEntriesByAddressPrefix(AddressableAssetSettings settings, string prefix, string keepPrefix)
+    {
+        var remove = new List<string>();
+        foreach (AddressableAssetGroup group in settings.groups)
+        {
+            if (!group) continue;
+            foreach (AddressableAssetEntry entry in group.entries)
+                if (entry.address.StartsWith(prefix, StringComparison.Ordinal) && !entry.address.StartsWith(keepPrefix, StringComparison.Ordinal)) remove.Add(entry.guid);
+        }
+        foreach (string guid in remove) settings.RemoveAssetEntry(guid);
     }
 
     private static string Normalize(string value)

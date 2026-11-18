@@ -56,7 +56,10 @@ public sealed class PlayerCrosshairUI : MonoBehaviour
 
         if (!_aimCtrl)
         {
-            Debug.LogWarning($"{name} 没有找到本地玩家瞄准组件，基础准心将保持显示。", this);
+            if (!FindFirstObjectByType<LobbyPlayerInputCtrl>())
+            {
+                Debug.LogWarning($"{name} 没有找到本地玩家瞄准组件，基础准心将保持显示。", this);
+            }
             SetAimProgress(0f);
             return;
         }

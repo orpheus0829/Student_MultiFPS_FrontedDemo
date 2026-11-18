@@ -29,6 +29,14 @@ MonoBehaviour:
     - type.animator
     - weapon.drake-12
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 0cf6cd90fa783f74d9a28a42e2071737
+    m_Address: animation.leisure.movementanimsetpro.movementanimsetpro_fighting
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - player.leisure
+    - player.leisure.movementanimsetpro
+    - type.animation
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 0db32a701752b4a4dabc92d837a09e55
     m_Address: animation.bomb.carry
     m_ReadOnly: 0
@@ -120,6 +128,14 @@ MonoBehaviour:
     - type.animator
     - weapon.m1911
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 6844dcb6a866ab34fa96c67e39eab693
+    m_Address: animation.leisure.movementanimsetpro.movementanimsetpro
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - player.leisure
+    - player.leisure.movementanimsetpro
+    - type.animation
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 6ad61b5a3e0968341a9eee28d0396e3d
     m_Address: weapon.pdw90.animator.first_person_character
     m_ReadOnly: 0
@@ -147,6 +163,14 @@ MonoBehaviour:
     m_SerializedLabels:
     - type.animation
     - type.recoil
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 72bc559d4b44eb14bb687cefb4d1c638
+    m_Address: animation.leisure.movementanimsetpro.movementanimsetpro_additionals
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - player.leisure
+    - player.leisure.movementanimsetpro
+    - type.animation
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 76d92bbbe94b278408bc10e6d7025d6f
     m_Address: character.belle.arms
@@ -190,6 +214,14 @@ MonoBehaviour:
     - type.animator
     - weapon.g3
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 87e6bba8b3ae86e4da9c84f6d832e37d
+    m_Address: animation.leisure.movementanimsetpro.movementanimsetpro_runstrafeupdate
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - player.leisure
+    - player.leisure.movementanimsetpro
+    - type.animation
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 88ca262daccc2af478b0fa6138581526
     m_Address: weapon.x18.animator.first_person_character
     m_ReadOnly: 0
@@ -218,6 +250,14 @@ MonoBehaviour:
     - type.animation
     - type.recoil
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 95035dd95572462438afc3b2cdd8a79d
+    m_Address: animation.leisure.movementanimsetpro.movementanimsetpro_slideclimb
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - player.leisure
+    - player.leisure.movementanimsetpro
+    - type.animation
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 95be6c22eb55fc04e9bca8fd7ad198f7
     m_Address: weapon.kinemation.recoil.svd
     m_ReadOnly: 0
@@ -231,6 +271,13 @@ MonoBehaviour:
     m_SerializedLabels:
     - type.animator
     - weapon.kxg-12
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 9d4e5f67890123456789abcdef012345
+    m_Address: player.leisure.movement.data
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - player.leisure
+    - type.data
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: a2f6d9f27ea0484d9c1718b7e752ce62
     m_Address: character.anbi.voice
@@ -267,6 +314,21 @@ MonoBehaviour:
     - type.animator
     - weapon.striker-v
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: ae5f67890123456789abcdef01234567
+    m_Address: player.leisure.controller
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - player.leisure
+    - type.animator
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: b52825ddb24a82a47a0938b30bf593f5
+    m_Address: animation.leisure.movementanimsetpro.movementanimsetpro_idles
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - player.leisure
+    - player.leisure.movementanimsetpro
+    - type.animation
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: bdaffbbaf7444e289f221ff0bb8a1101
     m_Address: character.ellen.voice
     m_ReadOnly: 0
@@ -295,6 +357,14 @@ MonoBehaviour:
     - type.character
     - type.prefab
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: bf67890123456789abcdef0123456780
+    m_Address: character.lobby_player.prefab
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - player.leisure
+    - type.character
+    - type.prefab
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: c44f170eee4bf0e40b8f2132421314c8
     m_Address: character.zhuyuan.arms
     m_ReadOnly: 0
@@ -315,6 +385,14 @@ MonoBehaviour:
     m_SerializedLabels:
     - type.animator
     - weapon.kolibri
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: e1a10e208460bd04ba003bff821cac3f
+    m_Address: animation.leisure.movementanimsetpro.movementanimsetpro_sprintfixed
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - player.leisure
+    - player.leisure.movementanimsetpro
+    - type.animation
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: e5826642d7422da46b3fff4ba9c184f4
     m_Address: weapon.kinemation.recoil.x18

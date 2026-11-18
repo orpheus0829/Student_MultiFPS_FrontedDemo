@@ -155,6 +155,9 @@ MonoBehaviour:
     - type.map
     - type.interaction
     - mode.bomb
+    - player.leisure
+    - player.leisure.variant
+    - player.leisure.movementanimsetpro
   m_SchemaTemplates: []
   m_GroupTemplateObjects:
   - {fileID: 11400000, guid: 091ee3b7ecf690147a371c94278d3774, type: 2}

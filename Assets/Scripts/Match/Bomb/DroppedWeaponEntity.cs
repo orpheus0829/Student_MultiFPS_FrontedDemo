@@ -110,6 +110,15 @@ public sealed class DroppedWeaponEntity : MonoBehaviour, IWorldInteraction
 
         Animator[] animators = dropped.GetComponentsInChildren<Animator>(true);
         for (int i = 0; i < animators.Length; i++) animators[i].enabled = false;
+        WeaponBoneVisibilityCtrl[] visibilityControls =
+            dropped.GetComponentsInChildren<WeaponBoneVisibilityCtrl>(true);
+        for (int i = 0; i < visibilityControls.Length; i++)
+        {
+            // Dropped models disable their presentation behaviours before Start,
+            // so apply authored hidden bones (magazines, loose rounds, belts)
+            // explicitly first.
+            visibilityControls[i].HideConfiguredBonesNow();
+        }
         MonoBehaviour[] behaviours = dropped.GetComponentsInChildren<MonoBehaviour>(true);
         for (int i = 0; i < behaviours.Length; i++) behaviours[i].enabled = false;
         Collider[] oldColliders = dropped.GetComponentsInChildren<Collider>(true);
@@ -126,15 +135,7 @@ public sealed class DroppedWeaponEntity : MonoBehaviour, IWorldInteraction
                 continue;
             }
 
-            if (!hasModelBounds)
-            {
-                bounds = renderer.bounds;
-                hasModelBounds = true;
-            }
-            else
-            {
-                bounds.Encapsulate(renderer.bounds);
-            }
+            EncapsulateRendererBounds(dropped.transform, renderer, ref bounds, ref hasModelBounds);
         }
 
         if (!hasModelBounds)
@@ -144,12 +145,8 @@ public sealed class DroppedWeaponEntity : MonoBehaviour, IWorldInteraction
         }
 
         BoxCollider collider = dropped.AddComponent<BoxCollider>();
-        collider.center = dropped.transform.InverseTransformPoint(bounds.center);
-        Vector3 scale = dropped.transform.lossyScale;
-        Vector3 colliderSize = new Vector3(
-            bounds.size.x / Mathf.Max(0.01f, Mathf.Abs(scale.x)),
-            bounds.size.y / Mathf.Max(0.01f, Mathf.Abs(scale.y)),
-            bounds.size.z / Mathf.Max(0.01f, Mathf.Abs(scale.z)));
+        collider.center = bounds.center;
+        Vector3 colliderSize = bounds.size;
         collider.size = new Vector3(
             Mathf.Max(0.08f, colliderSize.x),
             Mathf.Max(0.08f, colliderSize.y),
@@ -173,6 +170,39 @@ public sealed class DroppedWeaponEntity : MonoBehaviour, IWorldInteraction
             3.2f);
         IgnorePlayerCollisions(dropped);
         return entity;
+    }
+
+    private static void EncapsulateRendererBounds(
+        Transform root,
+        Renderer renderer,
+        ref Bounds combined,
+        ref bool hasBounds)
+    {
+        Bounds local = renderer.localBounds;
+        Vector3 center = local.center;
+        Vector3 extents = local.extents;
+        for (int x = -1; x <= 1; x += 2)
+        {
+            for (int y = -1; y <= 1; y += 2)
+            {
+                for (int z = -1; z <= 1; z += 2)
+                {
+                    Vector3 rendererPoint = center + Vector3.Scale(
+                        extents, new Vector3(x, y, z));
+                    Vector3 rootPoint = root.InverseTransformPoint(
+                        renderer.transform.TransformPoint(rendererPoint));
+                    if (!hasBounds)
+                    {
+                        combined = new Bounds(rootPoint, Vector3.zero);
+                        hasBounds = true;
+                    }
+                    else
+                    {
+                        combined.Encapsulate(rootPoint);
+                    }
+                }
+            }
+        }
     }
 
     public static void IgnorePlayerCollisions(GameObject droppedWeapon)

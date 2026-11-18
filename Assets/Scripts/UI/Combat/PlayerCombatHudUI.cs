@@ -125,7 +125,10 @@ public sealed class PlayerCombatHudUI : MonoBehaviour
     {
         _hasExplicitBindingRequest = true;
         Unbind();
-        if (!localPlayer || localPlayer.GetComponent<AIPlayerCtrl>())
+        PlayerControlAuthorityCtrl authority = localPlayer
+            ? localPlayer.GetComponent<PlayerControlAuthorityCtrl>()
+            : null;
+        if (!localPlayer || !authority || !authority.IsLocallyControlled)
         {
             SetAlive(false);
             return;

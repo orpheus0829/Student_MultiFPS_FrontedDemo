@@ -112,6 +112,10 @@ PrefabInstance:
       propertyPath: m_Enabled
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: 910000000000000105, guid: ebcd729811b8c3843b52a280533834c4, type: 3}
+      propertyPath: _initialAuthority
+      value: 1
+      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
