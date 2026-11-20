@@ -35,7 +35,8 @@ public sealed class BombShopItemView : MonoBehaviour,
         string itemId,
         string displayName,
         int price,
-        Sprite silhouette)
+        Sprite silhouette,
+        bool showPrice = true)
     {
         _itemId = itemId;
         if (_nameText)
@@ -44,7 +45,7 @@ public sealed class BombShopItemView : MonoBehaviour,
         }
         if (_priceText)
         {
-            _priceText.text = "$" + price;
+            _priceText.text = showPrice ? "$" + price : string.Empty;
         }
         if (_silhouette)
         {

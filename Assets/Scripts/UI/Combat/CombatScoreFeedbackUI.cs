@@ -180,7 +180,8 @@ public sealed class CombatScoreFeedbackUI : MonoBehaviour
 
         if (data.IsKill)
         {
-            _killDetails.Enqueue(new KillDetail(data.DefeatedName, data.SourceName, data.IsHeadshot));
+            _killDetails.Enqueue(new KillDetail(
+                data.DefeatedName, data.SourceName, data.IsHeadshot, false));
             if (_killDetailState == KillDetailState.Hidden)
             {
                 ShowNextKillDetail();
@@ -195,6 +196,33 @@ public sealed class CombatScoreFeedbackUI : MonoBehaviour
             false,
             string.Empty,
             false));
+    }
+
+    public static void RequestAssist(string defeatedName)
+    {
+        if (!_instance)
+        {
+            Debug.LogWarning("[CombatScoreFeedbackUI] 场景中缺少分数反馈组件。");
+            return;
+        }
+        _instance.ShowAssist(defeatedName);
+    }
+
+    public void ShowAssist(string defeatedName)
+    {
+        bool wasHidden = _mainState == MainState.Hidden;
+        _mainInactivityTime = 0f;
+        if (wasHidden)
+            StartMainEnter();
+        else if (_mainState == MainState.Exiting)
+        {
+            _mainState = MainState.Showing;
+            _mainAnimationTime = 0f;
+        }
+
+        _killDetails.Enqueue(new KillDetail(defeatedName, string.Empty, false, true));
+        if (_killDetailState == KillDetailState.Hidden)
+            ShowNextKillDetail();
     }
 
     public void AddKillScore(
@@ -501,13 +529,24 @@ public sealed class CombatScoreFeedbackUI : MonoBehaviour
         _incrementText.rectTransform.localScale = _normalIncrementScale;
     }
 
-    private void ShowKillDetail(string defeatedName, string sourceName, bool isHeadshot)
+    private void ShowKillDetail(
+        string defeatedName,
+        string sourceName,
+        bool isHeadshot,
+        bool isAssist)
     {
         string spriteToken = isHeadshot
             ? _headshotKillSpriteToken
             : _normalKillSpriteToken;
         string safeName = EscapeName(defeatedName);
         string safeSource = EscapeName(sourceName);
+        if (isAssist)
+        {
+            _killDetailText.text = "<size=" +
+                ToPercent(_victimNameScale) +
+                "%>你助攻击杀了" + safeName + "</size>";
+            return;
+        }
         string killMessage = string.IsNullOrWhiteSpace(safeSource)
             ? "你击杀了" + safeName
             : "你使用" + safeSource + "击杀了" + safeName;
@@ -547,7 +586,11 @@ public sealed class CombatScoreFeedbackUI : MonoBehaviour
         }
 
         KillDetail detail = _killDetails.Dequeue();
-        ShowKillDetail(detail.DefeatedName, detail.SourceName, detail.IsHeadshot);
+        ShowKillDetail(
+            detail.DefeatedName,
+            detail.SourceName,
+            detail.IsHeadshot,
+            detail.IsAssist);
         _killDetailText.alpha = 0f;
         _killDetailTime = 0f;
         _killDetailState = KillDetailState.Entering;
@@ -614,12 +657,18 @@ public sealed class CombatScoreFeedbackUI : MonoBehaviour
         public string DefeatedName { get; }
         public string SourceName { get; }
         public bool IsHeadshot { get; }
+        public bool IsAssist { get; }
 
-        public KillDetail(string defeatedName, string sourceName, bool isHeadshot)
+        public KillDetail(
+            string defeatedName,
+            string sourceName,
+            bool isHeadshot,
+            bool isAssist)
         {
             DefeatedName = defeatedName;
             SourceName = sourceName;
             IsHeadshot = isHeadshot;
+            IsAssist = isAssist;
         }
     }
 

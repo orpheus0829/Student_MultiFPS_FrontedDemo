@@ -185,12 +185,7 @@ public class FirstPersonCameraCtrl : MonoBehaviour
 
     private void LateUpdate()
     {
-        if (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame)
-        {
-            Cursor.lockState = CursorLockMode.None;
-            Cursor.visible = true;
-        }
-        else if (!CameraControlAuthority.IsControlled &&
+        if (!CameraControlAuthority.IsControlled &&
             Cursor.lockState != CursorLockMode.Locked &&
             Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame)
         {

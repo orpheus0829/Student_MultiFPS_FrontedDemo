@@ -40,6 +40,7 @@ public sealed class BombShopTabletView : MonoBehaviour
     private Coroutine _motionRoutine;
     private Coroutine _loadingRoutine;
     private Coroutine _hoverExitRoutine;
+    private bool _holdLoading;
     private BombShopItemView _selectedItem;
     public event Action<string> ItemHovered;
     public event Action ItemHoverExited;
@@ -89,7 +90,8 @@ public sealed class BombShopTabletView : MonoBehaviour
 
     public void BindItems(
         IReadOnlyList<BombEconomyService.ShopItem> items,
-        IReadOnlyDictionary<string, Sprite> sprites)
+        IReadOnlyDictionary<string, Sprite> sprites,
+        bool showPrices = true)
     {
         ClearSlots(_pistolSlots);
         ClearSlots(_lightSlots);
@@ -120,7 +122,7 @@ public sealed class BombShopTabletView : MonoBehaviour
             }
 
             sprites.TryGetValue(item.ItemId, out Sprite sprite);
-            slots[slotIndex].Configure(item.ItemId, item.Name, item.Price, sprite);
+            slots[slotIndex].Configure(item.ItemId, item.Name, item.Price, sprite, showPrices);
             _boundSlots[item.ItemId] = slots[slotIndex];
         }
         RefreshCompactLayout();
@@ -134,6 +136,11 @@ public sealed class BombShopTabletView : MonoBehaviour
         }
     }
 
+    public void SetBalanceText(string text)
+    {
+        if (_balanceText) _balanceText.text = text ?? string.Empty;
+    }
+
     public void SetMonitorTexture(RenderTexture texture)
     {
         if (_monitorImage)
@@ -142,7 +149,7 @@ public sealed class BombShopTabletView : MonoBehaviour
         }
     }
 
-    public void Open(bool showLoading)
+    public void Open(bool showLoading, bool holdLoading = false)
     {
         gameObject.SetActive(true);
         if (_motionRoutine != null)
@@ -150,7 +157,13 @@ public sealed class BombShopTabletView : MonoBehaviour
             StopCoroutine(_motionRoutine);
         }
         _motionRoutine = StartCoroutine(AnimateVisibility(true));
+        _holdLoading = holdLoading;
         StartLoading(showLoading);
+    }
+
+    public void FinishLoading()
+    {
+        _holdLoading = false;
     }
 
     public void Close(bool immediate)
@@ -232,7 +245,7 @@ public sealed class BombShopTabletView : MonoBehaviour
     private IEnumerator PlayLoading()
     {
         float elapsed = 0f;
-        while (elapsed < LoadingDuration)
+        while (elapsed < LoadingDuration || _holdLoading)
         {
             elapsed += Time.unscaledDeltaTime;
             float normalized = elapsed / LoadingDuration;
@@ -259,6 +272,7 @@ public sealed class BombShopTabletView : MonoBehaviour
 
     private void StopLoading()
     {
+        _holdLoading = false;
         if (_loadingRoutine != null)
         {
             StopCoroutine(_loadingRoutine);

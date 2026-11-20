@@ -33,12 +33,8 @@ public sealed class MatchFeedbackBinding : MonoBehaviour
         {
             return;
         }
-        KillFeedUI.Request(new KillFeedMessage(
-            _localPlayer.PlayerName,
-            awarded.Victim ? awarded.Victim.PlayerName : string.Empty,
-            string.Empty,
-            false,
-            KillFeedKind.Assist));
+        CombatScoreFeedbackUI.RequestAssist(
+            awarded.Victim ? awarded.Victim.PlayerName : string.Empty);
     }
 
     private void RefreshLocalPlayer()

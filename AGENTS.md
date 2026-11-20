@@ -2,7 +2,7 @@
 - Project name: GunDemo
 - Unity version: Unity 6000.3.23f1
 - Active game object:
-  - Name: C4_Keypad
+  - Name: Trash_04
   - Tag: Untagged
   - Layer: Default
 <!-- UNITY CODE ASSIST INSTRUCTIONS END -->

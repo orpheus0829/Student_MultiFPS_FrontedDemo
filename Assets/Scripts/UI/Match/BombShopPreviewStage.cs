@@ -10,6 +10,8 @@ public sealed class BombShopPreviewStage
     private const string SvdResourceId = "weapon.svd.data";
     private const string Kar98kResourceId = "weapon.kar98k.data";
     private const string RevolverResourceId = "weapon.viper-357.data";
+    private const string DefaultArmorCrateResourceId = "prop.equipment.armor_crate";
+    private const string DefaultHelmetCrateResourceId = "prop.equipment.helmet_crate";
     private const float PistolDisplayScale = 0.56f;
     private const float RevolverDisplayScale = 0.6f;
     private const float OtherWeaponDisplayScale = 1.3f;
@@ -278,7 +280,7 @@ public sealed class BombShopPreviewStage
         if (showArmor)
         {
             _armorCrate = await CreateDisplayAsync(
-                _service.ArmorCrateResourceId,
+                _service ? _service.ArmorCrateResourceId : DefaultArmorCrateResourceId,
                 _armorPos,
                 0.58f,
                 version,
@@ -287,7 +289,7 @@ public sealed class BombShopPreviewStage
         if (showHelmet && version == _contentVersion)
         {
             _helmetCrate = await CreateDisplayAsync(
-                _service.HelmetCrateResourceId,
+                _service ? _service.HelmetCrateResourceId : DefaultHelmetCrateResourceId,
                 _helmetPos,
                 0.5f,
                 version,

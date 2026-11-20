@@ -133,6 +133,18 @@ public sealed class CharacterHealth : MonoBehaviour
         HealthChanged?.Invoke(_currentHealth, _maxHealth);
     }
 
+    public void SetMaximumHealth(float maximumHealth, bool refill = true)
+    {
+        _maxHealth = Mathf.Max(1f, maximumHealth);
+        if (refill || _currentHealth > _maxHealth)
+        {
+            _currentHealth = _maxHealth;
+            _isDead = false;
+            _nextRecoveryTime = float.PositiveInfinity;
+        }
+        HealthChanged?.Invoke(_currentHealth, _maxHealth);
+    }
+
     public void SetRecoveryEnabled(bool enabledRecovery)
     {
         if (_recoveryEnabled == enabledRecovery)

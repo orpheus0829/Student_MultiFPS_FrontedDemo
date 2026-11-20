@@ -240,9 +240,7 @@ public sealed class CombatFeedbackCtrl : MonoBehaviour
             victimName,
             result.SourceIconId,
             result.WasHeadshot,
-            ShouldShowLocalFeedback(result)
-                ? KillFeedKind.LocalKill
-                : KillFeedKind.Neutral));
+            KillFeedKind.Neutral));
     }
 
     private void ShowCrosshairFeedback(bool isHeadshot)

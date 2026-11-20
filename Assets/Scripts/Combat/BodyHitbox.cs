@@ -43,6 +43,19 @@ public sealed class BodyHitbox : MonoBehaviour
         }
     }
 
+    public void Configure(
+        CharacterHealth characterHealth,
+        BodyPart bodyPart,
+        float damageFactor,
+        float scoreFactor)
+    {
+        _characterHealth = characterHealth;
+        _bodyPart = bodyPart;
+        _damageFactor = Mathf.Max(0f, damageFactor);
+        _scoreFactor = Mathf.Max(0f, scoreFactor);
+        enabled = _characterHealth;
+    }
+
     private void Awake()
     {
         if (!_characterHealth)

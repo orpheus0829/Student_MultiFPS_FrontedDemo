@@ -479,6 +479,9 @@ public sealed class BombEconomyPlayerCtrl : MonoBehaviour
             case GJInputAction.OpenShop:
                 if (_isLocal) ToggleShop();
                 break;
+            case GJInputAction.Settings:
+                if (_isLocal && _shopOpen) CloseShop();
+                break;
         }
     }
 
