@@ -463,7 +463,7 @@ public sealed class BombEconomyPlayerCtrl : MonoBehaviour
         _actionCtrl?.Receive(new PlayerInputCommand(
             GJInputAction.Sprint,
             PlayerInputPhase.Canceled));
-        _moveCtrl?.SetExternalLock(true);
+        _moveCtrl?.SetExternalLock(this, true);
         CameraControlAuthority.Acquire(this);
         Cursor.lockState = CursorLockMode.None;
         Cursor.visible = true;
@@ -502,7 +502,7 @@ public sealed class BombEconomyPlayerCtrl : MonoBehaviour
         _shopOpen = false;
         _inputCtrl?.SetGameplayInputBlocked(this, false);
         _actionCtrl?.SetGameplayInputBlocked(this, false);
-        _moveCtrl?.SetExternalLock(false);
+        _moveCtrl?.SetExternalLock(this, false);
         CameraControlAuthority.Release(this);
         if (_tabletView)
         {

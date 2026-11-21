@@ -262,7 +262,7 @@ public sealed class RangeWeaponShopInteraction : MonoBehaviour, IWorldInteractio
     {
         _input?.SetGameplayInputBlocked(this, locked);
         _actions?.SetGameplayInputBlocked(this, locked);
-        _move?.SetExternalLock(locked);
+        _move?.SetExternalLock(this, locked);
         if (locked)
         {
             CameraControlAuthority.Acquire(this);

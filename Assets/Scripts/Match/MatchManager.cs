@@ -705,10 +705,10 @@ public sealed class MatchManager : BaseMgr<MatchManager>
             }
         }
         ConfigureParticipantForMode(participant);
-        if (_roundStartRequested)
+        if (_roundStartRequested || _state == MatchState.Countdown)
         {
             SetParticipantMovementLocked(participant, true);
-            TryStartCountdown();
+            if (_roundStartRequested) TryStartCountdown();
         }
 
         RosterChanged?.Invoke();
@@ -1176,7 +1176,7 @@ public sealed class MatchManager : BaseMgr<MatchManager>
         if (participant != null && participant.Info &&
             participant.Info.TryGetComponent(out PlayerMoveCtrl move))
         {
-            move.SetExternalLock(locked);
+            move.SetExternalLock(participant, locked);
         }
     }
 

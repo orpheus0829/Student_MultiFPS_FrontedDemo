@@ -7,22 +7,25 @@ public sealed class RoomTeammateStatusUI : MonoBehaviour
     [SerializeField, InspectorName("队友头顶状态预制体")]
     private RoomTeammateNameplateView _nameplatePrefab;
 
-    private readonly Dictionary<RoomPlayerIdentity, RoomTeammateNameplateView> _plates =
-        new Dictionary<RoomPlayerIdentity, RoomTeammateNameplateView>();
-    private readonly List<RoomPlayerIdentity> _remove = new List<RoomPlayerIdentity>();
-    private RoomPlayerIdentity _localPlayer;
+    private readonly Dictionary<PlayerInfo, RoomTeammateNameplateView> _plates =
+        new Dictionary<PlayerInfo, RoomTeammateNameplateView>();
+    private readonly List<PlayerInfo> _remove = new List<PlayerInfo>();
+    private MatchManager _match;
+    private PlayerInfo _localPlayer;
     private Camera _camera;
     private float _nextRefreshTime;
 
     private void OnEnable()
     {
         RoomPlayerIdentity.RosterChanged += RefreshRoster;
+        BindMatch();
         RefreshRoster();
     }
 
     private void OnDisable()
     {
         RoomPlayerIdentity.RosterChanged -= RefreshRoster;
+        UnbindMatch();
         Clear();
     }
 
@@ -30,41 +33,142 @@ public sealed class RoomTeammateStatusUI : MonoBehaviour
     {
         if (Time.unscaledTime < _nextRefreshTime) return;
         _nextRefreshTime = Time.unscaledTime + 0.25f;
+        if (!_match) BindMatch();
         RefreshRoster();
+    }
+
+    private void BindMatch()
+    {
+        MatchManager manager = MatchManager.Current;
+        if (!manager) manager = MatchManager.Instance;
+        if (_match == manager) return;
+        UnbindMatch();
+        _match = manager;
+        if (!_match) return;
+        _match.RosterChanged += RefreshRoster;
+        _match.RoundStateChanged += HandleRoundStateChanged;
+        _match.BombCarrierChanged += HandleBombCarrierChanged;
+    }
+
+    private void UnbindMatch()
+    {
+        if (!_match) return;
+        _match.RosterChanged -= RefreshRoster;
+        _match.RoundStateChanged -= HandleRoundStateChanged;
+        _match.BombCarrierChanged -= HandleBombCarrierChanged;
+        _match = null;
+    }
+
+    private void HandleRoundStateChanged(MatchState state)
+    {
+        RefreshRoster();
+    }
+
+    private void HandleBombCarrierChanged(PlayerInfo carrier)
+    {
+        RefreshBombCarrierIcons(carrier);
     }
 
     private void RefreshRoster()
     {
         ResolveLocalReferences();
-        _remove.Clear();
-        foreach (RoomPlayerIdentity player in _plates.Keys)
-        {
-            if (!player || player == _localPlayer || !player.isActiveAndEnabled)
-                _remove.Add(player);
-        }
-        for (int i = 0; i < _remove.Count; i++) RemovePlate(_remove[i]);
-
+        RemoveInvalidPlates();
         if (!_nameplatePrefab || !_localPlayer || !_camera) return;
+
+        if (_match && _match.State != MatchState.Idle)
+        {
+            AddMatchTeammates();
+        }
+        else
+        {
+            AddRoomTeammates();
+        }
+        RefreshBombCarrierIcons(_match ? _match.BombCarrier : null);
+    }
+
+    private void AddMatchTeammates()
+    {
+        IReadOnlyList<MatchParticipant> roster = _match.Roster;
+        for (int i = 0; i < roster.Count; i++)
+        {
+            MatchParticipant participant = roster[i];
+            PlayerInfo player = participant.Info;
+            if (!player || player == _localPlayer || !participant.Health ||
+                !_match.IsFriendly(_localPlayer, player))
+            {
+                continue;
+            }
+            AddPlate(player, participant.Health);
+        }
+    }
+
+    private void AddRoomTeammates()
+    {
         IReadOnlyList<RoomPlayerIdentity> players = RoomPlayerIdentity.Active;
         for (int i = 0; i < players.Count; i++)
         {
-            RoomPlayerIdentity player = players[i];
-            if (!player || player == _localPlayer || _plates.ContainsKey(player)) continue;
-            RoomTeammateNameplateView plate = Instantiate(_nameplatePrefab);
-            plate.name = "队友状态_" + (player.PlayerInfo ? player.PlayerInfo.PlayerName : "玩家");
-            plate.Bind(player, _camera);
-            _plates.Add(player, plate);
+            RoomPlayerIdentity roomPlayer = players[i];
+            if (!roomPlayer || !roomPlayer.PlayerInfo || roomPlayer.PlayerInfo == _localPlayer) continue;
+            AddPlate(roomPlayer.PlayerInfo, roomPlayer.Health);
         }
+    }
+
+    private void AddPlate(PlayerInfo player, CharacterHealth health)
+    {
+        if (_plates.ContainsKey(player)) return;
+        RoomTeammateNameplateView plate = Instantiate(_nameplatePrefab);
+        plate.name = "队友状态_" + player.PlayerName;
+        plate.Bind(player, health, _camera);
+        plate.SetBombCarrier(_match && player == _match.BombCarrier);
+        _plates.Add(player, plate);
+    }
+
+    private void RefreshBombCarrierIcons(PlayerInfo carrier)
+    {
+        foreach (KeyValuePair<PlayerInfo, RoomTeammateNameplateView> pair in _plates)
+        {
+            if (pair.Value) pair.Value.SetBombCarrier(pair.Key == carrier);
+        }
+    }
+
+    private void RemoveInvalidPlates()
+    {
+        _remove.Clear();
+        foreach (PlayerInfo player in _plates.Keys)
+        {
+            if (!ShouldDisplay(player)) _remove.Add(player);
+        }
+        for (int i = 0; i < _remove.Count; i++) RemovePlate(_remove[i]);
+    }
+
+    private bool ShouldDisplay(PlayerInfo player)
+    {
+        if (!player || player == _localPlayer || !player.gameObject.activeInHierarchy) return false;
+        if (_match && _match.State != MatchState.Idle)
+            return _match.IsFriendly(_localPlayer, player);
+        return player.TryGetComponent(out RoomPlayerIdentity _);
     }
 
     private void ResolveLocalReferences()
     {
-        if (!_localPlayer) RoomPlayerIdentity.TryGetLocal(out _localPlayer);
-        if (_localPlayer) _camera = _localPlayer.GetComponentInChildren<Camera>(true);
+        GameObject localObject = null;
+        if (!LocalPlayerLocator.TryGet(out localObject) &&
+            RoomPlayerIdentity.TryGetLocal(out RoomPlayerIdentity roomPlayer))
+        {
+            localObject = roomPlayer.gameObject;
+        }
+
+        PlayerInfo resolved = localObject ? localObject.GetComponent<PlayerInfo>() : null;
+        if (_localPlayer != resolved)
+        {
+            _localPlayer = resolved;
+            Clear();
+        }
+        if (localObject) _camera = localObject.GetComponentInChildren<Camera>(true);
         if (!_camera) _camera = Camera.main;
     }
 
-    private void RemovePlate(RoomPlayerIdentity player)
+    private void RemovePlate(PlayerInfo player)
     {
         if (!_plates.TryGetValue(player, out RoomTeammateNameplateView plate)) return;
         if (plate) Destroy(plate.gameObject);

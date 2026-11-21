@@ -212,7 +212,7 @@ public sealed class RangeTargetManagerInteraction : MonoBehaviour, IWorldInterac
         PlayerMoveCtrl move = _interactor.GetComponent<PlayerMoveCtrl>();
         input?.SetGameplayInputBlocked(this, locked);
         actions?.SetGameplayInputBlocked(this, locked);
-        move?.SetExternalLock(locked);
+        move?.SetExternalLock(this, locked);
         SetLobbyPlayerLocked(locked);
         if (locked) CameraControlAuthority.Acquire(this); else CameraControlAuthority.Release(this);
         Cursor.lockState = locked ? CursorLockMode.None : CursorLockMode.Locked;

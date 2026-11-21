@@ -10,11 +10,16 @@ public enum KillFeedKind
 [Serializable]
 public struct KillFeedMessage
 {
+    private readonly PlayerInfo _killer;
+    private readonly PlayerInfo _victim;
     private readonly string _killerName;
     private readonly string _victimName;
     private readonly string _weaponSpriteToken;
     private readonly bool _isHeadshot;
     private readonly KillFeedKind _kind;
+
+    public PlayerInfo Killer { get { return _killer; } }
+    public PlayerInfo Victim { get { return _victim; } }
 
     public string KillerName
     {
@@ -49,13 +54,14 @@ public struct KillFeedMessage
     }
 
     public KillFeedKind Kind { get { return _kind; } }
-
     public KillFeedMessage(
         string killerName,
         string victimName,
         string weaponSpriteToken,
         bool isHeadshot)
     {
+        _killer = null;
+        _victim = null;
         _killerName = killerName;
         _victimName = victimName;
         _weaponSpriteToken = weaponSpriteToken;
@@ -70,8 +76,26 @@ public struct KillFeedMessage
         bool isHeadshot,
         KillFeedKind kind)
     {
+        _killer = null;
+        _victim = null;
         _killerName = killerName;
         _victimName = victimName;
+        _weaponSpriteToken = weaponSpriteToken;
+        _isHeadshot = isHeadshot;
+        _kind = kind;
+    }
+
+    public KillFeedMessage(
+        PlayerInfo killer,
+        PlayerInfo victim,
+        string weaponSpriteToken,
+        bool isHeadshot,
+        KillFeedKind kind)
+    {
+        _killer = killer;
+        _victim = victim;
+        _killerName = killer ? killer.PlayerName : string.Empty;
+        _victimName = victim ? victim.PlayerName : string.Empty;
         _weaponSpriteToken = weaponSpriteToken;
         _isHeadshot = isHeadshot;
         _kind = kind;

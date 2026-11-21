@@ -106,6 +106,14 @@ MonoBehaviour:
     - audio.feedback
     - type.audio
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 6385ad474c704034c990ff9efe85b644
+    m_Address: ui.combat.c4-carrier
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - objective.c4
+    - type.match
+    - type.ui
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 6417efcf0413e5049968e06b0323c9ea
     m_Address: mode.tdm.short.data
     m_ReadOnly: 0
@@ -143,6 +151,14 @@ MonoBehaviour:
     - type.texture
     - type.ui
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 7a6fc1f8c607c984e86788d070723a42
+    m_Address: ui.player-status.avatar.blue
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - type.match
+    - type.player-status
+    - type.ui
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 7df36f9e7eff09248a73e35523620ede
     m_Address: mode.solo.data
     m_ReadOnly: 0
@@ -177,6 +193,14 @@ MonoBehaviour:
     m_SerializedLabels:
     - mode.bomb
     - type.shop
+    - type.ui
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: b2f06e07327a3c846819a073529180c2
+    m_Address: ui.player-status.avatar.red
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - type.match
+    - type.player-status
     - type.ui
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: b8888888888888888888888888888888

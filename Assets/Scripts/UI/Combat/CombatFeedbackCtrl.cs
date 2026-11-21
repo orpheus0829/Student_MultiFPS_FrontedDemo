@@ -231,13 +231,11 @@ public sealed class CombatFeedbackCtrl : MonoBehaviour
 
     private void ShowKillFeed(DamageResult result)
     {
-        string killerName = result.Instigator && result.Instigator != result.Victim
-            ? result.Instigator.PlayerName
-            : string.Empty;
-        string victimName = result.Victim ? result.Victim.PlayerName : string.Empty;
         _killFeedUI.ShowKill(new KillFeedMessage(
-            killerName,
-            victimName,
+            result.Instigator && result.Instigator != result.Victim
+                ? result.Instigator
+                : null,
+            result.Victim,
             result.SourceIconId,
             result.WasHeadshot,
             KillFeedKind.Neutral));

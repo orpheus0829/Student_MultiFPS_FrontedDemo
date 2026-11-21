@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 
 [DisallowMultipleComponent]
@@ -29,6 +30,7 @@ public sealed class PlayerMoveCtrl : MonoBehaviour
     private float _thirdPersonTurnSpeed = 720f;
 
     private readonly Collider[] _clearanceBuffer = new Collider[ClearanceBufferSize];
+    private readonly HashSet<object> _externalLockOwners = new HashSet<object>();
 
     private Vector2 _moveInput;
     private Vector3 _localVelocity;
@@ -338,12 +340,23 @@ public sealed class PlayerMoveCtrl : MonoBehaviour
 
     public void SetExternalLock(bool locked)
     {
-        if (_externalLock == locked)
+        SetExternalLock(this, locked);
+    }
+
+    public void SetExternalLock(object owner, bool locked)
+    {
+        if (owner == null) return;
+        bool changed = locked
+            ? _externalLockOwners.Add(owner)
+            : _externalLockOwners.Remove(owner);
+        if (!changed)
         {
             return;
         }
-        _externalLock = locked;
-        if (locked)
+        bool isLocked = _externalLockOwners.Count > 0;
+        if (_externalLock == isLocked) return;
+        _externalLock = isLocked;
+        if (isLocked)
         {
             ResetInput();
             _queuedDisplacement = Vector3.zero;

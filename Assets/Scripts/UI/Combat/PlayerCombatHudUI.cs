@@ -13,6 +13,12 @@ public sealed class PlayerCombatHudUI : MonoBehaviour
     [SerializeField, InspectorName("屏幕血污")] private Sprite _bloodOverlaySprite;
     [SerializeField, InspectorName("濒死红色辉光")] private Sprite _redGlowSprite;
 
+    [Header("左下角携带与防护（Prefab 原生层级）")]
+    [SerializeField, InspectorName("携带与防护根节点")] private RectTransform _equipmentStatusRoot;
+    [SerializeField, InspectorName("C4 携带图标")] private Image _bombCarriedIcon;
+    [SerializeField, InspectorName("头盔耐久剪影")] private Image _helmetDurabilityFill;
+    [SerializeField, InspectorName("护甲耐久剪影")] private Image _armorDurabilityFill;
+
     [Header("低血量表现")]
     [SerializeField, Range(0f, 1f), InspectorName("血污最大透明度")] private float _maximumBloodAlpha = 0.62f;
     [SerializeField, Range(0f, 1f), InspectorName("辉光最大透明度")] private float _maximumGlowAlpha = 0.72f;
@@ -29,7 +35,6 @@ public sealed class PlayerCombatHudUI : MonoBehaviour
     private Image _weaponSilhouette;
     private TMP_Text _magazineText;
     private TMP_Text _reserveText;
-    private TMP_Text _bombCarriedText;
     private Image _bloodOverlay;
     private Image _redGlow;
     private Sprite _fallbackBloodSprite;
@@ -39,6 +44,8 @@ public sealed class PlayerCombatHudUI : MonoBehaviour
     private PlayerLifeCtrl _life;
     private WeaponActionCtrl _weaponAction;
     private WeaponCombatCtrl _weaponCombat;
+    private PlayerArmorCtrl _armor;
+    private GameObject _boundPlayer;
     private MatchManager _matchManager;
     private ResourceMgr _resources;
     private string _loadedSilhouetteId;
@@ -60,9 +67,11 @@ public sealed class PlayerCombatHudUI : MonoBehaviour
 
     public void SetBombCarried(bool carried)
     {
-        if (_bombCarriedText)
+        if (_bombCarriedIcon)
         {
-            _bombCarriedText.gameObject.SetActive(carried);
+            if (carried && !_bombCarriedIcon.gameObject.activeSelf)
+                _bombCarriedIcon.transform.SetAsLastSibling();
+            _bombCarriedIcon.gameObject.SetActive(carried);
         }
     }
 
@@ -97,6 +106,7 @@ public sealed class PlayerCombatHudUI : MonoBehaviour
 
     private void Update()
     {
+        if (_isBound && !_armor) TryBindArmor();
         float follow = 1f - Mathf.Exp(-_overlayFollowSpeed * Time.unscaledDeltaTime);
         _displayedDamageSeverity = Mathf.Lerp(
             _displayedDamageSeverity, _targetDamageSeverity, follow);
@@ -134,6 +144,7 @@ public sealed class PlayerCombatHudUI : MonoBehaviour
         _life = localPlayer.GetComponent<PlayerLifeCtrl>();
         _weaponAction = localPlayer.GetComponent<WeaponActionCtrl>();
         _weaponCombat = localPlayer.GetComponent<WeaponCombatCtrl>();
+        _boundPlayer = localPlayer;
         if (!_health || !_life || !_weaponAction || !_weaponCombat)
         {
             Unbind();
@@ -146,6 +157,7 @@ public sealed class PlayerCombatHudUI : MonoBehaviour
         _life.Respawned += HandleRespawned;
         _weaponAction.WeaponChanged += HandleWeaponChanged;
         _weaponCombat.AmmoChanged += HandleAmmoChanged;
+        TryBindArmor();
         _isBound = true;
 
         HandleHealthChanged(_health.CurrentHealth, _health.MaxHealth);
@@ -153,6 +165,7 @@ public sealed class PlayerCombatHudUI : MonoBehaviour
         HandleAmmoChanged(_weaponCombat.MagazineAmmo, _weaponCombat.ReserveAmmo);
         SetAlive(!_health.IsDead && !_life.IsDead);
         RefreshBombCarried();
+        RefreshProtectionVisuals();
     }
 
     public void ApplyArtSprites(
@@ -189,13 +202,17 @@ public sealed class PlayerCombatHudUI : MonoBehaviour
         {
             _weaponCombat.AmmoChanged -= HandleAmmoChanged;
         }
+        if (_armor) _armor.ArmorChanged -= HandleArmorChanged;
 
         _health = null;
         _life = null;
         _weaponAction = null;
         _weaponCombat = null;
+        _armor = null;
+        _boundPlayer = null;
         _isBound = false;
         SetBombCarried(false);
+        RefreshProtectionVisuals();
     }
 
     private void BindMatchEvents()
@@ -264,6 +281,46 @@ public sealed class PlayerCombatHudUI : MonoBehaviour
         {
             SetAlive(false);
         }
+    }
+
+    private void TryBindArmor()
+    {
+        if (_armor || !_boundPlayer) return;
+        _armor = _boundPlayer.GetComponent<PlayerArmorCtrl>();
+        if (!_armor) return;
+        _armor.ArmorChanged += HandleArmorChanged;
+        RefreshProtectionVisuals();
+    }
+
+    private void HandleArmorChanged(float current, float maximum)
+    {
+        RefreshProtectionVisuals();
+    }
+
+    private void RefreshProtectionVisuals()
+    {
+        float normalized = _armor
+            ? Mathf.Clamp01(_armor.Armor / Mathf.Max(1f, _armor.MaximumArmor))
+            : 0f;
+        bool hasDurability = normalized > 0f;
+        if (_armorDurabilityFill)
+        {
+            _armorDurabilityFill.fillAmount = normalized;
+            SetQueuedIconVisible(_armorDurabilityFill, hasDurability);
+        }
+        if (_helmetDurabilityFill)
+        {
+            _helmetDurabilityFill.fillAmount = normalized;
+            SetQueuedIconVisible(_helmetDurabilityFill,
+                hasDurability && _armor && _armor.HasHelmet);
+        }
+    }
+
+    private static void SetQueuedIconVisible(Image image, bool visible)
+    {
+        if (!image) return;
+        if (visible && !image.gameObject.activeSelf) image.transform.SetAsLastSibling();
+        image.gameObject.SetActive(visible);
     }
 
     private void HandleDied()
@@ -356,6 +413,8 @@ public sealed class PlayerCombatHudUI : MonoBehaviour
         _hudGroup.alpha = isAlive ? 1f : 0f;
         _hudGroup.interactable = false;
         _hudGroup.blocksRaycasts = false;
+        if (_equipmentStatusRoot) _equipmentStatusRoot.gameObject.SetActive(isAlive);
+        if (isAlive) RefreshProtectionVisuals();
     }
 
     private void UpdateDamageOverlays()
@@ -390,21 +449,7 @@ public sealed class PlayerCombatHudUI : MonoBehaviour
         _redGlow.raycastTarget = false;
 
         BuildHealth(root.transform);
-        BuildBombCarried(root.transform);
         BuildAmmo(root.transform);
-    }
-
-    private void BuildBombCarried(Transform root)
-    {
-        _bombCarriedText = CreateText(
-            "炸弹携带提示", root, 24f, FontStyles.Bold);
-        Anchor(_bombCarriedText.rectTransform,
-            new Vector2(0f, 0f), new Vector2(0f, 0f),
-            new Vector2(260f, 36f), new Vector2(42f, 84f), new Vector2(0f, 0f));
-        _bombCarriedText.alignment = TextAlignmentOptions.MidlineLeft;
-        _bombCarriedText.color = new Color(1f, 0.72f, 0.16f, 1f);
-        _bombCarriedText.text = "已携带炸弹";
-        _bombCarriedText.gameObject.SetActive(false);
     }
 
     private void BuildHealth(Transform root)

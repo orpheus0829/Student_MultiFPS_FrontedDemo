@@ -250,7 +250,7 @@ public sealed class CharacterSelectionManager : MonoBehaviour
             if (_combatViewCamera) _combatViewCameraWasEnabled = _combatViewCamera.enabled;
             _combatInput?.SetGameplayInputBlocked(this, true);
             _combatActions?.SetGameplayInputBlocked(this, true);
-            _combatMove?.SetExternalLock(true);
+            _combatMove?.SetExternalLock(this, true);
             CameraControlAuthority.Acquire(this);
             Cursor.lockState = CursorLockMode.None;
             Cursor.visible = true;
@@ -259,7 +259,7 @@ public sealed class CharacterSelectionManager : MonoBehaviour
         {
             _combatInput?.SetGameplayInputBlocked(this, false);
             _combatActions?.SetGameplayInputBlocked(this, false);
-            _combatMove?.SetExternalLock(false);
+            _combatMove?.SetExternalLock(this, false);
             if (_lobbyInput) _lobbyInput.enabled = _lobbyInputWasEnabled;
             if (_lobbyMove) _lobbyMove.enabled = _lobbyMoveWasEnabled;
             if (_lobbyCamera) _lobbyCamera.enabled = _lobbyCameraWasEnabled;

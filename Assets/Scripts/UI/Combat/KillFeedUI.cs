@@ -6,6 +6,14 @@ using UnityEngine;
 [DisallowMultipleComponent]
 public sealed class KillFeedUI : MonoBehaviour
 {
+    private enum NameRelation
+    {
+        Neutral,
+        Self,
+        Friendly,
+        Hostile
+    }
+
     private static KillFeedUI _instance;
 
     [Header("播报样式")]
@@ -20,6 +28,9 @@ public sealed class KillFeedUI : MonoBehaviour
     [Header("元素排版")]
     [SerializeField, InspectorName("元素间距（字宽）"), Range(0f, 1f)] private float _elementGapEm = 0.25f;
     [SerializeField, InspectorName("爆头骷髅相对文字大小"), Range(0.5f, 2f)] private float _headshotSpriteScale = 1.15f;
+    [SerializeField, InspectorName("友军与自己名字颜色")] private Color _friendlyNameColor = new Color(0.25f, 0.62f, 1f, 1f);
+    [SerializeField, InspectorName("敌军名字颜色")] private Color _hostileNameColor = new Color(1f, 0.25f, 0.25f, 1f);
+    [SerializeField, InspectorName("自己名字方括号颜色")] private Color _selfBracketColor = new Color(1f, 0.18f, 0.18f, 1f);
 
     public static KillFeedUI Instance
     {
@@ -106,7 +117,7 @@ public sealed class KillFeedUI : MonoBehaviour
     private string BuildContent(KillFeedMessage message)
     {
         StringBuilder builder = new StringBuilder(96);
-        AppendText(builder, EscapeName(message.KillerName));
+        AppendName(builder, EscapeName(message.KillerName), ResolveRelation(message.Killer));
         bool hasWeaponIcon = IsSafeSpriteToken(message.WeaponSpriteToken);
         AppendSprite(builder, hasWeaponIcon
             ? message.WeaponSpriteToken
@@ -115,8 +126,73 @@ public sealed class KillFeedUI : MonoBehaviour
         {
             AppendSprite(builder, _headshotSpriteToken, _headshotSpriteScale);
         }
-        AppendText(builder, EscapeName(message.VictimName));
+        AppendName(builder, EscapeName(message.VictimName), ResolveRelation(message.Victim));
         return builder.ToString();
+    }
+
+    private void AppendName(
+        StringBuilder builder,
+        string playerName,
+        NameRelation relation)
+    {
+        if (string.IsNullOrWhiteSpace(playerName)) return;
+        AppendGap(builder);
+        if (relation == NameRelation.Neutral)
+        {
+            builder.Append(playerName.Trim());
+            return;
+        }
+
+        if (relation == NameRelation.Self)
+        {
+            AppendColoredText(builder, "[", _selfBracketColor);
+            AppendColoredText(builder, playerName.Trim(), _friendlyNameColor);
+            AppendColoredText(builder, "]", _selfBracketColor);
+            return;
+        }
+
+        Color color = relation == NameRelation.Friendly
+            ? _friendlyNameColor
+            : _hostileNameColor;
+        AppendColoredText(builder, playerName.Trim(), color);
+    }
+
+    private static void AppendColoredText(StringBuilder builder, string text, Color color)
+    {
+        builder.Append("<color=#");
+        builder.Append(ColorUtility.ToHtmlStringRGB(color));
+        builder.Append('>');
+        builder.Append(text);
+        builder.Append("</color>");
+    }
+
+    private static NameRelation ResolveRelation(PlayerInfo player)
+    {
+        if (!player) return NameRelation.Neutral;
+        PlayerInfo localPlayer = LocalPlayerLocator.TryGet(out GameObject localObject)
+            ? localObject.GetComponent<PlayerInfo>()
+            : null;
+        if (localPlayer && player == localPlayer) return NameRelation.Self;
+
+        MatchManager match = MatchManager.Current;
+        if (match && match.State != MatchState.Idle)
+        {
+            MatchParticipant localParticipant = match.GetParticipant(localPlayer);
+            MatchParticipant playerParticipant = match.GetParticipant(player);
+            if (localParticipant != null && playerParticipant != null)
+            {
+                return match.IsFriendly(localPlayer, player)
+                    ? NameRelation.Friendly
+                    : NameRelation.Hostile;
+            }
+        }
+
+        bool localIsRoomPlayer = localPlayer &&
+            localPlayer.TryGetComponent(out RoomPlayerIdentity _);
+        bool playerIsRoomPlayer = player.TryGetComponent(out RoomPlayerIdentity _);
+        return localIsRoomPlayer && playerIsRoomPlayer
+            ? NameRelation.Friendly
+            : NameRelation.Hostile;
     }
 
     private void AppendText(StringBuilder builder, string text)

@@ -2098,6 +2098,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::PlayerInfo
   _playerName: "\u73A9\u5BB6"
+  _renameGameObject: 1
 --- !u!114 &5167663255633709143
 MonoBehaviour:
   m_ObjectHideFlags: 0

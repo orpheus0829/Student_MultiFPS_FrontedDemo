@@ -34,6 +34,8 @@ public sealed class PlayerInteractionCtrl : MonoBehaviour
     private bool _promptCreated;
     private PlayerControlAuthorityCtrl _controlAuthority;
     private WorldInteractable _commandTarget;
+    private CharacterHealth _health;
+    private PlayerLifeCtrl _life;
 
     public bool HasCommandTarget
     {
@@ -51,6 +53,8 @@ public sealed class PlayerInteractionCtrl : MonoBehaviour
         _camera = _cameraCtrl ? _cameraCtrl.ViewCamera : GetComponentInChildren<Camera>(true);
         _resources = ResourceMgr.instance;
         TryGetComponent(out _controlAuthority);
+        TryGetComponent(out _health);
+        TryGetComponent(out _life);
         if ((!_actionCtrl && !_lobbyInput) || !_camera)
         {
             enabled = false;
@@ -73,9 +77,12 @@ public sealed class PlayerInteractionCtrl : MonoBehaviour
     private void Update()
     {
         if ((_controlAuthority && !_controlAuthority.IsLocallyControlled) ||
-            !_camera || !_camera.gameObject.activeInHierarchy)
+            IsPlayerDead() || !_camera || !_camera.gameObject.activeInHierarchy)
         {
             SetPromptVisible(false);
+            _aimedTarget = null;
+            _promptTarget = null;
+            _commandTarget = null;
             return;
         }
 
@@ -109,7 +116,7 @@ public sealed class PlayerInteractionCtrl : MonoBehaviour
 
     private void HandleCommand(PlayerInputCommand command)
     {
-        if (command.Phase != PlayerInputPhase.Started)
+        if (command.Phase != PlayerInputPhase.Started || IsPlayerDead())
         {
             return;
         }
@@ -474,5 +481,10 @@ public sealed class PlayerInteractionCtrl : MonoBehaviour
         _promptGroup.alpha = visible ? 1f : 0f;
         _promptGroup.interactable = false;
         _promptGroup.blocksRaycasts = false;
+    }
+
+    private bool IsPlayerDead()
+    {
+        return (_health && _health.IsDead) || (_life && _life.IsDead);
     }
 }

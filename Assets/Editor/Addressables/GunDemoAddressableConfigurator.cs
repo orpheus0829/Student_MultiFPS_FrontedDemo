@@ -317,6 +317,30 @@ public static class GunDemoAddressableConfigurator
         Register(
             settings,
             group,
+            "Assets/Resource/UI/Combat/C4_Carrier.png",
+            "ui.combat.c4-carrier",
+            new[] { "type.ui", "type.match", "objective.c4" },
+            configuredGuids,
+            report);
+        Register(
+            settings,
+            group,
+            "Assets/Resource/UI/PlayerStatus/Avatar_Blue.png",
+            "ui.player-status.avatar.blue",
+            new[] { "type.ui", "type.match", "type.player-status" },
+            configuredGuids,
+            report);
+        Register(
+            settings,
+            group,
+            "Assets/Resource/UI/PlayerStatus/Avatar_Red.png",
+            "ui.player-status.avatar.red",
+            new[] { "type.ui", "type.match", "type.player-status" },
+            configuredGuids,
+            report);
+        Register(
+            settings,
+            group,
             "Assets/Prefabs/Gameplay/BombShop/BombShopWorldStage.prefab",
             "gameplay.bomb_shop.stage",
             new[] { "type.prefab", "mode.bomb" },

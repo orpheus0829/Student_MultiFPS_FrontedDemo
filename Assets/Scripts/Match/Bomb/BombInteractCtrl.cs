@@ -722,7 +722,7 @@ public sealed class BombInteractCtrl : MonoBehaviour
 
         if (_moveCtrl)
         {
-            _moveCtrl.SetExternalLock(locked);
+            _moveCtrl.SetExternalLock(this, locked);
         }
 
         // AI 本来就不显示第一人称层，不能在解锁时误把它重新显示出来。
