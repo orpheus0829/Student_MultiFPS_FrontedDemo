@@ -1605,7 +1605,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::CharacterSelectionOption
   _modelId: character.belle
-  _displayName: "\u8D1D\u513F"
+  _displayName: "\u73B2"
   _previewCamera: {fileID: 847717612}
   _previewCameraRig: {fileID: 1603131745}
 --- !u!1001 &160858464
@@ -25854,6 +25854,10 @@ PrefabInstance:
       value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 100003, guid: bf67890123456789abcdef0123456780, type: 3}
+      propertyPath: m_Enabled
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 100004, guid: bf67890123456789abcdef0123456780, type: 3}
       propertyPath: m_Enabled
       value: 1
       objectReference: {fileID: 0}

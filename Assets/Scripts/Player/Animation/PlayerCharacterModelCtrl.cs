@@ -280,7 +280,6 @@ public sealed class PlayerCharacterModelCtrl : MonoBehaviour
 
             if (newBody)
             {
-                RestoreAccessoryBindings(newAnimator, modelId);
                 newBody.transform.SetParent(_thirdPersonView.transform, false);
                 newBody.transform.localPosition = Vector3.zero;
                 newBody.transform.localRotation = Quaternion.identity;
@@ -434,38 +433,6 @@ public sealed class PlayerCharacterModelCtrl : MonoBehaviour
             if (_defaultBodyRenderers[i])
             {
                 _defaultBodyRenderers[i].enabled = visible && _defaultRendererStates[i];
-            }
-        }
-    }
-
-    private static void RestoreAccessoryBindings(Animator animator, string modelId)
-    {
-        if (string.Equals(modelId, "character.zhuyuan", StringComparison.Ordinal))
-        {
-            Transform[] footBones = animator.GetComponentsInChildren<Transform>(true);
-            for (int i = 0; i < footBones.Length; i++)
-            {
-                HumanBodyBones foot;
-                if (footBones[i].name == "つま先.L")
-                {
-                    foot = HumanBodyBones.LeftFoot;
-                }
-                else if (footBones[i].name == "つま先.R")
-                {
-                    foot = HumanBodyBones.RightFoot;
-                }
-                else
-                {
-                    continue;
-                }
-
-                // MMD 的脚踝蒙皮由 D 链驱动，但脚趾权重仍在普通链；
-                // 丢失 DCC 跟随约束后会把鞋面拉到原地。保持绑定姿态接回脚踝。
-                Transform ankle = animator.GetBoneTransform(foot);
-                if (ankle)
-                {
-                    footBones[i].SetParent(ankle, true);
-                }
             }
         }
     }

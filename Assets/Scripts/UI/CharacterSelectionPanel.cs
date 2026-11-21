@@ -2,6 +2,8 @@ using System;
 using System.Collections;
 using TMPro;
 using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.InputSystem.UI;
 using UnityEngine.UI;
 
 [DisallowMultipleComponent]
@@ -39,6 +41,7 @@ public sealed class CharacterSelectionPanel : MonoBehaviour
 
     private void Awake()
     {
+        EnsureEventSystem();
         _leftButton?.onClick.AddListener(Previous);
         _applyButton?.onClick.AddListener(Apply);
         _rightButton?.onClick.AddListener(Next);
@@ -46,6 +49,21 @@ public sealed class CharacterSelectionPanel : MonoBehaviour
             _applyBaseColor = _applyButton.targetGraphic.color;
         SetInterfaceVisible(false);
         FadeAlpha = 0f;
+    }
+
+    private static void EnsureEventSystem()
+    {
+        if (EventSystem.current)
+        {
+            if (!EventSystem.current.TryGetComponent(out InputSystemUIInputModule _))
+                EventSystem.current.gameObject.AddComponent<InputSystemUIInputModule>();
+            return;
+        }
+
+        new GameObject(
+            "EventSystem",
+            typeof(EventSystem),
+            typeof(InputSystemUIInputModule));
     }
 
     private void OnDestroy()
