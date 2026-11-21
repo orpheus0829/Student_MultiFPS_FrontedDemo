@@ -19,7 +19,7 @@ MonoBehaviour:
   _teamCount: 2
   _teamSize: 5
   _respawnEnabled: 1
-  _respawnDelay: 5
+  _respawnDelay: 10
   _winCondition: 1
   _scoreToWin: 30
   _roundTimeLimit: 300
@@ -94,7 +94,7 @@ MonoBehaviour:
     _isRemovable: 0
   - _key: match.respawnDelay
     _type: 2
-    _number: 5
+    _number: 10
     _flag: 0
     _text: 
     _isRemovable: 0
@@ -112,7 +112,7 @@ MonoBehaviour:
     _isRemovable: 0
   - _key: tdm.respawnDelay
     _type: 2
-    _number: 5
+    _number: 10
     _flag: 0
     _text: 
     _isRemovable: 0

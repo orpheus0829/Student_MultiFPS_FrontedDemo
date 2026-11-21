@@ -12,12 +12,14 @@ public sealed class RoomTeammateStatusUI : MonoBehaviour
     private readonly List<PlayerInfo> _remove = new List<PlayerInfo>();
     private MatchManager _match;
     private PlayerInfo _localPlayer;
+    private PlayerInfo _viewOwner;
     private Camera _camera;
     private float _nextRefreshTime;
 
     private void OnEnable()
     {
         RoomPlayerIdentity.RosterChanged += RefreshRoster;
+        PlayerViewEndpoint.ActiveViewCameraChanged += HandleActiveViewCameraChanged;
         BindMatch();
         RefreshRoster();
     }
@@ -25,6 +27,7 @@ public sealed class RoomTeammateStatusUI : MonoBehaviour
     private void OnDisable()
     {
         RoomPlayerIdentity.RosterChanged -= RefreshRoster;
+        PlayerViewEndpoint.ActiveViewCameraChanged -= HandleActiveViewCameraChanged;
         UnbindMatch();
         Clear();
     }
@@ -69,6 +72,12 @@ public sealed class RoomTeammateStatusUI : MonoBehaviour
         RefreshBombCarrierIcons(carrier);
     }
 
+    private void HandleActiveViewCameraChanged(Camera viewCamera)
+    {
+        SetViewCamera(viewCamera);
+        RefreshRoster();
+    }
+
     private void RefreshRoster()
     {
         ResolveLocalReferences();
@@ -93,7 +102,8 @@ public sealed class RoomTeammateStatusUI : MonoBehaviour
         {
             MatchParticipant participant = roster[i];
             PlayerInfo player = participant.Info;
-            if (!player || player == _localPlayer || !participant.Health ||
+            if (!player || player == _localPlayer || player == _viewOwner ||
+                !participant.Health ||
                 !_match.IsFriendly(_localPlayer, player))
             {
                 continue;
@@ -108,7 +118,9 @@ public sealed class RoomTeammateStatusUI : MonoBehaviour
         for (int i = 0; i < players.Count; i++)
         {
             RoomPlayerIdentity roomPlayer = players[i];
-            if (!roomPlayer || !roomPlayer.PlayerInfo || roomPlayer.PlayerInfo == _localPlayer) continue;
+            if (!roomPlayer || !roomPlayer.PlayerInfo ||
+                roomPlayer.PlayerInfo == _localPlayer || roomPlayer.PlayerInfo == _viewOwner)
+                continue;
             AddPlate(roomPlayer.PlayerInfo, roomPlayer.Health);
         }
     }
@@ -143,7 +155,8 @@ public sealed class RoomTeammateStatusUI : MonoBehaviour
 
     private bool ShouldDisplay(PlayerInfo player)
     {
-        if (!player || player == _localPlayer || !player.gameObject.activeInHierarchy) return false;
+        if (!player || player == _localPlayer || player == _viewOwner ||
+            !player.gameObject.activeInHierarchy) return false;
         if (_match && _match.State != MatchState.Idle)
             return _match.IsFriendly(_localPlayer, player);
         return player.TryGetComponent(out RoomPlayerIdentity _);
@@ -164,8 +177,20 @@ public sealed class RoomTeammateStatusUI : MonoBehaviour
             _localPlayer = resolved;
             Clear();
         }
-        if (localObject) _camera = localObject.GetComponentInChildren<Camera>(true);
-        if (!_camera) _camera = Camera.main;
+        Camera activeView = PlayerViewEndpoint.ActiveViewCamera;
+        if (!activeView || !activeView.enabled)
+            activeView = Camera.main;
+        if (!activeView && localObject)
+            activeView = localObject.GetComponentInChildren<Camera>(true);
+        SetViewCamera(activeView);
+    }
+
+    private void SetViewCamera(Camera viewCamera)
+    {
+        _camera = viewCamera;
+        _viewOwner = _camera ? _camera.GetComponentInParent<PlayerInfo>() : null;
+        foreach (RoomTeammateNameplateView plate in _plates.Values)
+            if (plate) plate.SetViewCamera(_camera);
     }
 
     private void RemovePlate(PlayerInfo player)

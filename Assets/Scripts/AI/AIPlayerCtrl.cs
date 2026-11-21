@@ -14,6 +14,10 @@ public sealed class AIPlayerCtrl : MonoBehaviour, IAIDifficultyControl
     [Header("AI 身份")]
     [SerializeField, InspectorName("初始难度")] private AIDifficulty _difficulty = AIDifficulty.Normal;
 
+    [Header("原生视角")]
+    [SerializeField, InspectorName("默认使用第三人称")]
+    private bool _startsInThirdPerson = true;
+
     [Header("导航与感知")]
     [SerializeField, Min(3f), InspectorName("巡逻半径")] private float _patrolRadius = 18f;
     [SerializeField, Min(3f), InspectorName("掩体搜索半径")] private float _coverSearchRadius = 14f;
@@ -136,7 +140,9 @@ public sealed class AIPlayerCtrl : MonoBehaviour, IAIDifficultyControl
 
     private void Start()
     {
-        _cameraCtrl.SetThirdPerson(true);
+        // 这是 AI 自己的原生视角状态；观战和附身都消费同一个状态，不再另造相机。
+        // 切换控制权不会再次覆盖玩家随后选择的第一/第三人称。
+        _cameraCtrl.SetThirdPerson(_startsInThirdPerson);
     }
 
     private void Update()

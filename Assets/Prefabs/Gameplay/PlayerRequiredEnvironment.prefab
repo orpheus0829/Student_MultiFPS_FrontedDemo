@@ -10,6 +10,7 @@ GameObject:
   m_Component:
   - component: {fileID: 1687513496230727310}
   - component: {fileID: 747576142132417246}
+  - component: {fileID: 1862758808814179634}
   m_Layer: 0
   m_Name: PlayerRequiredEnvironment
   m_TagString: Untagged
@@ -48,6 +49,23 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::PlayerRequiredEnvironmentCtrl
   _combatHud: {fileID: 0}
   _combatFeedback: {fileID: 0}
+  _crosshair: {fileID: 0}
+--- !u!114 &1862758808814179634
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7208327923719651443}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 226ae9fb6e2d4fe41b83655356fbb95e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::LocalPlayerSpectatorCtrl
+  _environment: {fileID: 747576142132417246}
+  _overlay: {fileID: 1438424394432512566}
+  _deathCameraDuration: 3
+  _respawnExitDuration: 1
 --- !u!1001 &8083454994147668687
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -56,10 +74,34 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 1687513496230727310}
     m_Modifications:
+    - target: {fileID: 1045405878447696168, guid: dea46a62341013247a607e6342525a30, type: 3}
+      propertyPath: m_sharedMaterial
+      value: 
+      objectReference: {fileID: 7965647340730346336, guid: 762a485e2e256bd4da64b1abadbc3886, type: 2}
+    - target: {fileID: 1533994750769986654, guid: dea46a62341013247a607e6342525a30, type: 3}
+      propertyPath: m_sharedMaterial
+      value: 
+      objectReference: {fileID: 7965647340730346336, guid: 762a485e2e256bd4da64b1abadbc3886, type: 2}
+    - target: {fileID: 2204666337819471037, guid: dea46a62341013247a607e6342525a30, type: 3}
+      propertyPath: m_sharedMaterial
+      value: 
+      objectReference: {fileID: 7965647340730346336, guid: 762a485e2e256bd4da64b1abadbc3886, type: 2}
     - target: {fileID: 2671017111796367763, guid: dea46a62341013247a607e6342525a30, type: 3}
       propertyPath: m_Name
       value: PlayerHUD
       objectReference: {fileID: 0}
+    - target: {fileID: 4344682315036747517, guid: dea46a62341013247a607e6342525a30, type: 3}
+      propertyPath: m_sharedMaterial
+      value: 
+      objectReference: {fileID: 7965647340730346336, guid: 762a485e2e256bd4da64b1abadbc3886, type: 2}
+    - target: {fileID: 5617790361287181341, guid: dea46a62341013247a607e6342525a30, type: 3}
+      propertyPath: m_sharedMaterial
+      value: 
+      objectReference: {fileID: 7965647340730346336, guid: 762a485e2e256bd4da64b1abadbc3886, type: 2}
+    - target: {fileID: 5696934328487306036, guid: dea46a62341013247a607e6342525a30, type: 3}
+      propertyPath: m_sharedMaterial
+      value: 
+      objectReference: {fileID: 7965647340730346336, guid: 762a485e2e256bd4da64b1abadbc3886, type: 2}
     - target: {fileID: 6381585546172963672, guid: dea46a62341013247a607e6342525a30, type: 3}
       propertyPath: m_Pivot.x
       value: 0
@@ -140,11 +182,34 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: 6669071056898320378, guid: dea46a62341013247a607e6342525a30, type: 3}
+      propertyPath: m_sharedMaterial
+      value: 
+      objectReference: {fileID: 7965647340730346336, guid: 762a485e2e256bd4da64b1abadbc3886, type: 2}
+    - target: {fileID: 7841335858536109988, guid: dea46a62341013247a607e6342525a30, type: 3}
+      propertyPath: m_sharedMaterial
+      value: 
+      objectReference: {fileID: 7965647340730346336, guid: 762a485e2e256bd4da64b1abadbc3886, type: 2}
+    - target: {fileID: 7874972692042989969, guid: dea46a62341013247a607e6342525a30, type: 3}
+      propertyPath: m_sharedMaterial
+      value: 
+      objectReference: {fileID: 7965647340730346336, guid: 762a485e2e256bd4da64b1abadbc3886, type: 2}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: dea46a62341013247a607e6342525a30, type: 3}
+--- !u!114 &1438424394432512566 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 7194636884397486329, guid: dea46a62341013247a607e6342525a30, type: 3}
+  m_PrefabInstance: {fileID: 8083454994147668687}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ce3533c13e7f7544f80a34cc842e8f3a, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::SpectatorOverlayUI
 --- !u!224 &2927833726332135831 stripped
 RectTransform:
   m_CorrespondingSourceObject: {fileID: 6381585546172963672, guid: dea46a62341013247a607e6342525a30, type: 3}

@@ -9,7 +9,11 @@ public sealed class PlayerRequiredEnvironmentCtrl : MonoBehaviour
     [SerializeField, InspectorName("战斗状态 HUD")] private PlayerCombatHudUI _combatHud;
     [SerializeField, InspectorName("伤害反馈控制器")] private CombatFeedbackCtrl _combatFeedback;
 
+    [SerializeField, InspectorName("玩家准心")] private PlayerCrosshairUI _crosshair;
+
     private GameObject _boundPlayer;
+    private GameObject _homePlayer;
+    private GameObject _presentationOverride;
     private float _nextBindTime;
 
     private void Awake()
@@ -23,6 +27,11 @@ public sealed class PlayerRequiredEnvironmentCtrl : MonoBehaviour
         {
             _combatFeedback = GetComponentInChildren<CombatFeedbackCtrl>(true);
         }
+
+        if (!_crosshair)
+        {
+            _crosshair = GetComponentInChildren<PlayerCrosshairUI>(true);
+        }
     }
 
     private void Start()
@@ -32,7 +41,7 @@ public sealed class PlayerRequiredEnvironmentCtrl : MonoBehaviour
 
     private void Update()
     {
-        if (_boundPlayer && _boundPlayer.activeInHierarchy)
+        if (_homePlayer && _homePlayer.activeInHierarchy)
         {
             return;
         }
@@ -54,6 +63,29 @@ public sealed class PlayerRequiredEnvironmentCtrl : MonoBehaviour
             return;
         }
 
+        _homePlayer = player;
+        ApplyBinding(_presentationOverride ? _presentationOverride : _homePlayer);
+    }
+
+    public void SetPresentationOverride(GameObject player)
+    {
+        _presentationOverride = player;
+        ApplyBinding(_presentationOverride ? _presentationOverride : _homePlayer);
+    }
+
+    public void ClearPresentationOverride()
+    {
+        _presentationOverride = null;
+        ApplyBinding(_homePlayer);
+    }
+
+    private void ApplyBinding(GameObject player)
+    {
+        if (!player || !player.TryGetComponent(out PlayerInfo playerInfo))
+        {
+            return;
+        }
+
         _boundPlayer = player;
         if (!player.TryGetComponent(out PlayerInteractionCtrl _))
         {
@@ -68,6 +100,17 @@ public sealed class PlayerRequiredEnvironmentCtrl : MonoBehaviour
         if (_combatFeedback)
         {
             _combatFeedback.SetLocalPlayer(playerInfo);
+        }
+
+        MatchFeedbackBinding feedbackBinding = GetComponentInChildren<MatchFeedbackBinding>(true);
+        if (feedbackBinding)
+        {
+            feedbackBinding.SetFeedbackPlayer(playerInfo);
+        }
+
+        if (_crosshair)
+        {
+            _crosshair.Bind(player.GetComponent<PlayerAimCtrl>());
         }
     }
 }

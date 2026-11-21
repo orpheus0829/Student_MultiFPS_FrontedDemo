@@ -5,6 +5,7 @@ public sealed class MatchFeedbackBinding : MonoBehaviour
 {
     private PlayerInfo _localPlayer;
     private MatchManager _manager;
+    private bool _hasExplicitPlayer;
 
     private void OnEnable()
     {
@@ -39,8 +40,18 @@ public sealed class MatchFeedbackBinding : MonoBehaviour
 
     private void RefreshLocalPlayer()
     {
+        if (_hasExplicitPlayer)
+        {
+            return;
+        }
         _localPlayer = LocalPlayerLocator.TryGet(out GameObject player)
             ? player.GetComponent<PlayerInfo>()
             : null;
+    }
+
+    public void SetFeedbackPlayer(PlayerInfo player)
+    {
+        _hasExplicitPlayer = true;
+        _localPlayer = player;
     }
 }

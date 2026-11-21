@@ -13,6 +13,26 @@ public enum MatchState
     Countdown = 5
 }
 
+public readonly struct MatchRespawnPolicy
+{
+    public bool AllowsMidRoundRespawn { get; }
+    public bool ShowCountdown { get; }
+    public bool UsesEliminationRounds { get; }
+    public float Delay { get; }
+
+    public MatchRespawnPolicy(
+        bool allowsMidRoundRespawn,
+        bool showCountdown,
+        bool usesEliminationRounds,
+        float delay)
+    {
+        AllowsMidRoundRespawn = allowsMidRoundRespawn;
+        ShowCountdown = showCountdown;
+        UsesEliminationRounds = usesEliminationRounds;
+        Delay = Mathf.Max(0f, delay);
+    }
+}
+
 public sealed class MatchManager : BaseMgr<MatchManager>
 {
     private static readonly IReadOnlyList<MatchParticipant> EmptyParticipants =
@@ -54,6 +74,7 @@ public sealed class MatchManager : BaseMgr<MatchManager>
     public MatchConfig Config { get { return _config; } }
     public IModeRules Rules { get { return _rules; } }
     public int RoundIndex { get { return _roundIndex; } }
+    public MatchRespawnPolicy RespawnPolicy { get { return GetRespawnPolicy(null); } }
     public float CountdownRemaining
     {
         get
@@ -365,6 +386,29 @@ public sealed class MatchManager : BaseMgr<MatchManager>
     {
         MatchParticipant participant = GetParticipant(info);
         return participant != null ? participant.Team : -1;
+    }
+
+    public MatchRespawnPolicy GetRespawnPolicy(MatchParticipant participant)
+    {
+        if (_config == null || !_config.Mode)
+        {
+            return new MatchRespawnPolicy(true, true, false, 10f);
+        }
+
+        bool elimination = _config.Registry.GetBool(
+            "features.eliminationRounds",
+            _config.Mode.Kind == ModeKind.Bomb);
+        bool allowsRespawn = !elimination && GetModeRespawnEnabled();
+        float delay = _config.Registry.GetFloat(
+            "match.respawnDelay",
+            _config.Registry.GetFloat(
+                "tdm.respawnDelay",
+                _config.Mode.RespawnDelay));
+        return new MatchRespawnPolicy(
+            allowsRespawn,
+            allowsRespawn,
+            elimination,
+            delay);
     }
 
     public bool IsFriendly(PlayerInfo first, PlayerInfo second)
@@ -1213,11 +1257,9 @@ public sealed class MatchManager : BaseMgr<MatchManager>
         }
         if (participant.Info.TryGetComponent(out PlayerLifeCtrl life))
         {
-            life.SetAutoRespawn(GetModeRespawnEnabled());
-            float respawnDelay = _config.Registry.GetFloat(
-                "match.respawnDelay",
-                _config.Registry.GetFloat("tdm.respawnDelay", _config.Mode.RespawnDelay));
-            life.SetRespawnDelayOverride(respawnDelay);
+            MatchRespawnPolicy respawnPolicy = GetRespawnPolicy(participant);
+            life.SetAutoRespawn(respawnPolicy.AllowsMidRoundRespawn);
+            life.SetRespawnDelayOverride(respawnPolicy.Delay);
         }
         if (!participant.Info.TryGetComponent(
             out PlayerWeaponWorldInteractionCtrl worldInteraction))

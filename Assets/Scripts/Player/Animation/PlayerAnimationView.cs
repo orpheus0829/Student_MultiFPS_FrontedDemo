@@ -357,7 +357,10 @@ public sealed class PlayerAnimationView : MonoBehaviour
         _restoreStandingPoseAfterPlant = false;
         RefreshAnimatorBindings();
         PlayStateImmediately(_characterAnimator, _characterIdleStateName);
-        _characterAnimator.Update(0f);
+        if (_characterAnimator.isActiveAndEnabled)
+        {
+            _characterAnimator.Update(0f);
+        }
     }
 
     public void SetCharacterAnimatorController(RuntimeAnimatorController controller)
@@ -375,7 +378,10 @@ public sealed class PlayerAnimationView : MonoBehaviour
         _isFullBodyMotion = false;
         SetLayerWeight(_upperBodyWeaponLayerIndex, 0f);
         PlayStateImmediately(_characterAnimator, _characterIdleStateName);
-        _characterAnimator.Update(0f);
+        if (_characterAnimator.isActiveAndEnabled)
+        {
+            _characterAnimator.Update(0f);
+        }
     }
 
     /// <summary>

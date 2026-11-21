@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Threading.Tasks;
 using UnityEngine;
 
+[DefaultExecutionOrder(1000)]
 [DisallowMultipleComponent]
 public sealed class PlayerWeaponViewCtrl : MonoBehaviour
 {
@@ -42,8 +43,12 @@ public sealed class PlayerWeaponViewCtrl : MonoBehaviour
     private Quaternion _defaultHandFrame;
     private bool _hasDefaultHandFrame;
     private PlayerControlAuthorityCtrl _controlAuthority;
+    private FirstPersonCameraCtrl _cameraCtrl;
+    private CharacterHealth _health;
     private readonly List<Renderer> _firstPersonRenderers = new List<Renderer>();
-    private bool _hideFirstPersonPresentation;
+    private bool _isObserved;
+    private bool _gameplayFirstPersonVisible = true;
+    private bool _weaponModelsVisible = true;
 
     public event Action<WeaponDefinitionSO, Transform> FirstPersonWeaponReady;
     public event Action<WeaponDefinitionSO, Transform> ThirdPersonWeaponReady;
@@ -82,24 +87,22 @@ public sealed class PlayerWeaponViewCtrl : MonoBehaviour
 
     public void SetWeaponModelsVisible(bool visible)
     {
-        if (_firstPersonWeapon)
-        {
-            _firstPersonWeapon.SetActive(visible && !_hideFirstPersonPresentation);
-        }
-        if (_thirdPersonWeapon)
-        {
-            _thirdPersonWeapon.SetActive(visible);
-        }
+        _weaponModelsVisible = visible;
+        ApplyPresentationVisibility();
     }
 
     public void SetFirstPersonArmsVisible(bool visible)
     {
-        _hideFirstPersonPresentation = !visible;
-        SetFirstPersonRenderersHidden(!visible);
-        if (_firstPersonWeapon)
-        {
-            _firstPersonWeapon.SetActive(visible);
-        }
+        _gameplayFirstPersonVisible = visible;
+        ApplyPresentationVisibility();
+    }
+
+    // 观战是表现消费者，不是控制权。单独记录它，避免观战显隐与 Authority、
+    // 近战、炸弹等玩法显隐共同覆盖同一个 bool。
+    public void SetObservedPresentation(bool observed)
+    {
+        _isObserved = observed;
+        ApplyPresentationVisibility();
     }
 
     private void Awake()
@@ -112,7 +115,17 @@ public sealed class PlayerWeaponViewCtrl : MonoBehaviour
         {
             TryGetComponent(out _aimCtrl);
         }
+        if (!_health)
+        {
+            TryGetComponent(out _health);
+        }
         RefreshOwnerVisibilityPolicy();
+        if (!_cameraCtrl) _cameraCtrl = GetComponentInChildren<FirstPersonCameraCtrl>(true);
+
+        // 第一人称 Animator 是角色动作状态的一部分。AI Prefab 可以让 Renderer 隐藏，
+        // 但不能停掉整个层级，否则开始观战或附身时只剩已经加载的枪，没有手臂，
+        // 动画状态也会从默认姿势重新开始。死亡阶段仍由 PlayerLifeCtrl 统一关闭。
+        EnsureFirstPersonRigActive();
 
         if (_firstPersonView && _firstPersonView.CharacterAnimator)
         {
@@ -150,6 +163,10 @@ public sealed class PlayerWeaponViewCtrl : MonoBehaviour
         {
             _controlAuthority.AuthorityChanged += HandleAuthorityChanged;
         }
+        if (_cameraCtrl)
+        {
+            _cameraCtrl.ViewChanged += HandleViewChanged;
+        }
         if (!_firstPersonStagingRoot && _firstPersonView && _firstPersonView.WeaponRoot)
         {
             _firstPersonStagingRoot = GetOrCreateStagingRoot(_firstPersonView.WeaponRoot);
@@ -175,6 +192,10 @@ public sealed class PlayerWeaponViewCtrl : MonoBehaviour
         {
             _controlAuthority.AuthorityChanged -= HandleAuthorityChanged;
         }
+        if (_cameraCtrl)
+        {
+            _cameraCtrl.ViewChanged -= HandleViewChanged;
+        }
         if (_weaponActionCtrl)
         {
             _weaponActionCtrl.WeaponChanged -= ReceiveWeaponChanged;
@@ -190,7 +211,7 @@ public sealed class PlayerWeaponViewCtrl : MonoBehaviour
     {
         // AI 与其他非本地角色仍需要第一人称 Animator 提供握枪采样，不能停掉骨架；
         // 但它们的手臂/枪绝不能被本地玩家的第一人称叠加相机（Layer 9）画出来。
-        if (_hideFirstPersonPresentation)
+        if (!ShouldShowFirstPersonPresentation())
         {
             // 枪口火花等 Renderer 会在 WeaponReady 之后继续异步生成；非分配式重扫可确保
             // 后生成的任何第一人称表现也不会短暂出现在本地玩家的叠加相机里。
@@ -386,10 +407,7 @@ public sealed class PlayerWeaponViewCtrl : MonoBehaviour
                 _thirdPersonWeapon, weaponData.Ik.MuzzlePointPath);
             FirstPersonWeaponReady?.Invoke(weaponData, _muzzlePoint);
             ThirdPersonWeaponReady?.Invoke(weaponData, _thirdPersonMuzzlePoint);
-            if (_hideFirstPersonPresentation)
-            {
-                SetFirstPersonRenderersHidden(true);
-            }
+            ApplyPresentationVisibility();
             _weaponActionCtrl.TryStartAction(WeaponActionType.Equip);
         }
         catch (Exception exception)
@@ -423,13 +441,13 @@ public sealed class PlayerWeaponViewCtrl : MonoBehaviour
 
     private void InitializeFirstPersonOptic(WeaponDefinitionSO weaponData)
     {
-        if (_hideFirstPersonPresentation || !weaponData || !_firstPersonWeapon)
+        if (!weaponData || !_firstPersonWeapon)
         {
             return;
         }
 
         Pdw90ScopeView scope = _firstPersonWeapon.GetComponent<Pdw90ScopeView>();
-        Camera worldCamera = Camera.main;
+        Camera worldCamera = _cameraCtrl ? _cameraCtrl.ViewCamera : Camera.main;
         if (!scope || !worldCamera)
         {
             return;
@@ -685,17 +703,59 @@ public sealed class PlayerWeaponViewCtrl : MonoBehaviour
         {
             TryGetComponent(out _controlAuthority);
         }
-        _hideFirstPersonPresentation = !_controlAuthority ||
-            !_controlAuthority.IsLocallyControlled;
+        if (!_cameraCtrl)
+        {
+            _cameraCtrl = GetComponentInChildren<FirstPersonCameraCtrl>(true);
+        }
     }
 
     private void HandleAuthorityChanged(PlayerControlAuthority authority)
     {
         RefreshOwnerVisibilityPolicy();
-        SetFirstPersonRenderersHidden(_hideFirstPersonPresentation);
+        ApplyPresentationVisibility();
+    }
+
+    private void HandleViewChanged(bool isThirdPerson)
+    {
+        ApplyPresentationVisibility();
+    }
+
+    private bool ShouldShowFirstPersonPresentation()
+    {
+        bool hasViewConsumer = (_controlAuthority &&
+            _controlAuthority.IsLocallyControlled) || _isObserved;
+        return hasViewConsumer && (!_cameraCtrl || !_cameraCtrl.IsThirdPerson) &&
+            (!_health || !_health.IsDead) &&
+            _gameplayFirstPersonVisible && _weaponModelsVisible;
+    }
+
+    private void ApplyPresentationVisibility()
+    {
+        if (!_health)
+        {
+            TryGetComponent(out _health);
+        }
+        if (!_health || !_health.IsDead)
+        {
+            EnsureFirstPersonRigActive();
+        }
+        bool showFirstPerson = ShouldShowFirstPersonPresentation();
+        SetFirstPersonRenderersHidden(!showFirstPerson);
         if (_firstPersonWeapon)
         {
-            _firstPersonWeapon.SetActive(!_hideFirstPersonPresentation);
+            _firstPersonWeapon.SetActive(showFirstPerson);
+        }
+        if (_thirdPersonWeapon)
+        {
+            _thirdPersonWeapon.SetActive(_weaponModelsVisible);
+        }
+    }
+
+    private void EnsureFirstPersonRigActive()
+    {
+        if (_firstPersonView && !_firstPersonView.gameObject.activeSelf)
+        {
+            _firstPersonView.gameObject.SetActive(true);
         }
     }
 
@@ -734,10 +794,7 @@ public sealed class PlayerWeaponViewCtrl : MonoBehaviour
         {
             _firstPersonView.GetComponentsInChildren(true, _firstPersonRenderers);
         }
-        if (_hideFirstPersonPresentation)
-        {
-            SetFirstPersonRenderersHidden(true);
-        }
+        ApplyPresentationVisibility();
     }
 
     private void SetFirstPersonRenderersHidden(bool hidden)
@@ -840,7 +897,14 @@ public sealed class PlayerWeaponViewCtrl : MonoBehaviour
         bool released = _resourceMgr && _resourceMgr.ReleaseInstance(instance);
         if (!released)
         {
-            Destroy(instance);
+            if (Application.isPlaying)
+            {
+                Destroy(instance);
+            }
+            else
+            {
+                DestroyImmediate(instance);
+            }
         }
         instance = null;
     }

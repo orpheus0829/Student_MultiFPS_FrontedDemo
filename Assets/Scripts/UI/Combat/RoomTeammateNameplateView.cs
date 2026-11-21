@@ -43,6 +43,12 @@ public sealed class RoomTeammateNameplateView : MonoBehaviour
         }
     }
 
+    public void SetViewCamera(Camera viewCamera)
+    {
+        _camera = viewCamera;
+        gameObject.SetActive(_playerObject && _camera);
+    }
+
     private void LateUpdate()
     {
         if (!_playerObject || !_camera)

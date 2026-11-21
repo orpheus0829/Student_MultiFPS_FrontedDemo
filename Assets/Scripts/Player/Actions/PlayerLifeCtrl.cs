@@ -89,6 +89,16 @@ public sealed class PlayerLifeCtrl : MonoBehaviour
         get { return _autoRespawn; }
     }
 
+    public bool HasScheduledRespawn
+    {
+        get { return _respawnTask != null && _respawnTask.IsRunning; }
+    }
+
+    public float RespawnRemaining
+    {
+        get { return HasScheduledRespawn ? _respawnTask.Remaining : -1f; }
+    }
+
     public void SetAutoRespawn(bool enabled)
     {
         _autoRespawn = enabled;
@@ -101,6 +111,27 @@ public sealed class PlayerLifeCtrl : MonoBehaviour
     public void SetRespawnDelayOverride(float delay)
     {
         _respawnDelayOverride = delay >= 0f ? delay : -1f;
+    }
+
+    public void SuspendAutomaticRespawnUntilRoundReset()
+    {
+        CancelScheduledRespawn();
+    }
+
+    public void CancelScheduledRespawn()
+    {
+        CancelRespawnTask();
+    }
+
+    public bool RestartAutomaticRespawnCountdown(float delay = -1f)
+    {
+        if (_isClosing || !_isDead || !_health || !_autoRespawn)
+        {
+            return false;
+        }
+
+        ScheduleRespawn(delay >= 0f ? delay : RespawnDelay);
+        return true;
     }
 
     public PlayerDataSO PlayerData
@@ -335,7 +366,7 @@ public sealed class PlayerLifeCtrl : MonoBehaviour
         _ragdoll?.Fall(result.HitPoint, result.HitDirection, result.AppliedDamage);
         if (_autoRespawn)
         {
-            _respawnTask = SmartTimer.instance.SetTimer(this, RespawnDelay, Respawn);
+            ScheduleRespawn(RespawnDelay);
         }
     }
 
@@ -403,6 +434,15 @@ public sealed class PlayerLifeCtrl : MonoBehaviour
         _respawnTask.OnEnd -= Respawn;
         _respawnTask.Stop();
         _respawnTask = null;
+    }
+
+    private void ScheduleRespawn(float delay)
+    {
+        CancelRespawnTask();
+        _respawnTask = SmartTimer.instance.SetTimer(
+            this,
+            Mathf.Max(0f, delay),
+            Respawn);
     }
 
     private void SetHitboxesEnabled(bool isEnabled)

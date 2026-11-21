@@ -11,6 +11,18 @@ public sealed class FirstPersonWeaponOverlayCtrl : MonoBehaviour
     private Camera _weaponCamera;
     private FirstPersonCameraCtrl _cameraCtrl;
     private UniversalAdditionalCameraData _worldCameraData;
+    private bool _outputEnabled;
+
+    public Camera WeaponCamera
+    {
+        get { return _weaponCamera; }
+    }
+
+    public void SetOutputEnabled(bool enabledOutput)
+    {
+        _outputEnabled = enabledOutput;
+        RefreshOutput();
+    }
 
     private void Awake()
     {
@@ -45,7 +57,7 @@ public sealed class FirstPersonWeaponOverlayCtrl : MonoBehaviour
         _weaponCamera.fieldOfView = _worldCamera.fieldOfView;
         _weaponCamera.nearClipPlane = _worldCamera.nearClipPlane;
         _weaponCamera.farClipPlane = _worldCamera.farClipPlane;
-        _weaponCamera.enabled = !_cameraCtrl.IsThirdPerson;
+        RefreshOutput();
     }
 
     private void OnDisable()
@@ -86,6 +98,15 @@ public sealed class FirstPersonWeaponOverlayCtrl : MonoBehaviour
         overlayData.renderPostProcessing = false;
         _worldCameraData.cameraStack.Add(_weaponCamera);
         _worldCamera.cullingMask &= ~(1 << FirstPersonLayer);
-        _weaponCamera.enabled = !_cameraCtrl.IsThirdPerson;
+        RefreshOutput();
+    }
+
+    private void RefreshOutput()
+    {
+        if (_weaponCamera)
+        {
+            _weaponCamera.enabled = _outputEnabled && _worldCamera &&
+                _worldCamera.enabled && !_cameraCtrl.IsThirdPerson;
+        }
     }
 }

@@ -583,6 +583,12 @@ public sealed class WeaponCombatCtrl : MonoBehaviour
         }
         catch (Exception exception)
         {
+            // 退出 Play Mode 时 Addressables 会先让 operation handle 失效，异步续体随后
+            // 回到编辑态属于正常清理，不应作为资源加载故障污染 Console。
+            if (!Application.isPlaying || !this || loadVersion != _projectileLoadVersion)
+            {
+                return;
+            }
             Debug.LogError($"加载子弹拖尾资源失败：{resourceId}，{exception.Message}", this);
         }
     }

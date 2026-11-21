@@ -1213,6 +1213,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::FirstPersonCameraCtrl
   _inputCtrl: {fileID: 7123913061470047642}
+  _controlAuthority: {fileID: 910000000000000105}
   _yawRoot: {fileID: 1037288004731990447}
   _pitchPivot: {fileID: 1235439049270787067}
   _viewCamera: {fileID: 2053373104430142228}
@@ -1995,6 +1996,12 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 5968208c8dd0b9449a2b08163d12a4fa, type: 3}
       insertIndex: -1
       addedObject: {fileID: 6778229256631231763}
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 5968208c8dd0b9449a2b08163d12a4fa, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 2032796771254381953}
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 5968208c8dd0b9449a2b08163d12a4fa, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 7901374722301701580}
   m_SourcePrefab: {fileID: 100100000, guid: 5968208c8dd0b9449a2b08163d12a4fa, type: 3}
 --- !u!1 &373516595380792085 stripped
 GameObject:
@@ -2590,6 +2597,50 @@ MonoBehaviour:
   _dropForwardSpeed: 2
   _dropUpSpeed: 0.6
   _preventSidearmDrop: 1
+--- !u!114 &2032796771254381953
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 373516595380792085}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 071e61098a5f0414591d67e318dbdac3, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PlayerControlAuthorityApplier
+  _authority: {fileID: 910000000000000105}
+  _life: {fileID: 5407221480056961132}
+  _input: {fileID: 7123913061470047642}
+  _action: {fileID: 5949354933009440359}
+  _move: {fileID: 111100001}
+  _aim: {fileID: 111100002}
+  _combat: {fileID: 111100004}
+  _weaponAction: {fileID: 111100003}
+  _cameraController: {fileID: 5914566498291943043}
+  _cameraMotion: {fileID: 111100005}
+  _viewCamera: {fileID: 2053373104430142228}
+  _audioListener: {fileID: 2267328034716216584}
+  _viewEndpoint: {fileID: 7901374722301701580}
+--- !u!114 &7901374722301701580
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 373516595380792085}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 394e930a3b5797c4d8d7d2fb66967774, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PlayerViewEndpoint
+  _authority: {fileID: 910000000000000105}
+  _cameraController: {fileID: 5914566498291943043}
+  _viewCamera: {fileID: 2053373104430142228}
+  _audioListener: {fileID: 2267328034716216584}
+  _weaponView: {fileID: 111100008}
+  _weaponOverlay: {fileID: 111100019}
+  _kinemationView: {fileID: 3331637031286111285}
 --- !u!4 &1037288004731990447 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: 5968208c8dd0b9449a2b08163d12a4fa, type: 3}

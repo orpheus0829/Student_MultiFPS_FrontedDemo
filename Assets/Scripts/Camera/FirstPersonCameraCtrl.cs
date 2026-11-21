@@ -11,6 +11,7 @@ public class FirstPersonCameraCtrl : MonoBehaviour
 
     [Header("输入来源")]
     [SerializeField] private PlayerInputCtrl _inputCtrl;
+    [SerializeField] private PlayerControlAuthorityCtrl _controlAuthority;
 
     [Header("相机层级")]
     [SerializeField] private Transform _yawRoot;
@@ -56,6 +57,7 @@ public class FirstPersonCameraCtrl : MonoBehaviour
     private float _forcedHeightDrop;
     private float _forcedHeightSpeed;
     private bool _forcedHeightActive;
+    private bool _localInputActive;
 
     public bool IsThirdPerson => _isThirdPerson;
     public Vector3 ThirdPersonOffset
@@ -88,6 +90,10 @@ public class FirstPersonCameraCtrl : MonoBehaviour
         if (!_aimCtrl)
         {
             _aimCtrl = GetComponentInParent<PlayerAimCtrl>();
+        }
+        if (!_controlAuthority)
+        {
+            _controlAuthority = GetComponentInParent<PlayerControlAuthorityCtrl>();
         }
 
         _motionCtrl = GetComponent<FirstPersonCameraMotionCtrl>();
@@ -133,16 +139,9 @@ public class FirstPersonCameraCtrl : MonoBehaviour
             _weaponViewCtrl.ThirdPersonWeaponReady += HandleThirdPersonWeaponReady;
         }
         SetLocalThirdPersonVisible(_isThirdPerson);
-        if (Application.isPlaying)
-        {
-            Cursor.lockState = CursorLockMode.Locked;
-            Cursor.visible = false;
-            _hasCursorControl = true;
-        }
-        if (_inputCtrl)
-        {
-            _inputSubscription = EventMgr.Bind(this, StartListening, StopListening);
-        }
+        if (_controlAuthority)
+            _controlAuthority.AuthorityChanged += HandleAuthorityChanged;
+        RefreshLocalInputBinding();
         if (_actionCtrl)
         {
             _actionCtrl.FireShot += FaceAimDirection;
@@ -151,22 +150,14 @@ public class FirstPersonCameraCtrl : MonoBehaviour
 
     private void OnDisable()
     {
+        if (_controlAuthority)
+            _controlAuthority.AuthorityChanged -= HandleAuthorityChanged;
         if (_weaponViewCtrl)
         {
             _weaponViewCtrl.ThirdPersonWeaponReady -= HandleThirdPersonWeaponReady;
         }
         SetLocalThirdPersonVisible(true);
-        if (_hasCursorControl)
-        {
-            Cursor.lockState = CursorLockMode.None;
-            Cursor.visible = true;
-            _hasCursorControl = false;
-        }
-        if (_inputSubscription != null)
-        {
-            _inputSubscription.Dispose();
-            _inputSubscription = null;
-        }
+        ReleaseLocalInputBinding();
         if (_actionCtrl)
         {
             _actionCtrl.FireShot -= FaceAimDirection;
@@ -176,16 +167,17 @@ public class FirstPersonCameraCtrl : MonoBehaviour
         _forcedPitchActive = false;
         _forcedPitchReturning = false;
         _motionCtrl?.SetViewOffset(Vector3.zero);
-        _isThirdPerson = false;
         if (_viewCamera)
         {
-            _viewCamera.cullingMask = _firstPersonCullingMask;
+            _viewCamera.cullingMask = _isThirdPerson
+                ? (_firstPersonCullingMask | 1 << ThirdPersonLayer) & ~(1 << FirstPersonLayer)
+                : _firstPersonCullingMask;
         }
     }
 
     private void LateUpdate()
     {
-        if (!CameraControlAuthority.IsControlled &&
+        if (_localInputActive && !CameraControlAuthority.IsControlled &&
             Cursor.lockState != CursorLockMode.Locked &&
             Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame)
         {
@@ -421,6 +413,15 @@ public class FirstPersonCameraCtrl : MonoBehaviour
         SetLocalThirdPersonVisible(_isThirdPerson);
     }
 
+    // 观战端只更新目标已有的真实视角，不启用该目标的本地输入订阅。
+    public void RefreshExternalView()
+    {
+        RefreshFieldOfView();
+        RefreshCameraHeight();
+        RefreshViewOffset();
+        SetLocalThirdPersonVisible(_isThirdPerson);
+    }
+
     private void RefreshCameraHeight()
     {
         if (!_pitchPivot)
@@ -567,6 +568,54 @@ public class FirstPersonCameraCtrl : MonoBehaviour
     private void StopListening()
     {
         _inputCtrl.CommandIssued -= Receive;
+    }
+
+    private void HandleAuthorityChanged(PlayerControlAuthority authority)
+    {
+        RefreshLocalInputBinding();
+    }
+
+    private void RefreshLocalInputBinding()
+    {
+        bool shouldUseLocalInput = isActiveAndEnabled && _inputCtrl &&
+            (!_controlAuthority || _controlAuthority.IsLocallyControlled);
+        if (shouldUseLocalInput == _localInputActive)
+        {
+            return;
+        }
+
+        if (!shouldUseLocalInput)
+        {
+            ReleaseLocalInputBinding();
+            return;
+        }
+
+        _localInputActive = true;
+        _inputSubscription = EventMgr.Bind(this, StartListening, StopListening);
+        if (Application.isPlaying)
+        {
+            Cursor.lockState = CursorLockMode.Locked;
+            Cursor.visible = false;
+            _hasCursorControl = true;
+        }
+    }
+
+    private void ReleaseLocalInputBinding()
+    {
+        _localInputActive = false;
+        if (_inputSubscription != null)
+        {
+            _inputSubscription.Dispose();
+            _inputSubscription = null;
+        }
+        _lookInput = Vector2.zero;
+        if (_hasCursorControl)
+        {
+            // 控制权经常在同一帧从原身体转给观战/附身目标。这里不能把全局鼠标
+            // 解锁，否则后释放的一端会覆盖新本地端刚设置的锁定状态。需要显示鼠标的
+            // UI 继续通过 CameraControlAuthority 和自身生命周期显式管理。
+            _hasCursorControl = false;
+        }
     }
 
     private void OnValidate()

@@ -307,14 +307,7 @@ public sealed class PlayerKinemationViewCtrl : MonoBehaviour
         _showWeaponNextFrame = false;
         _isReady = false;
         _currentIkWeight = _ikWeight;
-        if (_proceduralOutput.IsOutputValid())
-        {
-            _proceduralGraph.DestroyOutput(_proceduralOutput);
-        }
-        if (_playable.IsValid())
-        {
-            _playable.GetGraph().DestroyPlayable(_playable);
-        }
+        ReleaseProceduralPlayable();
         if (_runtimeWeaponSettings)
         {
             Destroy(_runtimeWeaponSettings);
@@ -432,14 +425,9 @@ public sealed class PlayerKinemationViewCtrl : MonoBehaviour
         }
 
         // 切换 AnimatorController 会重建图，旧 Job 与骨骼流句柄必须一起重新绑定。
-        if (_playable.IsValid())
-        {
-            _playable.GetGraph().DestroyPlayable(_playable);
-        }
-        if (_proceduralOutput.IsOutputValid())
-        {
-            _proceduralGraph.DestroyOutput(_proceduralOutput);
-        }
+        // Animator 可能已经先销毁旧图；此时 output handle 仍可能报告有效，不能再对
+        // 已失效的 PlayableGraph 调 DestroyOutput。
+        ReleaseProceduralPlayable();
         _job.Setup();
         _proceduralGraph = _animator.playableGraph;
         _playable = AnimationScriptPlayable.Create(_proceduralGraph, _job);
@@ -449,6 +437,25 @@ public sealed class PlayerKinemationViewCtrl : MonoBehaviour
         _proceduralOutput.SetSourcePlayable(_playable);
         RefreshLayerIndices();
         return true;
+    }
+
+    private void ReleaseProceduralPlayable()
+    {
+        if (_proceduralGraph.IsValid())
+        {
+            if (_proceduralOutput.IsOutputValid())
+            {
+                _proceduralGraph.DestroyOutput(_proceduralOutput);
+            }
+            if (_playable.IsValid())
+            {
+                _proceduralGraph.DestroyPlayable(_playable);
+            }
+        }
+
+        _proceduralOutput = default;
+        _playable = default;
+        _proceduralGraph = default;
     }
 
     private void RefreshAnimatorState()
