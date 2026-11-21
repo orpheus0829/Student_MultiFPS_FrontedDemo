@@ -14,6 +14,18 @@ public sealed class LobbyPlayerAnimationCtrl : MonoBehaviour
     private float _idleVariantTimer;
     private float _idleVariantEndTime;
 
+    public Animator CurrentAnimator => _animator;
+
+    public void SetAnimator(Animator animator)
+    {
+        _animator = animator;
+        _wasMoving = false;
+        _wasSprinting = false;
+        _lastMoveDirection = Vector2.zero;
+        _idleVariantTimer = 0f;
+        _idleVariantEndTime = 0f;
+    }
+
     private void Awake()
     {
         if (!_moveCtrl) TryGetComponent(out _moveCtrl);

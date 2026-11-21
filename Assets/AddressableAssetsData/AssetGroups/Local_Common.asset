@@ -44,6 +44,12 @@ MonoBehaviour:
     - type.data
     - type.equipment
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 1cc349c42054c36408446c984df51482
+    m_Address: ui.character_select.arrow.left
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - type.ui
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 31fac8aa8dc397241bfda584381a3e6e
     m_Address: gameplay.bomb_shop.stage
     m_ReadOnly: 0
@@ -78,6 +84,12 @@ MonoBehaviour:
     m_SerializedLabels:
     - mode.bomb
     - type.prefab
+    - type.ui
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 492631233a70f7649bc5fbebe49f785b
+    m_Address: ui.character_select.button.apply
+    m_ReadOnly: 0
+    m_SerializedLabels:
     - type.ui
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 50cbcb7f626e1d34184ec2713ca317aa
@@ -223,6 +235,12 @@ MonoBehaviour:
     m_SerializedLabels:
     - type.data
     - type.map
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: f369f75cb1f932541b5e11a576b4da7b
+    m_Address: ui.character_select.arrow.right
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - type.ui
     FlaggedDuringContentUpdateRestriction: 0
   m_ReadOnly: 0
   m_Settings: {fileID: 11400000, guid: 06debe68969ca7c418c169a0a1ed168b, type: 2}

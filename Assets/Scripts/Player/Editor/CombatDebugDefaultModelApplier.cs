@@ -34,6 +34,17 @@ internal static class CombatDebugDefaultModelApplier
 
     private static void ApplyUntilReady()
     {
+        // A session which starts in the lobby owns its character identity via
+        // LobbyCombatModeInteraction. Keeping this editor-only waiter alive
+        // until a combat player is spawned makes it overwrite that transferred
+        // identity with the debug default as soon as the player walks through
+        // the shooting-range door.
+        if (Object.FindFirstObjectByType<LobbyCharacterModelCtrl>())
+        {
+            EditorApplication.update -= ApplyUntilReady;
+            return;
+        }
+
         string modelId = CombatDebugDefaultModelStore.Load();
         if (string.IsNullOrEmpty(modelId))
         {

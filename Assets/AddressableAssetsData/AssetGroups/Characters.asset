@@ -58,6 +58,12 @@ MonoBehaviour:
     - type.animation
     - type.recoil
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 241a7aff60d49104184210174f7bfa9b
+    m_Address: animation.lobby_idle.mcu_am_walllean_idle_loop_06_lookdown
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - type.animation
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 244564eab3852b9498c7180b88d95cb5
     m_Address: weapon.as_val.animator.first_person_character
     m_ReadOnly: 0
@@ -114,6 +120,12 @@ MonoBehaviour:
     - type.animator
     - weapon.svd
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 493eb4a132de0f2468933fcd08912843
+    m_Address: animation.lobby_idle.ka_sit_lookattoes
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - type.animation
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 498aecba751906d45a0c3fabaa2aaf8d
     m_Address: weapon.kinemation.recoil.mk14
     m_ReadOnly: 0
@@ -127,6 +139,24 @@ MonoBehaviour:
     m_SerializedLabels:
     - type.animator
     - weapon.m1911
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 4d61a7648b7cc4b499047230464d7218
+    m_Address: animation.lobby_idle.mcu_am_stand_idle_lookatnails_04_bite
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - type.animation
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 535b2997d66fd8e448e28b1817a43c89
+    m_Address: animation.lobby_idle.mcu_am_stand_idle_tired_07_fallforward
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - type.animation
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 5c9b7aa850111ff47a79ef83323febb3
+    m_Address: animation.lobby_idle.mcu_am_stand_idle_waiting_03_checkwatch
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - type.animation
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 6844dcb6a866ab34fa96c67e39eab693
     m_Address: animation.leisure.movementanimsetpro.movementanimsetpro
@@ -186,12 +216,24 @@ MonoBehaviour:
     - type.animator
     - weapon.mgx5
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 7a51f4ac2ed28094ba03ff4d7e746a08
+    m_Address: animation.lobby_idle.mcu_am_standwide_trans_stand_idle
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - type.animation
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 7afbf1e70ac54904a957479194f046f1
     m_Address: weapon.kinemation.recoil.l96x
     m_ReadOnly: 0
     m_SerializedLabels:
     - type.animation
     - type.recoil
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 7c6b8a1b44b03a94cbefbde25c6774be
+    m_Address: animation.lobby_idle.mcu_am_stand_idle_tired_01
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - type.animation
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 812fa77b7f1592a4db4455537155ad97
     m_Address: character.ellen.prefab
@@ -265,6 +307,12 @@ MonoBehaviour:
     - type.animation
     - type.recoil
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 9952fe079fca9d741872944eca357418
+    m_Address: animation.lobby_idle.mcu_am_walllean_idle_loop_02_lookaround
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - type.animation
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 9ce8145f3e6955840a0ae1cbf890b0ba
     m_Address: weapon.kxg_12.animator.first_person_character
     m_ReadOnly: 0
@@ -278,6 +326,12 @@ MonoBehaviour:
     m_SerializedLabels:
     - player.leisure
     - type.data
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 9f93617f460d68345acee1f9b0522cad
+    m_Address: animation.lobby_idle.mcu_am_stand_idle_lookatnails_01
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - type.animation
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: a2f6d9f27ea0484d9c1718b7e752ce62
     m_Address: character.anbi.voice
@@ -407,6 +461,12 @@ MonoBehaviour:
     m_SerializedLabels:
     - type.animation
     - type.recoil
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: f061995a2e07bcf4a8ebc9c8da2bf83e
+    m_Address: animation.lobby_idle.ka_sit_crosslegged
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - type.animation
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: f9f7a274348619e4488d962b77fd0b5c
     m_Address: weapon.mps5.animator.first_person_character

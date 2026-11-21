@@ -116,11 +116,8 @@ public sealed class LobbyCombatModeInteraction : MonoBehaviour, IWorldInteractio
         LobbyCharacterModelCtrl lobby = player.GetComponent<LobbyCharacterModelCtrl>();
         if (lobby)
         {
-            // The lobby's default Anbi slot currently contains the Belle model
-            // as a directly-authored child, so its ID alone is not sufficient.
-            // Resolve the actual visible model before switching to the combat rig.
-            string visibleModel = ResolveVisibleLobbyModel(player);
-            if (!string.IsNullOrWhiteSpace(visibleModel)) return visibleModel;
+            // The controller is the source of truth. Hidden authored fallback
+            // bodies remain in the hierarchy and must never override this id.
             if (!string.IsNullOrWhiteSpace(lobby.CurrentModelId)) return lobby.CurrentModelId;
         }
         PlayerCharacterModelCtrl combat = player.GetComponent<PlayerCharacterModelCtrl>();
@@ -165,14 +162,6 @@ public sealed class LobbyCombatModeInteraction : MonoBehaviour, IWorldInteractio
         LobbyCharacterModelCtrl lobby = player.GetComponent<LobbyCharacterModelCtrl>();
         if (lobby && lobby.CurrentModelId != modelId)
         {
-            // LobbyPlayer currently has an authored fallback body and no
-            // addressable model options. The default combat Anbi key is not a
-            // lobby addressable, so it must not block returning to the lobby.
-            if (lobby.ModelOptionsUnavailable &&
-                string.Equals(modelId, "character.anbi", System.StringComparison.Ordinal))
-            {
-                return true;
-            }
             for (int i = 0; i < 3 && lobby && lobby.CurrentModelId != modelId; i++)
             {
                 await lobby.SwitchModelAsync(modelId);
