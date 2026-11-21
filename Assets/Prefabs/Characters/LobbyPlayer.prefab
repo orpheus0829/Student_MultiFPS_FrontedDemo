@@ -16,6 +16,10 @@ GameObject:
   - component: {fileID: 100006}
   - component: {fileID: 100007}
   - component: {fileID: 5978932266651083300}
+  - component: {fileID: 8418480891690511798}
+  - component: {fileID: 5613358704570811150}
+  - component: {fileID: 7590638228344950785}
+  - component: {fileID: 819181010336915615}
   m_Layer: 0
   m_Name: LobbyPlayer
   m_TagString: Untagged
@@ -145,6 +149,14 @@ MonoBehaviour:
   _pivotOffset: {x: 0, y: 1.3, z: 0}
   _distance: 1.35
   _sideOffset: 0.58
+  _collisionMask:
+    serializedVersion: 2
+    m_Bits: 4294967295
+  _collisionRadius: 0.12
+  _collisionPadding: 0.04
+  _minimumDistance: 0.12
+  _compressionSpeed: 20
+  _restoreSpeed: 7
   _sensitivity: 0.1
   _pitch: 12
 --- !u!114 &5978932266651083300
@@ -163,6 +175,58 @@ MonoBehaviour:
   _raycastLayers:
     serializedVersion: 2
     m_Bits: 4294967295
+--- !u!114 &8418480891690511798
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 100000}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: be2e38574eaf119478d3fbba82c194e7, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PlayerInfo
+  _playerName: "\u73A9\u5BB6"
+  _renameGameObject: 0
+--- !u!114 &5613358704570811150
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 100000}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 85bcf47f04a8dda4a9c7511a16e7ad2e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::CharacterHealth
+  _maxHealth: 100
+--- !u!114 &7590638228344950785
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 100000}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a6270ab2b14945378348835c7d73019f, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PlayerControlAuthorityCtrl
+  _initialAuthority: 0
+--- !u!114 &819181010336915615
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 100000}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3f15517c73d94d6b96344b138e6882d4, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::RoomPlayerIdentity
 --- !u!1 &100008
 GameObject:
   m_ObjectHideFlags: 0

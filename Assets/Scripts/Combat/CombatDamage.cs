@@ -72,6 +72,10 @@ public static class CombatDamage
     private static DamageResult Resolve(DamageRequest request, CharacterHealth target)
     {
         PlayerInfo victim = target.PlayerInfo;
+        if (RoomPlayerIdentity.IsProtectedTeammateDamage(request.Instigator, victim))
+        {
+            return CreateIgnoredResult(request);
+        }
         MatchManager match = MatchManager.Current;
         if (match && request.Instigator && victim &&
             !match.CanDamage(request.Instigator, victim))

@@ -14,6 +14,7 @@ public sealed class ScoreboardUI : MonoBehaviour
     private GameObject _panel;
     private TMP_Text _content;
     private PlayerInputCtrl _input;
+    private LobbyPlayerInputCtrl _lobbyInput;
     private PlayerCrosshairUI _crosshair;
     private MatchManager _manager;
     private bool _crosshairWasActive;
@@ -33,12 +34,13 @@ public sealed class ScoreboardUI : MonoBehaviour
         _manager.RosterChanged += Refresh;
         _manager.ParticipantStatChanged += HandleParticipantChanged;
         _manager.RoundStateChanged += HandleStateChanged;
+        RoomPlayerIdentity.RosterChanged += Refresh;
         TryBindLocalPlayer();
     }
 
     private void Update()
     {
-        if (!_input)
+        if (!_input && !_lobbyInput)
         {
             TryBindLocalPlayer();
         }
@@ -60,10 +62,17 @@ public sealed class ScoreboardUI : MonoBehaviour
             _manager = null;
         }
 
+        RoomPlayerIdentity.RosterChanged -= Refresh;
+
         if (_input)
         {
             _input.CommandIssued -= HandleCommand;
             _input = null;
+        }
+        if (_lobbyInput)
+        {
+            _lobbyInput.CommandIssued -= HandleCommand;
+            _lobbyInput = null;
         }
 
         SetVisible(false);
@@ -71,12 +80,20 @@ public sealed class ScoreboardUI : MonoBehaviour
 
     private void TryBindLocalPlayer()
     {
-        if (!LocalPlayerLocator.TryGet(out GameObject player) ||
-            !player.TryGetComponent(out PlayerInputCtrl input))
+        GameObject player = null;
+        if (!LocalPlayerLocator.TryGet(out player) &&
+            RoomPlayerIdentity.TryGetLocal(out RoomPlayerIdentity roomPlayer))
+        {
+            player = roomPlayer.gameObject;
+        }
+        if (!player)
         {
             return;
         }
-        if (_input == input)
+
+        player.TryGetComponent(out PlayerInputCtrl input);
+        player.TryGetComponent(out LobbyPlayerInputCtrl lobbyInput);
+        if (_input == input && _lobbyInput == lobbyInput)
         {
             return;
         }
@@ -84,8 +101,14 @@ public sealed class ScoreboardUI : MonoBehaviour
         {
             _input.CommandIssued -= HandleCommand;
         }
+        if (_lobbyInput)
+        {
+            _lobbyInput.CommandIssued -= HandleCommand;
+        }
         _input = input;
-        _input.CommandIssued += HandleCommand;
+        _lobbyInput = lobbyInput;
+        if (_input) _input.CommandIssued += HandleCommand;
+        if (_lobbyInput) _lobbyInput.CommandIssued += HandleCommand;
         BindCrosshair(GetComponentInChildren<PlayerCrosshairUI>(true));
     }
 
@@ -134,7 +157,7 @@ public sealed class ScoreboardUI : MonoBehaviour
         }
         if (!_manager || _manager.State == MatchState.Idle)
         {
-            _content.text = string.Empty;
+            RefreshRoomRoster();
             return;
         }
         _sorted.Clear();
@@ -179,6 +202,37 @@ public sealed class ScoreboardUI : MonoBehaviour
             builder.Append(participant.Deaths.ToString().PadLeft(6));
             builder.Append(participant.Assists.ToString().PadLeft(6));
             if (participant.IsLocalPlayer) builder.Append("</color>");
+            builder.AppendLine();
+        }
+        _content.text = builder.ToString();
+    }
+
+    private void RefreshRoomRoster()
+    {
+        if (!_content) return;
+        IReadOnlyList<RoomPlayerIdentity> players = RoomPlayerIdentity.Active;
+        int count = 0;
+        for (int i = 0; i < players.Count; i++)
+        {
+            if (players[i] && players[i].isActiveAndEnabled) count++;
+        }
+
+        StringBuilder builder = new StringBuilder(256);
+        builder.Append("<size=42><b>当前房间 · ");
+        builder.Append(count);
+        builder.AppendLine(" 人</b></size>");
+        builder.AppendLine("<color=#B9B9B9>场景内玩家</color>\n");
+        int number = 1;
+        for (int i = 0; i < players.Count; i++)
+        {
+            RoomPlayerIdentity player = players[i];
+            if (!player || !player.isActiveAndEnabled) continue;
+            bool isLocal = RoomPlayerIdentity.TryGetLocal(out RoomPlayerIdentity local) && local == player;
+            if (isLocal) builder.Append("<color=#FFE26A>");
+            builder.Append(number++);
+            builder.Append(". ");
+            builder.Append(player.PlayerInfo ? player.PlayerInfo.PlayerName : "玩家");
+            if (isLocal) builder.Append("（你）</color>");
             builder.AppendLine();
         }
         _content.text = builder.ToString();

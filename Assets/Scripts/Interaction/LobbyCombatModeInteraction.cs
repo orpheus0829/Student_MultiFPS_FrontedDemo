@@ -62,6 +62,7 @@ public sealed class LobbyCombatModeInteraction : MonoBehaviour, IWorldInteractio
         try
         {
             GameObject replacement = Instantiate(prefab, spawn.position, spawn.rotation);
+            CopyRoomPlayerIdentity(current, replacement);
             bool modelApplied = await ApplyModelAsync(replacement, currentModelId);
             if (!modelApplied)
             {
@@ -77,6 +78,23 @@ public sealed class LobbyCombatModeInteraction : MonoBehaviour, IWorldInteractio
         finally
         {
             _switching = false;
+        }
+    }
+
+    private static void CopyRoomPlayerIdentity(GameObject current, GameObject replacement)
+    {
+        if (!replacement || !current || !current.TryGetComponent(out RoomPlayerIdentity _)) return;
+
+        RoomPlayerIdentity.Ensure(replacement);
+        PlayerInfo source = current.GetComponent<PlayerInfo>();
+        PlayerInfo destination = replacement.GetComponent<PlayerInfo>();
+        if (source && destination) destination.SetPlayerName(source.PlayerName);
+
+        PlayerControlAuthorityCtrl sourceAuthority = current.GetComponent<PlayerControlAuthorityCtrl>();
+        PlayerControlAuthorityCtrl destinationAuthority = replacement.GetComponent<PlayerControlAuthorityCtrl>();
+        if (sourceAuthority && destinationAuthority)
+        {
+            destinationAuthority.SetAuthority(sourceAuthority.Authority);
         }
     }
 

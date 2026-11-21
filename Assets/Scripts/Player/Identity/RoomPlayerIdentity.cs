@@ -1,0 +1,129 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+
+[DisallowMultipleComponent]
+[RequireComponent(typeof(PlayerInfo))]
+[RequireComponent(typeof(CharacterHealth))]
+public sealed class RoomPlayerIdentity : MonoBehaviour
+{
+    private static readonly List<RoomPlayerIdentity> ActivePlayers =
+        new List<RoomPlayerIdentity>();
+
+    private PlayerInfo _playerInfo;
+    private CharacterHealth _health;
+
+    public PlayerInfo PlayerInfo { get { return _playerInfo; } }
+    public CharacterHealth Health { get { return _health; } }
+    public static IReadOnlyList<RoomPlayerIdentity> Active
+    {
+        get
+        {
+            RefreshActivePlayers();
+            return ActivePlayers;
+        }
+    }
+    public static event Action RosterChanged;
+
+    private void Awake()
+    {
+        _playerInfo = GetComponent<PlayerInfo>();
+        _health = GetComponent<CharacterHealth>();
+    }
+
+    private void OnEnable()
+    {
+        RegisterActive();
+    }
+
+    private void Start()
+    {
+        RegisterActive();
+    }
+
+    private void OnDisable()
+    {
+        if (ActivePlayers.Remove(this))
+        {
+            RosterChanged?.Invoke();
+        }
+    }
+
+    public static RoomPlayerIdentity Ensure(GameObject player)
+    {
+        if (!player) return null;
+        RoomPlayerIdentity identity = player.GetComponent<RoomPlayerIdentity>();
+        return identity ? identity : player.AddComponent<RoomPlayerIdentity>();
+    }
+
+    public static bool TryGetLocal(out RoomPlayerIdentity localPlayer)
+    {
+        RefreshActivePlayers();
+        if (LocalPlayerLocator.TryGet(out GameObject localObject) && localObject &&
+            localObject.TryGetComponent(out localPlayer))
+        {
+            return true;
+        }
+
+        for (int i = 0; i < ActivePlayers.Count; i++)
+        {
+            RoomPlayerIdentity candidate = ActivePlayers[i];
+            if (candidate && candidate.TryGetComponent(out LobbyPlayerInputCtrl input) &&
+                input.enabled)
+            {
+                localPlayer = candidate;
+                return true;
+            }
+        }
+
+        localPlayer = null;
+        return false;
+    }
+
+    public static bool IsProtectedTeammateDamage(PlayerInfo attacker, PlayerInfo victim)
+    {
+        if (!attacker || !victim || attacker == victim ||
+            SceneManager.GetActiveScene().name != "Lobby")
+        {
+            return false;
+        }
+
+        return attacker.TryGetComponent(out RoomPlayerIdentity _) &&
+            victim.TryGetComponent(out RoomPlayerIdentity _);
+    }
+
+    private void RegisterActive()
+    {
+        if (ActivePlayers.Contains(this)) return;
+        ActivePlayers.Add(this);
+        RosterChanged?.Invoke();
+    }
+
+    private static void RefreshActivePlayers()
+    {
+        for (int i = ActivePlayers.Count - 1; i >= 0; i--)
+        {
+            RoomPlayerIdentity player = ActivePlayers[i];
+            if (!player || !player.isActiveAndEnabled || !player.gameObject.scene.IsValid())
+                ActivePlayers.RemoveAt(i);
+        }
+
+        RoomPlayerIdentity[] scenePlayers = UnityEngine.Object.FindObjectsByType<RoomPlayerIdentity>(
+            FindObjectsInactive.Exclude,
+            FindObjectsSortMode.None);
+        for (int i = 0; i < scenePlayers.Length; i++)
+        {
+            RoomPlayerIdentity player = scenePlayers[i];
+            if (player && player.gameObject.scene.IsValid() && !ActivePlayers.Contains(player))
+                ActivePlayers.Add(player);
+        }
+    }
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void ResetStaticState()
+    {
+        ActivePlayers.Clear();
+        RosterChanged = null;
+    }
+}

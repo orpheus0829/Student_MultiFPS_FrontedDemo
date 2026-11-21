@@ -7,6 +7,7 @@ public sealed class PlayerInfo : MonoBehaviour
 
     [Header("玩家身份")]
     [SerializeField, InspectorName("玩家名")] private string _playerName = DefaultPlayerName;
+    [SerializeField, InspectorName("同步物体名称")] private bool _renameGameObject = true;
 
     public string PlayerName
     {
@@ -47,7 +48,7 @@ public sealed class PlayerInfo : MonoBehaviour
     {
         string normalizedName = NormalizePlayerName(_playerName);
         _playerName = normalizedName;
-        if (gameObject.name != normalizedName)
+        if (_renameGameObject && gameObject.name != normalizedName)
         {
             gameObject.name = normalizedName;
         }
