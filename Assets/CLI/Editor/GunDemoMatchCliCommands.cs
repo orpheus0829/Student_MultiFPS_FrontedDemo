@@ -16,6 +16,17 @@ public static class GunDemoMatchCliCommands
 
     [CliGroupCommand(
         "gundemo",
+        "确保所有正式地图包含本地战斗玩家预制体",
+        Name = "ensure_map_players",
+        Tags = new[] { "gundemo/match", "gundemo/scene" })]
+    public static bool EnsureMapPlayers()
+    {
+        MatchContentConfigurator.EnsureLocalPlayersInMapScenes();
+        return true;
+    }
+
+    [CliGroupCommand(
+        "gundemo",
         "在 Play Mode 中以当前场景角色启动爆破模式预览",
         Name = "start_bomb_preview",
         Tags = new[] { "gundemo/match", "gundemo/preview" })]

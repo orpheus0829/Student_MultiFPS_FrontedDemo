@@ -1,3 +1,4 @@
+using System.IO;
 using NUnit.Framework;
 using UnityEditor;
 using UnityEngine;
@@ -80,6 +81,38 @@ namespace GunDemo.Tests
             Assert.That(data.FindProperty("_mode").enumValueIndex, Is.EqualTo(3));
             Assert.That(data.FindProperty("_controlMode").enumValueIndex, Is.EqualTo(0));
             Assert.That(data.FindProperty("_team").intValue, Is.EqualTo(-1));
+        }
+
+        [TestCase("BattleField1")]
+        [TestCase("BattleField2")]
+        [TestCase("BattleField3")]
+        [TestCase("BattleField4")]
+        [TestCase("BattleField5")]
+        public void FormalMapKeepsOnlyTheAuthoredPlayerPrefab(string sceneName)
+        {
+            string scenePath = $"Assets/Scenes/{sceneName}.unity";
+            string yaml = File.ReadAllText(scenePath);
+            string playerPrefabGuid = AssetDatabase.AssetPathToGUID(
+                "Assets/Prefabs/Characters/Player.prefab");
+            string inputScriptGuid = AssetDatabase.AssetPathToGUID(
+                "Assets/Scripts/Player/Input/PlayerInputCtrl.cs");
+            string playerSource =
+                $"m_SourcePrefab: {{fileID: 100100000, guid: {playerPrefabGuid}, type: 3}}";
+
+            Assert.That(CountOccurrences(yaml, playerSource), Is.EqualTo(1), sceneName);
+            Assert.That(yaml, Does.Not.Contain(inputScriptGuid), sceneName);
+        }
+
+        private static int CountOccurrences(string source, string value)
+        {
+            int count = 0;
+            int index = 0;
+            while ((index = source.IndexOf(value, index, System.StringComparison.Ordinal)) >= 0)
+            {
+                count++;
+                index += value.Length;
+            }
+            return count;
         }
 
         private static void AssertMap(

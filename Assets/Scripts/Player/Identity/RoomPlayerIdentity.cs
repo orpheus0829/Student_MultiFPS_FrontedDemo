@@ -14,8 +14,12 @@ public sealed class RoomPlayerIdentity : MonoBehaviour
     private PlayerInfo _playerInfo;
     private CharacterHealth _health;
 
+    [Header("房间身份")]
+    [SerializeField, InspectorName("参与者 ID")] private string _participantId;
+
     public PlayerInfo PlayerInfo { get { return _playerInfo; } }
     public CharacterHealth Health { get { return _health; } }
+    public string ParticipantId { get { return _participantId; } }
     public static IReadOnlyList<RoomPlayerIdentity> Active
     {
         get
@@ -30,6 +34,7 @@ public sealed class RoomPlayerIdentity : MonoBehaviour
     {
         _playerInfo = GetComponent<PlayerInfo>();
         _health = GetComponent<CharacterHealth>();
+        EnsureParticipantId();
     }
 
     private void OnEnable()
@@ -55,6 +60,18 @@ public sealed class RoomPlayerIdentity : MonoBehaviour
         if (!player) return null;
         RoomPlayerIdentity identity = player.GetComponent<RoomPlayerIdentity>();
         return identity ? identity : player.AddComponent<RoomPlayerIdentity>();
+    }
+
+    public void CopyParticipantId(RoomPlayerIdentity source)
+    {
+        if (!source || string.IsNullOrWhiteSpace(source.ParticipantId) ||
+            string.Equals(_participantId, source.ParticipantId, StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        _participantId = source.ParticipantId;
+        RosterChanged?.Invoke();
     }
 
     public static bool TryGetLocal(out RoomPlayerIdentity localPlayer)
@@ -98,6 +115,14 @@ public sealed class RoomPlayerIdentity : MonoBehaviour
         if (ActivePlayers.Contains(this)) return;
         ActivePlayers.Add(this);
         RosterChanged?.Invoke();
+    }
+
+    private void EnsureParticipantId()
+    {
+        if (string.IsNullOrWhiteSpace(_participantId))
+        {
+            _participantId = "offline." + Guid.NewGuid().ToString("N");
+        }
     }
 
     private static void RefreshActivePlayers()

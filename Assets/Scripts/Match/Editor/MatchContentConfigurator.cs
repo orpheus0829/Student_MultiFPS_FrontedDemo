@@ -20,6 +20,9 @@ public static class MatchContentConfigurator
         "Assets/Prefabs/Gameplay/单人复活点.prefab";
     public const string TeamSpawnZonePath =
         "Assets/Prefabs/Gameplay/正式团队复活区.prefab";
+    public const string PlayerPrefabPath = "Assets/Prefabs/Characters/Player.prefab";
+    public const string SpawnProtectionVisualPrefabPath =
+        "Assets/Prefabs/Gameplay/SpawnProtectionBubble.prefab";
     public const string BattleField1ScenePath = "Assets/Scenes/BattleField1.unity";
     private const string BattleField1NavigationDataPath =
         "Assets/Scenes/example/NavMesh-AI 复活区域.asset";
@@ -49,6 +52,7 @@ public static class MatchContentConfigurator
         ConfigureMaps();
         BombShopContentConfigurator.Configure();
         EnsureMapScenesInBuildSettings();
+        EnsureLocalPlayersInMapScenes();
         EnsureSpawnZonesInOpenScene();
         EnsureMapNavigationInOpenScene();
         EnsureSitesInOpenScene();
@@ -153,6 +157,8 @@ public static class MatchContentConfigurator
         GameObject root = new GameObject("单人复活点");
         PlayerSpawnZone spawnPoint = root.AddComponent<PlayerSpawnZone>();
         spawnPoint.ConfigureSoloPoint();
+        spawnPoint.ConfigureSpawnProtectionVisual(
+            AssetDatabase.LoadAssetAtPath<GameObject>(SpawnProtectionVisualPrefabPath));
         PrefabUtility.SaveAsPrefabAsset(root, SoloSpawnPointPath);
         Object.DestroyImmediate(root);
     }
@@ -166,6 +172,8 @@ public static class MatchContentConfigurator
             -1,
             0,
             new Vector3(9f, 3f, 9f));
+        spawnZone.ConfigureSpawnProtectionVisual(
+            AssetDatabase.LoadAssetAtPath<GameObject>(SpawnProtectionVisualPrefabPath));
         PrefabUtility.SaveAsPrefabAsset(root, TeamSpawnZonePath);
         Object.DestroyImmediate(root);
     }
@@ -195,6 +203,14 @@ public static class MatchContentConfigurator
                 ModeConfigItem.CreateBool("match.respawnEnabled", true, false),
                 ModeConfigItem.CreateNumber("match.respawnDelay", 10f, ModeValueType.Float, false),
                 ModeConfigItem.CreateBool("solo.respawnEnabled", true, false),
+                ModeConfigItem.CreateBool("spawnProtection.enabled", true, false),
+                ModeConfigItem.CreateBool(
+                    "spawnProtection.holdInsideSpawnZone", false, false),
+                ModeConfigItem.CreateNumber(
+                    "spawnProtection.duration", 1.5f, ModeValueType.Float, false),
+                ModeConfigItem.CreateNumber(
+                    "spawnProtection.exitGraceDuration", 0f,
+                    ModeValueType.Float, false),
                 ModeConfigItem.CreateNumber("solo.roundTimeLimit", 300f, ModeValueType.Float, false),
                 ModeConfigItem.CreateNumber("solo.scoreToWin", 30, ModeValueType.Int, false),
                 ModeConfigItem.CreateNumber("ai.selfPreservation", 1f, ModeValueType.Float, false)));
@@ -210,6 +226,14 @@ public static class MatchContentConfigurator
                 ModeConfigItem.CreateBool("match.usesRounds", false, false),
                 ModeConfigItem.CreateBool("match.respawnEnabled", true, false),
                 ModeConfigItem.CreateNumber("match.respawnDelay", 10f, ModeValueType.Float, false),
+                ModeConfigItem.CreateBool("spawnProtection.enabled", true, false),
+                ModeConfigItem.CreateBool(
+                    "spawnProtection.holdInsideSpawnZone", true, false),
+                ModeConfigItem.CreateNumber(
+                    "spawnProtection.duration", 0f, ModeValueType.Float, false),
+                ModeConfigItem.CreateNumber(
+                    "spawnProtection.exitGraceDuration", 2f,
+                    ModeValueType.Float, false),
                 ModeConfigItem.CreateNumber("tdm.teamCount", 2, ModeValueType.Int, false),
                 ModeConfigItem.CreateNumber("tdm.teamSize", 5, ModeValueType.Int, false),
                 ModeConfigItem.CreateNumber("tdm.respawnDelay", 10f, ModeValueType.Float, false),
@@ -231,6 +255,14 @@ public static class MatchContentConfigurator
                 ModeConfigItem.CreateBool("match.usesRounds", true, false),
                 ModeConfigItem.CreateBool("match.respawnEnabled", false, false),
                 ModeConfigItem.CreateNumber("match.respawnDelay", 0f, ModeValueType.Float, false),
+                ModeConfigItem.CreateBool("spawnProtection.enabled", false, false),
+                ModeConfigItem.CreateBool(
+                    "spawnProtection.holdInsideSpawnZone", false, false),
+                ModeConfigItem.CreateNumber(
+                    "spawnProtection.duration", 0f, ModeValueType.Float, false),
+                ModeConfigItem.CreateNumber(
+                    "spawnProtection.exitGraceDuration", 0f,
+                    ModeValueType.Float, false),
                 ModeConfigItem.CreateNumber("match.roundsToWin", 6, ModeValueType.Int, false),
                 ModeConfigItem.CreateNumber("match.roundRestartDelay", 4f, ModeValueType.Float, false),
                 ModeConfigItem.CreateString("bomb.resourceId", BombRules.DefaultBombResourceId, false),
@@ -327,7 +359,9 @@ public static class MatchContentConfigurator
             "map.battlefield1",
             "小镇",
             "BattleField1",
-            new[] { ModeKind.Solo, ModeKind.TeamDeathmatch, ModeKind.Bomb });
+            new[] { ModeKind.Solo, ModeKind.TeamDeathmatch, ModeKind.Bomb },
+            true,
+            "ui.match.map.battlefield1.preview");
         EditorUtility.SetDirty(battleField1);
 
         MapDefinitionSO example =
@@ -341,7 +375,8 @@ public static class MatchContentConfigurator
             "map.example",
             "测试靶场",
             "example",
-            new[] { ModeKind.Solo, ModeKind.Bomb });
+            new[] { ModeKind.Solo, ModeKind.Bomb },
+            false);
         EditorUtility.SetDirty(example);
 
         MapCatalogSO catalog = AssetDatabase.LoadAssetAtPath<MapCatalogSO>(MapCatalogPath);
@@ -365,7 +400,9 @@ public static class MatchContentConfigurator
                 "map." + mapName.ToLowerInvariant(),
                 AdditionalBattlefieldDisplayNames[i],
                 mapName,
-                GetAdditionalBattlefieldModes(i));
+                GetAdditionalBattlefieldModes(i),
+                true,
+                $"ui.match.map.battlefield{i + 2}.preview");
             EditorUtility.SetDirty(map);
             maps.Add(map);
         }
@@ -415,6 +452,118 @@ public static class MatchContentConfigurator
             }
         }
         EditorBuildSettings.scenes = scenes.ToArray();
+    }
+
+    [MenuItem("工具/Gun Demo/对局/确保内置地图本地玩家")]
+    public static void EnsureLocalPlayersInMapScenes()
+    {
+        GameObject playerPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(
+            PlayerPrefabPath);
+        if (!playerPrefab)
+        {
+            Debug.LogError("缺少正式战斗玩家预制体：" + PlayerPrefabPath);
+            return;
+        }
+
+        List<string> scenePaths = new List<string> { BattleField1ScenePath };
+        for (int i = 0; i < AdditionalBattlefieldNames.Length; i++)
+        {
+            scenePaths.Add($"Assets/Scenes/{AdditionalBattlefieldNames[i]}.unity");
+        }
+
+        for (int i = 0; i < scenePaths.Count; i++)
+        {
+            string scenePath = scenePaths[i];
+            UnityEngine.SceneManagement.Scene scene =
+                UnityEngine.SceneManagement.SceneManager.GetSceneByPath(scenePath);
+            bool wasOpen = scene.IsValid() && scene.isLoaded;
+            if (!wasOpen)
+            {
+                scene = EditorSceneManager.OpenScene(
+                    scenePath,
+                    OpenSceneMode.Additive);
+            }
+
+            if (EnsureLocalPlayerInScene(scene, playerPrefab))
+            {
+                EditorSceneManager.SaveScene(scene);
+            }
+            if (!wasOpen)
+            {
+                EditorSceneManager.CloseScene(scene, true);
+            }
+        }
+    }
+
+    private static bool EnsureLocalPlayerInScene(
+        UnityEngine.SceneManagement.Scene scene,
+        GameObject playerPrefab)
+    {
+        GameObject[] roots = scene.GetRootGameObjects();
+        PlayerSpawnZone firstSpawn = null;
+        bool hasFormalPlayer = false;
+        bool changed = false;
+        List<GameObject> legacyPlayers = new List<GameObject>();
+        for (int i = 0; i < roots.Length; i++)
+        {
+            if (roots[i].GetComponentInChildren<PlayerControlAuthorityCtrl>(true))
+            {
+                hasFormalPlayer = true;
+            }
+
+            if (!firstSpawn)
+            {
+                firstSpawn = roots[i].GetComponentInChildren<PlayerSpawnZone>(true);
+            }
+
+            if (IsLegacyScenePlayer(roots[i]))
+            {
+                legacyPlayers.Add(roots[i]);
+            }
+        }
+
+        for (int i = 0; i < legacyPlayers.Count; i++)
+        {
+            Debug.Log(
+                $"已从 {scene.name} 移除未接入控制权系统的旧场景玩家：" +
+                legacyPlayers[i].name,
+                legacyPlayers[i]);
+            Object.DestroyImmediate(legacyPlayers[i]);
+            changed = true;
+        }
+
+        if (hasFormalPlayer)
+        {
+            return changed;
+        }
+
+        GameObject player = (GameObject)PrefabUtility.InstantiatePrefab(
+            playerPrefab,
+            scene);
+        player.name = "Player";
+        if (firstSpawn)
+        {
+            player.transform.SetPositionAndRotation(
+                firstSpawn.transform.position,
+                firstSpawn.transform.rotation);
+        }
+        return true;
+    }
+
+    private static bool IsLegacyScenePlayer(GameObject root)
+    {
+        if (!root ||
+            root.GetComponentInChildren<PlayerControlAuthorityCtrl>(true) ||
+            !root.GetComponentInChildren<PlayerInputCtrl>(true) ||
+            !root.GetComponentInChildren<PlayerMoveCtrl>(true) ||
+            !root.GetComponentInChildren<CharacterHealth>(true) ||
+            !root.GetComponentInChildren<Camera>(true))
+        {
+            return false;
+        }
+
+        return PrefabUtility.GetPrefabInstanceStatus(root) ==
+            PrefabInstanceStatus.NotAPrefab;
     }
 
     private static void EnsureSitesInOpenScene()

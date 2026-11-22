@@ -1,4 +1,5 @@
 using UnityEngine;
+using System.Collections.Generic;
 
 [RequireComponent(typeof(CharacterController))]
 public sealed class LobbyPlayerMoveCtrl : MonoBehaviour
@@ -11,6 +12,7 @@ public sealed class LobbyPlayerMoveCtrl : MonoBehaviour
     private Vector3 _cameraForward = Vector3.forward;
     private bool _sprintHeld;
     private float _turnVelocity;
+    private readonly HashSet<object> _lockOwners = new HashSet<object>();
 
     public Vector2 MoveInput => _moveInput;
     public Vector3 LocalVelocity => transform.InverseTransformDirection(_velocity);
@@ -40,6 +42,13 @@ public sealed class LobbyPlayerMoveCtrl : MonoBehaviour
     private void Update()
     {
         if (!_movementData || !_characterController) return;
+        if (_lockOwners.Count > 0)
+        {
+            _moveInput = Vector2.zero;
+            _sprintHeld = false;
+            _velocity.x = 0f;
+            _velocity.z = 0f;
+        }
         Vector3 forward = Vector3.ProjectOnPlane(_cameraForward, Vector3.up).normalized;
         if (forward.sqrMagnitude < 0.01f) forward = Vector3.forward;
         Vector3 right = Vector3.Cross(Vector3.up, forward);
@@ -65,6 +74,24 @@ public sealed class LobbyPlayerMoveCtrl : MonoBehaviour
                 _movementData.TurnSpeed,
                 Time.deltaTime);
             transform.rotation = Quaternion.Euler(0f, smoothedYaw, 0f);
+        }
+    }
+
+    public void SetExternalLock(object owner, bool locked)
+    {
+        if (owner == null)
+        {
+            return;
+        }
+        if (locked)
+        {
+            _lockOwners.Add(owner);
+            _moveInput = Vector2.zero;
+            _sprintHeld = false;
+        }
+        else
+        {
+            _lockOwners.Remove(owner);
         }
     }
 

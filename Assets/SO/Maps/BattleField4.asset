@@ -15,4 +15,6 @@ MonoBehaviour:
   _mapId: map.battlefield4
   _displayName: "\u4ED3\u5E93"
   _sceneName: BattleField4
+  _isLobbySelectable: 1
+  _previewResourceId: ui.match.map.battlefield4.preview
   _supportedModes: 0000000001000000

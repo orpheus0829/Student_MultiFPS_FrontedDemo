@@ -3,6 +3,7 @@ using UnityEngine.UI;
 
 [AddComponentMenu("UI/GJ Tools/Rounded Rect Graphic")]
 [DisallowMultipleComponent]
+[RequireComponent(typeof(CanvasRenderer))]
 public sealed class RoundedRectGraphic : MaskableGraphic
 {
     [SerializeField, Min(0f)] private float _radius = 18f;

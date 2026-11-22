@@ -83,9 +83,14 @@ public sealed class LobbyCombatModeInteraction : MonoBehaviour, IWorldInteractio
 
     private static void CopyRoomPlayerIdentity(GameObject current, GameObject replacement)
     {
-        if (!replacement || !current || !current.TryGetComponent(out RoomPlayerIdentity _)) return;
+        if (!replacement || !current ||
+            !current.TryGetComponent(out RoomPlayerIdentity sourceIdentity))
+        {
+            return;
+        }
 
-        RoomPlayerIdentity.Ensure(replacement);
+        RoomPlayerIdentity destinationIdentity = RoomPlayerIdentity.Ensure(replacement);
+        destinationIdentity.CopyParticipantId(sourceIdentity);
         PlayerInfo source = current.GetComponent<PlayerInfo>();
         PlayerInfo destination = replacement.GetComponent<PlayerInfo>();
         if (source && destination) destination.SetPlayerName(source.PlayerName);

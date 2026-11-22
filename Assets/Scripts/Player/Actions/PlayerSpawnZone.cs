@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.AI;
 
 public enum PlayerSpawnZoneMode
 {
@@ -52,6 +53,10 @@ public sealed class PlayerSpawnZone : MonoBehaviour
     private int _matchSlotOffset;
     [SerializeField, InspectorName("队伍编号（-1 接受任意队伍）")] private int _team = -1;
 
+    [Header("复活保护发放")]
+    [SerializeField, InspectorName("保护泡泡预制体")]
+    private GameObject _spawnProtectionVisualPrefab;
+
     [Header("AI 玩家")]
     [SerializeField, InspectorName("AI 玩家预制体资源 ID")]
     private string _aiPrefabResourceId = DefaultAiPrefabResourceId;
@@ -79,6 +84,10 @@ public sealed class PlayerSpawnZone : MonoBehaviour
     public PlayerSpawnControlMode ControlMode { get { return _controlMode; } }
     public int Team { get { return _team; } }
     public int ManagedSlotCount { get { return _managedSlots.Count; } }
+    public GameObject SpawnProtectionVisualPrefab
+    {
+        get { return _spawnProtectionVisualPrefab; }
+    }
 
     public bool OwnsMatchSlot(int slot)
     {
@@ -146,9 +155,21 @@ public sealed class PlayerSpawnZone : MonoBehaviour
     {
         Vector3 local = new Vector3(
             UnityEngine.Random.Range(-_size.x * 0.5f, _size.x * 0.5f),
-            _size.y * 0.5f + 2f,
+            0f,
             UnityEngine.Random.Range(-_size.z * 0.5f, _size.z * 0.5f));
-        Vector3 origin = transform.TransformPoint(local);
+        Vector3 candidate = transform.TransformPoint(local);
+        float navMeshRange = Mathf.Max(4f, _size.y + 2f);
+        if (NavMesh.SamplePosition(
+            candidate,
+            out NavMeshHit navMeshHit,
+            navMeshRange,
+            NavMesh.AllAreas))
+        {
+            position = navMeshHit.position + Vector3.up * _groundOffset;
+            return true;
+        }
+
+        Vector3 origin = candidate + Vector3.up * (_size.y * 0.5f + 2f);
         float length = Mathf.Max(5f, _size.y + 4f);
         RaycastHit[] hits = Physics.RaycastAll(origin, Vector3.down,
             length, _groundMask, QueryTriggerInteraction.Ignore);
@@ -176,7 +197,7 @@ public sealed class PlayerSpawnZone : MonoBehaviour
             return true;
         }
 
-        position = transform.TransformPoint(new Vector3(local.x, 0f, local.z));
+        position = candidate;
         return false;
     }
 
@@ -299,6 +320,23 @@ public sealed class PlayerSpawnZone : MonoBehaviour
         return true;
     }
 
+    public bool GrantSpawnProtection(
+        CharacterHealth actor,
+        SpawnProtectionPolicy policy)
+    {
+        if (!actor || !policy.Enabled || !_spawnProtectionVisualPrefab)
+        {
+            return false;
+        }
+        if (!actor.TryGetComponent(out PlayerSpawnProtectionCtrl protection))
+        {
+            Debug.LogError($"{actor.name} 缺少出生保护控制器，无法由 {name} 发放泡泡。", actor);
+            return false;
+        }
+
+        return protection.Grant(this, policy, _spawnProtectionVisualPrefab);
+    }
+
     public void ConfigureSoloPoint()
     {
         _mode = PlayerSpawnZoneMode.Solo;
@@ -307,6 +345,11 @@ public sealed class PlayerSpawnZone : MonoBehaviour
         _team = -1;
         _aiCount = 0;
         _aiDefinitions.Clear();
+    }
+
+    public void ConfigureSpawnProtectionVisual(GameObject visualPrefab)
+    {
+        _spawnProtectionVisualPrefab = visualPrefab;
     }
 
     public void ConfigureMatchZone(

@@ -4,6 +4,8 @@ using UnityEngine.SceneManagement;
 
 public sealed class TestMatchLauncher : MonoBehaviour
 {
+    private const float LocalPlayerWaitTimeout = 5f;
+
     private MatchConfig _pendingConfig;
 
     public static bool Launch(MatchConfig config)
@@ -32,6 +34,22 @@ public sealed class TestMatchLauncher : MonoBehaviour
     private IEnumerator StartMatchAfterSceneReady()
     {
         yield return null;
+
+        float deadline = Time.realtimeSinceStartup + LocalPlayerWaitTimeout;
+        while (!LocalPlayerLocator.TryGet(out _) &&
+            Time.realtimeSinceStartup < deadline)
+        {
+            yield return null;
+        }
+
+        if (!LocalPlayerLocator.TryGet(out _))
+        {
+            Debug.LogError(
+                $"地图 {_pendingConfig?.Map?.DisplayName} 缺少本地战斗玩家，已中止对局启动。",
+                this);
+            Destroy(gameObject);
+            yield break;
+        }
 
         MatchConfig config = _pendingConfig;
         _pendingConfig = null;

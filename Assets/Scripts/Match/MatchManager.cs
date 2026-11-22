@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Threading.Tasks;
 using UnityEngine;
 using UnityEngine.AI;
 
@@ -75,6 +76,43 @@ public sealed class MatchManager : BaseMgr<MatchManager>
     public IModeRules Rules { get { return _rules; } }
     public int RoundIndex { get { return _roundIndex; } }
     public MatchRespawnPolicy RespawnPolicy { get { return GetRespawnPolicy(null); } }
+    public MatchParticipant LocalParticipant
+    {
+        get
+        {
+            for (int i = 0; i < _roster.Count; i++)
+            {
+                if (_roster[i].IsLocalPlayer)
+                {
+                    return _roster[i];
+                }
+            }
+            return null;
+        }
+    }
+    public MatchParticipant LocallyControlledParticipant
+    {
+        get
+        {
+            for (int i = 0; i < _roster.Count; i++)
+            {
+                MatchParticipant participant = _roster[i];
+                if (!participant.IsBound || !participant.Info ||
+                    !participant.Info.TryGetComponent(
+                        out PlayerControlAuthorityCtrl authority) ||
+                    !authority.IsLocallyControlled)
+                {
+                    continue;
+                }
+
+                return participant;
+            }
+
+            // LocalParticipant 是房间身份与复活归属；运行时控制权尚未完成切换时，
+            // 继续以它作为稳定后备，避免加载帧把本地反馈误判为敌方。
+            return LocalParticipant;
+        }
+    }
     public float CountdownRemaining
     {
         get
@@ -411,6 +449,21 @@ public sealed class MatchManager : BaseMgr<MatchManager>
             delay);
     }
 
+    public SpawnProtectionPolicy GetSpawnProtectionPolicy(MatchParticipant participant)
+    {
+        if (_config == null)
+        {
+            return new SpawnProtectionPolicy(false, false, 0f, 0f);
+        }
+
+        ModeConfigRegistry registry = _config.Registry;
+        return new SpawnProtectionPolicy(
+            registry.GetBool("spawnProtection.enabled", false),
+            registry.GetBool("spawnProtection.holdInsideSpawnZone", false),
+            registry.GetFloat("spawnProtection.duration", 0f),
+            registry.GetFloat("spawnProtection.exitGraceDuration", 0f));
+    }
+
     public bool IsFriendly(PlayerInfo first, PlayerInfo second)
     {
         MatchParticipant firstParticipant = GetParticipant(first);
@@ -717,6 +770,7 @@ public sealed class MatchManager : BaseMgr<MatchManager>
 
             participant.MarkAlive();
             _assistTracker.ClearVictim(participant.Info);
+            GrantSpawnProtection(participant);
             ParticipantStatChanged?.Invoke(participant);
         }
     }
@@ -738,6 +792,7 @@ public sealed class MatchManager : BaseMgr<MatchManager>
         UnbindParticipant(participant);
         participant.Bind(info, health);
         _participantsByInfo[info] = participant;
+        ApplyParticipantAuthority(participant);
         if (health.TryGetComponent(out PlayerLifeCtrl life))
         {
             life.Respawned += HandleParticipantRespawned;
@@ -749,6 +804,7 @@ public sealed class MatchManager : BaseMgr<MatchManager>
             }
         }
         ConfigureParticipantForMode(participant);
+        _ = ApplyConfiguredModelAsync(participant);
         if (_roundStartRequested || _state == MatchState.Countdown)
         {
             SetParticipantMovementLocked(participant, true);
@@ -758,6 +814,49 @@ public sealed class MatchManager : BaseMgr<MatchManager>
         RosterChanged?.Invoke();
         ParticipantStatChanged?.Invoke(participant);
         return true;
+    }
+
+    private static void ApplyParticipantAuthority(MatchParticipant participant)
+    {
+        if (participant == null || !participant.Info ||
+            !participant.Info.TryGetComponent(out PlayerControlAuthorityCtrl authority))
+        {
+            return;
+        }
+
+        PlayerControlAuthority targetAuthority = participant.IsLocalPlayer
+            ? PlayerControlAuthority.LocalPlayer
+            : participant.IsAI
+                ? PlayerControlAuthority.AI
+                : PlayerControlAuthority.RemotePlayer;
+        authority.SetAuthority(targetAuthority);
+        if (participant.Info.TryGetComponent(out PlayerControlAuthorityApplier applier))
+        {
+            applier.ApplyAuthority();
+        }
+    }
+
+    private async Task ApplyConfiguredModelAsync(MatchParticipant participant)
+    {
+        if (participant == null || !participant.Info ||
+            string.IsNullOrWhiteSpace(participant.ConfiguredModelId) ||
+            !participant.Info.TryGetComponent(out PlayerCharacterModelCtrl models))
+        {
+            return;
+        }
+
+        PlayerInfo boundInfo = participant.Info;
+        try
+        {
+            await models.SwitchModelAsync(participant.ConfiguredModelId);
+        }
+        catch (Exception exception)
+        {
+            Debug.LogError(
+                $"槽位 {participant.Slot} 应用大厅角色 {participant.ConfiguredModelId} 失败：" +
+                exception,
+                boundInfo);
+        }
     }
 
     private void BuildRoster(IReadOnlyList<MatchSlotConfig> slots)
@@ -851,6 +950,7 @@ public sealed class MatchManager : BaseMgr<MatchManager>
     private void ResetRuntimeData()
     {
         SetMovementLocked(false);
+        RevokeAllSpawnProtection();
         ResetParticipantsForRound();
         SetRoundRespawnPolicy(true);
         UnbindSpawnZones();
@@ -1150,6 +1250,7 @@ public sealed class MatchManager : BaseMgr<MatchManager>
         _roundStartRequested = false;
         _assistTracker.Clear();
         _nextRoundStartTime = -1f;
+        RevokeAllSpawnProtection();
         ResetParticipantsForRound();
         SetRoundRespawnPolicy(false);
         RefreshAliveStates();
@@ -1202,7 +1303,51 @@ public sealed class MatchManager : BaseMgr<MatchManager>
         NotifyAiRoundStart();
         SetMovementLocked(false);
         SetState(MatchState.InRound);
+        GrantSpawnProtectionToAll();
         _bombEconomy?.BeginRoundBuyWindow();
+    }
+
+    private void GrantSpawnProtectionToAll()
+    {
+        for (int i = 0; i < _roster.Count; i++)
+        {
+            GrantSpawnProtection(_roster[i]);
+        }
+    }
+
+    private void GrantSpawnProtection(MatchParticipant participant)
+    {
+        if (participant == null || !participant.Health || participant.Health.IsDead)
+        {
+            return;
+        }
+
+        SpawnProtectionPolicy policy = GetSpawnProtectionPolicy(participant);
+        if (!policy.Enabled)
+        {
+            if (participant.Health.TryGetComponent(
+                out PlayerSpawnProtectionCtrl disabledProtection))
+            {
+                disabledProtection.Revoke();
+            }
+            return;
+        }
+
+        PlayerSpawnZone zone = FindSpawnZoneForParticipant(participant);
+        zone?.GrantSpawnProtection(participant.Health, policy);
+    }
+
+    private void RevokeAllSpawnProtection()
+    {
+        for (int i = 0; i < _roster.Count; i++)
+        {
+            MatchParticipant participant = _roster[i];
+            if (participant != null && participant.Health &&
+                participant.Health.TryGetComponent(out PlayerSpawnProtectionCtrl protection))
+            {
+                protection.Revoke();
+            }
+        }
     }
 
     private void SetMovementLocked(bool locked)

@@ -192,6 +192,29 @@ public static class GunDemoAddressableConfigurator
         RegisterMatchLogo(
             settings, groups[LocalCommonGroup], configuredGuids, report,
             "Assets/Resource/UI/Match/Mode_Bomb.png", "ui.match.mode.bomb.logo");
+        string[] mapPreviewFiles =
+        {
+            "Town.png", "Desert.png", "Office.png", "Garage.png", "TrainStation.png"
+        };
+        for (int i = 0; i < mapPreviewFiles.Length; i++)
+        {
+            Register(
+                settings,
+                groups[LocalCommonGroup],
+                "Assets/Resource/UI/Match/Maps/" + mapPreviewFiles[i],
+                $"ui.match.map.battlefield{i + 1}.preview",
+                new[] { "type.ui", "type.map" },
+                configuredGuids,
+                report);
+        }
+        Register(
+            settings,
+            groups[LocalCommonGroup],
+            "Assets/Prefabs/UI/MatchSetup/MatchSetupTablet.prefab",
+            "ui.match.setup.tablet",
+            new[] { "type.prefab", "type.ui", "type.match" },
+            configuredGuids,
+            report);
         RegisterInteractionUi(
             settings,
             groups[LocalCommonGroup],

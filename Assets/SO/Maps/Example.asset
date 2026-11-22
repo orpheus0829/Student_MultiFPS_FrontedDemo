@@ -15,4 +15,6 @@ MonoBehaviour:
   _mapId: map.example
   _displayName: "\u6D4B\u8BD5\u9776\u573A"
   _sceneName: example
+  _isLobbySelectable: 0
+  _previewResourceId: 
   _supportedModes: 0000000002000000

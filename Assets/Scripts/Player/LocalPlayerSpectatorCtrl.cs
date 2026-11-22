@@ -469,6 +469,7 @@ public sealed class LocalPlayerSpectatorCtrl : MonoBehaviour
         targetAuthority.SetAuthority(PlayerControlAuthority.LocalPlayer);
         _possessionLease = _viewedParticipant;
         _controlledParticipant = _viewedParticipant;
+        _environment?.SetPresentationOverride(_viewedParticipant.Info.gameObject);
         _viewedView?.ReleaseObservation(this);
         _overlay?.HideImmediate();
         _moveHeld = false;

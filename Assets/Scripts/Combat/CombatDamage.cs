@@ -82,6 +82,14 @@ public static class CombatDamage
         {
             return CreateIgnoredResult(request);
         }
+        if (target.TryGetComponent(out PlayerSpawnProtectionCtrl protection) &&
+            protection.IsProtected)
+        {
+            DamageResult protectedResult = CreateProtectedResult(request);
+            protection.NotifyProtectedHit(request);
+            DamageResolved?.Invoke(protectedResult);
+            return protectedResult;
+        }
 
         float requestedDamage = Mathf.Max(0f, request.BaseDamage) *
             Mathf.Max(0f, request.BodyDamageFactor);
@@ -164,6 +172,24 @@ public static class CombatDamage
             0f,
             0f,
             remainingHealth,
+            0,
+            0);
+    }
+
+    private static DamageResult CreateProtectedResult(DamageRequest request)
+    {
+        CharacterHealth target = request != null ? request.Target : null;
+        PlayerInfo victim = target ? target.PlayerInfo : null;
+        float requestedDamage = request != null
+            ? Mathf.Max(0f, request.BaseDamage) * Mathf.Max(0f, request.BodyDamageFactor)
+            : 0f;
+        return new DamageResult(
+            DamageOutcome.Protected,
+            request,
+            victim,
+            requestedDamage,
+            0f,
+            target ? target.CurrentHealth : 0f,
             0,
             0);
     }

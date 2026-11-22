@@ -169,23 +169,27 @@ public sealed class KillFeedUI : MonoBehaviour
     private static NameRelation ResolveRelation(PlayerInfo player)
     {
         if (!player) return NameRelation.Neutral;
-        PlayerInfo localPlayer = LocalPlayerLocator.TryGet(out GameObject localObject)
-            ? localObject.GetComponent<PlayerInfo>()
-            : null;
-        if (localPlayer && player == localPlayer) return NameRelation.Self;
-
         MatchManager match = MatchManager.Current;
         if (match && match.State != MatchState.Idle)
         {
-            MatchParticipant localParticipant = match.GetParticipant(localPlayer);
             MatchParticipant playerParticipant = match.GetParticipant(player);
-            if (localParticipant != null && playerParticipant != null)
+            MatchParticipant localParticipant = match.LocallyControlledParticipant;
+            if (playerParticipant != null && localParticipant != null)
             {
-                return match.IsFriendly(localPlayer, player)
+                if (playerParticipant == localParticipant)
+                {
+                    return NameRelation.Self;
+                }
+                return playerParticipant.Team == localParticipant.Team
                     ? NameRelation.Friendly
                     : NameRelation.Hostile;
             }
         }
+
+        PlayerInfo localPlayer = LocalPlayerLocator.TryGet(out GameObject localObject)
+            ? localObject.GetComponent<PlayerInfo>()
+            : null;
+        if (localPlayer && player == localPlayer) return NameRelation.Self;
 
         bool localIsRoomPlayer = localPlayer &&
             localPlayer.TryGetComponent(out RoomPlayerIdentity _);

@@ -498,6 +498,12 @@ public class FirstPersonCameraCtrl : MonoBehaviour
 
     private void SetLocalThirdPersonVisible(bool visible)
     {
+        // forceRenderingOff 会影响所有相机，不能用目标镜头是否为第一人称来决定
+        // AI/远程角色的全局模型可见性。只有本地实际操控的角色在第一人称时
+        // 才隐藏自身第三人称模型；观战中的 AI 仍由相机 Layer 控制自己的取景。
+        bool effectiveVisible = visible ||
+            (_controlAuthority && !_controlAuthority.IsLocallyControlled);
+
         if (_animationCtrl && _animationCtrl.ThirdPersonView &&
             _animationCtrl.ThirdPersonView.CharacterAnimator)
         {
@@ -511,7 +517,7 @@ public class FirstPersonCameraCtrl : MonoBehaviour
                 {
                     continue;
                 }
-                bodyRenderers[i].forceRenderingOff = !visible;
+                bodyRenderers[i].forceRenderingOff = !effectiveVisible;
             }
         }
 
@@ -520,7 +526,7 @@ public class FirstPersonCameraCtrl : MonoBehaviour
             Renderer[] weaponRenderers = _weaponViewCtrl.ThirdPersonWeapon.GetComponentsInChildren<Renderer>(true);
             for (int i = 0; i < weaponRenderers.Length; i++)
             {
-                weaponRenderers[i].forceRenderingOff = !visible;
+                weaponRenderers[i].forceRenderingOff = !effectiveVisible;
             }
         }
     }
@@ -573,6 +579,7 @@ public class FirstPersonCameraCtrl : MonoBehaviour
     private void HandleAuthorityChanged(PlayerControlAuthority authority)
     {
         RefreshLocalInputBinding();
+        RefreshCharacterVisibility();
     }
 
     private void RefreshLocalInputBinding()

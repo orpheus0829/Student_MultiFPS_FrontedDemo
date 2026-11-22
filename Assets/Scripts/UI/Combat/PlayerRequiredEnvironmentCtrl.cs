@@ -57,7 +57,12 @@ public sealed class PlayerRequiredEnvironmentCtrl : MonoBehaviour
 
     private void TryBindLocalPlayer()
     {
-        if (!LocalPlayerLocator.TryGet(out GameObject player) || !player ||
+        GameObject player = GetMatchLocalPlayer();
+        if (!player && !LocalPlayerLocator.TryGet(out player))
+        {
+            return;
+        }
+        if (!player ||
             !player.TryGetComponent(out PlayerInfo playerInfo))
         {
             return;
@@ -65,6 +70,17 @@ public sealed class PlayerRequiredEnvironmentCtrl : MonoBehaviour
 
         _homePlayer = player;
         ApplyBinding(_presentationOverride ? _presentationOverride : _homePlayer);
+    }
+
+    private static GameObject GetMatchLocalPlayer()
+    {
+        MatchManager match = MatchManager.Current;
+        MatchParticipant participant = match && match.State != MatchState.Idle
+            ? match.LocalParticipant
+            : null;
+        return participant != null && participant.Info
+            ? participant.Info.gameObject
+            : null;
     }
 
     public void SetPresentationOverride(GameObject player)

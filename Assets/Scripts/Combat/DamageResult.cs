@@ -31,8 +31,13 @@ public sealed class DamageResult
     {
         get
         {
-            return _outcome != DamageOutcome.Ignored;
+            return _outcome == DamageOutcome.Hit || _outcome == DamageOutcome.Kill;
         }
+    }
+
+    public bool WasProtected
+    {
+        get { return _outcome == DamageOutcome.Protected; }
     }
 
     public bool WasKill

@@ -7,6 +7,7 @@ public sealed class MatchParticipant
     private readonly bool _isAI;
     private readonly bool _isLocalPlayer;
     private readonly string _configuredName;
+    private readonly string _configuredModelId;
     private PlayerInfo _info;
     private CharacterHealth _health;
     private int _kills;
@@ -20,6 +21,7 @@ public sealed class MatchParticipant
     public bool IsAI { get { return _isAI; } }
     public bool IsLocalPlayer { get { return _isLocalPlayer; } }
     public string ConfiguredName { get { return _configuredName; } }
+    public string ConfiguredModelId { get { return _configuredModelId; } }
     public PlayerInfo Info { get { return _info; } }
     public CharacterHealth Health { get { return _health; } }
     public int Kills { get { return _kills; } }
@@ -36,6 +38,7 @@ public sealed class MatchParticipant
         _isAI = slot.IsAI;
         _isLocalPlayer = slot.IsLocalPlayer;
         _configuredName = slot.DisplayName;
+        _configuredModelId = slot.ModelId;
     }
 
     internal void Bind(PlayerInfo info, CharacterHealth health)

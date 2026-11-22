@@ -353,6 +353,17 @@ public sealed class CombatFeedbackCtrl : MonoBehaviour
             return false;
         }
 
+        MatchManager match = MatchManager.Current;
+        if (match && match.State != MatchState.Idle)
+        {
+            MatchParticipant instigator = match.GetParticipant(result.Instigator);
+            MatchParticipant controlled = match.LocallyControlledParticipant;
+            if (instigator != null && controlled != null)
+            {
+                return instigator == controlled;
+            }
+        }
+
         if (_localPlayer)
         {
             return result.Instigator == _localPlayer;

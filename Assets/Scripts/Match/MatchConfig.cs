@@ -12,6 +12,7 @@ public sealed class MatchSlotConfig
     [SerializeField, InspectorName("本地玩家")] private bool _isLocalPlayer;
     [SerializeField, InspectorName("角色模型 ID")] private string _modelId = string.Empty;
     [SerializeField, InspectorName("AI 难度")] private AIDifficulty _difficulty = AIDifficulty.Normal;
+    [SerializeField, InspectorName("房间参与者 ID")] private string _participantId = string.Empty;
 
     public int Slot { get { return _slot; } }
     public int Team { get { return _team; } }
@@ -20,6 +21,7 @@ public sealed class MatchSlotConfig
     public bool IsLocalPlayer { get { return _isLocalPlayer; } }
     public string ModelId { get { return _modelId; } }
     public AIDifficulty Difficulty { get { return _difficulty; } }
+    public string ParticipantId { get { return _participantId; } }
 
     public MatchSlotConfig()
     {
@@ -32,7 +34,8 @@ public sealed class MatchSlotConfig
         bool isAI,
         bool isLocalPlayer = false,
         string modelId = "",
-        AIDifficulty difficulty = AIDifficulty.Normal)
+        AIDifficulty difficulty = AIDifficulty.Normal,
+        string participantId = "")
     {
         _slot = Mathf.Max(0, slot);
         _team = Mathf.Max(0, team);
@@ -41,6 +44,7 @@ public sealed class MatchSlotConfig
         _isLocalPlayer = isLocalPlayer;
         _modelId = modelId ?? string.Empty;
         _difficulty = difficulty;
+        _participantId = participantId ?? string.Empty;
     }
 }
 

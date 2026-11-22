@@ -19,7 +19,7 @@ MonoBehaviour:
   _teamCount: 2
   _teamSize: 5
   _respawnEnabled: 1
-  _respawnDelay: 10
+  _respawnDelay: 5
   _winCondition: 1
   _scoreToWin: 30
   _roundTimeLimit: 300
@@ -31,12 +31,6 @@ MonoBehaviour:
     _number: 5
     _flag: 0
     _text: 
-    _isRemovable: 0
-  - _key: combat.healthRecoveryEnabled
-    _type: 0
-    _number: 0
-    _flag: 1
-    _text:
     _isRemovable: 0
   - _key: score.kill
     _type: 1
@@ -74,6 +68,12 @@ MonoBehaviour:
     _flag: 0
     _text: tdm
     _isRemovable: 0
+  - _key: combat.healthRecoveryEnabled
+    _type: 0
+    _number: 0
+    _flag: 1
+    _text: 
+    _isRemovable: 0
   - _key: hud.scoreStyle
     _type: 3
     _number: 0
@@ -95,6 +95,30 @@ MonoBehaviour:
   - _key: match.respawnDelay
     _type: 2
     _number: 10
+    _flag: 0
+    _text: 
+    _isRemovable: 0
+  - _key: spawnProtection.enabled
+    _type: 0
+    _number: 0
+    _flag: 1
+    _text: 
+    _isRemovable: 0
+  - _key: spawnProtection.holdInsideSpawnZone
+    _type: 0
+    _number: 0
+    _flag: 1
+    _text: 
+    _isRemovable: 0
+  - _key: spawnProtection.duration
+    _type: 2
+    _number: 0
+    _flag: 0
+    _text: 
+    _isRemovable: 0
+  - _key: spawnProtection.exitGraceDuration
+    _type: 2
+    _number: 2
     _flag: 0
     _text: 
     _isRemovable: 0
