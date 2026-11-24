@@ -113,6 +113,14 @@ MonoBehaviour:
     m_SerializedLabels:
     - type.ui
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 49edb3ab39b46b14cb90a33f0a39aa2f
+    m_Address: ui.loadout.editor.tablet
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - type.loadout
+    - type.prefab
+    - type.ui
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 50cbcb7f626e1d34184ec2713ca317aa
     m_Address: prop.equipment.helmet_crate
     m_ReadOnly: 0

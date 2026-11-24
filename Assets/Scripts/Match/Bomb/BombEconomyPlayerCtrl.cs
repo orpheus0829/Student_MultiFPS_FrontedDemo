@@ -31,12 +31,15 @@ public sealed class BombEconomyPlayerCtrl : MonoBehaviour
         new Dictionary<string, Sprite>(StringComparer.Ordinal);
     private readonly Dictionary<string, string> _shopSpriteResourceIds =
         new Dictionary<string, string>(StringComparer.Ordinal);
+    private readonly List<BombEconomyService.ShopItem> _visibleShopItems =
+        new List<BombEconomyService.ShopItem>();
     private BombShopPreviewStage _previewStage;
     private GameObject _tabletInstance;
     private BombShopTabletView _tabletView;
     private Task _shopArtLoadingTask;
     private string _hoveredItemId;
     private string _pistolResourceId = "weapon.m1911.data";
+    private PlayerLoadoutSnapshot _loadoutSnapshot;
     private bool _shopOpen;
     private bool _transactionBusy;
     private bool _autoBuyBusy;
@@ -49,6 +52,7 @@ public sealed class BombEconomyPlayerCtrl : MonoBehaviour
     private int _loadingPlayedRound = int.MinValue;
 
     public bool IsActive { get { return _initialized && _service; } }
+    public bool IsLoadoutReady { get { return _loadoutReady; } }
 
     public void Initialize(
         BombEconomyService service,
@@ -59,6 +63,9 @@ public sealed class BombEconomyPlayerCtrl : MonoBehaviour
         _participant = participant;
         _playerInfo = participant.Info;
         _isLocal = participant.IsLocalPlayer;
+        _loadoutSnapshot = _isLocal && !participant.IsAI
+            ? PlayerLoadoutProfileService.Instance.CreateSnapshot()
+            : null;
         _pistolResourceId = string.IsNullOrWhiteSpace(pistolResourceId)
             ? _pistolResourceId : pistolResourceId;
         TryGetComponent(out _inputCtrl);
@@ -87,6 +94,7 @@ public sealed class BombEconomyPlayerCtrl : MonoBehaviour
         _lastAutoOpenedRound = int.MinValue;
         _loadingPlayedRound = int.MinValue;
         _initialized = true;
+        RefreshVisibleShopItems();
         if (_actionCtrl)
         {
             _actionCtrl.CommandReceived -= HandleCommand;
@@ -528,6 +536,10 @@ public sealed class BombEconomyPlayerCtrl : MonoBehaviour
             BombEconomyService.ShopItem item = _service.ShopItems[i];
             if (string.Equals(item.ItemId, itemId, StringComparison.OrdinalIgnoreCase))
             {
+                if (!CanAccessShopItem(item))
+                {
+                    return false;
+                }
                 return await TryPurchaseItemAsync(item);
             }
         }
@@ -537,6 +549,10 @@ public sealed class BombEconomyPlayerCtrl : MonoBehaviour
 
     private async Task<bool> TryPurchaseItemAsync(BombEconomyService.ShopItem item)
     {
+        if (!CanAccessShopItem(item))
+        {
+            return false;
+        }
         if (item.Kind == BombShopItemKind.Armor)
         {
             return await TryPurchaseEquipmentAsync(BombShopItemKind.Armor);
@@ -705,6 +721,7 @@ public sealed class BombEconomyPlayerCtrl : MonoBehaviour
 
     private void HandleCatalogChanged()
     {
+        RefreshVisibleShopItems();
         if (_shopOpen)
         {
             _ = LoadShopArtAsync();
@@ -772,7 +789,7 @@ public sealed class BombEconomyPlayerCtrl : MonoBehaviour
         }
 
         _tabletView.SetBalance(_account.Money);
-        _tabletView.BindItems(_service.ShopItems, _shopSprites);
+        _tabletView.BindItems(_visibleShopItems, _shopSprites);
         _tabletView.Open(showLoading);
         Task artLoading = LoadShopArtAsync();
         if (_previewStage != null && _previewStage.Texture)
@@ -782,7 +799,7 @@ public sealed class BombEconomyPlayerCtrl : MonoBehaviour
             await artLoading;
             if (this && _tabletView)
             {
-                _tabletView.BindItems(_service.ShopItems, _shopSprites);
+                _tabletView.BindItems(_visibleShopItems, _shopSprites);
             }
             return;
         }
@@ -799,15 +816,15 @@ public sealed class BombEconomyPlayerCtrl : MonoBehaviour
         await artLoading;
         if (this && _tabletView)
         {
-            _tabletView.BindItems(_service.ShopItems, _shopSprites);
+            _tabletView.BindItems(_visibleShopItems, _shopSprites);
         }
     }
 
     private void HandleItemHovered(string itemId)
     {
-        for (int i = 0; i < _service.ShopItems.Count; i++)
+        for (int i = 0; i < _visibleShopItems.Count; i++)
         {
-            BombEconomyService.ShopItem item = _service.ShopItems[i];
+            BombEconomyService.ShopItem item = _visibleShopItems[i];
             if (string.Equals(item.ItemId, itemId, StringComparison.Ordinal))
             {
                 _previewStage?.SetHoveredItem(item);
@@ -871,9 +888,9 @@ public sealed class BombEconomyPlayerCtrl : MonoBehaviour
     private async Task LoadShopArtInternalAsync()
     {
         ResourceMgr resources = ResourceMgr.instance;
-        for (int i = 0; i < _service.ShopItems.Count; i++)
+        for (int i = 0; i < _visibleShopItems.Count; i++)
         {
-            BombEconomyService.ShopItem item = _service.ShopItems[i];
+            BombEconomyService.ShopItem item = _visibleShopItems[i];
             if (_shopSprites.ContainsKey(item.ItemId))
             {
                 continue;
@@ -912,8 +929,55 @@ public sealed class BombEconomyPlayerCtrl : MonoBehaviour
         }
         if (this && _shopOpen && _tabletView && _service)
         {
-            _tabletView.BindItems(_service.ShopItems, _shopSprites);
+            _tabletView.BindItems(_visibleShopItems, _shopSprites);
         }
+    }
+
+    /// <summary>
+    /// 为联机名册注入该参与者在本局锁定的战备快照；每个玩家控制器独立持有。
+    /// </summary>
+    public void ApplyLoadoutSnapshot(PlayerLoadoutSnapshot snapshot)
+    {
+        if (_participant != null && _participant.IsAI)
+        {
+            return;
+        }
+        _loadoutSnapshot = snapshot;
+        RefreshVisibleShopItems();
+        if (_shopOpen && _tabletView)
+        {
+            _tabletView.BindItems(_visibleShopItems, _shopSprites);
+        }
+    }
+
+    private void RefreshVisibleShopItems()
+    {
+        _visibleShopItems.Clear();
+        if (!_service)
+        {
+            return;
+        }
+        for (int i = 0; i < _service.ShopItems.Count; i++)
+        {
+            BombEconomyService.ShopItem item = _service.ShopItems[i];
+            if (CanAccessShopItem(item))
+            {
+                _visibleShopItems.Add(item);
+            }
+        }
+    }
+
+    private bool CanAccessShopItem(BombEconomyService.ShopItem item)
+    {
+        if (item.Kind == BombShopItemKind.Armor ||
+            item.Kind == BombShopItemKind.Helmet ||
+            _loadoutSnapshot == null)
+        {
+            return true;
+        }
+        return _loadoutSnapshot.IsBombWeaponAllowed(
+            item.Column,
+            item.ResourceId);
     }
 
     private static async Task<string> ResolveSilhouetteIdAsync(

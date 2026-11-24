@@ -77,6 +77,7 @@ public sealed class MatchSetupTabletView : MonoBehaviour
     private MatchSetupRosterItemView _contextItem;
     private int _aiTargetTeam;
     private bool _fillAi;
+    private bool _handlesLocalInput = true;
     private Page _page;
 
     public string CurrentPageName { get { return _page.ToString(); } }
@@ -111,7 +112,8 @@ public sealed class MatchSetupTabletView : MonoBehaviour
             return;
         }
         CloseContextMenuFromOutsideClick();
-        if (InputMgr.instance.WasPressedThisFrame(GJInputAction.Settings))
+        if (_handlesLocalInput && InputMgr.instance &&
+            InputMgr.instance.WasPressedThisFrame(GJInputAction.Settings))
         {
             GoBack();
         }
@@ -133,9 +135,11 @@ public sealed class MatchSetupTabletView : MonoBehaviour
         MatchSetupInteraction interaction,
         MatchSetupService service,
         MapCatalogSO mapCatalog,
-        IEnumerable<ModeDefinitionSO> modes)
+        IEnumerable<ModeDefinitionSO> modes,
+        bool handlesLocalInput = true)
     {
         _interaction = interaction;
+        _handlesLocalInput = handlesLocalInput;
         if (_service != null)
         {
             _service.Changed -= RefreshTeamPage;

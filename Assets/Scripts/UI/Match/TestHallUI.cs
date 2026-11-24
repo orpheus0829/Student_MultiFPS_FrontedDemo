@@ -46,20 +46,7 @@ public sealed class TestHallUI : MonoBehaviour
 
     private void EnsureEventSystem()
     {
-        if (EventSystem.current)
-        {
-            if (!EventSystem.current.TryGetComponent(out InputSystemUIInputModule inputModule))
-            {
-                EventSystem.current.gameObject.AddComponent<InputSystemUIInputModule>();
-            }
-            return;
-        }
-
-        GameObject eventSystemObject = new GameObject(
-            "EventSystem",
-            typeof(EventSystem),
-            typeof(InputSystemUIInputModule));
-        eventSystemObject.transform.SetParent(transform, false);
+        GameplayEventSystemUtility.Ensure();
     }
 
     private Camera CreateUICamera()

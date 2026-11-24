@@ -39,23 +39,20 @@ namespace GunDemo.Tests
             "character.anbi", "character.ellen", "character.zhuyuan", "character.belle"
         };
 
-        // 枪栏顺序取自 PlayerWeaponInventoryCtrl 的 _weaponResourceIds，
-        // ID 与名称取自七份 SO 的 _weaponId/_weaponName，三组必须一一对应。
+        // 长期硬规则：默认枪栏只保留一把长枪和一把手枪。
         private static readonly string[] ExpectedWeaponResourceIds =
         {
-            "weapon.ak.data", "weapon.as-val.data", "weapon.m1911.data",
-            "weapon.kar98k.data", "weapon.mps5.data", "weapon.kxg-12.data",
-            "weapon.pdw90.data"
+            "weapon.ak.data", "weapon.m1911.data"
         };
 
         private static readonly string[] ExpectedWeaponIds =
         {
-            "ak", "as-val", "m1911", "kar98k", "mps5", "kxg-12", "pdw90"
+            "ak", "m1911"
         };
 
         private static readonly string[] ExpectedWeaponNames =
         {
-            "AK", "AS Val", "M1911", "Kar98k", "MPS5", "KXG12", "PDW90"
+            "AK", "M1911"
         };
 
         private static readonly string[] TakeoverActionNames =
@@ -337,13 +334,16 @@ namespace GunDemo.Tests
                 firstGunProperty.GetValue(weaponView) as GameObject,
                 kinemation, "AK");
 
-            Assert.That((bool)tryCycle.Invoke(inventory, new object[] { -1 }), Is.True,
-                "无法从 AK 切换到 PDW90");
-            yield return WaitForSwitch(inventory, isSwitchingProperty, action,
-                currentActionProperty, 30f);
+            MethodInfo replacePrimary = inventoryType.GetMethod("AddOrReplaceWeaponAtAsync");
+            Task<bool> replaceTask = replacePrimary.Invoke(
+                inventory,
+                new object[] { "weapon.pdw90.data", 0 }) as Task<bool>;
+            Assert.That(replaceTask, Is.Not.Null, "无法发起 PDW90 长枪槽替换");
+            yield return WaitForTask(replaceTask, 30f, "替换 PDW90 超时");
+            Assert.That(replaceTask.Result, Is.True, "PDW90 长枪槽替换失败");
             yield return WaitForProjectile(combat, 10f);
             Assert.That(GetWeaponName(currentWeaponProperty.GetValue(action)), Is.EqualTo("PDW90"),
-                "向前回绕一次后应为 PDW90");
+                "长枪槽替换后应为 PDW90");
 
             yield return VerifyAutomaticFireStability(
                 playerAction, combat, grip, body, firstPersonBody, thirdView,
@@ -1221,7 +1221,7 @@ namespace GunDemo.Tests
         {
             int slotCount = (int)slotCountProperty.GetValue(inventory);
             Assert.That(slotCount, Is.EqualTo(ExpectedWeaponResourceIds.Length),
-                "枪械栏容量必须等于七把正式枪，实际 " + slotCount);
+                "枪械栏容量必须等于一长一短两个正式枪槽，实际 " + slotCount);
             object resourceIdsValue = resourceIdsProperty.GetValue(inventory);
             IReadOnlyList<string> resourceIds = resourceIdsValue as IReadOnlyList<string>;
             Assert.That(resourceIds, Is.Not.Null, "枪械栏资源 ID 列表不可读");

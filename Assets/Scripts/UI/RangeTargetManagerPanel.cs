@@ -116,17 +116,7 @@ public sealed class RangeTargetManagerPanel : MonoBehaviour, IPointerClickHandle
 
     private static void EnsureEventSystem()
     {
-        if (EventSystem.current)
-        {
-            if (!EventSystem.current.TryGetComponent(out InputSystemUIInputModule _))
-                EventSystem.current.gameObject.AddComponent<InputSystemUIInputModule>();
-            return;
-        }
-
-        new GameObject(
-            "EventSystem",
-            typeof(EventSystem),
-            typeof(InputSystemUIInputModule));
+        GameplayEventSystemUtility.Ensure();
     }
 
     public void Open(RangeTargetManagerInteraction manager)
@@ -418,7 +408,7 @@ public sealed class RangeTargetManagerPanel : MonoBehaviour, IPointerClickHandle
 
     private void Close()
     {
-        _manager?.Close();
+        _manager?.Close(this);
     }
 
     private static RangeTargetEditData DefaultData()

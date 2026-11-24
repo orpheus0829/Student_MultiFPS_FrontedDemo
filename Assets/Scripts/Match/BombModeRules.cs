@@ -41,7 +41,7 @@ public sealed class BombModeRules : ModeRulesBase
 
         if (Match.TryGetOnlyLivingTeam(out winningTeam))
         {
-            int defenderTeam = Config.Registry.GetInt("bomb.defenderTeam", 1);
+            int defenderTeam = Match.BombDefenderTeam;
             if (Match.IsBombPlanted && winningTeam == defenderTeam)
             {
                 winningTeam = -1;
@@ -58,7 +58,7 @@ public sealed class BombModeRules : ModeRulesBase
 
         if (_hasTimeLimit && _remainingTime <= 0f)
         {
-            winningTeam = Config.Registry.GetInt("bomb.defenderTeam", 1);
+            winningTeam = Match.BombDefenderTeam;
             return true;
         }
 

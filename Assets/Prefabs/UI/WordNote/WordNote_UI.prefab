@@ -479,6 +479,8 @@ MonoBehaviour:
   _killEnterDuration: 0.07
   _killHoldDuration: 1.15
   _killFadeDuration: 0.22
+  _killShrinkDuration: 0.13
+  _killDetailStartScale: 1.5
 --- !u!1 &3012664792155799986
 GameObject:
   m_ObjectHideFlags: 0
@@ -1056,6 +1058,9 @@ MonoBehaviour:
   _normalKillSpriteToken: skull_white
   _elementGapEm: 0.25
   _headshotSpriteScale: 1.15
+  _friendlyNameColor: {r: 0.25, g: 0.62, b: 1, a: 1}
+  _hostileNameColor: {r: 1, g: 0.25, b: 0.25, a: 1}
+  _selfBracketColor: {r: 1, g: 0.18, b: 0.18, a: 1}
 --- !u!114 &6081094438882884747
 MonoBehaviour:
   m_ObjectHideFlags: 0

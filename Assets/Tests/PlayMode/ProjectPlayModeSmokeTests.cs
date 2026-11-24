@@ -85,7 +85,7 @@ namespace GunDemo.Tests
             object weaponData = GetProperty<object>(weaponActions, "CurrentWeaponData");
             Assert.That(weaponData, Is.Not.Null, "切换后没有当前枪械数据");
             object basic = GetProperty<object>(weaponData, "Basic");
-            Assert.That(GetProperty<string>(basic, "WeaponId"), Is.EqualTo("as-val"));
+            Assert.That(GetProperty<string>(basic, "WeaponId"), Is.EqualTo("m1911"));
         }
 
         [UnityTest]

@@ -78,7 +78,10 @@ public sealed class RoomSessionCtrl : MonoBehaviour
                 displayName,
                 identity == localIdentity,
                 identity,
-                ResolveModelId(identity)));
+                ResolveModelId(identity),
+                identity == localIdentity
+                    ? PlayerLoadoutProfileService.Instance.CreateSnapshot()
+                    : PlayerLoadoutProfile.CreateDefault().CreateSnapshot()));
         }
 
         string previousHost = _hostParticipantId;

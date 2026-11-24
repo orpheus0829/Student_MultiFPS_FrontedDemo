@@ -13,18 +13,18 @@ public sealed class MatchRoundIntroUI : MonoBehaviour
     private const float StartEnterDuration = 0.28f;
     private const float StartHoldDuration = 0.85f;
     private const float StartExitDuration = 0.24f;
-    private const float ModeNameY = -230f;
     private const float StartTextWithLogoY = -294f;
 
-    private GameObject _root;
-    private CanvasGroup _countdownGroup;
-    private RectTransform _countdownRoot;
-    private TMP_Text _countdownText;
-    private CanvasGroup _startGroup;
-    private RectTransform _startRoot;
-    private RawImage _modeLogo;
-    private TMP_Text _modeNameText;
-    private TMP_Text _startText;
+    [Header("回合开场（Prefab 原生层级）")]
+    [SerializeField] private GameObject _root;
+    [SerializeField] private CanvasGroup _countdownGroup;
+    [SerializeField] private RectTransform _countdownRoot;
+    [SerializeField] private TMP_Text _countdownText;
+    [SerializeField] private CanvasGroup _startGroup;
+    [SerializeField] private RectTransform _startRoot;
+    [SerializeField] private RawImage _modeLogo;
+    [SerializeField] private TMP_Text _modeNameText;
+    [SerializeField] private TMP_Text _startText;
     private MatchManager _manager;
     private ResourceMgr _resources;
     private string _loadedLogoId;
@@ -32,7 +32,14 @@ public sealed class MatchRoundIntroUI : MonoBehaviour
 
     private void Awake()
     {
-        BuildInterface();
+        if (!_root || !_countdownGroup || !_countdownRoot || !_countdownText ||
+            !_startGroup || !_startRoot || !_modeLogo || !_modeNameText || !_startText)
+        {
+            Debug.LogError("PlayerHUD Prefab 缺少回合开场提示的真实 UI 层级。", this);
+            enabled = false;
+            return;
+        }
+
         HideImmediate();
     }
 
@@ -282,114 +289,4 @@ public sealed class MatchRoundIntroUI : MonoBehaviour
         }
     }
 
-    private void BuildInterface()
-    {
-        _root = new GameObject("回合开场提示", typeof(RectTransform));
-        _root.transform.SetParent(transform, false);
-        RectTransform rootRect = _root.GetComponent<RectTransform>();
-        rootRect.anchorMin = Vector2.zero;
-        rootRect.anchorMax = Vector2.one;
-        rootRect.offsetMin = Vector2.zero;
-        rootRect.offsetMax = Vector2.zero;
-        rootRect.SetAsLastSibling();
-
-        GameObject countdown = new GameObject(
-            "回合倒计时",
-            typeof(RectTransform),
-            typeof(CanvasGroup));
-        countdown.transform.SetParent(_root.transform, false);
-        _countdownRoot = countdown.GetComponent<RectTransform>();
-        _countdownRoot.anchorMin = new Vector2(0.5f, 1f);
-        _countdownRoot.anchorMax = new Vector2(0.5f, 1f);
-        _countdownRoot.pivot = new Vector2(0.5f, 1f);
-        _countdownRoot.sizeDelta = new Vector2(360f, 180f);
-        _countdownRoot.anchoredPosition = new Vector2(0f, -70f);
-        _countdownGroup = countdown.GetComponent<CanvasGroup>();
-        _countdownGroup.blocksRaycasts = false;
-        _countdownGroup.interactable = false;
-        _countdownText = CreateText("数字", countdown.transform, 112f, FontStyles.Bold);
-        Stretch(_countdownText.rectTransform);
-        _countdownText.alignment = TextAlignmentOptions.Center;
-        _countdownText.color = Color.white;
-
-        GameObject start = new GameObject(
-            "战斗开始组合",
-            typeof(RectTransform),
-            typeof(CanvasGroup));
-        start.transform.SetParent(_root.transform, false);
-        _startRoot = start.GetComponent<RectTransform>();
-        _startRoot.anchorMin = new Vector2(0.5f, 1f);
-        _startRoot.anchorMax = new Vector2(0.5f, 1f);
-        _startRoot.pivot = new Vector2(0.5f, 1f);
-        _startRoot.sizeDelta = new Vector2(620f, 430f);
-        _startRoot.anchoredPosition = new Vector2(0f, -48f);
-        _startGroup = start.GetComponent<CanvasGroup>();
-        _startGroup.blocksRaycasts = false;
-        _startGroup.interactable = false;
-
-        GameObject logo = new GameObject("模式Logo", typeof(RectTransform), typeof(RawImage));
-        logo.transform.SetParent(start.transform, false);
-        RectTransform logoRect = logo.GetComponent<RectTransform>();
-        logoRect.anchorMin = new Vector2(0.5f, 1f);
-        logoRect.anchorMax = new Vector2(0.5f, 1f);
-        logoRect.pivot = new Vector2(0.5f, 1f);
-        logoRect.sizeDelta = new Vector2(230f, 230f);
-        logoRect.anchoredPosition = Vector2.zero;
-        _modeLogo = logo.GetComponent<RawImage>();
-        _modeLogo.color = Color.white;
-        _modeLogo.raycastTarget = false;
-
-        _modeNameText = CreateText(
-            "模式名字",
-            start.transform,
-            36f,
-            FontStyles.Bold);
-        RectTransform modeNameRect = _modeNameText.rectTransform;
-        modeNameRect.anchorMin = new Vector2(0.5f, 1f);
-        modeNameRect.anchorMax = new Vector2(0.5f, 1f);
-        modeNameRect.pivot = new Vector2(0.5f, 1f);
-        modeNameRect.sizeDelta = new Vector2(620f, 58f);
-        modeNameRect.anchoredPosition = new Vector2(0f, ModeNameY);
-        _modeNameText.alignment = TextAlignmentOptions.Center;
-        _modeNameText.color = Color.white;
-        _modeNameText.outlineColor = Color.black;
-        _modeNameText.outlineWidth = 0.22f;
-
-        _startText = CreateText("战斗开始文字", start.transform, 54f, FontStyles.Bold);
-        RectTransform startTextRect = _startText.rectTransform;
-        startTextRect.anchorMin = new Vector2(0.5f, 1f);
-        startTextRect.anchorMax = new Vector2(0.5f, 1f);
-        startTextRect.pivot = new Vector2(0.5f, 1f);
-        startTextRect.sizeDelta = new Vector2(620f, 90f);
-        startTextRect.anchoredPosition = new Vector2(0f, StartTextWithLogoY);
-        _startText.alignment = TextAlignmentOptions.Center;
-        _startText.color = Color.white;
-        _startText.outlineColor = Color.black;
-        _startText.outlineWidth = 0.22f;
-        _startText.text = "战斗开始！";
-    }
-
-    private static TMP_Text CreateText(
-        string objectName,
-        Transform parent,
-        float fontSize,
-        FontStyles style)
-    {
-        GameObject textObject = new GameObject(objectName, typeof(RectTransform));
-        textObject.transform.SetParent(parent, false);
-        TextMeshProUGUI text = textObject.AddComponent<TextMeshProUGUI>();
-        text.fontSize = fontSize;
-        text.fontStyle = style;
-        text.raycastTarget = false;
-        text.textWrappingMode = TextWrappingModes.NoWrap;
-        return text;
-    }
-
-    private static void Stretch(RectTransform rect)
-    {
-        rect.anchorMin = Vector2.zero;
-        rect.anchorMax = Vector2.one;
-        rect.offsetMin = Vector2.zero;
-        rect.offsetMax = Vector2.zero;
-    }
 }

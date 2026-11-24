@@ -78,17 +78,9 @@ public sealed class PlayerCombatHudUI : MonoBehaviour
     private void Awake()
     {
         BuildInterface();
-        if (!TryGetComponent<ScoreboardUI>(out _))
-        {
-            gameObject.AddComponent<ScoreboardUI>();
-        }
         if (!TryGetComponent<MatchFeedbackBinding>(out _))
         {
             gameObject.AddComponent<MatchFeedbackBinding>();
-        }
-        if (!TryGetComponent<MatchRoundIntroUI>(out _))
-        {
-            gameObject.AddComponent<MatchRoundIntroUI>();
         }
         ApplyConfiguredSprites();
         SetAlive(false);

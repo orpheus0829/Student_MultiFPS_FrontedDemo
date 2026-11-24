@@ -84,16 +84,7 @@ public sealed class PlayerWeaponWorldInteractionCtrl : MonoBehaviour
             }
 
             bool isSidearm = IsSidearm(newWeapon.Basic.Category);
-            int slot;
-            if (_preventSidearmDrop)
-            {
-                slot = _inventory.GetSlotForCategory(newWeapon.Basic.Category);
-            }
-            else
-            {
-                int emptySlot = _inventory.FindFirstEmptySlot();
-                slot = emptySlot >= 0 ? emptySlot : _inventory.CurrentWeaponIndex;
-            }
+            int slot = _inventory.GetSlotForCategory(newWeapon.Basic.Category);
             string replacedResourceId = _inventory.GetWeaponResourceId(slot);
             bool shouldDropReplaced = !string.IsNullOrWhiteSpace(replacedResourceId) &&
                 !string.Equals(replacedResourceId, weaponResourceId, StringComparison.Ordinal) &&

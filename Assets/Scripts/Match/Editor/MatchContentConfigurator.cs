@@ -264,6 +264,7 @@ public static class MatchContentConfigurator
                     "spawnProtection.exitGraceDuration", 0f,
                     ModeValueType.Float, false),
                 ModeConfigItem.CreateNumber("match.roundsToWin", 6, ModeValueType.Int, false),
+                ModeConfigItem.CreateNumber("match.totalRounds", 11, ModeValueType.Int, false),
                 ModeConfigItem.CreateNumber("match.roundRestartDelay", 4f, ModeValueType.Float, false),
                 ModeConfigItem.CreateString("bomb.resourceId", BombRules.DefaultBombResourceId, false),
                 ModeConfigItem.CreateNumber("bomb.plantDuration", 3f, ModeValueType.Float, false),

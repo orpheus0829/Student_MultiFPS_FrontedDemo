@@ -48,6 +48,8 @@ public sealed class MatchManager : BaseMgr<MatchManager>
         new Dictionary<int, List<MatchParticipant>>();
     private readonly Dictionary<MatchParticipant, PlayerLifeCtrl> _boundLifeCtrls =
         new Dictionary<MatchParticipant, PlayerLifeCtrl>();
+    private readonly Dictionary<int, bool> _loadoutReadyBySlot =
+        new Dictionary<int, bool>();
     private readonly Dictionary<int, int> _teamScores = new Dictionary<int, int>();
     private readonly Dictionary<int, int> _teamRoundWins = new Dictionary<int, int>();
     private readonly AssistTracker _assistTracker = new AssistTracker();
@@ -63,6 +65,12 @@ public sealed class MatchManager : BaseMgr<MatchManager>
     private float _countdownEndTime = -1f;
     private bool _roundStartRequested;
     private int _roundIndex;
+    private int _initialBombAttackerTeam = BombRules.DefaultAttackerTeam;
+    private int _initialBombDefenderTeam = BombRules.DefaultDefenderTeam;
+    private int _bombAttackerTeam = BombRules.DefaultAttackerTeam;
+    private int _bombDefenderTeam = BombRules.DefaultDefenderTeam;
+    private int _totalRoundCount = 1;
+    private bool _bombSidesSwapped;
 
     public static MatchManager Instance
     {
@@ -75,6 +83,21 @@ public sealed class MatchManager : BaseMgr<MatchManager>
     public MatchConfig Config { get { return _config; } }
     public IModeRules Rules { get { return _rules; } }
     public int RoundIndex { get { return _roundIndex; } }
+    public int CompletedRoundCount
+    {
+        get
+        {
+            int completed = 0;
+            foreach (KeyValuePair<int, int> entry in _teamRoundWins)
+            {
+                completed += Mathf.Max(0, entry.Value);
+            }
+            return completed;
+        }
+    }
+    public int TotalRoundCount { get { return Mathf.Max(1, _totalRoundCount); } }
+    public int BombAttackerTeam { get { return _bombAttackerTeam; } }
+    public int BombDefenderTeam { get { return _bombDefenderTeam; } }
     public MatchRespawnPolicy RespawnPolicy { get { return GetRespawnPolicy(null); } }
     public MatchParticipant LocalParticipant
     {
@@ -246,6 +269,7 @@ public sealed class MatchManager : BaseMgr<MatchManager>
 
         ResetRuntimeData();
         _config = config;
+        InitializeRoundStructure();
         SetState(MatchState.Preparing);
         BuildRoster(config.Slots);
         BindSpawnZones();
@@ -293,8 +317,7 @@ public sealed class MatchManager : BaseMgr<MatchManager>
         _isEndingRound = true;
         _assistTracker.Clear();
         AddRoundWin(winningTeam);
-        int attackerTeam = _config.Registry.GetInt("bomb.attackerTeam", 0);
-        _rules?.OnRoundEnd(winningTeam == attackerTeam);
+        _rules?.OnRoundEnd(winningTeam == _bombAttackerTeam);
         if (_bombRuntime)
         {
             _bombRuntime.OnRoundEnd();
@@ -314,16 +337,30 @@ public sealed class MatchManager : BaseMgr<MatchManager>
         bool usesRounds = _config.Registry.GetBool(
             "match.usesRounds",
             _config.Mode.WinCondition == WinConditionType.RoundWins);
-        int roundsToWin = _config.Registry.GetInt(
-            "match.roundsToWin",
-            _config.Registry.GetInt("bomb.roundsToWin",
-                _config.Mode.ScoreToWin));
-        if (!usesRounds || GetTeamRoundWins(winningTeam) >= Mathf.Max(1, roundsToWin))
+        bool fixedBombSeries = _config.Mode.Kind == ModeKind.Bomb;
+        if (!usesRounds || fixedBombSeries && CompletedRoundCount >= TotalRoundCount)
         {
-            FinishMatch(winningTeam);
+            FinishMatch(fixedBombSeries ? GetLeadingRoundTeam() : winningTeam);
         }
         else
         {
+            if (fixedBombSeries)
+            {
+                TrySwapBombSides();
+            }
+            else
+            {
+                int roundsToWin = _config.Registry.GetInt(
+                    "match.roundsToWin",
+                    _config.Registry.GetInt("bomb.roundsToWin",
+                        _config.Mode.ScoreToWin));
+                if (GetTeamRoundWins(winningTeam) >= Mathf.Max(1, roundsToWin))
+                {
+                    FinishMatch(winningTeam);
+                    _isEndingRound = false;
+                    return true;
+                }
+            }
             float delay = Mathf.Max(0f,
                 _config.Registry.GetFloat("match.roundRestartDelay",
                     _config.Registry.GetFloat("bomb.roundRestartDelay", 4f)));
@@ -803,6 +840,7 @@ public sealed class MatchManager : BaseMgr<MatchManager>
                 life.BindSpawnZone(spawnZone);
             }
         }
+        _loadoutReadyBySlot[participant.Slot] = false;
         ConfigureParticipantForMode(participant);
         _ = ApplyConfiguredModelAsync(participant);
         if (_roundStartRequested || _state == MatchState.Countdown)
@@ -976,11 +1014,94 @@ public sealed class MatchManager : BaseMgr<MatchManager>
         _participantsByTeam.Clear();
         _teamScores.Clear();
         _teamRoundWins.Clear();
+        _loadoutReadyBySlot.Clear();
         _isEndingRound = false;
         _nextRoundStartTime = -1f;
         _countdownEndTime = -1f;
         _roundStartRequested = false;
         _roundIndex = 0;
+        _initialBombAttackerTeam = BombRules.DefaultAttackerTeam;
+        _initialBombDefenderTeam = BombRules.DefaultDefenderTeam;
+        _bombAttackerTeam = BombRules.DefaultAttackerTeam;
+        _bombDefenderTeam = BombRules.DefaultDefenderTeam;
+        _totalRoundCount = 1;
+        _bombSidesSwapped = false;
+    }
+
+    private void InitializeRoundStructure()
+    {
+        _initialBombAttackerTeam = _config.Registry.GetInt(
+            "bomb.attackerTeam", BombRules.DefaultAttackerTeam);
+        _initialBombDefenderTeam = _config.Registry.GetInt(
+            "bomb.defenderTeam", BombRules.DefaultDefenderTeam);
+        _bombAttackerTeam = _initialBombAttackerTeam;
+        _bombDefenderTeam = _initialBombDefenderTeam;
+        _bombSidesSwapped = false;
+
+        if (_config.Mode.Kind == ModeKind.Bomb)
+        {
+            int legacyWins = Mathf.Max(1, _config.Registry.GetInt(
+                "match.roundsToWin",
+                _config.Registry.GetInt("bomb.roundsToWin", _config.Mode.ScoreToWin)));
+            int configured = _config.Registry.GetInt("match.totalRounds", legacyWins * 2 - 1);
+            _totalRoundCount = NormalizeOddRoundCount(configured);
+            return;
+        }
+
+        _totalRoundCount = 1;
+    }
+
+    public static int NormalizeOddRoundCount(int roundCount)
+    {
+        int normalized = Mathf.Max(1, roundCount);
+        return normalized % 2 == 0 ? normalized + 1 : normalized;
+    }
+
+    private int GetLeadingRoundTeam()
+    {
+        int winner = -1;
+        int bestWins = -1;
+        foreach (KeyValuePair<int, int> entry in _teamRoundWins)
+        {
+            if (entry.Value <= bestWins)
+            {
+                continue;
+            }
+            winner = entry.Key;
+            bestWins = entry.Value;
+        }
+        return winner;
+    }
+
+    private void TrySwapBombSides()
+    {
+        int swapAfter = (TotalRoundCount - 1) / 2;
+        if (_bombSidesSwapped || swapAfter <= 0 || CompletedRoundCount != swapAfter)
+        {
+            return;
+        }
+
+        (_bombAttackerTeam, _bombDefenderTeam) =
+            (_bombDefenderTeam, _bombAttackerTeam);
+        _bombSidesSwapped = true;
+        _bombRuntime?.SetSides(
+            _bombAttackerTeam,
+            _bombDefenderTeam,
+            FindSpawnForTeam(_initialBombAttackerTeam));
+        RebindParticipantsToSpawnSides();
+        RefreshAiModeContexts();
+    }
+
+    private void RebindParticipantsToSpawnSides()
+    {
+        for (int i = 0; i < _roster.Count; i++)
+        {
+            MatchParticipant participant = _roster[i];
+            if (participant.Info && participant.Info.TryGetComponent(out PlayerLifeCtrl life))
+            {
+                life.BindSpawnZone(FindSpawnZoneForParticipant(participant));
+            }
+        }
     }
 
     private void BindSpawnZones()
@@ -1127,9 +1248,11 @@ public sealed class MatchManager : BaseMgr<MatchManager>
             _bombRuntime.Configure(
                 _config.Registry,
                 GetTeam,
-                FindSpawnForTeam(_config.Registry.GetInt(
-                    "bomb.attackerTeam",
-                    BombRules.DefaultAttackerTeam)));
+                FindSpawnForTeam(_initialBombAttackerTeam));
+            _bombRuntime.SetSides(
+                _bombAttackerTeam,
+                _bombDefenderTeam,
+                FindSpawnForTeam(_initialBombAttackerTeam));
             _bombRuntime.RoundWon += HandleBombRoundWon;
             _bombRuntime.BombCarrierChanged += HandleBombCarrierChanged;
         }
@@ -1188,6 +1311,7 @@ public sealed class MatchManager : BaseMgr<MatchManager>
         {
             return null;
         }
+        int physicalTeam = GetPhysicalSpawnTeam(participant.Team);
         for (int i = 0; i < _spawnZones.Count; i++)
         {
             PlayerSpawnZone injectedZone = _spawnZones[i];
@@ -1197,7 +1321,7 @@ public sealed class MatchManager : BaseMgr<MatchManager>
             }
             if (_config.Mode.Kind != ModeKind.Solo &&
                 (injectedZone.Mode != PlayerSpawnZoneMode.Team ||
-                injectedZone.Team != participant.Team))
+                injectedZone.Team != physicalTeam))
             {
                 continue;
             }
@@ -1211,14 +1335,14 @@ public sealed class MatchManager : BaseMgr<MatchManager>
             {
                 PlayerSpawnZone teamZone = _spawnZones[i];
                 if (teamZone && teamZone.Mode == PlayerSpawnZoneMode.Team &&
-                    teamZone.Team == participant.Team)
+                    teamZone.Team == physicalTeam)
                 {
                     return teamZone;
                 }
             }
 
             Debug.LogError(
-                $"参与者槽位 {participant.Slot}（队伍 {participant.Team}）没有同队复活区。",
+                $"参与者槽位 {participant.Slot}（物理出生侧 {physicalTeam}）没有复活区。",
                 this);
             return null;
         }
@@ -1236,6 +1360,23 @@ public sealed class MatchManager : BaseMgr<MatchManager>
         }
 
         return null;
+    }
+
+    private int GetPhysicalSpawnTeam(int participantTeam)
+    {
+        if (_config == null || _config.Mode.Kind != ModeKind.Bomb)
+        {
+            return participantTeam;
+        }
+        if (participantTeam == _bombAttackerTeam)
+        {
+            return _initialBombAttackerTeam;
+        }
+        if (participantTeam == _bombDefenderTeam)
+        {
+            return _initialBombDefenderTeam;
+        }
+        return participantTeam;
     }
 
     private void TryStartCountdown()
@@ -1279,6 +1420,20 @@ public sealed class MatchManager : BaseMgr<MatchManager>
             if (!participant.IsBound || !participant.Info ||
                 !participant.Info.TryGetComponent(out PlayerCharacterModelCtrl models) ||
                 !models.IsBodyReady)
+            {
+                return false;
+            }
+
+            if (_config.Mode.Kind == ModeKind.Bomb)
+            {
+                if (!participant.Info.TryGetComponent(out BombEconomyPlayerCtrl economy) ||
+                    !economy.IsLoadoutReady)
+                {
+                    return false;
+                }
+            }
+            else if (!_loadoutReadyBySlot.TryGetValue(participant.Slot, out bool ready) ||
+                !ready)
             {
                 return false;
             }
@@ -1430,8 +1585,22 @@ public sealed class MatchManager : BaseMgr<MatchManager>
                 participant,
                 _config.Registry.GetString(
                     "economy.defaultPistol", "weapon.m1911.data"));
+            if (!participant.IsAI && participant.Loadout != null)
+            {
+                economyPlayer.ApplyLoadoutSnapshot(participant.Loadout);
+            }
         }
-        if (!participant.Info.TryGetComponent(out AIPlayerCtrl ai))
+        else
+        {
+            _ = ConfigureRegularLoadoutAsync(participant);
+        }
+        InstallAiModeContext(participant);
+    }
+
+    private void InstallAiModeContext(MatchParticipant participant)
+    {
+        if (participant == null || !participant.Info ||
+            !participant.Info.TryGetComponent(out AIPlayerCtrl ai))
         {
             return;
         }
@@ -1455,14 +1624,63 @@ public sealed class MatchManager : BaseMgr<MatchManager>
             BombCarrierProvider = () => _bombRuntime
                 ? _bombRuntime.BombCarrier
                 : null,
-            AttackerTeamProvider = () => _config.Registry.GetInt(
-                "bomb.attackerTeam",
-                BombRules.DefaultAttackerTeam),
+            AttackerTeamProvider = () => _bombAttackerTeam,
             BombDefuseDurationProvider = () => _bombRuntime
                 ? _bombRuntime.DefuseDuration
                 : 5f
         };
         ai.InstallModePatch(patch, context);
+    }
+
+    private void RefreshAiModeContexts()
+    {
+        for (int i = 0; i < _roster.Count; i++)
+        {
+            InstallAiModeContext(_roster[i]);
+        }
+    }
+
+    private async Task ConfigureRegularLoadoutAsync(MatchParticipant participant)
+    {
+        if (participant == null || !participant.Info ||
+            !participant.Info.TryGetComponent(out PlayerWeaponInventoryCtrl inventory))
+        {
+            return;
+        }
+
+        PlayerInfo boundInfo = participant.Info;
+        bool ready;
+        if (participant.IsAI)
+        {
+            ready = await AIWeaponLoadoutSelector.ConfigureRandomAsync(inventory);
+        }
+        else
+        {
+            PlayerLoadoutSnapshot snapshot = participant.Loadout ??
+                PlayerLoadoutProfileService.Instance.CreateSnapshot();
+            ready = snapshot != null && await inventory.ConfigureLoadoutAsync(
+                snapshot.RegularPrimaryResourceId,
+                snapshot.RegularSidearmResourceId);
+        }
+
+        if (!this || participant.Info != boundInfo)
+        {
+            return;
+        }
+
+        _loadoutReadyBySlot[participant.Slot] = ready;
+        if (!ready)
+        {
+            Debug.LogError(
+                $"参与者 {participant.ConfiguredName} 的战备加载失败，比赛不会提前开始。",
+                boundInfo);
+            return;
+        }
+
+        if (_roundStartRequested)
+        {
+            TryStartCountdown();
+        }
     }
 
     private AICombatStanding GetAiStanding(MatchParticipant participant)
@@ -1549,10 +1767,7 @@ public sealed class MatchManager : BaseMgr<MatchManager>
         string patchId = _config.Mode.AIPatchId ?? string.Empty;
         if (_bombRuntime || patchId.StartsWith("bomb.", StringComparison.OrdinalIgnoreCase))
         {
-            int attacker = _config.Registry.GetInt(
-                "bomb.attackerTeam",
-                BombRules.DefaultAttackerTeam);
-            return team == attacker
+            return team == _bombAttackerTeam
                 ? (IAIModePatch)new BombAttackPatch()
                 : new BombDefensePatch();
         }
@@ -1577,12 +1792,9 @@ public sealed class MatchManager : BaseMgr<MatchManager>
             IReadOnlyList<BombSite> sites = BombSite.Sites;
             if (sites.Count > 0 && sites[0])
             {
-                int attacker = _config.Registry.GetInt(
-                    "bomb.attackerTeam",
-                    BombRules.DefaultAttackerTeam);
                 return new AIObjective(
                     sites[0].Position,
-                    participant.Team == attacker
+                    participant.Team == _bombAttackerTeam
                         ? AIObjectiveKind.AttackSite
                         : AIObjectiveKind.DefendSite);
             }
@@ -1716,6 +1928,7 @@ public sealed class MatchManager : BaseMgr<MatchManager>
             life.Respawned -= HandleParticipantRespawned;
         }
         _boundLifeCtrls.Remove(participant);
+        _loadoutReadyBySlot.Remove(participant.Slot);
         participant.Unbind();
     }
 

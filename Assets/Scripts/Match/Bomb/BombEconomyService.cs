@@ -106,12 +106,7 @@ public sealed class BombEconomyService : MonoBehaviour
     }
     public int AttackerTeam
     {
-        get
-        {
-            return _registry != null
-                ? _registry.GetInt("bomb.attackerTeam", BombRules.DefaultAttackerTeam)
-                : BombRules.DefaultAttackerTeam;
-        }
+        get { return _match ? _match.BombAttackerTeam : BombRules.DefaultAttackerTeam; }
     }
 
     public bool IsBuyWindowOpen

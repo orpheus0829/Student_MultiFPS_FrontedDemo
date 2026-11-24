@@ -215,6 +215,14 @@ public static class GunDemoAddressableConfigurator
             new[] { "type.prefab", "type.ui", "type.match" },
             configuredGuids,
             report);
+        Register(
+            settings,
+            groups[LocalCommonGroup],
+            "Assets/Prefabs/UI/Loadout/LoadoutEditorTablet.prefab",
+            "ui.loadout.editor.tablet",
+            new[] { "type.prefab", "type.ui", "type.loadout" },
+            configuredGuids,
+            report);
         RegisterInteractionUi(
             settings,
             groups[LocalCommonGroup],

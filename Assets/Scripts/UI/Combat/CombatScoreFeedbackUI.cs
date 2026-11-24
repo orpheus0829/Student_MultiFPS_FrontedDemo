@@ -67,6 +67,10 @@ public sealed class CombatScoreFeedbackUI : MonoBehaviour
     [SerializeField, Min(0f), InspectorName("快速显现时间")] private float _killEnterDuration = 0.07f;
     [SerializeField, Min(0f), InspectorName("显示时间")] private float _killHoldDuration = 1.15f;
     [SerializeField, Min(0f), InspectorName("淡出时间")] private float _killFadeDuration = 0.22f;
+    // 缩小独立于淡入：淡入只有 0.07 秒，若共用会让放大态到原始大小的过程快到看不见。
+    [SerializeField, Min(0.01f), InspectorName("缩小时间")] private float _killShrinkDuration = 0.15f;
+    // 骷髅出现时的初始放大倍数，随后在缩小时间内收回到 _killIconScale 的原始比例。
+    [SerializeField, Min(1f), InspectorName("骷髅初始放大")] private float _killDetailStartScale = 1.3f;
 
     private readonly Queue<KillDetail> _killDetails = new Queue<KillDetail>();
     private MainState _mainState;
@@ -74,6 +78,13 @@ public sealed class CombatScoreFeedbackUI : MonoBehaviour
     private KillDetailState _killDetailState;
     private Vector3 _normalVisualScale;
     private Vector3 _normalIncrementScale;
+    // 骷髅与击杀正文共用一个 TMP 组件，缩小只能作用在图标上，
+    // 所以这里保存文本组成，按不同图标字号重建富文本。
+    private bool _killDetailHasIcon;
+    private string _killDetailIconToken;
+    private string _killDetailNameLine;
+    // 缩小动画的独立计时，跨 Entering 与 Holding 两个阶段累加。
+    private float _killDetailShrinkTime;
     private float _targetScore;
     private float _displayedScore;
     private float _mainAnimationTime;
@@ -542,37 +553,52 @@ public sealed class CombatScoreFeedbackUI : MonoBehaviour
         string safeSource = EscapeName(sourceName);
         if (isAssist)
         {
-            _killDetailText.text = "<size=" +
+            _killDetailHasIcon = false;
+            _killDetailIconToken = string.Empty;
+            _killDetailNameLine = "<size=" +
                 ToPercent(_victimNameScale) +
                 "%>你助攻击杀了" + safeName + "</size>";
+            ApplyKillDetailText(1f);
             return;
         }
         string killMessage = string.IsNullOrWhiteSpace(safeSource)
             ? "你击杀了" + safeName
             : "你使用" + safeSource + "击杀了" + safeName;
 
-        if (IsSafeSpriteToken(spriteToken))
+        _killDetailNameLine = string.IsNullOrWhiteSpace(safeName)
+            ? string.Empty
+            : "<size=" + ToPercent(_victimNameScale) + "%>" + killMessage + "</size>";
+        _killDetailHasIcon = IsSafeSpriteToken(spriteToken);
+        _killDetailIconToken = _killDetailHasIcon ? spriteToken : string.Empty;
+        ApplyKillDetailText(1f);
+    }
+
+    /// <summary>
+    /// 按给定的骷髅缩放倍数重建提示文本。骷髅走富文本 size 标签，
+    /// 因此缩小只影响图标本身，下方的击杀正文始终保持原本字号。
+    /// </summary>
+    private void ApplyKillDetailText(float iconScaleMultiplier)
+    {
+        if (!_killDetailHasIcon)
         {
-            _killDetailText.text = "<size=" +
-                ToPercent(_killIconScale) +
-                "%><sprite name=\"" +
-                spriteToken +
-                "\"></size>" +
-                (string.IsNullOrWhiteSpace(safeName)
-                    ? string.Empty
-                    : "\n<size=" +
-                        ToPercent(_victimNameScale) +
-                        "%>" +
-                        killMessage +
-                        "</size>");
+            _killDetailText.text = _killDetailNameLine;
             return;
         }
 
+        // 骷髅所在行额外放一个透明的定高字符，字号固定为放大态的最大值。
+        // 行高始终按这个字符计算，所以骷髅再怎么缩小，下方正文都不会上移。
+        string heightStrut = "<color=#FFFFFF00><size=" +
+            ToPercent(_killIconScale * _killDetailStartScale) +
+            "%>.</size></color>";
         _killDetailText.text = "<size=" +
-            ToPercent(_victimNameScale) +
-            "%>" +
-            killMessage +
-            "</size>";
+            ToPercent(_killIconScale * iconScaleMultiplier) +
+            "%><sprite name=\"" +
+            _killDetailIconToken +
+            "\"></size>" +
+            heightStrut +
+            (string.IsNullOrEmpty(_killDetailNameLine)
+                ? string.Empty
+                : "\n" + _killDetailNameLine);
     }
 
     private void ShowNextKillDetail()
@@ -592,6 +618,9 @@ public sealed class CombatScoreFeedbackUI : MonoBehaviour
             detail.IsHeadshot,
             detail.IsAssist);
         _killDetailText.alpha = 0f;
+        // 新提示的骷髅以放大字号重建（ShowKillDetail 内完成），
+        // 随后由独立计时器在 _killShrinkDuration 内收回到原始字号。
+        _killDetailShrinkTime = 0f;
         _killDetailTime = 0f;
         _killDetailState = KillDetailState.Entering;
     }
@@ -604,6 +633,16 @@ public sealed class CombatScoreFeedbackUI : MonoBehaviour
         }
 
         _killDetailTime += deltaTime;
+        // 缩小只作用于骷髅图标：重建富文本的 size 标签，正文不受影响。
+        if (_killDetailShrinkTime < _killShrinkDuration)
+        {
+            _killDetailShrinkTime += deltaTime;
+            float shrinkProgress = Mathf.Clamp01(
+                _killDetailShrinkTime / Mathf.Max(0.0001f, _killShrinkDuration));
+            ApplyKillDetailText(Mathf.Lerp(
+                _killDetailStartScale, 1f, shrinkProgress));
+        }
+
         if (_killDetailState == KillDetailState.Entering)
         {
             _killDetailText.alpha = Mathf.Clamp01(
@@ -627,6 +666,7 @@ public sealed class CombatScoreFeedbackUI : MonoBehaviour
             return;
         }
 
+        // 淡出只做透明度收尾，缩放已在淡入阶段完成，这里保持原始大小。
         _killDetailText.alpha = 1f - Mathf.Clamp01(
             _killDetailTime / Mathf.Max(0.0001f, _killFadeDuration));
         if (_killDetailTime >= _killFadeDuration)

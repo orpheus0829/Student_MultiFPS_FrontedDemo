@@ -15,21 +15,15 @@ public sealed class RangeTargetManagerInteraction : MonoBehaviour, IWorldInterac
     [SerializeField] private GameObject _targetPrefab;
     [SerializeField] private RangeTargetManagerPanel _panelPrefab;
 
-    private RangeTargetManagerPanel _panel;
-    private GameObject _interactor;
-    private bool _open;
-    private LobbyPlayerInputCtrl _lobbyInput;
-    private LobbyPlayerMoveCtrl _lobbyMove;
-    private LobbyPlayerCameraCtrl _lobbyCamera;
-    private bool _lobbyInputWasEnabled;
-    private bool _lobbyMoveWasEnabled;
-    private bool _lobbyCameraWasEnabled;
+    private readonly Dictionary<GameObject, Session> _sessions =
+        new Dictionary<GameObject, Session>();
+    private readonly List<GameObject> _sessionKeys = new List<GameObject>();
 
     public bool CanInteract(GameObject interactor)
     {
         ResolveSceneReferences();
-        return !_open && interactor && _shootingRange && _lineShooting && _lineLimit &&
-            _targetPrefab && _panelPrefab;
+        return interactor && !_sessions.ContainsKey(interactor) &&
+            _shootingRange && _lineShooting && _lineLimit && _targetPrefab && _panelPrefab;
     }
 
     private void Start()
@@ -42,22 +36,27 @@ public sealed class RangeTargetManagerInteraction : MonoBehaviour, IWorldInterac
     public void Interact(GameObject interactor)
     {
         if (!CanInteract(interactor)) return;
-        _interactor = interactor;
-        _panel = Instantiate(_panelPrefab);
-        _panel.Open(this);
-        _open = true;
-        SetPlayerLocked(true);
+        GameplayEventSystemUtility.Ensure();
+        Session session = new Session(this, interactor, Instantiate(_panelPrefab));
+        _sessions.Add(interactor, session);
+        session.Open();
     }
 
     private void Update()
     {
-        if (_open && InputMgr.instance.WasPressedThisFrame(GJInputAction.Settings))
-            Close();
+        if (_sessions.Count == 0 || !InputMgr.instance ||
+            !InputMgr.instance.WasPressedThisFrame(GJInputAction.Settings)) return;
+
+        _sessionKeys.Clear();
+        foreach (KeyValuePair<GameObject, Session> entry in _sessions)
+            if (IsLocallyControlled(entry.Key)) _sessionKeys.Add(entry.Key);
+        for (int i = 0; i < _sessionKeys.Count; i++)
+            if (_sessions.TryGetValue(_sessionKeys[i], out Session session)) session.Close();
     }
 
     private void OnDisable()
     {
-        if (_open) Close();
+        CloseAll();
     }
 
     public IReadOnlyList<RangeTargetCtrl> GetTargets()
@@ -186,61 +185,91 @@ public sealed class RangeTargetManagerInteraction : MonoBehaviour, IWorldInterac
         return "训练标靶" + index;
     }
 
-    public void Close()
+    public void Close(RangeTargetManagerPanel panel)
     {
-        if (!_open) return;
-        _open = false;
-        if (_panel) Destroy(_panel.gameObject);
-        _panel = null;
-        SetPlayerLocked(false);
+        Session session = FindSession(panel);
+        session?.Close();
     }
 
     public void NotifyPanelDestroyed(RangeTargetManagerPanel panel)
     {
-        if (_panel != panel) return;
-        _panel = null;
-        if (!_open) return;
-        _open = false;
-        SetPlayerLocked(false);
+        Session session = FindSession(panel);
+        if (session != null) FinishSession(session, false);
     }
 
-    private void SetPlayerLocked(bool locked)
+    private Session FindSession(RangeTargetManagerPanel panel)
     {
-        if (!_interactor) return;
-        PlayerInputCtrl input = _interactor.GetComponent<PlayerInputCtrl>();
-        PlayerActionCtrl actions = _interactor.GetComponent<PlayerActionCtrl>();
-        PlayerMoveCtrl move = _interactor.GetComponent<PlayerMoveCtrl>();
-        input?.SetGameplayInputBlocked(this, locked);
-        actions?.SetGameplayInputBlocked(this, locked);
-        move?.SetExternalLock(this, locked);
-        SetLobbyPlayerLocked(locked);
-        if (locked) CameraControlAuthority.Acquire(this); else CameraControlAuthority.Release(this);
-        Cursor.lockState = locked ? CursorLockMode.None : CursorLockMode.Locked;
-        Cursor.visible = locked;
+        if (!panel) return null;
+        foreach (KeyValuePair<GameObject, Session> entry in _sessions)
+            if (entry.Value.Panel == panel) return entry.Value;
+        return null;
     }
 
-    private void SetLobbyPlayerLocked(bool locked)
+    private void FinishSession(Session session, bool destroyPanel)
     {
-        if (locked)
+        if (session == null) return;
+        if (session.Interactor) _sessions.Remove(session.Interactor);
+        session.Dispose(destroyPanel);
+    }
+
+    private void CloseAll()
+    {
+        _sessionKeys.Clear();
+        foreach (KeyValuePair<GameObject, Session> entry in _sessions)
+            _sessionKeys.Add(entry.Key);
+        for (int i = 0; i < _sessionKeys.Count; i++)
+            if (_sessions.TryGetValue(_sessionKeys[i], out Session session))
+                FinishSession(session, true);
+        _sessions.Clear();
+    }
+
+    private static bool IsLocallyControlled(GameObject interactor)
+    {
+        if (!interactor) return false;
+        PlayerControlAuthorityCtrl authority =
+            interactor.GetComponent<PlayerControlAuthorityCtrl>();
+        return !authority || authority.IsLocallyControlled;
+    }
+
+    private sealed class Session
+    {
+        private readonly RangeTargetManagerInteraction _owner;
+        private readonly GameplayModalSession _modal;
+        private bool _disposed;
+
+        public GameObject Interactor { get; }
+        public RangeTargetManagerPanel Panel { get; private set; }
+
+        public Session(RangeTargetManagerInteraction owner, GameObject interactor,
+            RangeTargetManagerPanel panel)
         {
-            _lobbyInput = _interactor.GetComponent<LobbyPlayerInputCtrl>();
-            _lobbyMove = _interactor.GetComponent<LobbyPlayerMoveCtrl>();
-            _lobbyCamera = _interactor.GetComponentInChildren<LobbyPlayerCameraCtrl>(true);
-            _lobbyInputWasEnabled = _lobbyInput && _lobbyInput.enabled;
-            _lobbyMoveWasEnabled = _lobbyMove && _lobbyMove.enabled;
-            _lobbyCameraWasEnabled = _lobbyCamera && _lobbyCamera.enabled;
-            if (_lobbyInput) _lobbyInput.enabled = false;
-            if (_lobbyMove) _lobbyMove.enabled = false;
-            if (_lobbyCamera) _lobbyCamera.enabled = false;
-            return;
+            _owner = owner;
+            Interactor = interactor;
+            Panel = panel;
+            _modal = new GameplayModalSession(this, interactor);
         }
 
-        if (_lobbyInput) _lobbyInput.enabled = _lobbyInputWasEnabled;
-        if (_lobbyMove) _lobbyMove.enabled = _lobbyMoveWasEnabled;
-        if (_lobbyCamera) _lobbyCamera.enabled = _lobbyCameraWasEnabled;
-        _lobbyInput = null;
-        _lobbyMove = null;
-        _lobbyCamera = null;
+        public void Open()
+        {
+            _modal.Acquire();
+            Panel.Open(_owner);
+        }
+
+        public void Close()
+        {
+            if (_disposed) return;
+            _owner.FinishSession(this, true);
+        }
+
+        public void Dispose(bool destroyPanel)
+        {
+            if (_disposed) return;
+            _disposed = true;
+            _modal.Release();
+            RangeTargetManagerPanel panel = Panel;
+            Panel = null;
+            if (destroyPanel && panel) UnityEngine.Object.Destroy(panel.gameObject);
+        }
     }
 
     private void ResolveSceneReferences()

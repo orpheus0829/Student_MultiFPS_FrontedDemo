@@ -9,6 +9,51 @@ using UnityEngine.UI;
 public sealed class MatchSetupContentTests
 {
     [Test]
+    public void BombSeries_UsesOddTotalRoundsAndAuthoredThreeLineTopScore()
+    {
+        Object bomb = AssetDatabase.LoadMainAssetAtPath(
+            "Assets/SO/Modes/Bomb.asset");
+        Assert.That(bomb, Is.Not.Null);
+        SerializedProperty items = new SerializedObject(bomb).FindProperty("_items");
+        SerializedProperty totalRounds = null;
+        for (int i = 0; i < items.arraySize; i++)
+        {
+            SerializedProperty item = items.GetArrayElementAtIndex(i);
+            if (item.FindPropertyRelative("_key").stringValue == "match.totalRounds")
+            {
+                totalRounds = item;
+                break;
+            }
+        }
+        Assert.That(totalRounds, Is.Not.Null);
+        int total = Mathf.RoundToInt(totalRounds.FindPropertyRelative("_number").floatValue);
+        Assert.That(total, Is.EqualTo(11));
+        Assert.That(total % 2, Is.EqualTo(1));
+
+        GameObject hud = AssetDatabase.LoadAssetAtPath<GameObject>(
+            "Assets/Prefabs/UI/PlayerHUD/PlayerHUD.prefab");
+        Assert.That(hud, Is.Not.Null);
+        Component scoreboard = hud.GetComponentsInChildren<Component>(true)
+            .FirstOrDefault(component => component && component.GetType().Name == "ScoreboardUI");
+        Assert.That(scoreboard, Is.Not.Null);
+        SerializedObject serialized = new SerializedObject(scoreboard);
+        Component mode = serialized.FindProperty("_scoreCaptionText")
+            .objectReferenceValue as Component;
+        Component progress = serialized.FindProperty("_roundProgressText")
+            .objectReferenceValue as Component;
+        Component timer = serialized.FindProperty("_roundTimerText")
+            .objectReferenceValue as Component;
+        Assert.That(mode, Is.Not.Null);
+        Assert.That(progress, Is.Not.Null);
+        Assert.That(timer, Is.Not.Null);
+        Assert.That(mode.name, Is.EqualTo("模式名称"));
+        Assert.That(progress.name, Is.EqualTo("回合进度"));
+        Assert.That(timer.name, Is.EqualTo("本小局计时"));
+        Assert.That(mode.transform.parent, Is.EqualTo(progress.transform.parent));
+        Assert.That(progress.transform.parent, Is.EqualTo(timer.transform.parent));
+    }
+
+    [Test]
     public void MatchSetupPrefabs_KeepAuthoredCanvasHierarchyAndUiRenderers()
     {
         GameObject tablet = AssetDatabase.LoadAssetAtPath<GameObject>(
@@ -17,6 +62,10 @@ public sealed class MatchSetupContentTests
         Assert.That(tablet.GetComponent<Canvas>(), Is.Not.Null);
         Transform motion = tablet.transform.Find("TabletMotionRoot");
         Transform mask = motion.Find("ScreenMask");
+        Assert.That((motion as RectTransform).sizeDelta,
+            Is.EqualTo(new Vector2(1698f, 1104f)));
+        Assert.That((mask as RectTransform).sizeDelta,
+            Is.EqualTo(new Vector2(1374f, 770f)));
         Assert.That(mask.Find("ScreenContentRoot/Header"), Is.Not.Null);
         Assert.That(mask.Find("ScreenContentRoot/Pages/ModePage"), Is.Not.Null);
         Assert.That(mask.Find("ScreenContentRoot/Pages/MapPage"), Is.Not.Null);
@@ -44,6 +93,9 @@ public sealed class MatchSetupContentTests
         Assert.That(loadingRect.anchorMin, Is.EqualTo(Vector2.zero));
         Assert.That(loadingRect.anchorMax, Is.EqualTo(Vector2.one));
         Assert.That(loadingRect.sizeDelta, Is.EqualTo(Vector2.zero));
+        RectTransform loadingOverlay = loading.parent as RectTransform;
+        RectTransform screenMask = loadingOverlay.parent as RectTransform;
+        Assert.That(loadingOverlay.rect.size, Is.EqualTo(screenMask.rect.size));
 
         Component[] dropdowns = tablet.GetComponentsInChildren<Component>(true)
             .Where(item => item && item.GetType().Name == "TMP_Dropdown")

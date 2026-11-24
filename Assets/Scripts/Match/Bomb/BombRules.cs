@@ -133,6 +133,16 @@ public sealed class BombRules : MonoBehaviour
         _targetSiteId = registry.GetString("bomb.targetSiteId", _targetSiteId);
     }
 
+    public void SetSides(int attackerTeam, int defenderTeam, Transform attackerSpawn)
+    {
+        _attackerTeam = attackerTeam;
+        _defenderTeam = defenderTeam;
+        if (attackerSpawn)
+        {
+            _attackerSpawn = attackerSpawn;
+        }
+    }
+
     public async void OnRoundCountdownStarted()
     {
         int generation = ++_roundGeneration;

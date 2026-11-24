@@ -52,7 +52,8 @@ public sealed class MatchSetupService
                 IsAI = false,
                 IsLocalPlayer = participant.IsLocalPlayer,
                 ModelId = participant.ModelId,
-                Difficulty = AIDifficulty.Normal
+                Difficulty = AIDifficulty.Normal,
+                Loadout = participant.Loadout
             });
         }
         Changed?.Invoke();
@@ -220,7 +221,8 @@ public sealed class MatchSetupService
                 source.IsLocalPlayer,
                 source.ModelId,
                 source.Difficulty,
-                source.ParticipantId));
+                source.ParticipantId,
+                source.Loadout));
         }
         return new MatchConfig(Draft.Mode, slots, Draft.Map);
     }

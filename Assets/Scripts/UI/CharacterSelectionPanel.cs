@@ -53,17 +53,7 @@ public sealed class CharacterSelectionPanel : MonoBehaviour
 
     private static void EnsureEventSystem()
     {
-        if (EventSystem.current)
-        {
-            if (!EventSystem.current.TryGetComponent(out InputSystemUIInputModule _))
-                EventSystem.current.gameObject.AddComponent<InputSystemUIInputModule>();
-            return;
-        }
-
-        new GameObject(
-            "EventSystem",
-            typeof(EventSystem),
-            typeof(InputSystemUIInputModule));
+        GameplayEventSystemUtility.Ensure();
     }
 
     private void OnDestroy()

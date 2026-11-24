@@ -2,10 +2,13 @@ using UnityEngine;
 
 public sealed class GameplayModalSession
 {
+    private static readonly System.Collections.Generic.List<GameplayModalSession> ActiveSessions =
+        new System.Collections.Generic.List<GameplayModalSession>();
+    private static CursorLockMode _baselineLockMode;
+    private static bool _baselineCursorVisible;
+
     private readonly object _owner;
     private readonly GameObject _player;
-    private CursorLockMode _previousLockMode;
-    private bool _previousCursorVisible;
     private bool _active;
 
     public GameplayModalSession(object owner, GameObject player)
@@ -21,8 +24,12 @@ public sealed class GameplayModalSession
             return;
         }
         _active = true;
-        _previousLockMode = Cursor.lockState;
-        _previousCursorVisible = Cursor.visible;
+        if (ActiveSessions.Count == 0)
+        {
+            _baselineLockMode = Cursor.lockState;
+            _baselineCursorVisible = Cursor.visible;
+        }
+        ActiveSessions.Add(this);
         if (_player)
         {
             _player.GetComponent<PlayerInputCtrl>()?.SetGameplayInputBlocked(_owner, true);
@@ -52,7 +59,24 @@ public sealed class GameplayModalSession
             _player.GetComponent<LobbyPlayerMoveCtrl>()?.SetExternalLock(_owner, false);
         }
         CameraControlAuthority.Release(_owner);
-        Cursor.lockState = _previousLockMode;
-        Cursor.visible = _previousCursorVisible;
+        ActiveSessions.Remove(this);
+        if (ActiveSessions.Count == 0)
+        {
+            Cursor.lockState = _baselineLockMode;
+            Cursor.visible = _baselineCursorVisible;
+        }
+        else
+        {
+            Cursor.lockState = CursorLockMode.None;
+            Cursor.visible = true;
+        }
+    }
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void ResetStaticState()
+    {
+        ActiveSessions.Clear();
+        _baselineLockMode = CursorLockMode.None;
+        _baselineCursorVisible = true;
     }
 }

@@ -12,6 +12,7 @@ public sealed class MatchSetupDraft
         public bool IsLocalPlayer;
         public string ModelId;
         public AIDifficulty Difficulty;
+        public PlayerLoadoutSnapshot Loadout;
     }
 
     private readonly List<Slot> _slots = new List<Slot>();

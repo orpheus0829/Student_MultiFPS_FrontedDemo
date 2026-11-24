@@ -8,31 +8,17 @@ using UnityEngine;
 public sealed class PlayerWeaponInventoryCtrl : MonoBehaviour
 {
     public const string BombSlotResourceId = "objective.c4.slot";
+    public const int PrimarySlot = 0;
+    public const int SidearmSlot = 1;
+    private const int FirearmSlotCount = 2;
 
     [Header("枪械栏")]
-    [SerializeField, Min(1), InspectorName("枪械栏容量")] private int _slotCount = 19;
+    [SerializeField, Min(2), InspectorName("枪械栏容量")] private int _slotCount = FirearmSlotCount;
     [SerializeField, ResourceId(typeof(WeaponDefinitionSO)), InspectorName("持有枪械数据 ID")]
     private List<string> _weaponResourceIds = new List<string>
     {
         "weapon.ak.data",
-        "weapon.as-val.data",
-        "weapon.dgl-50.data",
-        "weapon.drake-12.data",
-        "weapon.g3.data",
-        "weapon.kolibri.data",
-        "weapon.l96x.data",
-        "weapon.m1911.data",
-        "weapon.kar98k.data",
-        "weapon.mgx5.data",
-        "weapon.mk14-ebr.data",
-        "weapon.mps5.data",
-        "weapon.mx16a4.data",
-        "weapon.kxg-12.data",
-        "weapon.pdw90.data",
-        "weapon.striker-v.data",
-        "weapon.svd.data",
-        "weapon.viper-357.data",
-        "weapon.x18.data"
+        "weapon.m1911.data"
     };
 
     [Header("动作执行")]
@@ -142,14 +128,12 @@ public sealed class PlayerWeaponInventoryCtrl : MonoBehaviour
 
     public int GetSlotForCategory(WeaponCategory category)
     {
-        return category == WeaponCategory.Pistol || category == WeaponCategory.Revolver
-            ? 1
-            : 0;
+        return IsSidearmCategory(category) ? SidearmSlot : PrimarySlot;
     }
 
     public int FindFirstEmptySlot()
     {
-        int count = Mathf.Min(_slotCount, _weaponResourceIds.Count);
+        int count = Mathf.Min(FirearmSlotCount, _weaponResourceIds.Count);
         for (int i = 0; i < count; i++)
         {
             if (!IsIndexUsable(i))
@@ -167,20 +151,103 @@ public sealed class PlayerWeaponInventoryCtrl : MonoBehaviour
             return false;
         }
 
-        _switchVersion++;
-        ReleasePreparedData();
-        FinishSwitch(false);
-        _slotCount = 2;
-        _weaponResourceIds = new List<string> { string.Empty, pistolResourceId };
-        bool loaded = await _weaponActionCtrl.LoadWeaponAsync(pistolResourceId);
-        if (!this || !loaded)
+        ResourceMgr resources = ResourceMgr.instance;
+        WeaponDefinitionSO pistol = null;
+        try
+        {
+            pistol = await resources.LoadAsync<WeaponDefinitionSO>(pistolResourceId);
+            if (!this || !pistol || !IsSidearmCategory(pistol.Basic.Category))
+            {
+                return false;
+            }
+
+            _switchVersion++;
+            ReleasePreparedData();
+            FinishSwitch(false);
+            _slotCount = FirearmSlotCount;
+            _weaponResourceIds = new List<string> { string.Empty, pistolResourceId };
+            bool loaded = await _weaponActionCtrl.LoadWeaponAsync(pistolResourceId);
+            if (!this || !loaded)
+            {
+                return false;
+            }
+
+            _currentIndex = SidearmSlot;
+            ActiveSlotChanged?.Invoke(_currentIndex, pistolResourceId);
+            return true;
+        }
+        finally
+        {
+            if (pistol)
+            {
+                resources.Release<WeaponDefinitionSO>(pistolResourceId);
+            }
+        }
+    }
+
+    public async Task<bool> ConfigureLoadoutAsync(
+        string primaryResourceId,
+        string pistolResourceId)
+    {
+        if (string.IsNullOrWhiteSpace(primaryResourceId) ||
+            string.IsNullOrWhiteSpace(pistolResourceId) ||
+            !_weaponActionCtrl)
         {
             return false;
         }
 
-        _currentIndex = 1;
-        ActiveSlotChanged?.Invoke(_currentIndex, pistolResourceId);
-        return true;
+        ResourceMgr resources = ResourceMgr.instance;
+        WeaponDefinitionSO primary = null;
+        WeaponDefinitionSO pistol = null;
+        try
+        {
+            primary = await resources.LoadAsync<WeaponDefinitionSO>(primaryResourceId);
+            pistol = await resources.LoadAsync<WeaponDefinitionSO>(pistolResourceId);
+            if (!this || !primary || !pistol ||
+                IsSidearmCategory(primary.Basic.Category) ||
+                !IsSidearmCategory(pistol.Basic.Category))
+            {
+                return false;
+            }
+
+            bool hadBomb = HasBombSlot;
+            _switchVersion++;
+            ReleasePreparedData();
+            FinishSwitch(false);
+            _slotCount = FirearmSlotCount + (hadBomb ? 1 : 0);
+            _weaponResourceIds = new List<string>
+            {
+                primaryResourceId,
+                pistolResourceId
+            };
+            if (hadBomb)
+            {
+                _weaponResourceIds.Add(BombSlotResourceId);
+            }
+
+            bool loaded = await _weaponActionCtrl.LoadWeaponAsync(primaryResourceId);
+            if (!this || !loaded)
+            {
+                return false;
+            }
+
+            _currentIndex = PrimarySlot;
+            _weaponViewCtrl?.SetWeaponModelsVisible(true);
+            BombSelectionChanged?.Invoke(false);
+            ActiveSlotChanged?.Invoke(_currentIndex, primaryResourceId);
+            return true;
+        }
+        finally
+        {
+            if (primary)
+            {
+                resources.Release<WeaponDefinitionSO>(primaryResourceId);
+            }
+            if (pistol)
+            {
+                resources.Release<WeaponDefinitionSO>(pistolResourceId);
+            }
+        }
     }
 
     public bool AddBombSlot()
@@ -190,8 +257,17 @@ public sealed class PlayerWeaponInventoryCtrl : MonoBehaviour
             return true;
         }
 
+        while (_weaponResourceIds.Count < FirearmSlotCount)
+        {
+            _weaponResourceIds.Add(string.Empty);
+        }
+        while (_weaponResourceIds.Count > FirearmSlotCount)
+        {
+            _weaponResourceIds.RemoveAt(_weaponResourceIds.Count - 1);
+        }
+
         _weaponResourceIds.Add(BombSlotResourceId);
-        _slotCount = Mathf.Max(_slotCount, _weaponResourceIds.Count);
+        _slotCount = FirearmSlotCount + 1;
         return true;
     }
 
@@ -210,7 +286,8 @@ public sealed class PlayerWeaponInventoryCtrl : MonoBehaviour
         }
 
         bool wasSelected = bombSlot == _currentIndex;
-        _weaponResourceIds[bombSlot] = string.Empty;
+        _weaponResourceIds.RemoveAt(bombSlot);
+        _slotCount = FirearmSlotCount;
         if (!wasSelected)
         {
             return true;
@@ -243,21 +320,82 @@ public sealed class PlayerWeaponInventoryCtrl : MonoBehaviour
         string weaponResourceId,
         bool isSidearm)
     {
-        int slot = isSidearm ? 1 : 0;
-        return await AddOrReplaceWeaponAtAsync(weaponResourceId, slot);
+        return await AddOrReplaceWeaponByCategoryAsync(weaponResourceId);
     }
 
     public async Task<bool> AddOrReplaceWeaponAtAsync(
         string weaponResourceId,
         int slot)
     {
-        if (string.IsNullOrWhiteSpace(weaponResourceId) || !_weaponActionCtrl ||
-            slot < 0)
+        if (string.IsNullOrWhiteSpace(weaponResourceId) || !_weaponActionCtrl)
         {
             return false;
         }
 
-        _slotCount = Mathf.Max(2, _slotCount);
+        ResourceMgr resources = ResourceMgr.instance;
+        WeaponDefinitionSO weaponData = null;
+        try
+        {
+            weaponData = await resources.LoadAsync<WeaponDefinitionSO>(weaponResourceId);
+            if (!this || !weaponData)
+            {
+                return false;
+            }
+
+            int categorySlot = GetSlotForCategory(weaponData.Basic.Category);
+            if (slot != categorySlot)
+            {
+                Debug.LogWarning(
+                    $"拒绝把 {weaponResourceId} 放入错误枪械槽 {slot}，" +
+                    $"该武器只能使用槽 {categorySlot}。",
+                    this);
+                return false;
+            }
+
+            return await ReplaceWeaponAtAsync(weaponResourceId, categorySlot);
+        }
+        finally
+        {
+            if (weaponData)
+            {
+                resources.Release<WeaponDefinitionSO>(weaponResourceId);
+            }
+        }
+    }
+
+    private async Task<bool> AddOrReplaceWeaponByCategoryAsync(string weaponResourceId)
+    {
+        ResourceMgr resources = ResourceMgr.instance;
+        WeaponDefinitionSO weaponData = null;
+        try
+        {
+            weaponData = await resources.LoadAsync<WeaponDefinitionSO>(weaponResourceId);
+            if (!this || !weaponData)
+            {
+                return false;
+            }
+
+            int slot = GetSlotForCategory(weaponData.Basic.Category);
+            return await ReplaceWeaponAtAsync(weaponResourceId, slot);
+        }
+        finally
+        {
+            if (weaponData)
+            {
+                resources.Release<WeaponDefinitionSO>(weaponResourceId);
+            }
+        }
+    }
+
+    private async Task<bool> ReplaceWeaponAtAsync(string weaponResourceId, int slot)
+    {
+        if (slot < PrimarySlot || slot > SidearmSlot)
+        {
+            return false;
+        }
+
+        bool hadBomb = HasBombSlot;
+        _slotCount = FirearmSlotCount + (hadBomb ? 1 : 0);
         while (_weaponResourceIds.Count < _slotCount)
         {
             _weaponResourceIds.Add(string.Empty);
@@ -698,11 +836,22 @@ public sealed class PlayerWeaponInventoryCtrl : MonoBehaviour
 
     private void TrimSlots()
     {
-        _slotCount = Mathf.Max(1, _slotCount);
         if (_weaponResourceIds == null)
         {
             _weaponResourceIds = new List<string>();
         }
+
+        bool hadBomb = false;
+        for (int i = 0; i < _weaponResourceIds.Count; i++)
+        {
+            if (IsBombSlotResource(_weaponResourceIds[i]))
+            {
+                hadBomb = true;
+                break;
+            }
+        }
+
+        _slotCount = FirearmSlotCount + (hadBomb ? 1 : 0);
 
         while (_weaponResourceIds.Count > _slotCount)
         {
@@ -712,6 +861,16 @@ public sealed class PlayerWeaponInventoryCtrl : MonoBehaviour
         {
             _weaponResourceIds.Add(string.Empty);
         }
+        if (hadBomb)
+        {
+            _weaponResourceIds[_slotCount - 1] = BombSlotResourceId;
+        }
+    }
+
+    public static bool IsSidearmCategory(WeaponCategory category)
+    {
+        return category == WeaponCategory.Pistol ||
+            category == WeaponCategory.Revolver;
     }
 
     private void OnValidate()

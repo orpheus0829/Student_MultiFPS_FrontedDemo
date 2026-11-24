@@ -1,0 +1,81 @@
+using TMPro;
+using UnityEngine;
+using UnityEngine.UI;
+
+[DisallowMultipleComponent]
+public sealed class ScoreboardPlayerRowUI : MonoBehaviour
+{
+    [SerializeField] private Image _background;
+    [SerializeField] private Image _teamStripe;
+    [SerializeField] private TMP_Text _rankText;
+    [SerializeField] private TMP_Text _nameText;
+    [SerializeField] private LayoutElement _nameLayout;
+    [SerializeField] private Image _deadIcon;
+    [SerializeField] private TMP_Text _killsText;
+    [SerializeField] private TMP_Text _deathsText;
+    [SerializeField] private TMP_Text _assistsText;
+    [SerializeField] private TMP_Text _scoreText;
+
+    public void Bind(int rank, string playerName, int kills, int deaths, int assists,
+        int score, bool friendly, bool local, bool alive, bool roomOnly)
+    {
+        gameObject.SetActive(true);
+        Color side = friendly
+            ? new Color32(82, 164, 255, 255)
+            : new Color32(255, 103, 91, 255);
+        if (_teamStripe) _teamStripe.color = side;
+        if (_background)
+            _background.color = local
+                ? new Color(side.r, side.g, side.b, 0.2f)
+                : new Color(1f, 1f, 1f, rank % 2 == 0 ? 0.055f : 0.025f);
+        if (_rankText) _rankText.text = rank.ToString("00");
+        if (_nameText)
+        {
+            string suffix = local ? "  <color=#FFE174>你</color>" : string.Empty;
+            _nameText.text = playerName + suffix;
+            _nameText.color = local ? Color.white : new Color32(224, 226, 231, 255);
+            if (_nameLayout)
+            {
+                _nameLayout.preferredWidth = Mathf.Clamp(_nameText.preferredWidth, 40f, 500f);
+            }
+        }
+        if (_deadIcon)
+        {
+            _deadIcon.gameObject.SetActive(!roomOnly && !alive);
+        }
+        SetStatVisible(_killsText, !roomOnly, kills.ToString());
+        SetStatVisible(_deathsText, !roomOnly, deaths.ToString());
+        SetStatVisible(_assistsText, !roomOnly, assists.ToString());
+        SetStat(_scoreText, roomOnly ? "在线" : score.ToString());
+        if (_scoreText) _scoreText.color = roomOnly
+            ? new Color32(120, 208, 151, 255)
+            : new Color32(255, 225, 116, 255);
+    }
+
+    public void Clear()
+    {
+        gameObject.SetActive(false);
+    }
+
+    private static void SetStat(TMP_Text text, string value)
+    {
+        if (text)
+        {
+            text.text = value;
+        }
+    }
+
+    private static void SetStatVisible(TMP_Text text, bool visible, string value)
+    {
+        if (!text)
+        {
+            return;
+        }
+
+        text.gameObject.SetActive(visible);
+        if (visible)
+        {
+            text.text = value;
+        }
+    }
+}
