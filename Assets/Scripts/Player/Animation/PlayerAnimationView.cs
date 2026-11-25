@@ -97,6 +97,39 @@ public sealed class PlayerAnimationView : MonoBehaviour
         }
     }
 
+    /// <summary>
+    /// 为回放、赛后舞台等纯表现替身绑定明确视角和 Animator。
+    /// 替身不能依赖 GetComponentInChildren 的组件顺序猜测第一/第三人称。
+    /// </summary>
+    public void ConfigurePresentation(
+        PlayerViewType viewType,
+        Animator characterAnimator,
+        Transform weaponRoot = null)
+    {
+        _viewType = viewType;
+        _characterAnimator = characterAnimator;
+        if (weaponRoot)
+        {
+            _weaponRoot = weaponRoot;
+        }
+        RefreshAnimatorBindings();
+    }
+
+    /// <summary>
+    /// 为独立展示替身设置“玩法轨迹根”下的正式可视根姿态。
+    /// 同时更新第三人称高度基准，避免后续 ApplyFrame 把模型拉回旧父节点的 Y。
+    /// </summary>
+    public void ConfigurePresentationRootLocalPose(
+        Vector3 localPosition,
+        Quaternion localRotation,
+        Vector3 localScale)
+    {
+        transform.localPosition = localPosition;
+        transform.localRotation = localRotation;
+        transform.localScale = localScale;
+        _restLocalPosition = localPosition;
+    }
+
     public void StartPunch(float playbackSpeed = 1f)
     {
         EnsureAnimatorBindings();

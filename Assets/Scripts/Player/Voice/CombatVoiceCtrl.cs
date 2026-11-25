@@ -308,6 +308,12 @@ public sealed class CombatVoiceCtrl : MonoBehaviour
 
     private void PublishSubtitle(string subtitle, float duration)
     {
+        float safeDuration = Mathf.Max(0.1f, duration);
+        CombatVoiceEvents.RaiseLinePublished(
+            _playerInfo,
+            subtitle,
+            safeDuration,
+            _voiceData ? _voiceData.HearingDistance : 0f);
         if (!_playerInfo || !_localListener || !_localListener._playerInfo)
         {
             return;
@@ -319,7 +325,7 @@ public sealed class CombatVoiceCtrl : MonoBehaviour
             return;
         }
         CombatVoiceEvents.RaiseLineStarted(_playerInfo, subtitle,
-            Mathf.Max(0.1f, duration), isLocal);
+            safeDuration, isLocal);
     }
 
     private void StopVoice()

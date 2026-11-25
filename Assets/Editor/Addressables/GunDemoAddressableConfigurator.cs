@@ -36,6 +36,20 @@ public static class GunDemoAddressableConfigurator
     private const string BombPrefabPath = "Assets/Prefabs/Props/Bomb.prefab";
     private const string BombPrefabAddress = "prop.bomb.prefab";
     private const string BombCarryAnimationAddress = "animation.bomb.carry";
+    private const string PostGameStagePath =
+        "Assets/Prefabs/Match/PostGame/赛后展示点.prefab";
+    private const string PostGameStageAddress = "match.post_game.stage";
+    private const string PostGameNameplatePath =
+        "Assets/Prefabs/UI/PostGame/MatchPostGameNameplate.prefab";
+    private const string PostGameNameplateAddress = "ui.match.post_game.nameplate";
+    private const string PostGameAnbiPoseAnimationPath =
+        "Assets/Resource/Animations/PostGame/@KA_Idle35_FingerSnap.FBX";
+    private const string PostGameBellePoseAnimationPath =
+        "Assets/Resource/Animations/PostGame/@KA_Idle08_ComeUpWithAnIdea.FBX";
+    private const string PostGameTeamRifleAnimationPath =
+        "Assets/Resource/Animations/ThirdPerson/Rifle/Clips/RifleAnimsetPro_Additionals.fbx";
+    private const string LobbyScenePath = "Assets/Scenes/Lobby.unity";
+    private const string LobbySceneAddress = "scene.lobby";
     private const string BulletImpactPrefabPath =
         "Assets/Prefabs/Effects/BulletImpacts/BulletImpactDecal.prefab";
     private const string BulletImpactTextureFolder =
@@ -82,6 +96,35 @@ public static class GunDemoAddressableConfigurator
             "Assets/Prefabs/Characters/IdleAIPlayer.prefab",
             "character.ai_player.prefab",
             new[] { "type.prefab", "type.character" },
+            configuredGuids,
+            report);
+        Register(
+            settings,
+            groups[LocalCommonGroup],
+            PostGameStagePath,
+            PostGameStageAddress,
+            new[] { "type.prefab", "type.match" },
+            configuredGuids,
+            report);
+        Register(
+            settings,
+            groups[LocalCommonGroup],
+            PostGameNameplatePath,
+            PostGameNameplateAddress,
+            new[] { "type.prefab", "type.match", "type.ui" },
+            configuredGuids,
+            report);
+        RegisterPostGameAnimations(
+            settings,
+            groups[CharactersGroup],
+            configuredGuids,
+            report);
+        Register(
+            settings,
+            groups[LocalCommonGroup],
+            LobbyScenePath,
+            LobbySceneAddress,
+            new[] { "type.scene", "type.lobby" },
             configuredGuids,
             report);
         Register(
@@ -390,6 +433,39 @@ public static class GunDemoAddressableConfigurator
 
         Debug.Log(
             $"Addressables 配置完成：{report.WeaponCount} 把枪，登记 {report.EntryCount} 个资源。");
+    }
+
+    private static void RegisterPostGameAnimations(
+        AddressableAssetSettings settings,
+        AddressableAssetGroup group,
+        Dictionary<string, string> configuredGuids,
+        GunDemoAddressableConfigureReport report)
+    {
+        string[] labels = { "type.animation", "type.match", "type.post_game" };
+        Register(
+            settings,
+            group,
+            PostGameAnbiPoseAnimationPath,
+            "animation.post_game.anbi.finger_snap",
+            labels,
+            configuredGuids,
+            report);
+        Register(
+            settings,
+            group,
+            PostGameBellePoseAnimationPath,
+            "animation.post_game.belle.idea",
+            labels,
+            configuredGuids,
+            report);
+        Register(
+            settings,
+            group,
+            PostGameTeamRifleAnimationPath,
+            "animation.post_game.team.rifle_idle_gun_down",
+            labels,
+            configuredGuids,
+            report);
     }
 
     private static void ReserializeWeaponData()

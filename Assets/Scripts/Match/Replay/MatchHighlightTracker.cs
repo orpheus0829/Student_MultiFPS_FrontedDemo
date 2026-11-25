@@ -1,0 +1,166 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+
+public sealed class MatchHighlightTracker
+{
+    private sealed class ParticipantHeat
+    {
+        public float Score;
+        public double LastUpdatedAt;
+        public double LastEventAt = double.NegativeInfinity;
+        public double LastKillAt = double.NegativeInfinity;
+        public double ComboStartedAt;
+        public int ComboCount;
+    }
+
+    private readonly Dictionary<MatchParticipant, ParticipantHeat> _heatByParticipant =
+        new Dictionary<MatchParticipant, ParticipantHeat>();
+    private readonly MatchHighlightConfig _config;
+    private MatchHighlightPeak _bestPeak;
+
+    public MatchHighlightConfig Config
+    {
+        get { return _config; }
+    }
+
+    public MatchHighlightPeak BestPeak
+    {
+        get { return _bestPeak; }
+    }
+
+    public event Action<MatchHighlightPeak> PeakChanged;
+
+    public MatchHighlightTracker(MatchHighlightConfig config)
+    {
+        _config = config ?? new MatchHighlightConfig(null);
+    }
+
+    public void Tick(double matchTime)
+    {
+        if (!_config.Enabled)
+        {
+            return;
+        }
+
+        foreach (KeyValuePair<MatchParticipant, ParticipantHeat> entry in _heatByParticipant)
+        {
+            Decay(entry.Value, matchTime);
+        }
+    }
+
+    public bool RecordKill(KillAwardedEvent data)
+    {
+        if (!_config.Enabled || data == null || data.Killer == null)
+        {
+            return false;
+        }
+
+        ParticipantHeat heat = GetOrCreateHeat(data.Killer, data.OccurredAt);
+        Decay(heat, data.OccurredAt);
+        bool continuesCombo = data.OccurredAt >= heat.LastKillAt &&
+            data.OccurredAt - heat.LastKillAt <= _config.ComboWindow;
+        if (continuesCombo)
+        {
+            heat.ComboCount++;
+        }
+        else
+        {
+            heat.ComboCount = 1;
+            heat.ComboStartedAt = data.OccurredAt;
+        }
+
+        float score = _config.GetWeaponScore(data.WeaponCategory);
+        if (data.WasHeadshot)
+        {
+            score *= _config.HeadshotMultiplier;
+            if (data.WeaponCategory == WeaponCategory.SniperRifle)
+            {
+                score *= _config.SniperHeadshotMultiplier;
+            }
+        }
+        score *= _config.GetComboMultiplier(heat.ComboCount);
+
+        heat.Score += score;
+        heat.LastKillAt = data.OccurredAt;
+        heat.LastEventAt = data.OccurredAt;
+        heat.LastUpdatedAt = data.OccurredAt;
+        TryUpdatePeak(data, heat);
+        return true;
+    }
+
+    public float GetCurrentScore(MatchParticipant participant, double matchTime)
+    {
+        if (participant == null || !_heatByParticipant.TryGetValue(
+            participant, out ParticipantHeat heat))
+        {
+            return 0f;
+        }
+
+        Decay(heat, matchTime);
+        return heat.Score;
+    }
+
+    public void Reset()
+    {
+        _heatByParticipant.Clear();
+        _bestPeak = null;
+    }
+
+    private ParticipantHeat GetOrCreateHeat(MatchParticipant participant, double matchTime)
+    {
+        if (_heatByParticipant.TryGetValue(participant, out ParticipantHeat heat))
+        {
+            return heat;
+        }
+
+        heat = new ParticipantHeat
+        {
+            LastUpdatedAt = matchTime,
+            ComboStartedAt = matchTime
+        };
+        _heatByParticipant.Add(participant, heat);
+        return heat;
+    }
+
+    private void Decay(ParticipantHeat heat, double matchTime)
+    {
+        if (matchTime <= heat.LastUpdatedAt || heat.Score <= 0f)
+        {
+            heat.LastUpdatedAt = Math.Max(heat.LastUpdatedAt, matchTime);
+            return;
+        }
+
+        double decayStartsAt = heat.LastEventAt + _config.ScoreHoldDuration;
+        double elapsed = matchTime - Math.Max(heat.LastUpdatedAt, decayStartsAt);
+        if (elapsed > 0d)
+        {
+            heat.Score *= Mathf.Pow(0.5f, (float)(elapsed / _config.ScoreHalfLife));
+            if (heat.Score < 0.001f)
+            {
+                heat.Score = 0f;
+            }
+        }
+        heat.LastUpdatedAt = matchTime;
+    }
+
+    private void TryUpdatePeak(KillAwardedEvent data, ParticipantHeat heat)
+    {
+        if (_bestPeak != null && heat.Score <= _bestPeak.Score)
+        {
+            return;
+        }
+
+        _bestPeak = new MatchHighlightPeak(
+            data.Killer,
+            heat.Score,
+            data.OccurredAt,
+            heat.ComboStartedAt,
+            heat.ComboCount,
+            data.RoundIndex,
+            data.WeaponId,
+            data.WasHeadshot);
+        PeakChanged?.Invoke(_bestPeak);
+    }
+}
+

@@ -52,6 +52,7 @@ public sealed class PlayerThirdPersonGripCtrl : MonoBehaviour
     private PlayerAnimationCtrl _animationCtrl;
     private PlayerWeaponViewCtrl _weaponView;
     private PlayerWeaponInventoryCtrl _weaponInventory;
+    private PlayerMoveCtrl _moveCtrl;
     private WeaponActionCtrl _action;
     private CharacterHealth _health;
     private Animator _bodyAnimator;
@@ -100,6 +101,7 @@ public sealed class PlayerThirdPersonGripCtrl : MonoBehaviour
         TryGetComponent(out _animationCtrl);
         TryGetComponent(out _weaponView);
         TryGetComponent(out _weaponInventory);
+        TryGetComponent(out _moveCtrl);
         TryGetComponent(out _action);
         TryGetComponent(out _health);
         if (!_animationCtrl || !_weaponView || !_action)
@@ -211,7 +213,14 @@ public sealed class PlayerThirdPersonGripCtrl : MonoBehaviour
             _needsNeutralGripCalibration = false;
         }
 
-        StabilizeRightHandGrip();
+        // 滑铲和翻越动画会完整驱动躯干与右持枪臂。此时仍把整条右臂锁回
+        // Idle 会让枪和手停在原地，看起来像从正在运动的身体上脱落。
+        bool movementOwnsRightArm = _moveCtrl &&
+            (_moveCtrl.IsSliding || _moveCtrl.IsVaulting);
+        if (!movementOwnsRightArm)
+        {
+            StabilizeRightHandGrip();
+        }
 
         // 锚点挂在随枪运动的节点下，武器每帧都在动，因此由缓存的武器局部值
         // 重新算出本帧世界目标；这里不重新 Find，查找只在切枪/换锚点数据时发生。

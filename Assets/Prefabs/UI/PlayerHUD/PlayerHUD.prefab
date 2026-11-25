@@ -69,7 +69,7 @@ MonoBehaviour:
   m_text: 00
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 5f15e935425b0e946a13861786f11978, type: 2}
-  m_sharedMaterial: {fileID: 0}
+  m_sharedMaterial: {fileID: -5730851722919209607, guid: 5f15e935425b0e946a13861786f11978, type: 2}
   m_fontSharedMaterials: []
   m_fontMaterial: {fileID: 0}
   m_fontMaterials: []
@@ -5217,6 +5217,7 @@ GameObject:
   - component: {fileID: 7835560418288721525}
   - component: {fileID: 47030492118079503}
   - component: {fileID: 2642041021565958012}
+  - component: {fileID: 7444991972127107990}
   m_Layer: 0
   m_Name: PlayerHUD
   m_TagString: Untagged
@@ -5403,6 +5404,26 @@ MonoBehaviour:
   _modeLogo: {fileID: 5467363445229927636}
   _modeNameText: {fileID: 8527007869271756165}
   _startText: {fileID: 4229057063076217174}
+--- !u!114 &7444991972127107990
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2671017111796367763}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7e1ff482113c52e48b6e8376ddab252a, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::MatchHudPresentationGate
+  _gameplayRoots:
+  - {fileID: 2994858362583257695}
+  - {fileID: 6871296167243705205}
+  - {fileID: 9168622618246531008}
+  - {fileID: 8176079892747745105}
+  - {fileID: 2466940531460688454}
+  _scoreboardRoot: {fileID: 7753693423287218102}
+  _combatHud: {fileID: 7748822158445540971}
 --- !u!1 &2729468929127745645
 GameObject:
   m_ObjectHideFlags: 0
@@ -11955,7 +11976,7 @@ MonoBehaviour:
   m_text: "\u6218\u6597\u5F00\u59CB\uFF01"
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 5f15e935425b0e946a13861786f11978, type: 2}
-  m_sharedMaterial: {fileID: 0}
+  m_sharedMaterial: {fileID: -5730851722919209607, guid: 5f15e935425b0e946a13861786f11978, type: 2}
   m_fontSharedMaterials: []
   m_fontMaterial: {fileID: 0}
   m_fontMaterials: []
@@ -14163,7 +14184,7 @@ MonoBehaviour:
   m_text: 00
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 5f15e935425b0e946a13861786f11978, type: 2}
-  m_sharedMaterial: {fileID: 0}
+  m_sharedMaterial: {fileID: -5730851722919209607, guid: 5f15e935425b0e946a13861786f11978, type: 2}
   m_fontSharedMaterials: []
   m_fontMaterial: {fileID: 0}
   m_fontMaterials: []
@@ -15672,7 +15693,7 @@ MonoBehaviour:
   m_text: "\u6A21\u5F0F"
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 5f15e935425b0e946a13861786f11978, type: 2}
-  m_sharedMaterial: {fileID: 0}
+  m_sharedMaterial: {fileID: -5730851722919209607, guid: 5f15e935425b0e946a13861786f11978, type: 2}
   m_fontSharedMaterials: []
   m_fontMaterial: {fileID: 0}
   m_fontMaterials: []

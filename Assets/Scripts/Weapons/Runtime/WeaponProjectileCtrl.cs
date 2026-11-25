@@ -40,6 +40,7 @@ public sealed class WeaponProjectileCtrl : MonoBehaviour
     private string _sourceId;
     private string _sourceName;
     private string _sourceIconId;
+    private WeaponCategory _sourceWeaponCategory;
     private bool _isFlying;
 
     private void Awake()
@@ -150,6 +151,7 @@ public sealed class WeaponProjectileCtrl : MonoBehaviour
         _sourceId = weaponData.Basic.WeaponId;
         _sourceName = weaponData.Basic.WeaponName;
         _sourceIconId = weaponData.Basic.SilhouetteResourceId;
+        _sourceWeaponCategory = weaponData.Basic.Category;
         transform.rotation = Quaternion.LookRotation(_direction, Vector3.up);
         _isFlying = _maximumDistance > 0f;
 
@@ -322,6 +324,7 @@ public sealed class WeaponProjectileCtrl : MonoBehaviour
         request.SourceId = _sourceId;
         request.SourceName = _sourceName;
         request.SourceIconId = _sourceIconId;
+        request.SourceWeaponCategory = _sourceWeaponCategory;
         request.HitDistance = _travelledDistance;
         request.BaseHitScore = _baseHitScore;
         request.DamageScorePerHealth = _damageScorePerHealth;

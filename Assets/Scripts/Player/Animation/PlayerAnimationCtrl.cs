@@ -41,6 +41,7 @@ public sealed class PlayerAnimationCtrl : MonoBehaviour
     private Transform _upperChest;
     private float _upperBodyPitch;
     private float _upperBodyPitchWeight;
+    private float _presentationUpperBodyPitch;
     private bool _isPunchPresentationActive;
     private GameObject _firstPersonMeleeBlade;
     private GameObject _thirdPersonMeleeBlade;
@@ -61,6 +62,11 @@ public sealed class PlayerAnimationCtrl : MonoBehaviour
         {
             return _thirdPersonView;
         }
+    }
+
+    public float PresentationUpperBodyPitch
+    {
+        get { return _presentationUpperBodyPitch; }
     }
 
     public void SetBombCarryState(bool carrying, bool planting)
@@ -364,7 +370,7 @@ public sealed class PlayerAnimationCtrl : MonoBehaviour
         }
     }
 
-    private static void ApplyFirstPersonMeleePose(
+    public static void ApplyFirstPersonMeleePose(
         Transform blade,
         WeaponMeleeData melee,
         float elapsed)
@@ -444,6 +450,19 @@ public sealed class PlayerAnimationCtrl : MonoBehaviour
             melee.FirstPersonEndRotation,
             settleProgress);
         blade.localScale = melee.FirstPersonEndScale;
+    }
+
+    public static void ConfigureThirdPersonMeleeBlade(
+        Transform blade,
+        WeaponMeleeData melee)
+    {
+        if (!blade || melee == null)
+        {
+            return;
+        }
+        SetScaleCompensatedLocalPosition(blade, melee.ThirdPersonPosition);
+        blade.localRotation = melee.ThirdPersonRotation;
+        SetWorldScale(blade, melee.ThirdPersonScale);
     }
 
     private static Vector3 EvaluateQuadratic(
@@ -606,6 +625,7 @@ public sealed class PlayerAnimationCtrl : MonoBehaviour
 
     private void RefreshUpperBodyPitch()
     {
+        _presentationUpperBodyPitch = 0f;
         Animator animator = _thirdPersonView ? _thirdPersonView.CharacterAnimator : null;
         if (animator != _pitchAnimator)
         {
@@ -637,13 +657,33 @@ public sealed class PlayerAnimationCtrl : MonoBehaviour
             _upperBodyPitchSpeed * Time.deltaTime * 90f);
 
         float appliedPitch = -_upperBodyPitch * _upperBodyPitchWeight;
-        Vector3 pitchAxis = _pitchAnimator.transform.right;
-        float upperChestWeight = _upperChest ? 0.45f : 0f;
-        float chestWeight = _chest ? 0.35f + (0.45f - upperChestWeight) : 0f;
+        _presentationUpperBodyPitch = appliedPitch;
+        ApplyPresentationUpperBodyPitch(
+            _pitchAnimator.transform,
+            _spine,
+            _chest,
+            _upperChest,
+            appliedPitch);
+    }
+
+    public static void ApplyPresentationUpperBodyPitch(
+        Transform animatorRoot,
+        Transform spine,
+        Transform chest,
+        Transform upperChest,
+        float appliedPitch)
+    {
+        if (!animatorRoot || Mathf.Abs(appliedPitch) <= 0.001f)
+        {
+            return;
+        }
+        Vector3 pitchAxis = animatorRoot.right;
+        float upperChestWeight = upperChest ? 0.45f : 0f;
+        float chestWeight = chest ? 0.35f + (0.45f - upperChestWeight) : 0f;
         float spineWeight = 1f - chestWeight - upperChestWeight;
-        ApplyBonePitch(_spine, pitchAxis, appliedPitch * spineWeight);
-        ApplyBonePitch(_chest, pitchAxis, appliedPitch * chestWeight);
-        ApplyBonePitch(_upperChest, pitchAxis, appliedPitch * upperChestWeight);
+        ApplyBonePitch(spine, pitchAxis, appliedPitch * spineWeight);
+        ApplyBonePitch(chest, pitchAxis, appliedPitch * chestWeight);
+        ApplyBonePitch(upperChest, pitchAxis, appliedPitch * upperChestWeight);
     }
 
     private bool CanApplyUpperBodyPitch()

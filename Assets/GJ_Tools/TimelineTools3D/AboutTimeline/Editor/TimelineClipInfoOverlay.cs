@@ -77,7 +77,12 @@ public static class TimelineClipInfoOverlay
                 : (c.useSurroundMode
                     ? $"环绕半径 {c.surroundRadius:F1}m · 角度 {c.surroundTotalAngle:F0}°"
                     : $"机位 {c.cameraTargetLocalPos} · 衔接上段 {(c.useLastFrameAsOrigin ? "开" : "关")}");
-            return $"运镜 · {mode}\n{detail}";
+            string timing = c.timingMode == CameraTimelineTimingMode.ClipDuration
+                ? "按片段时长"
+                : (c.useSurroundMode
+                    ? $"{c.orbitAngularSpeed:F0}°/s"
+                    : $"{c.moveSpeed:F1}m/s");
+            return $"运镜 · {mode}\n{detail}\n{timing} · 曲线关键帧 {c.progressCurve?.length ?? 0}";
         }
         return null;
     }

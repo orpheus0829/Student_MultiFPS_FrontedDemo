@@ -71,6 +71,11 @@ public sealed class MatchManager : BaseMgr<MatchManager>
     private int _bombDefenderTeam = BombRules.DefaultDefenderTeam;
     private int _totalRoundCount = 1;
     private bool _bombSidesSwapped;
+    private MatchHighlightTracker _highlightTracker;
+    private MatchReplayRecorder _replayRecorder;
+    private IMatchReplayTransport _replayTransport;
+    private MatchReplayClip _bestReplayClip;
+    private double _matchTimelineTime;
 
     public static MatchManager Instance
     {
@@ -99,6 +104,13 @@ public sealed class MatchManager : BaseMgr<MatchManager>
     public int BombAttackerTeam { get { return _bombAttackerTeam; } }
     public int BombDefenderTeam { get { return _bombDefenderTeam; } }
     public MatchRespawnPolicy RespawnPolicy { get { return GetRespawnPolicy(null); } }
+    public MatchHighlightTracker HighlightTracker { get { return _highlightTracker; } }
+    public MatchHighlightPeak BestHighlight
+    {
+        get { return _highlightTracker != null ? _highlightTracker.BestPeak : null; }
+    }
+    public double MatchTimelineTime { get { return _matchTimelineTime; } }
+    public MatchReplayClip BestReplayClip { get { return _bestReplayClip; } }
     public MatchParticipant LocalParticipant
     {
         get
@@ -111,6 +123,14 @@ public sealed class MatchManager : BaseMgr<MatchManager>
                 }
             }
             return null;
+        }
+    }
+    public int LocalTeam
+    {
+        get
+        {
+            MatchParticipant local = LocalParticipant;
+            return local != null ? local.Team : 0;
         }
     }
     public MatchParticipant LocallyControlledParticipant
@@ -182,6 +202,7 @@ public sealed class MatchManager : BaseMgr<MatchManager>
     public event Action<MatchState> RoundStateChanged;
     public event Action<int> MatchFinished;
     public event Action<PlayerInfo> BombCarrierChanged;
+    public event Action<MatchHighlightPeak> HighlightPeakChanged;
 
     protected override bool Ddol
     {
@@ -212,6 +233,8 @@ public sealed class MatchManager : BaseMgr<MatchManager>
 
     private void Update()
     {
+        TickMatchTimeline();
+
         if (_state == MatchState.Preparing && _roundStartRequested)
         {
             TryStartCountdown();
@@ -269,6 +292,11 @@ public sealed class MatchManager : BaseMgr<MatchManager>
 
         ResetRuntimeData();
         _config = config;
+        _highlightTracker = new MatchHighlightTracker(
+            new MatchHighlightConfig(config.Registry));
+        _highlightTracker.PeakChanged += HandleHighlightPeakChanged;
+        _replayRecorder = new MatchReplayRecorder(_highlightTracker.Config);
+        _replayTransport = new LocalMatchReplayTransport();
         InitializeRoundStructure();
         SetState(MatchState.Preparing);
         BuildRoster(config.Slots);
@@ -378,6 +406,16 @@ public sealed class MatchManager : BaseMgr<MatchManager>
             return;
         }
 
+        if (_state == MatchState.InRound)
+        {
+            _rules?.OnRoundEnd(winningTeam == _bombAttackerTeam);
+            if (_bombRuntime)
+            {
+                _bombRuntime.OnRoundEnd();
+            }
+            SetRoundRespawnPolicy(false);
+        }
+
         int matchWinScore = _config != null
             ? _config.Registry.GetInt("score.matchWin", 0)
             : 0;
@@ -386,6 +424,11 @@ public sealed class MatchManager : BaseMgr<MatchManager>
             AwardTeamScoreToParticipants(winningTeam, matchWinScore);
         }
 
+        _bestReplayClip = _replayRecorder?.BuildClip(_config);
+        if (_bestReplayClip != null)
+        {
+            _replayTransport?.Publish(_bestReplayClip);
+        }
         SetState(MatchState.MatchOver);
         SetMovementLocked(true);
         _nextRoundStartTime = -1f;
@@ -507,6 +550,57 @@ public sealed class MatchManager : BaseMgr<MatchManager>
         MatchParticipant secondParticipant = GetParticipant(second);
         return firstParticipant != null && secondParticipant != null &&
             firstParticipant.Team == secondParticipant.Team;
+    }
+
+    public bool IsFriendlyToLocal(MatchParticipant participant)
+    {
+        if (participant == null)
+        {
+            return false;
+        }
+
+        MatchParticipant local = LocalParticipant;
+        if (local == null)
+        {
+            return participant.Team == 0;
+        }
+
+        bool solo = _config != null && _config.Mode &&
+            _config.Mode.Kind == ModeKind.Solo;
+        return participant == local || !solo && participant.Team == local.Team;
+    }
+
+    public int GetFriendlyTeamScore()
+    {
+        return GetTeamScore(LocalTeam);
+    }
+
+    public int GetHostileTeamScore()
+    {
+        return GetTeamScore(GetHostileTeam());
+    }
+
+    public int GetFriendlyTeamRoundWins()
+    {
+        return GetTeamRoundWins(LocalTeam);
+    }
+
+    public int GetHostileTeamRoundWins()
+    {
+        return GetTeamRoundWins(GetHostileTeam());
+    }
+
+    private int GetHostileTeam()
+    {
+        int friendlyTeam = LocalTeam;
+        for (int i = 0; i < _roster.Count; i++)
+        {
+            if (_roster[i].Team != friendlyTeam)
+            {
+                return _roster[i].Team;
+            }
+        }
+        return friendlyTeam == 0 ? 1 : 0;
     }
 
     public bool IsEnemy(PlayerInfo first, PlayerInfo second)
@@ -736,6 +830,8 @@ public sealed class MatchManager : BaseMgr<MatchManager>
             return;
         }
 
+        _replayRecorder?.RecordDamage(_matchTimelineTime, result, this);
+
         MatchParticipant attacker = GetParticipant(result.Instigator);
         if (attacker != null && attacker != victim)
         {
@@ -786,13 +882,38 @@ public sealed class MatchManager : BaseMgr<MatchManager>
                 result.SourceName));
         }
 
-        KillAwarded?.Invoke(new KillAwardedEvent(
+        KillAwardedEvent killEvent = new KillAwardedEvent(
             validEnemyKill ? attacker : null,
             victim,
             result.SourceId,
             result.SourceName,
-            result.WasHeadshot));
+            result.WasHeadshot,
+            result.SourceWeaponCategory,
+            result.HitDistance,
+            _matchTimelineTime,
+            _roundIndex);
+        _highlightTracker?.RecordKill(killEvent);
+        KillAwarded?.Invoke(killEvent);
         TryFinishRoundFromRules();
+    }
+
+    private void TickMatchTimeline()
+    {
+        if (_config == null || _state == MatchState.Idle ||
+            _state == MatchState.MatchOver)
+        {
+            return;
+        }
+
+        _matchTimelineTime += Time.unscaledDeltaTime;
+        _highlightTracker?.Tick(_matchTimelineTime);
+        _replayRecorder?.Tick(_matchTimelineTime, _roster, this);
+    }
+
+    private void HandleHighlightPeakChanged(MatchHighlightPeak peak)
+    {
+        _replayRecorder?.SelectPeak(peak);
+        HighlightPeakChanged?.Invoke(peak);
     }
 
     private void HandleParticipantRespawned()
@@ -987,6 +1108,17 @@ public sealed class MatchManager : BaseMgr<MatchManager>
 
     private void ResetRuntimeData()
     {
+        if (_highlightTracker != null)
+        {
+            _highlightTracker.PeakChanged -= HandleHighlightPeakChanged;
+            _highlightTracker.Reset();
+            _highlightTracker = null;
+        }
+        _replayRecorder?.Reset();
+        _replayRecorder = null;
+        _replayTransport = null;
+        _bestReplayClip = null;
+        _matchTimelineTime = 0d;
         SetMovementLocked(false);
         RevokeAllSpawnProtection();
         ResetParticipantsForRound();

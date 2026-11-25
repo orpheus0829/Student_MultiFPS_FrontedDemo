@@ -188,7 +188,61 @@ public static class MatchContentConfigurator
             ModeConfigItem.CreateNumber("score.assist", 25, ModeValueType.Int, false),
             ModeConfigItem.CreateNumber("score.headshotBonus", 25, ModeValueType.Int, false),
             ModeConfigItem.CreateNumber("score.roundWin", 100, ModeValueType.Int, false),
-            ModeConfigItem.CreateNumber("score.matchWin", 500, ModeValueType.Int, false)
+            ModeConfigItem.CreateNumber("score.matchWin", 500, ModeValueType.Int, false),
+            ModeConfigItem.CreateBool("highlight.enabled", true, false),
+            ModeConfigItem.CreateNumber(
+                "highlight.sampleRate", 20, ModeValueType.Int, false),
+            ModeConfigItem.CreateNumber(
+                "highlight.preRollDuration", 3f, ModeValueType.Float, false),
+            ModeConfigItem.CreateNumber(
+                "highlight.postRollDuration", 3f, ModeValueType.Float, false),
+            ModeConfigItem.CreateNumber(
+                "highlight.maximumClipDuration", 12f, ModeValueType.Float, false),
+            ModeConfigItem.CreateNumber(
+                "highlight.comboWindow", 5f, ModeValueType.Float, false),
+            ModeConfigItem.CreateNumber(
+                "highlight.scoreHoldDuration", 2f, ModeValueType.Float, false),
+            ModeConfigItem.CreateNumber(
+                "highlight.scoreHalfLife", 3f, ModeValueType.Float, false),
+            ModeConfigItem.CreateNumber(
+                "highlight.score.unknown", 100f, ModeValueType.Float, false),
+            ModeConfigItem.CreateNumber(
+                "highlight.score.assaultRifle", 100f, ModeValueType.Float, false),
+            ModeConfigItem.CreateNumber(
+                "highlight.score.battleRifle", 110f, ModeValueType.Float, false),
+            ModeConfigItem.CreateNumber(
+                "highlight.score.submachineGun", 105f, ModeValueType.Float, false),
+            ModeConfigItem.CreateNumber(
+                "highlight.score.lightMachineGun", 95f, ModeValueType.Float, false),
+            ModeConfigItem.CreateNumber(
+                "highlight.score.shotgun", 120f, ModeValueType.Float, false),
+            ModeConfigItem.CreateNumber(
+                "highlight.score.marksmanRifle", 125f, ModeValueType.Float, false),
+            ModeConfigItem.CreateNumber(
+                "highlight.score.sniperRifle", 130f, ModeValueType.Float, false),
+            ModeConfigItem.CreateNumber(
+                "highlight.score.pistol", 145f, ModeValueType.Float, false),
+            ModeConfigItem.CreateNumber(
+                "highlight.score.revolver", 160f, ModeValueType.Float, false),
+            ModeConfigItem.CreateNumber(
+                "highlight.score.melee", 200f, ModeValueType.Float, false),
+            ModeConfigItem.CreateNumber(
+                "highlight.multiplier.headshot", 1.5f, ModeValueType.Float, false),
+            ModeConfigItem.CreateNumber(
+                "highlight.multiplier.sniperHeadshot", 1.25f,
+                ModeValueType.Float, false),
+            ModeConfigItem.CreateNumber(
+                "highlight.multiplier.doubleKill", 1.5f,
+                ModeValueType.Float, false),
+            ModeConfigItem.CreateNumber(
+                "highlight.multiplier.tripleKill", 2.2f,
+                ModeValueType.Float, false),
+            ModeConfigItem.CreateNumber(
+                "highlight.multiplier.quadKill", 3.2f,
+                ModeValueType.Float, false),
+            ModeConfigItem.CreateNumber(
+                "highlight.multiplier.multiKill", 4.5f,
+                ModeValueType.Float, false)
         };
         ConfigureMode(
             SoloModePath, ModeKind.Solo, "mode.solo", "个人战",

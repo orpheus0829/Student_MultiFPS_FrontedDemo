@@ -29,9 +29,52 @@ public sealed class ScoreboardUI : MonoBehaviour
     private bool _hasCrosshairVisibilitySnapshot;
     private bool _visible;
     private float _nextTopRefreshTime;
+    private bool _postMatchForcedVisible;
+    private bool _postMatchCinematic;
+    private Canvas _rootCanvas;
+    private bool _canvasSortingCaptured;
+    private bool _previousOverrideSorting;
+    private int _previousSortingOrder;
+    private bool _replayOverride;
+
+    public void BeginReplayOverride()
+    {
+        _replayOverride = true;
+        _postMatchCinematic = false;
+        if (_topScorePanel) _topScorePanel.SetActive(true);
+    }
+
+    public void ApplyReplaySnapshot(MatchReplayFrame frame)
+    {
+        if (!_replayOverride || frame == null || !_topScorePanel) return;
+        _topScorePanel.SetActive(true);
+        string caption = _manager && _manager.Config != null && _manager.Config.Mode
+            ? _manager.Config.Mode.DisplayName : "比赛";
+        if (_friendlyScoreText) _friendlyScoreText.text = frame.FriendlyScore.ToString("00");
+        if (_hostileScoreText) _hostileScoreText.text = frame.HostileScore.ToString("00");
+        if (_scoreCaptionText) _scoreCaptionText.text = caption;
+        if (_roundProgressText)
+            _roundProgressText.text = string.Format("{0}/{1}",
+                Mathf.Max(0, frame.CompletedRoundCount),
+                Mathf.Max(0, frame.TotalRoundCount));
+        if (_roundTimerText)
+        {
+            int seconds = Mathf.Max(0, Mathf.CeilToInt(frame.RoundTimeRemaining));
+            _roundTimerText.text = string.Format("{0:00}:{1:00}", seconds / 60, seconds % 60);
+            _roundTimerText.color = Color.white;
+        }
+    }
+
+    public void EndReplayOverride()
+    {
+        if (!_replayOverride) return;
+        _replayOverride = false;
+        RefreshTopScore();
+    }
 
     private void Awake()
     {
+        _rootCanvas = GetComponentInParent<Canvas>();
         SetVisible(false);
         if (_topScorePanel) _topScorePanel.SetActive(false);
         ClearRows();
@@ -93,9 +136,49 @@ public sealed class ScoreboardUI : MonoBehaviour
 
     private void HandleCommand(PlayerInputCommand command)
     {
+        if (_postMatchForcedVisible) return;
         if (command.Action != GJInputAction.Scoreboard) return;
         if (command.Phase == PlayerInputPhase.Started) SetVisible(true);
         else if (command.Phase == PlayerInputPhase.Canceled) SetVisible(false);
+    }
+
+    public void SetPostMatchVisible(bool visible)
+    {
+        _postMatchForcedVisible = visible;
+        SetPostMatchSorting(visible);
+        SetVisible(visible);
+    }
+
+    private void SetPostMatchSorting(bool enabled)
+    {
+        if (!_rootCanvas) return;
+        if (enabled && !_canvasSortingCaptured)
+        {
+            _canvasSortingCaptured = true;
+            _previousOverrideSorting = _rootCanvas.overrideSorting;
+            _previousSortingOrder = _rootCanvas.sortingOrder;
+            _rootCanvas.overrideSorting = true;
+            _rootCanvas.sortingOrder = 2100;
+        }
+        else if (!enabled && _canvasSortingCaptured)
+        {
+            _rootCanvas.overrideSorting = _previousOverrideSorting;
+            _rootCanvas.sortingOrder = _previousSortingOrder;
+            _canvasSortingCaptured = false;
+        }
+    }
+
+    public void SetPostMatchCinematic(bool cinematic)
+    {
+        _postMatchCinematic = cinematic;
+        if (_topScorePanel)
+        {
+            _topScorePanel.SetActive(!cinematic);
+        }
+        if (cinematic && !_postMatchForcedVisible)
+        {
+            SetVisible(false);
+        }
     }
 
     private void SetVisible(bool visible)
@@ -122,7 +205,6 @@ public sealed class ScoreboardUI : MonoBehaviour
         for (int i = 0; i < _manager.Roster.Count; i++) _sorted.Add(_manager.Roster[i]);
         bool solo = GetScoreStyle() == "solo";
         _sorted.Sort(solo ? CompareSoloParticipants : CompareParticipants);
-        MatchParticipant local = FindLocalParticipant();
         if (_titleText) _titleText.text = "对局战绩";
         if (_summaryText)
         {
@@ -136,8 +218,7 @@ public sealed class ScoreboardUI : MonoBehaviour
         for (int i = 0; i < count; i++)
         {
             MatchParticipant participant = _sorted[i];
-            bool friendly = participant.IsLocalPlayer ||
-                (!solo && local != null && participant.Team == local.Team);
+            bool friendly = _manager.IsFriendlyToLocal(participant);
             string displayName = participant.Info ? participant.Info.PlayerName :
                 string.IsNullOrWhiteSpace(participant.ConfiguredName)
                     ? "空位 " + participant.Slot : participant.ConfiguredName;
@@ -177,9 +258,10 @@ public sealed class ScoreboardUI : MonoBehaviour
 
     private void RefreshTopScore()
     {
+        if (_replayOverride) return;
         if (!_topScorePanel || !_friendlyScoreText || !_hostileScoreText ||
             !_scoreCaptionText || !_roundProgressText || !_roundTimerText) return;
-        if (!_manager || _manager.State == MatchState.Idle || _manager.Config == null ||
+        if (_postMatchCinematic || !_manager || _manager.State == MatchState.Idle || _manager.Config == null ||
             !_manager.Config.Mode)
         {
             _topScorePanel.SetActive(false);
@@ -191,7 +273,9 @@ public sealed class ScoreboardUI : MonoBehaviour
         string style = GetScoreStyle();
         if (style == "rounds")
         {
-            SetTopScores(_manager.GetTeamRoundWins(0), _manager.GetTeamRoundWins(1),
+            SetTopScores(
+                _manager.GetFriendlyTeamRoundWins(),
+                _manager.GetHostileTeamRoundWins(),
                 mode.DisplayName);
             return;
         }
@@ -211,7 +295,9 @@ public sealed class ScoreboardUI : MonoBehaviour
             SetTopScores(localKills, scoreToWin, mode.DisplayName);
             return;
         }
-        SetTopScores(_manager.GetTeamScore(0), _manager.GetTeamScore(1),
+        SetTopScores(
+            _manager.GetFriendlyTeamScore(),
+            _manager.GetHostileTeamScore(),
             mode.DisplayName);
     }
 
@@ -254,7 +340,7 @@ public sealed class ScoreboardUI : MonoBehaviour
             ? _manager.CountdownRemaining
             : _manager.RoundTimeRemaining);
         if (totalSeconds <= 0 && GetScoreStyle() == "team" &&
-            _manager.GetTeamScore(0) == _manager.GetTeamScore(1))
+            _manager.GetFriendlyTeamScore() == _manager.GetHostileTeamScore())
         {
             _roundTimerText.text = "加时";
             _roundTimerText.color = new Color(1f, 0.76f, 0.2f, 1f);

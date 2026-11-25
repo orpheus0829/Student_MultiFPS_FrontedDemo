@@ -131,7 +131,12 @@ hp.onDeath   += () => { };
 - **OrbitCameraControl**：玩家用鼠标环绕观察（同物体上需要 `TimelineCamRig`，组件带 `RequireComponent` 会自动添加）
   - `requireMouseButton` 勾上则需按住右键才转；`lookSpeedX/Y`、`invertY`、`scrollSpeed`、`rotXClamp`、`distanceRange`
   - ⚠️ 它使用 Unity 的**新 Input System**；工程未启用时该组件不参与编译，其余功能不受影响
-- 运镜片段的两个开关：「结束后恢复原机位」决定演完是跳回还是停在结束机位；「运镜中允许手动拖动」让玩家拖动时临时接管、松手后继续
+- CameraTimelineTrack 使用轨道级 Mixer：相邻与重叠片段统一混合，不会由多个 Clip 抢写相机 Transform
+- 「跟随片段时长」由 Timeline 片段长度决定速度，末帧稳定到达目标；「使用真实速度」的直线单位为 m/s、环绕单位为 °/s
+- 「进度曲线」直接控制归一化运镜进度，支持线性、缓入缓出与自定义超调，不再使用帧率相关的 Lerp 系数
+- 圆弧模式从实际起点半径、高度、角度连续过渡到目标圆弧，不会在片段开始时吸附
+- 「连续运镜结束后恢复」只在整段连续 Camera Clip 真正结束后生效，不会插入相邻片段之间
+- 「允许手动控制」让玩家临时接管；松手后以当前机位为新起点，在剩余片段时间内继续
 
 ---
 
@@ -159,7 +164,7 @@ TimelineHelpText.Register(map, "类型名", "标题", "正文");
 
 1. **打不到人**：先确认轨道绑定的物体上有 `TimelineActorHost`（否则控制台会给警告）；再看 `ignoreTags` 是否忽略了它；目标本身若没有 `DamageableHealth`／`IDamageable`，默认会被跳过（可关掉 `ignoreNonDamageable`）
 2. **特效池**：全自动 —— 工程里有 BasicTools 的 `ObjectPool` 就用池，没有就 `Instantiate/Destroy`，**不需要任何配置**
-3. **运镜交接**：片段里的「结束后恢复原机位」不勾选 = 停在结束机位；「以上一帧位置为起点」用于多段运镜衔接
+3. **运镜交接**：「起点使用上一帧」用于连续片段衔接；「连续运镜结束后恢复」只在最后一个连续片段结束后处理
 4. **Input System**：`OrbitCameraControl` 依赖新输入系统；工程未启用时它自动不参与编译
 5. **改脚本请保持 UTF-8 无 BOM**：否则中文会变乱码
 6. **`AssetDatabase` 的导入时序**：一次并行写入多个新脚本时，偶发某些文件没进编译列表（表现为「类型不存在 / 菜单不出现」）。遇到时**换个文件名重写一次**即可

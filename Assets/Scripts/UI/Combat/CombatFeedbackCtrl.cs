@@ -101,6 +101,44 @@ public sealed class CombatFeedbackCtrl : MonoBehaviour
         _localPlayer = playerInfo;
     }
 
+    public void PlayReplayDamage(
+        string killerName,
+        string victimName,
+        string weaponToken,
+        bool isHeadshot,
+        bool wasKill,
+        bool isHighlightAttacker)
+    {
+        if (wasKill && _killFeedUI)
+        {
+            _killFeedUI.ShowKill(new KillFeedMessage(
+                killerName,
+                victimName,
+                weaponToken,
+                isHeadshot,
+                isHighlightAttacker ? KillFeedKind.LocalKill : KillFeedKind.Neutral));
+        }
+        if (!isHighlightAttacker) return;
+        ShowCrosshairFeedback(isHeadshot);
+        if (wasKill && _scoreFeedbackUI)
+            _scoreFeedbackUI.AddKillScore(0, victimName, isHeadshot);
+        PlayReplayFeedbackAudio(wasKill, isHeadshot);
+    }
+
+    private void PlayReplayFeedbackAudio(bool wasKill, bool isHeadshot)
+    {
+        if (!_feedbackAudioData || !_feedbackAudioSource || !_audioMgr) return;
+        AudioClip clip = wasKill
+            ? isHeadshot ? _headshotKillAudioClip : _killAudioClip
+            : _hitAudioClip;
+        if (!clip) return;
+        _audioMgr.PlayOneShot(
+            _feedbackAudioSource,
+            clip,
+            GJAudioBus.FeedbackSfx,
+            1f);
+    }
+
     private async Task LoadSpriteAssetAsync()
     {
         if (string.IsNullOrWhiteSpace(_spriteAssetId))

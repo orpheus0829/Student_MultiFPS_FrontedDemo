@@ -180,6 +180,14 @@ MonoBehaviour:
     - type.animation
     - type.recoil
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 6b6fa1251502c0a4983fbd6ce6088d2d
+    m_Address: animation.post_game.belle.idea
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - type.animation
+    - type.match
+    - type.post_game
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 6bec316cc9ccb784d9580ebe298fe1eb
     m_Address: weapon.viper_357.animator.first_person_character
     m_ReadOnly: 0
@@ -426,6 +434,14 @@ MonoBehaviour:
     - type.character
     - type.prefab
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: cbe59511e5516594bb6f2ddde2607cb4
+    m_Address: animation.post_game.anbi.finger_snap
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - type.animation
+    - type.match
+    - type.post_game
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: cf31dd4daa2102c4fb164ae118f6262c
     m_Address: character.ellen.arms
     m_ReadOnly: 0
@@ -474,6 +490,14 @@ MonoBehaviour:
     m_SerializedLabels:
     - type.animator
     - weapon.mps5
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: fa608feaf64a07040bef63f640abf835
+    m_Address: animation.post_game.team.rifle_idle_gun_down
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - type.animation
+    - type.match
+    - type.post_game
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: fd1f40b74ab8a7a4eb65ec01ce2b7400
     m_Address: weapon.kinemation.recoil.striker_v

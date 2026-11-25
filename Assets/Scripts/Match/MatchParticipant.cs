@@ -94,19 +94,31 @@ public sealed class KillAwardedEvent
     public string WeaponName { get; private set; }
     public string WeaponId { get; private set; }
     public bool WasHeadshot { get; private set; }
+    public WeaponCategory? WeaponCategory { get; private set; }
+    public float HitDistance { get; private set; }
+    public double OccurredAt { get; private set; }
+    public int RoundIndex { get; private set; }
 
     public KillAwardedEvent(
         MatchParticipant killer,
         MatchParticipant victim,
         string weaponId,
         string weaponName,
-        bool wasHeadshot)
+        bool wasHeadshot,
+        WeaponCategory? weaponCategory = null,
+        float hitDistance = 0f,
+        double occurredAt = 0d,
+        int roundIndex = 0)
     {
         Killer = killer;
         Victim = victim;
         WeaponId = weaponId ?? string.Empty;
         WeaponName = weaponName ?? string.Empty;
         WasHeadshot = wasHeadshot;
+        WeaponCategory = weaponCategory;
+        HitDistance = Mathf.Max(0f, hitDistance);
+        OccurredAt = occurredAt;
+        RoundIndex = Mathf.Max(0, roundIndex);
     }
 }
 

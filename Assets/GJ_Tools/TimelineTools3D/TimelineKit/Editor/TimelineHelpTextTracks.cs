@@ -84,28 +84,33 @@ public static class TimelineHelpTextTracks
 
         TimelineHelpText.Register(map, typeof(CameraTimelineTrack), "CameraTimelineTrack · 相机运镜轨道",
             "【这是什么】\n" +
-            "自定义 Timeline 轨道：在时间轴上编排相机运镜。\n\n" +
+            "自定义 Timeline 轨道：由轨道级 Mixer 统一编排相机运镜。相邻片段、重叠混合、" +
+            "控制权与最终恢复都在轨道层处理，不会由多个片段按执行顺序抢写 Transform。\n\n" +
             "【怎么用】\n" +
             "1) 先把相机准备成「挂了 TimelineCamRig 的相机」；\n" +
             "2) 添加 CameraTimelineTrack 并绑定这台相机；\n" +
             "3) 创建片段，在 Inspector 里选运镜模式、设置目标与时长。\n\n" +
             "【和手动操作的关系】\n" +
-            "运镜与 OrbitCameraControl 共用 TimelineCamRig 的参数；" +
-            "玩家手动转视角时会把控制权切到玩家一侧，运镜片段结束可再切回。\n\n" +
+            "运镜与 OrbitCameraControl 共用 TimelineCamRig。允许手动控制的片段会在玩家松手时" +
+            "以当前机位为新起点，并在片段剩余时间内继续完成运镜。\n\n" +
             "（本说明由 AI 编写，可能与最新代码存在出入，请以脚本源码为准。）");
 
         TimelineHelpText.Register(map, typeof(CameraTimelineClip), "CameraTimelineClip · 运镜片段",
             "【这是什么】\n" +
             "扣在 CameraTimelineTrack 上的运镜片段。\n\n" +
             "【运镜模式】\n" +
-            "· 平滑运镜：从当前机位平滑过渡到目标机位；\n" +
-            "· 瞬移运镜：立刻切到目标机位，常用于硬切镜头；\n" +
-            "· 归位：把相机恢复到默认（原点）机位。\n\n" +
+            "· 平滑运镜：按确定性的时间进度从起点到目标，不依赖帧率；\n" +
+            "· 瞬移切镜：片段第 0 帧立即切到目标机位；\n" +
+            "· 返回默认机位：回到 Camera Track 接管前保存的世界机位。\n\n" +
             "【归位子模式】\n" +
             "归位也分「瞬移」和「平滑」两种过渡方式，逻辑与上面对应。\n\n" +
-            "【提示】\n" +
-            "片段上还有环绕/变速相关的进阶参数（环绕圆心、速度插值等），" +
-            "选中片段后 Inspector 里会全部列出，每个字段都有中文 Tooltip 说明。\n\n" +
+            "【时间与速度】\n" +
+            "· 跟随片段时长：拖 Timeline 片段长度决定总时间，末帧到达目标；\n" +
+            "· 使用真实速度：直线使用米/秒，环绕使用度/秒，数值 100 就是 100m/s 或 100°/s；\n" +
+            "· 进度曲线：可做线性、缓入缓出、快速启动或自定义超调。\n\n" +
+            "【路径与交接】\n" +
+            "直线路径与真实圆弧路径都从实际起点连续计算。相邻片段勾选“起点使用上一帧”时" +
+            "直接继承上一段输出；上一段的结束恢复不会插进两段之间。\n\n" +
             "（本说明由 AI 编写，可能与最新代码存在出入，请以脚本源码为准。）");
 
 

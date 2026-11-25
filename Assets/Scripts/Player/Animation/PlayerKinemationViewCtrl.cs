@@ -10,6 +10,33 @@ using UnityEngine.Animations;
 using UnityEngine.Experimental.Animations;
 using UnityEngine.Playables;
 
+[System.Serializable]
+public struct PlayerFirstPersonPresentationPose
+{
+    public bool IsValid;
+    public Vector3 AnimatorLocalPosition;
+    public Quaternion AnimatorLocalRotation;
+    public Vector3 AnimatorLocalScale;
+    public Vector3 WeaponRootLocalPosition;
+    public Quaternion WeaponRootLocalRotation;
+    public Vector3 WeaponRootLocalScale;
+    public Vector3 WeaponBoneLocalPosition;
+    public Quaternion WeaponBoneLocalRotation;
+    public Vector3 WeaponBoneLocalScale;
+    public Vector3 WeaponParentLocalPosition;
+    public Quaternion WeaponParentLocalRotation;
+    public Vector3 WeaponParentLocalScale;
+    public Vector3 WeaponModelLocalPosition;
+    public Quaternion WeaponModelLocalRotation;
+    public Vector3 WeaponModelLocalScale;
+    // KINEMATION 在 Animator 求值后继续改写双臂。回放只保存这组必要骨骼的
+    // 最终局部姿态，不录制整套骨架，也不在回放替身上重建程序化 PlayableGraph。
+    public string[] ProceduralBonePaths;
+    public Vector3[] ProceduralBoneLocalPositions;
+    public Quaternion[] ProceduralBoneLocalRotations;
+    public Vector3[] ProceduralBoneLocalScales;
+}
+
 [DefaultExecutionOrder(200)]
 [DisallowMultipleComponent]
 public sealed class PlayerKinemationViewCtrl : MonoBehaviour
@@ -111,6 +138,18 @@ public sealed class PlayerKinemationViewCtrl : MonoBehaviour
     private Vector3[] _rightFingerBindPositions;
     private Quaternion[] _rightFingerBindRotations;
     private Vector3[] _rightFingerBindScales;
+    private PlayerFirstPersonPresentationPose _presentationPose;
+    private Transform[] _presentationBones = Array.Empty<Transform>();
+    private string[] _presentationBonePaths = Array.Empty<string>();
+    private Vector3[] _presentationBonePositions = Array.Empty<Vector3>();
+    private Quaternion[] _presentationBoneRotations = Array.Empty<Quaternion>();
+    private Vector3[] _presentationBoneScales = Array.Empty<Vector3>();
+
+    public bool TryGetPresentationPose(out PlayerFirstPersonPresentationPose pose)
+    {
+        pose = _presentationPose;
+        return pose.IsValid;
+    }
 
     private void Awake()
     {
@@ -266,6 +305,59 @@ public sealed class PlayerKinemationViewCtrl : MonoBehaviour
             _akReloadRightArmSmoothingActive = false;
         }
         ApplyFirstPersonFingerSafety();
+        CapturePresentationPose();
+    }
+
+    private void CapturePresentationPose()
+    {
+        Transform weaponRoot = _firstPersonView ? _firstPersonView.WeaponRoot : null;
+        Transform weaponBone = weaponRoot ? weaponRoot.parent : _weaponBone;
+        Transform weaponParent = weaponBone ? weaponBone.parent : null;
+        GameObject weaponModel = _weaponViewCtrl ? _weaponViewCtrl.FirstPersonWeapon : null;
+        if (!_animator || !weaponRoot || !weaponBone || !weaponParent || !weaponModel)
+        {
+            _presentationPose.IsValid = false;
+            return;
+        }
+
+        CaptureProceduralBonePoses();
+
+        _presentationPose = new PlayerFirstPersonPresentationPose
+        {
+            IsValid = true,
+            AnimatorLocalPosition = _animator.transform.localPosition,
+            AnimatorLocalRotation = _animator.transform.localRotation,
+            AnimatorLocalScale = _animator.transform.localScale,
+            WeaponRootLocalPosition = weaponRoot.localPosition,
+            WeaponRootLocalRotation = weaponRoot.localRotation,
+            WeaponRootLocalScale = weaponRoot.localScale,
+            WeaponBoneLocalPosition = weaponBone.localPosition,
+            WeaponBoneLocalRotation = weaponBone.localRotation,
+            WeaponBoneLocalScale = weaponBone.localScale,
+            WeaponParentLocalPosition = weaponParent.localPosition,
+            WeaponParentLocalRotation = weaponParent.localRotation,
+            WeaponParentLocalScale = weaponParent.localScale,
+            WeaponModelLocalPosition = weaponModel.transform.localPosition,
+            WeaponModelLocalRotation = weaponModel.transform.localRotation,
+            WeaponModelLocalScale = weaponModel.transform.localScale,
+            ProceduralBonePaths = _presentationBonePaths,
+            ProceduralBoneLocalPositions = _presentationBonePositions,
+            ProceduralBoneLocalRotations = _presentationBoneRotations,
+            ProceduralBoneLocalScales = _presentationBoneScales
+        };
+    }
+
+    private void CaptureProceduralBonePoses()
+    {
+        int count = _presentationBones != null ? _presentationBones.Length : 0;
+        for (int i = 0; i < count; i++)
+        {
+            Transform bone = _presentationBones[i];
+            if (!bone) continue;
+            _presentationBonePositions[i] = bone.localPosition;
+            _presentationBoneRotations[i] = bone.localRotation;
+            _presentationBoneScales[i] = bone.localScale;
+        }
     }
 
     private void OnDisable()
@@ -380,6 +472,8 @@ public sealed class PlayerKinemationViewCtrl : MonoBehaviour
             return false;
         }
 
+        CachePresentationBones(root, leftArm);
+
         _job = new FPSProceduralJob
         {
             animator = _animator,
@@ -391,6 +485,52 @@ public sealed class PlayerKinemationViewCtrl : MonoBehaviour
             cameraSocket = _cameraPoint
         };
         return true;
+    }
+
+    private void CachePresentationBones(Transform animatorRoot, IKTransforms leftArm)
+    {
+        // 顺序是回放数据契约的一部分。路径相对 Animator 根保存，使克隆出的正式
+        // 第一人称骨架可以在构建时一次解析，播放期间不需要 Transform.Find。
+        Transform[] candidates =
+        {
+            FindChild(animatorRoot, "clavicle_l"),
+            leftArm.root,
+            leftArm.mid,
+            leftArm.tip,
+            FindChild(animatorRoot, "clavicle_r"),
+            _rightArm.root,
+            _rightArm.mid,
+            _rightArm.tip,
+            _weaponBone
+        };
+        List<Transform> bones = new List<Transform>(candidates.Length);
+        List<string> paths = new List<string>(candidates.Length);
+        for (int i = 0; i < candidates.Length; i++)
+        {
+            Transform bone = candidates[i];
+            if (!bone || bones.Contains(bone)) continue;
+            bones.Add(bone);
+            paths.Add(GetRelativePath(animatorRoot, bone));
+        }
+
+        _presentationBones = bones.ToArray();
+        _presentationBonePaths = paths.ToArray();
+        _presentationBonePositions = new Vector3[_presentationBones.Length];
+        _presentationBoneRotations = new Quaternion[_presentationBones.Length];
+        _presentationBoneScales = new Vector3[_presentationBones.Length];
+    }
+
+    private static string GetRelativePath(Transform root, Transform target)
+    {
+        if (!root || !target || target == root) return string.Empty;
+        Stack<string> names = new Stack<string>();
+        Transform current = target;
+        while (current && current != root)
+        {
+            names.Push(current.name);
+            current = current.parent;
+        }
+        return current == root ? string.Join("/", names) : string.Empty;
     }
 
     private void InitializeKinemation()

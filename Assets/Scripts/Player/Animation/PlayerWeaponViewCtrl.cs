@@ -85,6 +85,18 @@ public sealed class PlayerWeaponViewCtrl : MonoBehaviour
         }
     }
 
+    /// <summary>
+    /// 第三人称武器的正式握持挂点。赛后展示、回放等纯表现系统必须复制这个挂点，
+    /// 不能把枪械的挂点内偏移直接套到 Humanoid 右手骨上。
+    /// </summary>
+    public Transform ThirdPersonWeaponRoot
+    {
+        get
+        {
+            return _thirdPersonView ? _thirdPersonView.WeaponRoot : null;
+        }
+    }
+
     public void SetWeaponModelsVisible(bool visible)
     {
         _weaponModelsVisible = visible;

@@ -9,6 +9,7 @@ public sealed class DamageResult
     private readonly string _sourceId;
     private readonly string _sourceName;
     private readonly string _sourceIconId;
+    private readonly WeaponCategory? _sourceWeaponCategory;
     private readonly BodyPart _bodyPart;
     private readonly float _requestedDamage;
     private readonly float _appliedDamage;
@@ -102,6 +103,11 @@ public sealed class DamageResult
         {
             return _sourceIconId;
         }
+    }
+
+    public WeaponCategory? SourceWeaponCategory
+    {
+        get { return _sourceWeaponCategory; }
     }
 
     public BodyPart BodyPart
@@ -201,6 +207,7 @@ public sealed class DamageResult
         _sourceId = request != null ? request.SourceId : string.Empty;
         _sourceName = request != null ? request.SourceName : string.Empty;
         _sourceIconId = request != null ? request.SourceIconId : string.Empty;
+        _sourceWeaponCategory = request != null ? request.SourceWeaponCategory : null;
         _bodyPart = request != null ? request.BodyPart : BodyPart.None;
         _requestedDamage = requestedDamage;
         _appliedDamage = appliedDamage;

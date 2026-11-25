@@ -62,6 +62,156 @@ MonoBehaviour:
     _flag: 0
     _text: 
     _isRemovable: 0
+  - _key: highlight.enabled
+    _type: 0
+    _number: 0
+    _flag: 1
+    _text: 
+    _isRemovable: 0
+  - _key: highlight.sampleRate
+    _type: 1
+    _number: 20
+    _flag: 0
+    _text: 
+    _isRemovable: 0
+  - _key: highlight.preRollDuration
+    _type: 2
+    _number: 3
+    _flag: 0
+    _text: 
+    _isRemovable: 0
+  - _key: highlight.postRollDuration
+    _type: 2
+    _number: 3
+    _flag: 0
+    _text: 
+    _isRemovable: 0
+  - _key: highlight.maximumClipDuration
+    _type: 2
+    _number: 12
+    _flag: 0
+    _text: 
+    _isRemovable: 0
+  - _key: highlight.comboWindow
+    _type: 2
+    _number: 5
+    _flag: 0
+    _text: 
+    _isRemovable: 0
+  - _key: highlight.scoreHoldDuration
+    _type: 2
+    _number: 2
+    _flag: 0
+    _text: 
+    _isRemovable: 0
+  - _key: highlight.scoreHalfLife
+    _type: 2
+    _number: 3
+    _flag: 0
+    _text: 
+    _isRemovable: 0
+  - _key: highlight.score.unknown
+    _type: 2
+    _number: 100
+    _flag: 0
+    _text: 
+    _isRemovable: 0
+  - _key: highlight.score.assaultRifle
+    _type: 2
+    _number: 100
+    _flag: 0
+    _text: 
+    _isRemovable: 0
+  - _key: highlight.score.battleRifle
+    _type: 2
+    _number: 110
+    _flag: 0
+    _text: 
+    _isRemovable: 0
+  - _key: highlight.score.submachineGun
+    _type: 2
+    _number: 105
+    _flag: 0
+    _text: 
+    _isRemovable: 0
+  - _key: highlight.score.lightMachineGun
+    _type: 2
+    _number: 95
+    _flag: 0
+    _text: 
+    _isRemovable: 0
+  - _key: highlight.score.shotgun
+    _type: 2
+    _number: 120
+    _flag: 0
+    _text: 
+    _isRemovable: 0
+  - _key: highlight.score.marksmanRifle
+    _type: 2
+    _number: 125
+    _flag: 0
+    _text: 
+    _isRemovable: 0
+  - _key: highlight.score.sniperRifle
+    _type: 2
+    _number: 130
+    _flag: 0
+    _text: 
+    _isRemovable: 0
+  - _key: highlight.score.pistol
+    _type: 2
+    _number: 145
+    _flag: 0
+    _text: 
+    _isRemovable: 0
+  - _key: highlight.score.revolver
+    _type: 2
+    _number: 160
+    _flag: 0
+    _text: 
+    _isRemovable: 0
+  - _key: highlight.score.melee
+    _type: 2
+    _number: 200
+    _flag: 0
+    _text: 
+    _isRemovable: 0
+  - _key: highlight.multiplier.headshot
+    _type: 2
+    _number: 1.5
+    _flag: 0
+    _text: 
+    _isRemovable: 0
+  - _key: highlight.multiplier.sniperHeadshot
+    _type: 2
+    _number: 1.25
+    _flag: 0
+    _text: 
+    _isRemovable: 0
+  - _key: highlight.multiplier.doubleKill
+    _type: 2
+    _number: 1.5
+    _flag: 0
+    _text: 
+    _isRemovable: 0
+  - _key: highlight.multiplier.tripleKill
+    _type: 2
+    _number: 2.2
+    _flag: 0
+    _text: 
+    _isRemovable: 0
+  - _key: highlight.multiplier.quadKill
+    _type: 2
+    _number: 3.2
+    _flag: 0
+    _text: 
+    _isRemovable: 0
+  - _key: highlight.multiplier.multiKill
+    _type: 2
+    _number: 4.5
+    _flag: 0
+    _text: 
+    _isRemovable: 0
   - _key: rules.type
     _type: 3
     _number: 0

@@ -6,10 +6,12 @@ using UnityEngine;
 public sealed class CombatDebugWindow : EditorWindow
 {
     private const string AiPrefabId = "character.ai_player.prefab";
+    private const string PostGameStagePrefabId = "match.post_game.stage";
     private static readonly List<GameObject> SpawnedAi = new List<GameObject>();
     private int _selectedModelIndex;
     private string _switchMessage;
     private float _selfDamagePercent = 30f;
+    private Vector2 _scrollPosition;
 
     [MenuItem("工具/Gun Demo/战斗调试")]
     private static void OpenWindow()
@@ -19,6 +21,7 @@ public sealed class CombatDebugWindow : EditorWindow
 
     private void OnGUI()
     {
+        _scrollPosition = EditorGUILayout.BeginScrollView(_scrollPosition);
         DrawDefaultModelSelection();
         GUILayout.Space(8f);
         EditorGUILayout.HelpBox("以下临时调试按钮仅在 Play 模式使用；生成的 AI 不受场景复活区管理。", MessageType.Info);
@@ -59,6 +62,37 @@ public sealed class CombatDebugWindow : EditorWindow
             {
                 RestoreLocalHealth();
             }
+
+            GUILayout.Space(8f);
+            GUILayout.Label("比赛", EditorStyles.boldLabel);
+            MatchManager match = MatchManager.Current;
+            if (match && match.State != MatchState.Idle)
+            {
+                string modeName = match.Config != null && match.Config.Mode
+                    ? match.Config.Mode.DisplayName
+                    : "未知模式";
+                EditorGUILayout.LabelField("当前比赛", modeName + " / " + match.State);
+                EditorGUILayout.LabelField(
+                    "全场最佳候选",
+                    match.BestHighlight != null
+                        ? match.BestHighlight.PlayerName
+                        : "尚无有效击杀（结束时会跳过历史回放）");
+            }
+            else
+            {
+                EditorGUILayout.LabelField("当前比赛", "未开始");
+            }
+            using (new EditorGUI.DisabledScope(
+                !match || match.State == MatchState.Idle || match.State == MatchState.MatchOver))
+            {
+                if (GUILayout.Button("瞬间结束比赛", GUILayout.ExpandWidth(false)))
+                {
+                    FinishMatchImmediately();
+                }
+            }
+            EditorGUILayout.HelpBox(
+                "按本地玩家所属队伍作为胜方并走正式赛后流程。若地图尚未放置“赛后展示点”，调试窗口会加载真实赛后展示 Prefab；先完成一次有效击杀即可同时查看全场最佳历史回放。",
+                MessageType.None);
 
             PlayerInputCtrl localPlayer = FindLocalPlayer();
             PlayerCharacterModelCtrl models = localPlayer
@@ -106,6 +140,7 @@ public sealed class CombatDebugWindow : EditorWindow
                 ClearSpawnedAi();
             }
         }
+        EditorGUILayout.EndScrollView();
     }
 
     private static void DrawDefaultModelSelection()
@@ -328,6 +363,60 @@ public sealed class CombatDebugWindow : EditorWindow
         if (health && !health.IsDead)
         {
             health.ResetHealth();
+        }
+    }
+
+    private static async void FinishMatchImmediately()
+    {
+        MatchManager match = MatchManager.Current;
+        if (!match || match.State == MatchState.Idle || match.State == MatchState.MatchOver)
+        {
+            Debug.LogWarning("战斗调试：当前没有可结束的比赛。");
+            return;
+        }
+
+        MatchPostGameStage stage = FindFirstObjectByType<MatchPostGameStage>(
+            FindObjectsInactive.Include);
+        if (!stage)
+        {
+            try
+            {
+                await ResourceMgr.instance.InitializeAsync();
+                PlayerInputCtrl player = FindLocalPlayer();
+                Vector3 debugPosition = player
+                    ? player.transform.position + Vector3.up * 80f
+                    : Vector3.up * 80f;
+                GameObject stageObject = await ResourceMgr.instance.InstantiateAsync(
+                    PostGameStagePrefabId,
+                    debugPosition,
+                    Quaternion.identity);
+                stage = stageObject
+                    ? stageObject.GetComponent<MatchPostGameStage>()
+                    : null;
+            }
+            catch (Exception exception)
+            {
+                Debug.LogException(exception);
+            }
+        }
+
+        if (!stage)
+        {
+            Debug.LogError(
+                "战斗调试：无法加载赛后展示点，请检查 Addressable ID " +
+                PostGameStagePrefabId + "。");
+            return;
+        }
+        if (!stage.gameObject.activeSelf)
+        {
+            stage.gameObject.SetActive(true);
+        }
+
+        await System.Threading.Tasks.Task.Yield();
+        if (match && match.State != MatchState.Idle && match.State != MatchState.MatchOver)
+        {
+            match.FinishMatch(match.LocalTeam);
+            Debug.Log("战斗调试：已按本地队伍胜利触发正式赛后流程。", stage);
         }
     }
 

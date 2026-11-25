@@ -1,201 +1,243 @@
 using UnityEngine;
 using UnityEngine.Playables;
 
+public struct CameraTimelinePose
+{
+    public Vector3 Position;
+    public Quaternion Rotation;
+
+    public CameraTimelinePose(Vector3 position, Quaternion rotation)
+    {
+        Position = position;
+        Rotation = rotation;
+    }
+}
+
 public class CameraTimelineBehaviour : PlayableBehaviour
 {
-    public CameraTimelineClip clip;
+    public CameraTimelineClip Clip { get; set; }
 
-    private TimelineCamRig _rig;
-    private bool _inited;
-    private bool _rigSearched;
-    private bool _warned;
-    private Vector3 _originWorldPos;
-    private Quaternion _originWorldRot;
+    private bool _isActive;
+    private bool _wasManualDriving;
+    private Vector3 _originPosition;
+    private Quaternion _originRotation;
+    private Vector3 _originAnchorLocalPosition;
+    private Vector3 _fallbackAnchorPosition;
+    private Quaternion _fallbackAnchorRotation;
+    private float _timeOffset;
+    private float _speedDuration;
 
-    public override void OnBehaviourPlay(Playable playable, FrameData info)
+    public bool IsActive
     {
-        _inited = false;
-        _rigSearched = false;
-        _warned = false;
-    }
-
-    public override void ProcessFrame(Playable playable, FrameData info, object playerData)
-    {
-        if (clip == null)
+        get
         {
-            return;
-        }
-        TimelineCamRig rig = playerData as TimelineCamRig;
-        if (rig == null && !_rigSearched)
-        {
-            _rigSearched = true;
-            rig = Object.FindFirstObjectByType<TimelineCamRig>();
-        }
-        if (rig == null)
-        {
-            if (!_warned)
-            {
-                Debug.LogWarning("[CameraTimeline] 未找到 TimelineCamRig，运镜不生效");
-                _warned = true;
-            }
-            return;
-        }
-        _rig = rig;
-        rig.userManualAllowed = clip.allowManualCamera;
-
-        float totalDuration = (float)playable.GetDuration();
-        float currentTime = (float)playable.GetTime();
-        if (totalDuration <= 0.0001f)
-        {
-            return;
-        }
-
-        Transform anchor = rig.target != null ? rig.target : rig.transform;
-        Vector3 lookPoint = anchor.position + Vector3.up * rig.lookHeight;
-
-        if (!_inited)
-        {
-            _inited = true;
-            rig.Acquire();
-            if (!clip.useLastFrameAsOrigin)
-            {
-                _originWorldRot = rig.transform.rotation;
-                _originWorldPos = rig.GetNormalOrbitPosition(anchor);
-            }
-        }
-
-        if (rig.userDriving)
-        {
-            return;
-        }
-
-        if (clip.cameraMoveMode == CamMoveMode.ResetOrigin)
-        {
-            if (!rig.HasNormalState)
-            {
-                return;
-            }
-            Vector3 normalPos = rig.NormalPosition;
-            if (clip.resetSubMode == ResetCamSubMode.Teleport)
-            {
-                rig.transform.position = normalPos;
-            }
-            else
-            {
-                rig.transform.position = Vector3.Lerp(rig.transform.position, normalPos, clip.resetLerpFactor * Time.deltaTime);
-            }
-            if (clip.lockLookAtPlayer)
-            {
-                rig.transform.LookAt(lookPoint);
-            }
-            return;
-        }
-
-        float baseProgress;
-        if (clip.useVariableSpeed)
-        {
-            baseProgress = GetProgress(currentTime, totalDuration, clip.startSpeed, clip.endSpeed);
-        }
-        else
-        {
-            baseProgress = Mathf.Clamp01(currentTime / totalDuration);
-        }
-
-        Vector3 worldTargetPos = anchor.TransformPoint(clip.cameraTargetLocalPos);
-        Quaternion worldTargetRot = anchor.rotation * Quaternion.Euler(clip.cameraTargetEuler);
-        Vector3 originWorldPos;
-        if (clip.useLastFrameAsOrigin)
-        {
-            originWorldPos = rig.transform.position;
-        }
-        else
-        {
-            originWorldPos = _originWorldPos;
-        }
-
-        Vector3 finalTargetPos;
-        if (!clip.useSurroundMode)
-        {
-            finalTargetPos = worldTargetPos;
-        }
-        else
-        {
-            Vector3 foot = anchor.position;
-            Vector3 circleCenter = new Vector3(foot.x, foot.y + clip.surroundFixedHeight, foot.z);
-            Vector3 originFlat = originWorldPos - foot;
-            originFlat.y = 0f;
-            float startAngle = Mathf.Atan2(originFlat.x, originFlat.z) * Mathf.Rad2Deg;
-            float curAngle = startAngle + clip.surroundTotalAngle * baseProgress;
-            float rad = curAngle * Mathf.Deg2Rad;
-            finalTargetPos = circleCenter + new Vector3(Mathf.Sin(rad) * clip.surroundRadius, 0f, Mathf.Cos(rad) * clip.surroundRadius);
-        }
-
-        if (clip.cameraMoveMode == CamMoveMode.Teleport)
-        {
-            if (baseProgress > 0f)
-            {
-                rig.transform.position = finalTargetPos;
-                SetLook(rig, lookPoint, worldTargetRot);
-            }
-        }
-        else
-        {
-            Vector3 lerpPos = Vector3.Lerp(originWorldPos, finalTargetPos, baseProgress);
-            rig.transform.position = Vector3.Lerp(rig.transform.position, lerpPos, clip.smoothLerpFactor * Time.deltaTime);
-            Quaternion lerpRot;
-            if (clip.useLastFrameAsOrigin)
-            {
-                lerpRot = Quaternion.Lerp(rig.transform.rotation, worldTargetRot, baseProgress);
-            }
-            else
-            {
-                lerpRot = Quaternion.Lerp(_originWorldRot, worldTargetRot, baseProgress);
-            }
-            SetLook(rig, lookPoint, lerpRot);
+            return _isActive;
         }
     }
 
-    private void SetLook(TimelineCamRig rig, Vector3 lookPoint, Quaternion fallbackRot)
+    public void Activate(TimelineCamRig rig)
     {
-        if (clip.lockLookAtPlayer)
+        _isActive = true;
+        _wasManualDriving = false;
+        _timeOffset = 0f;
+        _fallbackAnchorPosition = rig.transform.position;
+        _fallbackAnchorRotation = rig.transform.rotation;
+        CaptureOrigin(rig, Clip.useLastFrameAsOrigin || Clip.cameraMoveMode == CamMoveMode.ResetOrigin);
+        _speedDuration = CalculateSpeedDuration(rig);
+    }
+
+    public void Deactivate()
+    {
+        _isActive = false;
+        _wasManualDriving = false;
+        _timeOffset = 0f;
+        _speedDuration = 0f;
+    }
+
+    public CameraTimelinePose EvaluatePose(Playable playable, TimelineCamRig rig)
+    {
+        float currentTime = Mathf.Max(0f, (float)playable.GetTime());
+        float totalDuration = Mathf.Max(0.0001f, (float)playable.GetDuration());
+
+        if (rig.userDriving && Clip.allowManualCamera)
         {
-            rig.transform.LookAt(lookPoint);
+            _wasManualDriving = true;
+            return new CameraTimelinePose(rig.transform.position, rig.transform.rotation);
+        }
+
+        if (_wasManualDriving)
+        {
+            _wasManualDriving = false;
+            _timeOffset = currentTime;
+            CaptureOrigin(rig, true);
+            _speedDuration = CalculateSpeedDuration(rig);
+        }
+
+        float elapsed = Mathf.Max(0f, currentTime - _timeOffset);
+        float remainingClipDuration = Mathf.Max(0.0001f, totalDuration - _timeOffset);
+        float rawProgress = GetRawProgress(elapsed, remainingClipDuration);
+        float progress = Clip.EvaluateProgress(rawProgress);
+        return CalculatePose(rig, progress);
+    }
+
+    private void CaptureOrigin(TimelineCamRig rig, bool useCurrentPose)
+    {
+        GetAnchorPose(rig, out Vector3 anchorPosition, out Quaternion anchorRotation);
+        if (useCurrentPose)
+        {
+            _originPosition = rig.transform.position;
+            _originRotation = rig.transform.rotation;
         }
         else
         {
-            rig.transform.rotation = fallbackRot;
+            _originPosition = rig.GetNormalOrbitPosition(rig.target);
+            _originRotation = rig.NormalRotation;
         }
+
+        _originAnchorLocalPosition = Quaternion.Inverse(anchorRotation) *
+                                     (_originPosition - anchorPosition);
     }
 
-    private float GetProgress(float curTime, float duration, float startSpeed, float endSpeed)
+    private float GetRawProgress(float elapsed, float clipDuration)
     {
-        float totalDisp = (startSpeed + endSpeed) * 0.5f * duration;
-        if (totalDisp <= 0.0001f)
+        if (Clip.cameraMoveMode == CamMoveMode.Teleport ||
+            (Clip.cameraMoveMode == CamMoveMode.ResetOrigin &&
+             Clip.resetSubMode == ResetCamSubMode.Teleport))
         {
-            return Mathf.Clamp01(curTime / duration);
+            return 1f;
         }
-        float travel = startSpeed * curTime + (endSpeed - startSpeed) * curTime * curTime / (2f * duration);
-        return Mathf.Clamp01(travel / totalDisp);
+
+        if (Clip.timingMode == CameraTimelineTimingMode.WorldSpeed)
+        {
+            if (_speedDuration <= 0.0001f)
+            {
+                return 1f;
+            }
+            return Mathf.Clamp01(elapsed / _speedDuration);
+        }
+
+        return Mathf.Clamp01(elapsed / clipDuration);
     }
 
-    public override void OnBehaviourPause(Playable playable, FrameData info)
+    private CameraTimelinePose CalculatePose(TimelineCamRig rig, float progress)
     {
-        if (_rig != null)
+        GetAnchorPose(rig, out Vector3 anchorPosition, out Quaternion anchorRotation);
+        Vector3 targetPosition;
+        Quaternion targetRotation;
+
+        if (Clip.cameraMoveMode == CamMoveMode.ResetOrigin)
         {
-            _rig.Release(clip != null && clip.restoreOriginOnEnd);
+            targetPosition = rig.NormalPosition;
+            targetRotation = rig.NormalRotation;
         }
-        _rig = null;
-        _inited = false;
-        _rigSearched = false;
-        _warned = false;
+        else if (Clip.useSurroundMode)
+        {
+            targetPosition = CalculateOrbitPosition(anchorPosition, anchorRotation, progress);
+            targetRotation = anchorRotation * Quaternion.Euler(Clip.cameraTargetEuler);
+        }
+        else
+        {
+            targetPosition = anchorPosition + anchorRotation * Clip.cameraTargetLocalPos;
+            targetRotation = anchorRotation * Quaternion.Euler(Clip.cameraTargetEuler);
+        }
+
+        Vector3 position;
+        if (Clip.useSurroundMode && Clip.cameraMoveMode != CamMoveMode.ResetOrigin)
+        {
+            position = targetPosition;
+        }
+        else
+        {
+            position = Vector3.LerpUnclamped(_originPosition, targetPosition, progress);
+        }
+
+        Quaternion rotation;
+        if (Clip.lockLookAtPlayer)
+        {
+            Vector3 lookPoint = anchorPosition + Vector3.up * rig.lookHeight;
+            Vector3 lookDirection = lookPoint - position;
+            rotation = lookDirection.sqrMagnitude > 0.000001f
+                ? Quaternion.LookRotation(lookDirection, Vector3.up)
+                : _originRotation;
+        }
+        else
+        {
+            rotation = Quaternion.SlerpUnclamped(_originRotation, targetRotation, progress);
+        }
+
+        return new CameraTimelinePose(position, rotation);
     }
 
-    public override void OnGraphStop(Playable playable)
+    private Vector3 CalculateOrbitPosition(
+        Vector3 anchorPosition,
+        Quaternion anchorRotation,
+        float progress)
     {
-        if (_rig != null)
+        Vector3 originLocal = _originAnchorLocalPosition;
+        float startRadius = new Vector2(originLocal.x, originLocal.z).magnitude;
+        float startAngle = Mathf.Atan2(originLocal.x, originLocal.z) * Mathf.Rad2Deg;
+        float angle = startAngle + Clip.surroundTotalAngle * progress;
+        float radius = Mathf.LerpUnclamped(startRadius, Clip.surroundRadius, progress);
+        float height = Mathf.LerpUnclamped(originLocal.y, Clip.surroundFixedHeight, progress);
+        float radians = angle * Mathf.Deg2Rad;
+        Vector3 localPosition = new Vector3(
+            Mathf.Sin(radians) * radius,
+            height,
+            Mathf.Cos(radians) * radius);
+        return anchorPosition + anchorRotation * localPosition;
+    }
+
+    private float CalculateSpeedDuration(TimelineCamRig rig)
+    {
+        GetAnchorPose(rig, out Vector3 anchorPosition, out Quaternion anchorRotation);
+        if (Clip.cameraMoveMode == CamMoveMode.ResetOrigin)
         {
-            _rig.Release(clip != null && clip.restoreOriginOnEnd);
+            float moveTime = Vector3.Distance(_originPosition, rig.NormalPosition) /
+                             Mathf.Max(0.01f, Clip.returnSpeed);
+            float rotateTime = Quaternion.Angle(_originRotation, rig.NormalRotation) /
+                               Mathf.Max(0.01f, Clip.rotationSpeed);
+            return Mathf.Max(moveTime, rotateTime);
         }
-        _rig = null;
+
+        if (Clip.useSurroundMode)
+        {
+            float angleTime = Mathf.Abs(Clip.surroundTotalAngle) /
+                              Mathf.Max(0.01f, Clip.orbitAngularSpeed);
+            float startRadius = new Vector2(
+                _originAnchorLocalPosition.x,
+                _originAnchorLocalPosition.z).magnitude;
+            float radialDistance = Mathf.Abs(Clip.surroundRadius - startRadius);
+            float heightDistance = Mathf.Abs(
+                Clip.surroundFixedHeight - _originAnchorLocalPosition.y);
+            float shiftTime = Mathf.Max(radialDistance, heightDistance) /
+                              Mathf.Max(0.01f, Clip.moveSpeed);
+            return Mathf.Max(angleTime, shiftTime);
+        }
+
+        Vector3 targetPosition = anchorPosition + anchorRotation * Clip.cameraTargetLocalPos;
+        Quaternion targetRotation = anchorRotation * Quaternion.Euler(Clip.cameraTargetEuler);
+        float positionTime = Vector3.Distance(_originPosition, targetPosition) /
+                             Mathf.Max(0.01f, Clip.moveSpeed);
+        float rotationTime = Clip.lockLookAtPlayer
+            ? 0f
+            : Quaternion.Angle(_originRotation, targetRotation) /
+              Mathf.Max(0.01f, Clip.rotationSpeed);
+        return Mathf.Max(positionTime, rotationTime);
+    }
+
+    private void GetAnchorPose(
+        TimelineCamRig rig,
+        out Vector3 anchorPosition,
+        out Quaternion anchorRotation)
+    {
+        if (rig.target)
+        {
+            anchorPosition = rig.target.position;
+            anchorRotation = rig.target.rotation;
+            return;
+        }
+
+        anchorPosition = _fallbackAnchorPosition;
+        anchorRotation = _fallbackAnchorRotation;
     }
 }

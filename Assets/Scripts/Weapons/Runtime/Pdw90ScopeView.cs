@@ -2,7 +2,7 @@ using UnityEngine;
 using UnityEngine.Rendering.Universal;
 
 [DisallowMultipleComponent]
-public sealed class Pdw90ScopeView : MonoBehaviour
+public sealed class Pdw90ScopeView : MonoBehaviour, IPlayerPresentationCloneComponent
 {
     private const int FirstPersonLayer = 9;
     private static readonly int ScopeTextureId = Shader.PropertyToID("_ScopeTex");
@@ -22,6 +22,9 @@ public sealed class Pdw90ScopeView : MonoBehaviour
     private RenderTexture _scopeTexture;
     private Material _runtimeLensMaterial;
     private bool _initialized;
+    private bool _usesReplayState;
+    private float _replayAimProgress;
+    private bool _replayFirstPersonVisible = true;
 
     public Camera ScopeCamera => _scopeCamera;
     public MeshRenderer LensRenderer => _lensRenderer;
@@ -46,6 +49,55 @@ public sealed class Pdw90ScopeView : MonoBehaviour
         CreateScopeCamera();
         CreateLens(lensCenter);
         RefreshVisibility();
+    }
+
+    /// <summary>使用同一套正式瞄具渲染器初始化历史回放，不依赖玩法输入组件。</summary>
+    public void InitializeReplay(Camera worldCamera, Vector3 lensCenter)
+    {
+        if (_initialized || !worldCamera || !_lensMaterial)
+        {
+            return;
+        }
+
+        _initialized = true;
+        _usesReplayState = true;
+        _worldCamera = worldCamera;
+        CreateScopeTexture();
+        CreateScopeCamera();
+        CreateLens(lensCenter);
+        RefreshVisibility();
+    }
+
+    public void SetReplayState(float aimProgress, bool firstPersonVisible)
+    {
+        _replayAimProgress = Mathf.Clamp01(aimProgress);
+        _replayFirstPersonVisible = firstPersonVisible;
+        if (_usesReplayState)
+        {
+            RefreshVisibility();
+        }
+    }
+
+    public void PreparePresentationClone()
+    {
+        // 运行中克隆枪械时，动态镜片可能已被一起复制；回放必须为自己的
+        // 相机和 RenderTexture 重新初始化，不能继续引用实战玩家的瞄具状态。
+        Transform oldLens = transform.Find("PDW90 真实瞄具镜片");
+        if (oldLens)
+        {
+            DestroyImmediate(oldLens.gameObject);
+        }
+        _aimCtrl = null;
+        _cameraCtrl = null;
+        _worldCamera = null;
+        _scopeCamera = null;
+        _lensRenderer = null;
+        _scopeTexture = null;
+        _runtimeLensMaterial = null;
+        _initialized = false;
+        _usesReplayState = false;
+        _replayAimProgress = 0f;
+        _replayFirstPersonVisible = true;
     }
 
     private void LateUpdate()
@@ -164,8 +216,12 @@ public sealed class Pdw90ScopeView : MonoBehaviour
 
     private void RefreshVisibility()
     {
-        float progress = _aimCtrl ? _aimCtrl.AimProgress : 0f;
-        bool firstPerson = !_cameraCtrl || !_cameraCtrl.IsThirdPerson;
+        float progress = _usesReplayState
+            ? _replayAimProgress
+            : _aimCtrl ? _aimCtrl.AimProgress : 0f;
+        bool firstPerson = _usesReplayState
+            ? _replayFirstPersonVisible
+            : !_cameraCtrl || !_cameraCtrl.IsThirdPerson;
         bool canRender = isActiveAndEnabled && firstPerson && progress > 0.02f;
         if (_scopeCamera)
         {
@@ -203,4 +259,10 @@ public sealed class Pdw90ScopeView : MonoBehaviour
         mesh.RecalculateBounds();
         return mesh;
     }
+}
+
+/// <summary>允许纯表现替身保留并重新绑定的正式表现组件。</summary>
+public interface IPlayerPresentationCloneComponent
+{
+    void PreparePresentationClone();
 }

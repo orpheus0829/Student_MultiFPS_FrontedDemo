@@ -40,6 +40,8 @@ public sealed class CombatVoiceSubtitleUI : MonoBehaviour
     private readonly List<SubtitleView> _active = new List<SubtitleView>();
     private readonly Stack<SubtitleView> _available = new Stack<SubtitleView>();
     private Vector2 _basePosition;
+    private bool _presentationSuppressed;
+    private bool _replayOverride;
 
     public int VisibleCount
     {
@@ -138,7 +140,8 @@ public sealed class CombatVoiceSubtitleUI : MonoBehaviour
 
     public static void Request(string speakerName, string subtitle, bool isLocal, float duration)
     {
-        if (!_instance || !_instance.isActiveAndEnabled)
+        if (!_instance || !_instance.isActiveAndEnabled ||
+            _instance._presentationSuppressed || _instance._replayOverride)
         {
             return;
         }
@@ -147,6 +150,41 @@ public sealed class CombatVoiceSubtitleUI : MonoBehaviour
     }
 
     public void Show(string speakerName, string subtitle, bool isLocal, float duration)
+    {
+        if (_presentationSuppressed || _replayOverride) return;
+        EnqueueSubtitle(speakerName, subtitle, isLocal, duration);
+    }
+
+    public void SetPostMatchSuppressed(bool suppressed)
+    {
+        _presentationSuppressed = suppressed;
+        if (suppressed) Clear();
+    }
+
+    public void BeginReplayOverride()
+    {
+        Clear();
+        _presentationSuppressed = false;
+        _replayOverride = true;
+    }
+
+    public void ShowReplay(string speakerName, string subtitle, bool isLocal, float duration)
+    {
+        if (!_replayOverride) return;
+        EnqueueSubtitle(speakerName, subtitle, isLocal, duration);
+    }
+
+    public void EndReplayOverride()
+    {
+        Clear();
+        _replayOverride = false;
+    }
+
+    private void EnqueueSubtitle(
+        string speakerName,
+        string subtitle,
+        bool isLocal,
+        float duration)
     {
         if (string.IsNullOrWhiteSpace(subtitle) || !_subtitleText)
         {
@@ -210,8 +248,9 @@ public sealed class CombatVoiceSubtitleUI : MonoBehaviour
 
     private void HandleLineStarted(PlayerInfo speaker, string subtitle, float duration, bool isLocal)
     {
+        if (_presentationSuppressed || _replayOverride) return;
         string speakerName = speaker ? speaker.PlayerName : string.Empty;
-        Show(speakerName, subtitle, isLocal, duration);
+        EnqueueSubtitle(speakerName, subtitle, isLocal, duration);
     }
 
     private static string EscapeText(string content)

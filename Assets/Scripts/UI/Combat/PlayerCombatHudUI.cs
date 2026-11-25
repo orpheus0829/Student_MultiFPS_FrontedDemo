@@ -54,6 +54,12 @@ public sealed class PlayerCombatHudUI : MonoBehaviour
     private float _displayedDamageSeverity;
     private bool _isBound;
     private bool _hasExplicitBindingRequest;
+    private bool _postMatchHidden;
+    private bool _replayOverride;
+    private string _replayWeaponResourceId;
+    private float _prePostMatchAlpha = 1f;
+    private bool _prePostMatchInteractable;
+    private bool _prePostMatchBlocksRaycasts;
 
     public bool IsHudVisible { get { return _hudGroup && _hudGroup.alpha > 0.5f; } }
     public float HealthNormalized { get { return _healthSlider ? _healthSlider.value : 0f; } }
@@ -65,6 +71,34 @@ public sealed class PlayerCombatHudUI : MonoBehaviour
     public Image BloodOverlay { get { return _bloodOverlay; } }
     public Image RedGlow { get { return _redGlow; } }
 
+    public void SetPostMatchHidden(bool hidden)
+    {
+        if (_postMatchHidden == hidden)
+        {
+            return;
+        }
+        _postMatchHidden = hidden;
+        if (!_hudGroup)
+        {
+            return;
+        }
+        if (hidden)
+        {
+            _prePostMatchAlpha = _hudGroup.alpha;
+            _prePostMatchInteractable = _hudGroup.interactable;
+            _prePostMatchBlocksRaycasts = _hudGroup.blocksRaycasts;
+            _hudGroup.alpha = 0f;
+            _hudGroup.interactable = false;
+            _hudGroup.blocksRaycasts = false;
+        }
+        else
+        {
+            _hudGroup.alpha = _prePostMatchAlpha;
+            _hudGroup.interactable = _prePostMatchInteractable;
+            _hudGroup.blocksRaycasts = _prePostMatchBlocksRaycasts;
+        }
+    }
+
     public void SetBombCarried(bool carried)
     {
         if (_bombCarriedIcon)
@@ -73,6 +107,75 @@ public sealed class PlayerCombatHudUI : MonoBehaviour
                 _bombCarriedIcon.transform.SetAsLastSibling();
             _bombCarriedIcon.gameObject.SetActive(carried);
         }
+    }
+
+    public void BeginReplayOverride()
+    {
+        _replayOverride = true;
+        _replayWeaponResourceId = string.Empty;
+        SetPostMatchHidden(false);
+        SetAlive(true);
+    }
+
+    public void ApplyReplaySnapshot(MatchReplayActorFrame actor)
+    {
+        if (!_replayOverride || actor == null) return;
+        HandleHealthChanged(Mathf.Clamp01(actor.HealthNormalized), 1f);
+        HandleAmmoChanged(actor.MagazineAmmo, actor.ReserveAmmo);
+        SetBombCarried(actor.IsBombSelected);
+        float armor = Mathf.Clamp01(actor.ArmorNormalized);
+        if (_armorDurabilityFill)
+        {
+            _armorDurabilityFill.fillAmount = armor;
+            SetQueuedIconVisible(_armorDurabilityFill, armor > 0f);
+        }
+        if (_helmetDurabilityFill)
+        {
+            _helmetDurabilityFill.fillAmount = armor;
+            SetQueuedIconVisible(_helmetDurabilityFill, armor > 0f && actor.HasHelmet);
+        }
+        SetAlive(actor.IsAlive);
+        if (!string.Equals(
+            _replayWeaponResourceId,
+            actor.WeaponResourceId,
+            StringComparison.Ordinal))
+        {
+            _replayWeaponResourceId = actor.WeaponResourceId ?? string.Empty;
+            _ = ApplyReplayWeaponAsync(_replayWeaponResourceId);
+        }
+    }
+
+    public void EndReplayOverride()
+    {
+        if (!_replayOverride) return;
+        _replayOverride = false;
+        _replayWeaponResourceId = string.Empty;
+        if (_health) HandleHealthChanged(_health.CurrentHealth, _health.MaxHealth);
+        if (_weaponCombat) HandleAmmoChanged(
+            _weaponCombat.MagazineAmmo,
+            _weaponCombat.ReserveAmmo);
+        SetAlive(_health && !_health.IsDead && _life && !_life.IsDead);
+        RefreshBombCarried();
+        RefreshProtectionVisuals();
+    }
+
+    private async System.Threading.Tasks.Task ApplyReplayWeaponAsync(string resourceId)
+    {
+        if (string.IsNullOrWhiteSpace(resourceId))
+        {
+            HandleWeaponChanged(null);
+            return;
+        }
+        ResourceMgr resources = ResourceMgr.instance;
+        WeaponDefinitionSO weapon = await resources.LoadAsync<WeaponDefinitionSO>(resourceId);
+        if (!this || !_replayOverride ||
+            !string.Equals(_replayWeaponResourceId, resourceId, StringComparison.Ordinal))
+        {
+            if (weapon) resources.Release<WeaponDefinitionSO>(resourceId);
+            return;
+        }
+        HandleWeaponChanged(weapon);
+        resources.Release<WeaponDefinitionSO>(resourceId);
     }
 
     private void Awake()
@@ -399,7 +502,7 @@ public sealed class PlayerCombatHudUI : MonoBehaviour
         {
             return;
         }
-        _hudGroup.alpha = isAlive ? 1f : 0f;
+        _hudGroup.alpha = _postMatchHidden ? 0f : isAlive ? 1f : 0f;
         _hudGroup.interactable = false;
         _hudGroup.blocksRaycasts = false;
         if (_equipmentStatusRoot) _equipmentStatusRoot.gameObject.SetActive(isAlive);

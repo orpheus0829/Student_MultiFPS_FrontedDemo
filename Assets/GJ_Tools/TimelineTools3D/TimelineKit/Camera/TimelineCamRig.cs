@@ -38,9 +38,29 @@ public class TimelineCamRig : MonoBehaviour
     private Quaternion _cacheRot;
     private int _activeClips;
 
-    public bool HasNormalState => _cacheValid;
+    public bool HasNormalState
+    {
+        get
+        {
+            return _cacheValid;
+        }
+    }
 
-    public Vector3 NormalPosition => _cachePos;
+    public Vector3 NormalPosition
+    {
+        get
+        {
+            return _cacheValid ? _cachePos : transform.position;
+        }
+    }
+
+    public Quaternion NormalRotation
+    {
+        get
+        {
+            return _cacheValid ? _cacheRot : transform.rotation;
+        }
+    }
 
     public Vector3 OrbitPosition(Transform anchor)
     {
@@ -49,6 +69,10 @@ public class TimelineCamRig : MonoBehaviour
 
     public Vector3 GetNormalOrbitPosition(Transform anchor)
     {
+        if (!anchor)
+        {
+            return _cacheValid ? _cachePos : transform.position;
+        }
         if (!_cacheValid)
         {
             return OrbitPosition(anchor);
@@ -81,25 +105,27 @@ public class TimelineCamRig : MonoBehaviour
         }
         _activeClips--;
         CameraControlAuthority.Release(this);
-        if (_activeClips <= 0)
+        if (_activeClips > 0)
         {
-            _activeClips = 0;
-            isPlayingAnim = false;
-            if (_cacheValid && restore)
-            {
-                rotX = _cacheRotX;
-                rotY = _cacheRotY;
-                distance = _cacheDistance;
-                height = _cacheHeight;
-                transform.position = _cachePos;
-                transform.rotation = _cacheRot;
-            }
-            else if (!restore)
-            {
-                SyncParamsFromCamera();
-            }
-            _cacheValid = false;
+            return;
         }
+
+        _activeClips = 0;
+        isPlayingAnim = false;
+        if (_cacheValid && restore)
+        {
+            rotX = _cacheRotX;
+            rotY = _cacheRotY;
+            distance = _cacheDistance;
+            height = _cacheHeight;
+            transform.position = _cachePos;
+            transform.rotation = _cacheRot;
+        }
+        else if (!restore)
+        {
+            SyncParamsFromCamera();
+        }
+        _cacheValid = false;
     }
 
     public void SyncParamsFromCamera()
@@ -130,5 +156,16 @@ public class TimelineCamRig : MonoBehaviour
         Vector3 lookTarget = target.position + Vector3.up * lookHeight;
         transform.position = OrbitPosition(target);
         transform.rotation = Quaternion.LookRotation(lookTarget - transform.position);
+    }
+
+    private void OnDisable()
+    {
+        while (_activeClips > 0)
+        {
+            _activeClips--;
+            CameraControlAuthority.Release(this);
+        }
+        isPlayingAnim = false;
+        _cacheValid = false;
     }
 }

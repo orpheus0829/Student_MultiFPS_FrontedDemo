@@ -51,6 +51,16 @@ public sealed class PlayerRagdollCtrl : MonoBehaviour
         }
     }
 
+    public void ConfigureBodyAnimatorBeforeActivation(Animator bodyAnimator)
+    {
+        if (gameObject.activeInHierarchy)
+        {
+            SetBodyAnimator(bodyAnimator);
+            return;
+        }
+        _bodyAnimator = bodyAnimator;
+    }
+
     private void BuildRagdoll()
     {
         if (!_bodyAnimator || !_bodyAnimator.isHuman)
@@ -126,30 +136,10 @@ public sealed class PlayerRagdollCtrl : MonoBehaviour
 
     public void Fall(Vector3 hitPoint, Vector3 hitDirection, float appliedDamage)
     {
-        if (_isActive || _bodies.Count == 0)
+        if (!ActivateRagdoll())
         {
             return;
         }
-
-        _isActive = true;
-        _bodyAnimator.enabled = false;
-        for (int i = 0; i < _bodies.Count; i++)
-        {
-            _bodies[i].isKinematic = false;
-            _bodies[i].useGravity = true;
-            _colliders[i].enabled = true;
-        }
-        IgnoreSelfCollisions();
-        CharacterHealth[] characters = FindObjectsByType<CharacterHealth>(FindObjectsSortMode.None);
-        for (int i = 0; i < characters.Length; i++)
-        {
-            if (characters[i].transform.IsChildOf(transform))
-            {
-                continue;
-            }
-            IgnoreCharacterColliders(characters[i].GetComponentsInChildren<Collider>(true));
-        }
-        ActiveRagdolls.Add(this);
 
         Rigidbody closest = _bodies[0];
         float bestDistance = float.PositiveInfinity;
@@ -171,6 +161,44 @@ public sealed class PlayerRagdollCtrl : MonoBehaviour
             ? hitPoint
             : closest.worldCenterOfMass;
         closest.AddForceAtPosition(direction * impulse, forcePoint, ForceMode.Impulse);
+    }
+
+    /// <summary>
+    /// 用于回放片段开始前已经死亡的角色：直接进入布娃娃并只受重力，
+    /// 不伪造一次新的致命命中冲量。
+    /// </summary>
+    public void FallWithoutImpulse()
+    {
+        ActivateRagdoll();
+    }
+
+    private bool ActivateRagdoll()
+    {
+        if (_isActive || _bodies.Count == 0)
+        {
+            return false;
+        }
+
+        _isActive = true;
+        _bodyAnimator.enabled = false;
+        for (int i = 0; i < _bodies.Count; i++)
+        {
+            _bodies[i].isKinematic = false;
+            _bodies[i].useGravity = true;
+            _colliders[i].enabled = true;
+        }
+        IgnoreSelfCollisions();
+        CharacterHealth[] characters = FindObjectsByType<CharacterHealth>(FindObjectsSortMode.None);
+        for (int i = 0; i < characters.Length; i++)
+        {
+            if (characters[i].transform.IsChildOf(transform))
+            {
+                continue;
+            }
+            IgnoreCharacterColliders(characters[i].GetComponentsInChildren<Collider>(true));
+        }
+        ActiveRagdolls.Add(this);
+        return true;
     }
 
     public void StandUp()

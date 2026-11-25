@@ -68,6 +68,10 @@ public sealed class PlayerCharacterModelCtrl : MonoBehaviour
     {
         get { return _thirdPersonView ? _thirdPersonView.CharacterAnimator : null; }
     }
+    public Animator FirstPersonAnimator
+    {
+        get { return _firstPersonView ? _firstPersonView.CharacterAnimator : null; }
+    }
     public bool IsSwitching { get { return _isSwitching; } }
     public int ModelCount { get { return _models.Length; } }
     public bool IsBodyReady
@@ -94,6 +98,17 @@ public sealed class PlayerCharacterModelCtrl : MonoBehaviour
         return string.Empty;
     }
 
+    public string GetCurrentArmsResourceId()
+    {
+        PlayerCharacterModelOption option = FindOption(_currentModelId);
+        return option != null ? option.ArmsResourceId : string.Empty;
+    }
+
+    public Transform FirstPersonVisualRoot
+    {
+        get { return _firstPersonView ? _firstPersonView.transform : null; }
+    }
+
     public Renderer[] GetCurrentBodyRenderers()
     {
         if (_currentBodyInstance)
@@ -102,6 +117,11 @@ public sealed class PlayerCharacterModelCtrl : MonoBehaviour
         }
 
         return _defaultBodyRenderers ?? Array.Empty<Renderer>();
+    }
+
+    public SkinnedMeshRenderer GetCurrentArmsRenderer()
+    {
+        return _armsRenderer;
     }
 
     private void Awake()

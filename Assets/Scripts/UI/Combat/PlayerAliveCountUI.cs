@@ -12,6 +12,28 @@ public sealed class PlayerAliveCountUI : MonoBehaviour
 
     private MatchManager _match;
     private float _nextRefreshTime;
+    private bool _replayOverride;
+
+    public void BeginReplayOverride()
+    {
+        _replayOverride = true;
+        if (_root) _root.gameObject.SetActive(true);
+        if (_hostileGroup) _hostileGroup.gameObject.SetActive(true);
+    }
+
+    public void ApplyReplaySnapshot(int friendlyAlive, int hostileAlive)
+    {
+        if (!_replayOverride) return;
+        if (_friendlyCountText) _friendlyCountText.text = Mathf.Max(0, friendlyAlive).ToString("00");
+        if (_hostileCountText) _hostileCountText.text = Mathf.Max(0, hostileAlive).ToString("00");
+    }
+
+    public void EndReplayOverride()
+    {
+        if (!_replayOverride) return;
+        _replayOverride = false;
+        Refresh();
+    }
 
     private void OnEnable()
     {
@@ -68,6 +90,7 @@ public sealed class PlayerAliveCountUI : MonoBehaviour
 
     private void Refresh()
     {
+        if (_replayOverride) return;
         if (!_root || !_friendlyCountText || !_hostileGroup || !_hostileCountText) return;
         bool inMatch = _match && _match.State != MatchState.Idle && _match.Roster.Count > 0;
         if (inMatch)
@@ -86,28 +109,13 @@ public sealed class PlayerAliveCountUI : MonoBehaviour
     private void RefreshMatchCounts()
     {
         IReadOnlyList<MatchParticipant> roster = _match.Roster;
-        MatchParticipant local = null;
-        for (int i = 0; i < roster.Count; i++)
-        {
-            if (roster[i].IsLocalPlayer)
-            {
-                local = roster[i];
-                break;
-            }
-        }
-        if (local == null && LocalPlayerLocator.TryGet(out GameObject localObject))
-            local = _match.GetParticipant(localObject.GetComponent<PlayerInfo>());
-
-        bool solo = _match.Config != null && _match.Config.Mode &&
-            _match.Config.Mode.Kind == ModeKind.Solo;
         int friendlyAlive = 0;
         int hostileAlive = 0;
         for (int i = 0; i < roster.Count; i++)
         {
             MatchParticipant participant = roster[i];
             if (!participant.IsBound || !participant.Health || participant.Health.IsDead) continue;
-            bool friendly = participant == local ||
-                (!solo && local != null && participant.Team == local.Team);
+            bool friendly = _match.IsFriendlyToLocal(participant);
             if (friendly) friendlyAlive++;
             else hostileAlive++;
         }
