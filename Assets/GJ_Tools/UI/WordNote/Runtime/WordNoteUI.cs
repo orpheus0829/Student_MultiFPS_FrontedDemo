@@ -1,3 +1,4 @@
+using System.Collections;
 using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
@@ -50,6 +51,8 @@ public sealed class WordNoteUI : MonoBehaviour
     private Vector2 _exitStartPosition;
     private float _exitStartAlpha;
     private float _animationTime;
+    private TextMeshProUGUI _transientText;
+    private Coroutine _transientRoutine;
 
     public static WordNoteUI Instance
     {
@@ -137,7 +140,12 @@ public sealed class WordNoteUI : MonoBehaviour
 
     private void OnDisable()
     {
+        StopTransient();
         Clear();
+        if (_instance == this)
+        {
+            _instance = null;
+        }
     }
 
     private void OnDestroy()
@@ -154,6 +162,22 @@ public sealed class WordNoteUI : MonoBehaviour
         float duration)
     {
         return Enqueue(WordNoteRegion.Bottom, content, style, duration);
+    }
+
+    public void ShowTransient(string content, float duration)
+    {
+        if (string.IsNullOrWhiteSpace(content) || !_text)
+        {
+            return;
+        }
+
+        StopTransient();
+        _transientText = Instantiate(_text, _text.transform.parent);
+        _transientText.name = "一次性上浮提示";
+        _transientText.text = content;
+        ApplyStyle(_transientText, DefaultStyle);
+        _transientText.gameObject.SetActive(true);
+        _transientRoutine = StartCoroutine(AnimateTransient(Mathf.Max(0f, duration)));
     }
 
     public WordNoteHandle Enqueue(
@@ -406,6 +430,11 @@ public sealed class WordNoteUI : MonoBehaviour
 
     private void ApplyStyle(WordNoteStyle style)
     {
+        ApplyStyle(_text, style);
+    }
+
+    private void ApplyStyle(TMP_Text target, WordNoteStyle style)
+    {
         TMP_FontAsset font = style.Font
             ? style.Font
             : _defaultFont
@@ -417,21 +446,79 @@ public sealed class WordNoteUI : MonoBehaviour
 
         if (font)
         {
-            _text.font = font;
+            target.font = font;
         }
 
-        _text.fontSize = fontSize;
-        _text.color = style.FontColor;
-        _text.alignment = style.AlignRight
+        target.fontSize = fontSize;
+        target.color = style.FontColor;
+        target.alignment = style.AlignRight
             ? TextAlignmentOptions.Right
             : style.Centered
                 ? TextAlignmentOptions.Center
                 : TextAlignmentOptions.Left;
-        _text.outlineColor = style.OutlineColor;
-        _text.outlineWidth = 0.08f;
-        _text.spriteAsset = style.SpriteAsset
+        target.outlineColor = style.OutlineColor;
+        target.outlineWidth = 0.08f;
+        target.spriteAsset = style.SpriteAsset
             ? style.SpriteAsset
             : _defaultSpriteAsset;
+    }
+
+    private IEnumerator AnimateTransient(float duration)
+    {
+        RectTransform rect = _transientText.rectTransform;
+        float elapsed = 0f;
+        Vector2 enterStart = _basePosition + Vector2.down * _floatDistance;
+        rect.anchoredPosition = enterStart;
+        _transientText.alpha = 0f;
+        while (elapsed < _enterDuration)
+        {
+            elapsed += Time.unscaledDeltaTime;
+            float progress = Mathf.SmoothStep(0f, 1f,
+                Mathf.Clamp01(elapsed / _enterDuration));
+            rect.anchoredPosition = Vector2.LerpUnclamped(enterStart, _basePosition, progress);
+            _transientText.alpha = progress;
+            yield return null;
+        }
+
+        rect.anchoredPosition = _basePosition;
+        _transientText.alpha = 1f;
+        elapsed = 0f;
+        while (elapsed < duration)
+        {
+            elapsed += Time.unscaledDeltaTime;
+            yield return null;
+        }
+
+        elapsed = 0f;
+        while (elapsed < _exitDuration)
+        {
+            elapsed += Time.unscaledDeltaTime;
+            float progress = Mathf.SmoothStep(0f, 1f,
+                Mathf.Clamp01(elapsed / _exitDuration));
+            rect.anchoredPosition = Vector2.LerpUnclamped(
+                _basePosition, _basePosition + Vector2.up * _floatDistance, progress);
+            _transientText.alpha = 1f - progress;
+            yield return null;
+        }
+
+        Destroy(_transientText.gameObject);
+        _transientText = null;
+        _transientRoutine = null;
+    }
+
+    private void StopTransient()
+    {
+        if (_transientRoutine != null)
+        {
+            StopCoroutine(_transientRoutine);
+            _transientRoutine = null;
+        }
+
+        if (_transientText)
+        {
+            Destroy(_transientText.gameObject);
+            _transientText = null;
+        }
     }
 
     private void HideText()

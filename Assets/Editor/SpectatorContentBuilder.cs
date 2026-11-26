@@ -13,7 +13,7 @@ public static class SpectatorContentBuilder
     private const string HiddenClipPath = AssetFolder + "/Spectator_Hidden.anim";
     private const string ShowClipPath = AssetFolder + "/Spectator_Show.anim";
     private const string ExitClipPath = AssetFolder + "/Spectator_RespawnExit.anim";
-    private const string FontPath = "Assets/Resource/Fonts/Cubic11/Cubic_11 SDF.asset";
+    private const string FontPath = "Assets/Resource/Fonts/NotoSansSC/NotoSansSC SDF.asset";
 
     [MenuItem("GunDemo/比赛/安装本地观战与附身系统")]
     public static void Build()

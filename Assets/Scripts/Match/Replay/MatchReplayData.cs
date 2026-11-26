@@ -139,13 +139,18 @@ public sealed class MatchReplayEvent
 [Serializable]
 public sealed class MatchReplayClip
 {
-    public const int CurrentVersion = 7;
+    public const int CurrentVersion = 9;
 
     public int Version = CurrentVersion;
     public string ModeId;
     public string MapId;
+    // 回放相机与替身跟随实际行动身体；身份、pose 和最终 KDA 读取归属槽位。
     public int HighlightSlot = -1;
+    public int HighlightOwnerSlot = -1;
     public string HighlightPlayerName;
+    public int FinalKills;
+    public int FinalDeaths;
+    public int FinalAssists;
     public double StartTime;
     public double PeakTime;
     public double EndTime;
@@ -159,7 +164,11 @@ public sealed class MatchReplayClip
 
     public bool IsValid
     {
-        get { return HighlightSlot >= 0 && Frames != null && Frames.Count > 1; }
+        get
+        {
+            return Version == CurrentVersion && HighlightSlot >= 0 &&
+                HighlightOwnerSlot >= 0 && Frames != null && Frames.Count > 1;
+        }
     }
 }
 

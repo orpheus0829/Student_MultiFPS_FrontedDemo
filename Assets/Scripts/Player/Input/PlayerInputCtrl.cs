@@ -13,6 +13,11 @@ public class PlayerInputCtrl : MonoBehaviour
 
     public event Action<PlayerInputCommand> CommandIssued;
 
+    public bool IsGameplayInputBlocked
+    {
+        get { return _gameplayInputBlockers.Count > 0; }
+    }
+
     private void OnEnable()
     {
         InputMgr.instance.Configure(_inputCatalog);

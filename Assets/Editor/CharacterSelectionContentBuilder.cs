@@ -18,7 +18,7 @@ public static class CharacterSelectionContentBuilder
     private const string RightPath = "Assets/Resource/UI/CharacterSelection/Arrow_Right.png";
     private const string ApplyPath = "Assets/Resource/UI/CharacterSelection/Button_Rounded.png";
     private const string KeyPath = "Assets/Resource/UI/Interaction/Key_Square.png";
-    private const string PixelFontPath = "Assets/Resource/Fonts/Cubic11/Cubic_11 SDF.asset";
+    private const string FontPath = "Assets/Resource/Fonts/NotoSansSC/NotoSansSC SDF.asset";
 
     [MenuItem("GunDemo/角色/安装大厅角色切换系统")]
     public static void Build()
@@ -148,8 +148,8 @@ public static class CharacterSelectionContentBuilder
         button.colors = MakeButtonColors();
         TMP_Text label = CreateText(buttonObject.transform, "文字", "应用", 34f,
             Vector2.one * 0.5f, new Vector2(280f, 80f));
-        TMP_FontAsset pixelFont = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(PixelFontPath);
-        if (pixelFont) label.font = pixelFont;
+        TMP_FontAsset font = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(FontPath);
+        if (font) label.font = font;
         label.color = Color.white;
         label.fontStyle = FontStyles.Bold;
         label.outlineColor = new Color(0f, 0f, 0f, 1f);

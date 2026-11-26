@@ -36,12 +36,14 @@ public sealed class RoomSessionCtrl : MonoBehaviour
     private void OnEnable()
     {
         RoomPlayerIdentity.RosterChanged += HandleSceneRosterChanged;
+        LocalPlayerNameService.Changed += HandleLocalNameChanged;
         RefreshOfflineRoster();
     }
 
     private void OnDisable()
     {
         RoomPlayerIdentity.RosterChanged -= HandleSceneRosterChanged;
+        LocalPlayerNameService.Changed -= HandleLocalNameChanged;
     }
 
     public void RefreshOfflineRoster()
@@ -150,6 +152,11 @@ public sealed class RoomSessionCtrl : MonoBehaviour
     }
 
     private void HandleSceneRosterChanged()
+    {
+        RefreshOfflineRoster();
+    }
+
+    private void HandleLocalNameChanged(string playerName)
     {
         RefreshOfflineRoster();
     }

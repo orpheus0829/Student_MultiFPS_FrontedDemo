@@ -152,6 +152,14 @@ public sealed class CombatScoreFeedbackUI : MonoBehaviour
         }
     }
 
+    private void OnDisable()
+    {
+        if (_instance == this)
+        {
+            _instance = null;
+        }
+    }
+
     public static void Request(CombatScoreFeedbackData data)
     {
         if (!_instance)

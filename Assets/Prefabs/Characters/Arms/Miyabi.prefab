@@ -51,7 +51,7 @@ PrefabInstance:
     - target: {fileID: -4490677535156665918, guid: cb97e01b548c34745bf248e7295bc0c4, type: 3}
       propertyPath: 'm_Materials.Array.data[0]'
       value: 
-      objectReference: {fileID: 2100000, guid: d9066b6e8e3807d4cb9e7abcef14fc43, type: 2}
+      objectReference: {fileID: 2100000, guid: 00a2b6af77aada542a33634b41dc6365, type: 2}
     - target: {fileID: 919132149155446097, guid: cb97e01b548c34745bf248e7295bc0c4, type: 3}
       propertyPath: m_Name
       value: Miyabi

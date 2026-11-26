@@ -216,7 +216,8 @@ public sealed class MatchSetupService
             slots.Add(new MatchSlotConfig(
                 i,
                 Draft.Mode.Kind == ModeKind.Solo ? i : source.Team,
-                source.DisplayName,
+                source.IsLocalPlayer && LocalPlayerNameService.HasName
+                    ? LocalPlayerNameService.CurrentName : source.DisplayName,
                 source.IsAI,
                 source.IsLocalPlayer,
                 source.ModelId,

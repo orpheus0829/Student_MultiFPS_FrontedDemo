@@ -53,9 +53,12 @@ public sealed class MatchManager : BaseMgr<MatchManager>
     private readonly Dictionary<int, int> _teamScores = new Dictionary<int, int>();
     private readonly Dictionary<int, int> _teamRoundWins = new Dictionary<int, int>();
     private readonly AssistTracker _assistTracker = new AssistTracker();
+    private readonly MatchPossessionRegistry _possessionRegistry =
+        new MatchPossessionRegistry();
     private readonly List<PlayerSpawnZone> _spawnZones = new List<PlayerSpawnZone>();
 
     private MatchConfig _config;
+    private string _historyAccountId = MatchHistoryService.OfflineAccountId;
     private MatchState _state = MatchState.Idle;
     private IModeRules _rules;
     private bool _isEndingRound;
@@ -292,6 +295,7 @@ public sealed class MatchManager : BaseMgr<MatchManager>
 
         ResetRuntimeData();
         _config = config;
+        _historyAccountId = MatchHistoryService.ActiveAccountId;
         _highlightTracker = new MatchHighlightTracker(
             new MatchHighlightConfig(config.Registry));
         _highlightTracker.PeakChanged += HandleHighlightPeakChanged;
@@ -424,7 +428,7 @@ public sealed class MatchManager : BaseMgr<MatchManager>
             AwardTeamScoreToParticipants(winningTeam, matchWinScore);
         }
 
-        _bestReplayClip = _replayRecorder?.BuildClip(_config);
+        _bestReplayClip = _replayRecorder?.BuildClip(_config, _roster);
         if (_bestReplayClip != null)
         {
             _replayTransport?.Publish(_bestReplayClip);
@@ -432,7 +436,34 @@ public sealed class MatchManager : BaseMgr<MatchManager>
         SetState(MatchState.MatchOver);
         SetMovementLocked(true);
         _nextRoundStartTime = -1f;
+        SaveLocalMatchHistory(winningTeam);
         MatchFinished?.Invoke(winningTeam);
+    }
+
+    private void SaveLocalMatchHistory(int winningTeam)
+    {
+        MatchParticipant local = LocalParticipant;
+        if (local == null || _config == null)
+        {
+            return;
+        }
+        MatchHistoryRecord record = new MatchHistoryRecord(
+            _config, _roster, local, winningTeam);
+        _ = SaveLocalMatchHistoryAsync(_historyAccountId, record);
+    }
+
+    private static async System.Threading.Tasks.Task SaveLocalMatchHistoryAsync(
+        string accountId,
+        MatchHistoryRecord record)
+    {
+        try
+        {
+            await MatchHistoryService.RecordCompletedMatchAsync(accountId, record);
+        }
+        catch (Exception exception)
+        {
+            Debug.LogWarning("记录本场战绩失败：" + exception.Message);
+        }
     }
 
     public bool BindParticipant(int slot, CharacterHealth actor)
@@ -498,6 +529,28 @@ public sealed class MatchManager : BaseMgr<MatchManager>
     {
         _participantsBySlot.TryGetValue(slot, out MatchParticipant participant);
         return participant;
+    }
+
+    public bool TryBeginPossession(MatchParticipant owner, MatchParticipant actor)
+    {
+        if (_state != MatchState.InRound || owner == null || actor == null ||
+            !owner.IsBound || !actor.IsBound || !actor.IsAlive ||
+            !_roster.Contains(owner) || !_roster.Contains(actor))
+        {
+            return false;
+        }
+
+        return _possessionRegistry.TryAcquire(owner, actor);
+    }
+
+    public void EndPossession(MatchParticipant actor)
+    {
+        _possessionRegistry.ReleaseByActor(actor);
+    }
+
+    public MatchParticipant GetStatOwner(MatchParticipant actor)
+    {
+        return _possessionRegistry.GetStatOwner(actor);
     }
 
     public int GetTeam(PlayerInfo info)
@@ -824,20 +877,22 @@ public sealed class MatchManager : BaseMgr<MatchManager>
             return;
         }
 
-        MatchParticipant victim = GetParticipant(result.Victim);
-        if (victim == null)
+        MatchParticipant victimActor = GetParticipant(result.Victim);
+        if (victimActor == null)
         {
             return;
         }
 
         _replayRecorder?.RecordDamage(_matchTimelineTime, result, this);
 
-        MatchParticipant attacker = GetParticipant(result.Instigator);
-        if (attacker != null && attacker != victim)
+        MatchParticipant attackerActor = GetParticipant(result.Instigator);
+        MatchParticipant attackerOwner = GetStatOwner(attackerActor);
+        MatchParticipant victimOwner = GetStatOwner(victimActor);
+        if (attackerActor != null && attackerActor != victimActor)
         {
             _assistTracker.RecordDamage(
-                result.Instigator,
-                result.Victim,
+                attackerOwner,
+                victimActor,
                 result.AppliedDamage,
                 result.Target ? result.Target.MaxHealth : 0f);
         }
@@ -847,29 +902,36 @@ public sealed class MatchManager : BaseMgr<MatchManager>
             return;
         }
 
-        victim.AddDeath();
-        ParticipantStatChanged?.Invoke(victim);
-        bool validEnemyKill = attacker != null && attacker != victim &&
-            !IsFriendly(attacker.Info, victim.Info);
+        // 死亡次数归操作者，存活状态只归实际承伤的身体。
+        victimActor.MarkDead();
+        victimOwner.AddDeath();
+        ParticipantStatChanged?.Invoke(victimOwner);
+        if (victimOwner != victimActor)
+        {
+            ParticipantStatChanged?.Invoke(victimActor);
+        }
+        bool validEnemyKill = attackerActor != null &&
+            attackerActor != victimActor &&
+            !IsFriendly(attackerActor.Info, victimActor.Info);
         if (validEnemyKill)
         {
             int killScore = _config.Registry.GetInt("score.kill", 100);
             int headshotScore = result.WasHeadshot
                 ? _config.Registry.GetInt("score.headshotBonus", 25)
                 : 0;
-            attacker.AddKill(killScore + headshotScore);
-            AddTeamScore(attacker.Team, 1);
-            ParticipantStatChanged?.Invoke(attacker);
+            attackerOwner.AddKill(killScore + headshotScore);
+            AddTeamScore(attackerActor.Team, 1);
+            ParticipantStatChanged?.Invoke(attackerOwner);
         }
 
-        IReadOnlyList<PlayerInfo> assisters = _assistTracker.ResolveAssists(
-            result.Instigator,
-            result.Victim);
+        IReadOnlyList<MatchParticipant> assisters = _assistTracker.ResolveAssists(
+            attackerOwner,
+            victimActor);
         int assistScore = _config.Registry.GetInt("score.assist", 25);
         for (int i = 0; i < assisters.Count; i++)
         {
-            MatchParticipant assister = GetParticipant(assisters[i]);
-            if (assister == null || IsFriendly(assister.Info, victim.Info))
+            MatchParticipant assister = assisters[i];
+            if (assister == null || assister.Team == victimActor.Team)
             {
                 continue;
             }
@@ -878,22 +940,24 @@ public sealed class MatchManager : BaseMgr<MatchManager>
             ParticipantStatChanged?.Invoke(assister);
             AssistAwarded?.Invoke(new AssistAwardedEvent(
                 assister.Info,
-                victim.Info,
+                victimActor.Info,
                 result.SourceName));
         }
 
         KillAwardedEvent killEvent = new KillAwardedEvent(
-            validEnemyKill ? attacker : null,
-            victim,
+            validEnemyKill ? attackerOwner : null,
+            victimActor,
             result.SourceId,
             result.SourceName,
             result.WasHeadshot,
             result.SourceWeaponCategory,
             result.HitDistance,
             _matchTimelineTime,
-            _roundIndex);
+            _roundIndex,
+            validEnemyKill ? attackerActor : null);
         _highlightTracker?.RecordKill(killEvent);
         KillAwarded?.Invoke(killEvent);
+        _possessionRegistry.ReleaseByActor(victimActor);
         TryFinishRoundFromRules();
     }
 
@@ -927,7 +991,7 @@ public sealed class MatchManager : BaseMgr<MatchManager>
             }
 
             participant.MarkAlive();
-            _assistTracker.ClearVictim(participant.Info);
+            _assistTracker.ClearVictim(participant);
             GrantSpawnProtection(participant);
             ParticipantStatChanged?.Invoke(participant);
         }
@@ -948,6 +1012,7 @@ public sealed class MatchManager : BaseMgr<MatchManager>
         }
 
         UnbindParticipant(participant);
+        info.SetPlayerName(participant.ConfiguredName);
         participant.Bind(info, health);
         _participantsByInfo[info] = participant;
         ApplyParticipantAuthority(participant);
@@ -1139,6 +1204,7 @@ public sealed class MatchManager : BaseMgr<MatchManager>
             }
         }
         _assistTracker.Clear();
+        _possessionRegistry.Clear();
         UnsubscribeAllRespawns();
         _roster.Clear();
         _participantsBySlot.Clear();
@@ -1522,6 +1588,7 @@ public sealed class MatchManager : BaseMgr<MatchManager>
 
         _roundStartRequested = false;
         _assistTracker.Clear();
+        _possessionRegistry.Clear();
         _nextRoundStartTime = -1f;
         RevokeAllSpawnProtection();
         ResetParticipantsForRound();
@@ -2050,6 +2117,9 @@ public sealed class MatchManager : BaseMgr<MatchManager>
         {
             return;
         }
+
+        _possessionRegistry.ReleaseByActor(participant);
+        _possessionRegistry.ReleaseByOwner(participant);
 
         if (participant.Info)
         {

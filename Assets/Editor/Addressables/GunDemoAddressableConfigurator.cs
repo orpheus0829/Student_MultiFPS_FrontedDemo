@@ -42,6 +42,10 @@ public static class GunDemoAddressableConfigurator
     private const string PostGameNameplatePath =
         "Assets/Prefabs/UI/PostGame/MatchPostGameNameplate.prefab";
     private const string PostGameNameplateAddress = "ui.match.post_game.nameplate";
+    private const string ReplayPortraitCatalogPath =
+        "Assets/SO/PostGame/MatchReplayPortraitCatalog.asset";
+    private const string MatchHistorySettingsPath =
+        "Assets/SO/Match/MatchHistorySettings.asset";
     private const string PostGameAnbiPoseAnimationPath =
         "Assets/Resource/Animations/PostGame/@KA_Idle35_FingerSnap.FBX";
     private const string PostGameBellePoseAnimationPath =
@@ -114,6 +118,15 @@ public static class GunDemoAddressableConfigurator
             new[] { "type.prefab", "type.match", "type.ui" },
             configuredGuids,
             report);
+        RegisterReplayPortraits(settings, groups[CharactersGroup],
+            groups[LocalCommonGroup], configuredGuids, report);
+        Register(settings, groups[LocalCommonGroup],
+            MatchHistorySettingsPath, MatchHistoryService.SettingsResourceId,
+            new[] { "type.data", "type.match" }, configuredGuids, report);
+        Register(settings, groups[LocalCommonGroup],
+            "Assets/Resource/UI/DeathDamage/BloodDropSpriteAsset.asset",
+            "ui.death_damage.blood_drop_sprite_asset",
+            new[] { "type.ui", "type.match" }, configuredGuids, report);
         RegisterPostGameAnimations(
             settings,
             groups[CharactersGroup],
@@ -127,6 +140,24 @@ public static class GunDemoAddressableConfigurator
             new[] { "type.scene", "type.lobby" },
             configuredGuids,
             report);
+        Register(settings, groups[LocalCommonGroup],
+            "Assets/Scenes/NameStart.unity", SceneTransitionService.NameStartResourceId,
+            new[] { "type.scene", "type.ui" }, configuredGuids, report);
+        for (int mapNumber = 1; mapNumber <= 5; mapNumber++)
+        {
+            Register(settings, groups[LocalCommonGroup],
+                $"Assets/Scenes/BattleField{mapNumber}.unity",
+                $"scene.battlefield{mapNumber}",
+                new[] { "type.scene", "type.match" }, configuredGuids, report);
+        }
+        Register(settings, groups[LocalCommonGroup],
+            "Assets/Prefabs/UI/SceneLoading/SceneTransition.prefab",
+            SceneTransitionService.ViewResourceId,
+            new[] { "type.prefab", "type.ui" }, configuredGuids, report);
+        Register(settings, groups[LocalCommonGroup],
+            "Assets/Prefabs/UI/NameStart/NameChangeTablet.prefab",
+            "ui.name_change.tablet",
+            new[] { "type.prefab", "type.ui" }, configuredGuids, report);
         Register(
             settings,
             groups[CharactersGroup],
@@ -266,6 +297,25 @@ public static class GunDemoAddressableConfigurator
             new[] { "type.prefab", "type.ui", "type.loadout" },
             configuredGuids,
             report);
+        string[] lobbyButtonNames =
+        {
+            "Friends", "Loadout", "Lobby", "Range", "ReturnWorld", "StartGame", "SwitchChar"
+        };
+        string[] lobbyButtonIds =
+        {
+            "friends", "loadout", "lobby", "range", "return_world", "start_game", "switch_character"
+        };
+        for (int i = 0; i < lobbyButtonNames.Length; i++)
+        {
+            Register(
+                settings,
+                groups[LocalCommonGroup],
+                "Assets/Resource/UI/LobbyButtons/Lobby_" + lobbyButtonNames[i] + ".png",
+                "ui.lobby.shortcut." + lobbyButtonIds[i],
+                new[] { "type.ui", "type.lobby" },
+                configuredGuids,
+                report);
+        }
         RegisterInteractionUi(
             settings,
             groups[LocalCommonGroup],
@@ -466,6 +516,30 @@ public static class GunDemoAddressableConfigurator
             labels,
             configuredGuids,
             report);
+    }
+
+    private static void RegisterReplayPortraits(
+        AddressableAssetSettings settings,
+        AddressableAssetGroup characterGroup,
+        AddressableAssetGroup commonGroup,
+        Dictionary<string, string> configuredGuids,
+        GunDemoAddressableConfigureReport report)
+    {
+        Register(settings, commonGroup,
+            ReplayPortraitCatalogPath,
+            "ui.match.replay.portrait_catalog",
+            new[] { "type.data", "type.ui", "type.post_game" },
+            configuredGuids, report);
+        string[] models = { "anbi", "ellen", "zhuyuan", "belle" };
+        string[] files = { "Anbi", "Ellen", "ZhuYuan", "Belle" };
+        for (int i = 0; i < models.Length; i++)
+        {
+            Register(settings, characterGroup,
+                "Assets/Resource/UI/PostGame/Portraits/" + files[i] + ".png",
+                "ui.match.replay.portrait." + models[i],
+                new[] { "type.ui", "type.character", "type.post_game" },
+                configuredGuids, report);
+        }
     }
 
     private static void ReserializeWeaponData()

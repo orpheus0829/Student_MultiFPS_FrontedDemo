@@ -67,6 +67,10 @@ public sealed class MatchParticipant
     internal void AddDeath()
     {
         _deaths++;
+    }
+
+    internal void MarkDead()
+    {
         _isAlive = false;
     }
 
@@ -90,6 +94,7 @@ public sealed class MatchParticipant
 public sealed class KillAwardedEvent
 {
     public MatchParticipant Killer { get; private set; }
+    public MatchParticipant KillerActor { get; private set; }
     public MatchParticipant Victim { get; private set; }
     public string WeaponName { get; private set; }
     public string WeaponId { get; private set; }
@@ -109,8 +114,25 @@ public sealed class KillAwardedEvent
         float hitDistance = 0f,
         double occurredAt = 0d,
         int roundIndex = 0)
+        : this(killer, victim, weaponId, weaponName, wasHeadshot,
+            weaponCategory, hitDistance, occurredAt, roundIndex, killer)
+    {
+    }
+
+    public KillAwardedEvent(
+        MatchParticipant killer,
+        MatchParticipant victim,
+        string weaponId,
+        string weaponName,
+        bool wasHeadshot,
+        WeaponCategory? weaponCategory,
+        float hitDistance,
+        double occurredAt,
+        int roundIndex,
+        MatchParticipant killerActor)
     {
         Killer = killer;
+        KillerActor = killerActor ?? killer;
         Victim = victim;
         WeaponId = weaponId ?? string.Empty;
         WeaponName = weaponName ?? string.Empty;

@@ -13,6 +13,7 @@
 ```csharp
 WordNoteHandle handle = WordNote.Show("默认样式文字");
 WordNote.Show("显示三秒", 3f);
+WordNote.ShowTransient("不参与队列的一次性提示", 2f);
 
 WordNoteStyle style = new WordNoteStyle(
     font,
@@ -40,6 +41,8 @@ WordNote.Clear(WordNoteRegion.TopRight);
 `duration` 大于零时，从该消息完成上浮出现后开始计时；等于零时持续显示，直到关闭句柄或清空队列。关闭当前消息会播放上浮消失，关闭尚未显示的排队消息会直接将其移出队列。
 
 原有 `Show(string)`、`Show(string, float)` 和 `Show(string, WordNoteStyle, float)` 全部继续指向底部队列，因此旧代码与 Timeline 片段不需要改动。带 `WordNoteRegion` 的新重载用于选择区域。
+
+`ShowTransient` 独立于底部队列显示，复用默认字体、上浮进入和上浮消失参数；重复调用会替换上一次一次性提示，不影响已排队的消息。
 
 ## TMP 图标
 

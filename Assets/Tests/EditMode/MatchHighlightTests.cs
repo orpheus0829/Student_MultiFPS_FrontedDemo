@@ -40,6 +40,136 @@ namespace GunDemo.Tests
         }
 
         [Test]
+        public void PossessionRegistry_KeepsStatOwnerSeparateFromActor()
+        {
+            object owner = CreateParticipant(0, "本地玩家");
+            object actor = CreateParticipant(1, "被附身 AI", true);
+            object registry = Activator.CreateInstance(
+                GetRuntimeType("MatchPossessionRegistry"));
+            MethodInfo acquire = registry.GetType().GetMethod("TryAcquire");
+            MethodInfo getOwner = registry.GetType().GetMethod("GetStatOwner");
+            MethodInfo release = registry.GetType().GetMethod("ReleaseByActor");
+
+            Assert.That((bool)acquire.Invoke(registry, new[] { owner, actor }), Is.True);
+            Assert.That(getOwner.Invoke(registry, new[] { actor }), Is.SameAs(owner));
+            Assert.That((bool)acquire.Invoke(registry, new[] { owner, actor }), Is.False);
+            release.Invoke(registry, new[] { actor });
+            Assert.That(getOwner.Invoke(registry, new[] { actor }), Is.SameAs(actor));
+        }
+
+        [Test]
+        public void PossessedKill_AttributesPeakToOwnerAndReplayToActor()
+        {
+            object tracker = CreateTracker();
+            object owner = CreateParticipant(0, "本地玩家");
+            object actor = CreateParticipant(1, "被附身 AI", true);
+            object victim = CreateParticipant(2, "目标");
+
+            Assert.That(RecordKill(tracker, owner, victim, 1d, actor), Is.True);
+            object peak = GetProperty(tracker, "BestPeak");
+            Assert.That(GetProperty<int>(peak, "ParticipantSlot"), Is.EqualTo(0));
+            Assert.That(GetProperty<int>(peak, "ActorSlot"), Is.EqualTo(1));
+            Assert.That(GetProperty<string>(peak, "PlayerName"), Is.EqualTo("本地玩家"));
+        }
+
+        [Test]
+        public void PossessedReplay_UsesActorFramesAndOwnersFinalKda()
+        {
+            object tracker = CreateTracker();
+            object owner = CreateParticipant(0, "本地玩家");
+            object actor = CreateParticipant(1, "被附身 AI", true);
+            object victim = CreateParticipant(2, "目标");
+            RecordKill(tracker, owner, victim, 1d, actor);
+            owner.GetType().GetMethod("AddKill",
+                BindingFlags.Instance | BindingFlags.NonPublic)
+                .Invoke(owner, new object[] { 100 });
+            object config = Activator.CreateInstance(
+                GetRuntimeType("MatchHighlightConfig"), new object[] { null });
+            object recorder = Activator.CreateInstance(
+                GetRuntimeType("MatchReplayRecorder"), new[] { config });
+            try
+            {
+                recorder.GetType().GetMethod("SelectPeak").Invoke(
+                    recorder, new[] { GetProperty(tracker, "BestPeak") });
+                System.Collections.IList frames = (System.Collections.IList)recorder
+                    .GetType().GetField("_candidateFrames",
+                        BindingFlags.Instance | BindingFlags.NonPublic)
+                    .GetValue(recorder);
+                Type frameType = GetRuntimeType("MatchReplayFrame");
+                object first = Activator.CreateInstance(frameType);
+                object second = Activator.CreateInstance(frameType);
+                frameType.GetField("Time").SetValue(first, 0d);
+                frameType.GetField("Time").SetValue(second, 2d);
+                frames.Add(first);
+                frames.Add(second);
+                Type listType = typeof(System.Collections.Generic.List<>).MakeGenericType(
+                    GetRuntimeType("MatchParticipant"));
+                System.Collections.IList roster = (System.Collections.IList)
+                    Activator.CreateInstance(listType);
+                roster.Add(owner);
+                roster.Add(actor);
+                object clip = recorder.GetType().GetMethod("BuildClip").Invoke(
+                    recorder, new object[] { null, roster });
+
+                Assert.That(clip.GetType().GetField("HighlightSlot").GetValue(clip),
+                    Is.EqualTo(1));
+                Assert.That(clip.GetType().GetField("HighlightOwnerSlot").GetValue(clip),
+                    Is.EqualTo(0));
+                Assert.That(clip.GetType().GetField("FinalKills").GetValue(clip),
+                    Is.EqualTo(1));
+                Assert.That(GetProperty<bool>(clip, "IsValid"), Is.True);
+            }
+            finally
+            {
+                recorder.GetType().GetMethod("Reset").Invoke(recorder, null);
+            }
+        }
+
+        [Test]
+        public void AssistLedger_KeepsOwnerAfterPossessionEnds()
+        {
+            object tracker = Activator.CreateInstance(GetRuntimeType("AssistTracker"));
+            object registry = Activator.CreateInstance(
+                GetRuntimeType("MatchPossessionRegistry"));
+            object owner = CreateParticipant(0, "本地玩家");
+            object actor = CreateParticipant(1, "被附身 AI", true);
+            object victim = CreateParticipant(2, "目标");
+            object killer = CreateParticipant(3, "队友");
+            registry.GetType().GetMethod("TryAcquire").Invoke(
+                registry, new[] { owner, actor });
+            object statOwner = registry.GetType().GetMethod("GetStatOwner").Invoke(
+                registry, new[] { actor });
+            tracker.GetType().GetMethod("RecordDamage").Invoke(
+                tracker, new[] { statOwner, victim, (object)30f, (object)100f });
+            registry.GetType().GetMethod("ReleaseByActor").Invoke(
+                registry, new[] { actor });
+            object assists = tracker.GetType().GetMethod("ResolveAssists").Invoke(
+                tracker, new[] { killer, victim });
+            Assert.That(((System.Collections.IList)assists)[0], Is.SameAs(owner));
+        }
+
+        [Test]
+        public void PossessedBodyDeath_SeparatesDeathCountFromPhysicalAliveState()
+        {
+            object owner = CreateParticipant(0, "本地玩家");
+            object actor = CreateParticipant(1, "被附身 AI", true);
+            FieldInfo alive = owner.GetType().GetField("_isAlive",
+                BindingFlags.Instance | BindingFlags.NonPublic);
+            alive.SetValue(owner, true);
+            alive.SetValue(actor, true);
+
+            actor.GetType().GetMethod("MarkDead",
+                BindingFlags.Instance | BindingFlags.NonPublic).Invoke(actor, null);
+            owner.GetType().GetMethod("AddDeath",
+                BindingFlags.Instance | BindingFlags.NonPublic).Invoke(owner, null);
+
+            Assert.That(GetProperty<int>(owner, "Deaths"), Is.EqualTo(1));
+            Assert.That(GetProperty<bool>(owner, "IsAlive"), Is.True);
+            Assert.That(GetProperty<int>(actor, "Deaths"), Is.Zero);
+            Assert.That(GetProperty<bool>(actor, "IsAlive"), Is.False);
+        }
+
+        [Test]
         public void Tracker_KeepsEarlierPeakWhenLaterScoreIsEqual()
         {
             object tracker = CreateTracker();
@@ -128,7 +258,12 @@ namespace GunDemo.Tests
         {
             Type clipType = GetRuntimeType("MatchReplayClip");
             Assert.That((int)clipType.GetField("CurrentVersion").GetRawConstantValue(),
-                Is.EqualTo(7));
+                Is.EqualTo(9));
+
+            Assert.That(clipType.GetField("HighlightOwnerSlot"), Is.Not.Null);
+            Assert.That(clipType.GetField("FinalKills"), Is.Not.Null);
+            Assert.That(clipType.GetField("FinalDeaths"), Is.Not.Null);
+            Assert.That(clipType.GetField("FinalAssists"), Is.Not.Null);
 
             Type eventType = GetRuntimeType("MatchReplayEvent");
             Type eventKind = GetRuntimeType("MatchReplayEventType");
@@ -245,7 +380,8 @@ namespace GunDemo.Tests
             return Activator.CreateInstance(GetRuntimeType("MatchHighlightTracker"), config);
         }
 
-        private static object CreateParticipant(int slot, string playerName)
+        private static object CreateParticipant(
+            int slot, string playerName, bool isAI = false)
         {
             Type slotType = GetRuntimeType("MatchSlotConfig");
             Type difficultyType = GetRuntimeType("AIDifficulty");
@@ -254,7 +390,7 @@ namespace GunDemo.Tests
                 slotType,
                 new object[]
                 {
-                    slot, 0, playerName, false, false, string.Empty,
+                    slot, 0, playerName, isAI, false, string.Empty,
                     difficulty, string.Empty, null
                 });
             Type participantType = GetRuntimeType("MatchParticipant");
@@ -271,13 +407,14 @@ namespace GunDemo.Tests
             object tracker,
             object killer,
             object victim,
-            double occurredAt)
+            double occurredAt,
+            object actor = null)
         {
             Type categoryType = GetRuntimeType("WeaponCategory");
             object pistol = Enum.Parse(categoryType, "Pistol");
             Type nullableCategory = typeof(Nullable<>).MakeGenericType(categoryType);
             Type eventType = GetRuntimeType("KillAwardedEvent");
-            ConstructorInfo constructor = eventType.GetConstructor(new[]
+            Type[] signature = actor == null ? new[]
             {
                 GetRuntimeType("MatchParticipant"),
                 GetRuntimeType("MatchParticipant"),
@@ -288,13 +425,31 @@ namespace GunDemo.Tests
                 typeof(float),
                 typeof(double),
                 typeof(int)
-            });
+            } : new[]
+            {
+                GetRuntimeType("MatchParticipant"),
+                GetRuntimeType("MatchParticipant"),
+                typeof(string),
+                typeof(string),
+                typeof(bool),
+                nullableCategory,
+                typeof(float),
+                typeof(double),
+                typeof(int),
+                GetRuntimeType("MatchParticipant")
+            };
+            ConstructorInfo constructor = eventType.GetConstructor(signature);
             Assert.That(constructor, Is.Not.Null);
-            object killEvent = constructor.Invoke(new object[]
+            object[] args = actor == null ? new object[]
             {
                 killer, victim, "weapon.test.pistol", "测试手枪", false,
                 pistol, 8f, occurredAt, 0
-            });
+            } : new object[]
+            {
+                killer, victim, "weapon.test.pistol", "测试手枪", false,
+                pistol, 8f, occurredAt, 0, actor
+            };
+            object killEvent = constructor.Invoke(args);
             return (bool)tracker.GetType().GetMethod("RecordKill").Invoke(
                 tracker,
                 new[] { killEvent });

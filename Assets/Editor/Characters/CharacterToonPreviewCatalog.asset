@@ -1,0 +1,869 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 15c6c6f0e4af7b344822be966cce563e, type: 3}
+  m_Name: CharacterToonPreviewCatalog
+  m_EditorClassIdentifier: Assembly-CSharp-Editor::CharacterToonPreviewCatalog
+  _isApplied: 1
+  _materialSlots:
+  - _prefabPath: Assets/Prefabs/Characters/Models/Anbi.prefab
+    _rendererPath: U_Char/U_Char_0
+    _materialIndex: 0
+    _originalMaterial: {fileID: 2100000, guid: f2bd49a2ca44aa447aff3c8fc3cdbf8f, type: 2}
+    _toonMaterial: {fileID: 2100000, guid: 8a7e2ae42634c8d4bb4491c14b36da69, type: 2}
+    _hadOriginalOverride: 0
+  - _prefabPath: Assets/Prefabs/Characters/Models/Anbi.prefab
+    _rendererPath: U_Char/U_Char_0
+    _materialIndex: 1
+    _originalMaterial: {fileID: 2100000, guid: 803eed1229ec45040a99e2a9c4a3fbf2, type: 2}
+    _toonMaterial: {fileID: 2100000, guid: 725ad3928664f324a88d2bfd29a48920, type: 2}
+    _hadOriginalOverride: 0
+  - _prefabPath: Assets/Prefabs/Characters/Models/Anbi.prefab
+    _rendererPath: U_Char/U_Char_0
+    _materialIndex: 2
+    _originalMaterial: {fileID: 2100000, guid: 22ea1174c5dea7847b64afbe218a9a91, type: 2}
+    _toonMaterial: {fileID: 2100000, guid: 070d6993c2242214597c30852ca4834a, type: 2}
+    _hadOriginalOverride: 0
+  - _prefabPath: Assets/Prefabs/Characters/Models/Anbi.prefab
+    _rendererPath: U_Char/U_Char_0
+    _materialIndex: 3
+    _originalMaterial: {fileID: 2100000, guid: e1ae5499b58155942b992f3c75a0fd8b, type: 2}
+    _toonMaterial: {fileID: 2100000, guid: 6d0d1f69f845e0c459d45d3ba99ec2e2, type: 2}
+    _hadOriginalOverride: 0
+  - _prefabPath: Assets/Prefabs/Characters/Models/Anbi.prefab
+    _rendererPath: U_Char/U_Char_0
+    _materialIndex: 4
+    _originalMaterial: {fileID: 2100000, guid: 58dbbebe983bb144ca7e54749f41cb62, type: 2}
+    _toonMaterial: {fileID: 2100000, guid: ec35333983f3e214485b435135c2f52f, type: 2}
+    _hadOriginalOverride: 0
+  - _prefabPath: Assets/Prefabs/Characters/Models/Anbi.prefab
+    _rendererPath: U_Char/U_Char_0
+    _materialIndex: 5
+    _originalMaterial: {fileID: 2100000, guid: 0ab773137c52a81459a699caaf1774ab, type: 2}
+    _toonMaterial: {fileID: 2100000, guid: 6d5b3bc8869830e419adf7e4a0dd8683, type: 2}
+    _hadOriginalOverride: 0
+  - _prefabPath: Assets/Prefabs/Characters/Models/Anbi.prefab
+    _rendererPath: U_Char/U_Char_0
+    _materialIndex: 6
+    _originalMaterial: {fileID: 2100000, guid: d72fa5435d321c941bbcb3fcb16d5d75, type: 2}
+    _toonMaterial: {fileID: 2100000, guid: 132cdde7777ba7748a85c0adbf023c42, type: 2}
+    _hadOriginalOverride: 0
+  - _prefabPath: Assets/Prefabs/Characters/Models/Anbi.prefab
+    _rendererPath: U_Char/U_Char_0
+    _materialIndex: 7
+    _originalMaterial: {fileID: 2100000, guid: c25439484992b8346aebc51b1b0f1afd, type: 2}
+    _toonMaterial: {fileID: 2100000, guid: 1d9bbcfd6be6ae24497b52e4ca00d7bb, type: 2}
+    _hadOriginalOverride: 0
+  - _prefabPath: Assets/Prefabs/Characters/Models/Anbi.prefab
+    _rendererPath: U_Char/U_Char_0
+    _materialIndex: 8
+    _originalMaterial: {fileID: 2100000, guid: 0f118c52b5b328f4db79266d0a5ee50b, type: 2}
+    _toonMaterial: {fileID: 2100000, guid: 7c1b2df11a2305843ba04aa624fbe4ba, type: 2}
+    _hadOriginalOverride: 0
+  - _prefabPath: Assets/Prefabs/Characters/Models/Anbi.prefab
+    _rendererPath: U_Char/U_Char_0
+    _materialIndex: 9
+    _originalMaterial: {fileID: 2100000, guid: 1522de0af6875fb42bd94846ba037859, type: 2}
+    _toonMaterial: {fileID: 2100000, guid: 3efe0d12a5234364e9a3c3dc990e42c2, type: 2}
+    _hadOriginalOverride: 0
+  - _prefabPath: Assets/Prefabs/Characters/Models/Anbi.prefab
+    _rendererPath: U_Char/U_Char_0
+    _materialIndex: 10
+    _originalMaterial: {fileID: 2100000, guid: 44094a7363ef7ea478eead672a0c06bf, type: 2}
+    _toonMaterial: {fileID: 2100000, guid: 8836fadefa7935a4187d8a82bc61ce17, type: 2}
+    _hadOriginalOverride: 0
+  - _prefabPath: Assets/Prefabs/Characters/Models/Anbi.prefab
+    _rendererPath: U_Char/U_Char_0
+    _materialIndex: 11
+    _originalMaterial: {fileID: 2100000, guid: 8fb130e9735d7a5429bc969b11695ae0, type: 2}
+    _toonMaterial: {fileID: 2100000, guid: d64dc8be9517aa84e9a9c0af6484f187, type: 2}
+    _hadOriginalOverride: 0
+  - _prefabPath: Assets/Prefabs/Characters/Models/Anbi.prefab
+    _rendererPath: U_Char/U_Char_0
+    _materialIndex: 12
+    _originalMaterial: {fileID: 2100000, guid: 7df5042f1c1d0674db642b0774725eb5, type: 2}
+    _toonMaterial: {fileID: 2100000, guid: 1049d0771db9ab84aa92a197b3251325, type: 2}
+    _hadOriginalOverride: 0
+  - _prefabPath: Assets/Prefabs/Characters/Models/Anbi.prefab
+    _rendererPath: U_Char/U_Char_0
+    _materialIndex: 13
+    _originalMaterial: {fileID: 2100000, guid: 19b850adef164c542b12c21dd1cf9757, type: 2}
+    _toonMaterial: {fileID: 2100000, guid: aabf802db08fd0944a2d919f4ba40bec, type: 2}
+    _hadOriginalOverride: 0
+  - _prefabPath: Assets/Prefabs/Characters/Models/Anbi.prefab
+    _rendererPath: U_Char/U_Char_1
+    _materialIndex: 0
+    _originalMaterial: {fileID: 2100000, guid: df6f9943aecc06f42bed47310ea7e5be, type: 2}
+    _toonMaterial: {fileID: 2100000, guid: 73ec4a812d1c950438cab85cf4de936f, type: 2}
+    _hadOriginalOverride: 0
+  - _prefabPath: Assets/Prefabs/Characters/Models/Anbi.prefab
+    _rendererPath: U_Char/U_Char_1
+    _materialIndex: 1
+    _originalMaterial: {fileID: 2100000, guid: 3aa9678bb083a5048b7d5de6df1d4d6b, type: 2}
+    _toonMaterial: {fileID: 2100000, guid: 2a5a5feff07755c4baa8ddfab728b1c1, type: 2}
+    _hadOriginalOverride: 0
+  - _prefabPath: Assets/Prefabs/Characters/Models/Anbi.prefab
+    _rendererPath: U_Char/U_Char_1
+    _materialIndex: 2
+    _originalMaterial: {fileID: 2100000, guid: 987de5a2fb75bba4fb87ae8cb797ee7f, type: 2}
+    _toonMaterial: {fileID: 2100000, guid: 9d8907abfedb740498d4019951974c81, type: 2}
+    _hadOriginalOverride: 0
+  - _prefabPath: Assets/Prefabs/Characters/Models/Anbi.prefab
+    _rendererPath: U_Char/U_Char_1
+    _materialIndex: 3
+    _originalMaterial: {fileID: 2100000, guid: e739cc55959b8ff4591b885a3c9f6c70, type: 2}
+    _toonMaterial: {fileID: 2100000, guid: 26689da8e4ead3e45b2272592979857c, type: 2}
+    _hadOriginalOverride: 0
+  - _prefabPath: Assets/Prefabs/Characters/Models/Anbi.prefab
+    _rendererPath: U_Char/U_Char_2
+    _materialIndex: 0
+    _originalMaterial: {fileID: 2100000, guid: 02462797c41b42446b2135041a2f8dc3, type: 2}
+    _toonMaterial: {fileID: 2100000, guid: 38d5b1352595c3447bfc0d5bf68892ec, type: 2}
+    _hadOriginalOverride: 0
+  - _prefabPath: Assets/Prefabs/Characters/Models/Anbi.prefab
+    _rendererPath: U_Char/U_Char_2
+    _materialIndex: 1
+    _originalMaterial: {fileID: 2100000, guid: 3b102c7c02d33ef4aa00cdc4349d657e, type: 2}
+    _toonMaterial: {fileID: 2100000, guid: e4f9caa2ff4dcde44b1a02146508950b, type: 2}
+    _hadOriginalOverride: 0
+  - _prefabPath: Assets/Prefabs/Characters/Models/Anbi.prefab
+    _rendererPath: U_Char/U_Char_2
+    _materialIndex: 2
+    _originalMaterial: {fileID: 2100000, guid: 670835ca216fe534a8c4035fe611404e, type: 2}
+    _toonMaterial: {fileID: 2100000, guid: 7d291cf86c3f67449af12074d58fb833, type: 2}
+    _hadOriginalOverride: 0
+  - _prefabPath: Assets/Prefabs/Characters/Models/Anbi.prefab
+    _rendererPath: U_Char/U_Char_2
+    _materialIndex: 3
+    _originalMaterial: {fileID: 2100000, guid: 2c291442b46786846b589aff61362b49, type: 2}
+    _toonMaterial: {fileID: 2100000, guid: 005c2fdc4be228e43a4ba0601ec5d5cb, type: 2}
+    _hadOriginalOverride: 0
+  - _prefabPath: Assets/Prefabs/Characters/Models/Anbi.prefab
+    _rendererPath: U_Char/U_Char_2
+    _materialIndex: 4
+    _originalMaterial: {fileID: 2100000, guid: 73bb984b92cfbe6458571add087782fc, type: 2}
+    _toonMaterial: {fileID: 2100000, guid: 70ee95828532c3241ac0f6e2139ea25d, type: 2}
+    _hadOriginalOverride: 0
+  - _prefabPath: Assets/Prefabs/Characters/Models/Anbi.prefab
+    _rendererPath: U_Char/U_Char_2
+    _materialIndex: 5
+    _originalMaterial: {fileID: 2100000, guid: d916da7ef627ad34f8de00672fb3c6a2, type: 2}
+    _toonMaterial: {fileID: 2100000, guid: a81ef4d1eaedc4543a8e9238f1f9b03a, type: 2}
+    _hadOriginalOverride: 0
+  - _prefabPath: Assets/Prefabs/Characters/Models/Anbi.prefab
+    _rendererPath: U_Char/U_Char_2
+    _materialIndex: 6
+    _originalMaterial: {fileID: 2100000, guid: 7d7cfd7b09d6c0c40b4409101f60038b, type: 2}
+    _toonMaterial: {fileID: 2100000, guid: 7103f186d58e3d84db5ecc17fa8afcfe, type: 2}
+    _hadOriginalOverride: 0
+  - _prefabPath: Assets/Prefabs/Characters/Models/Anbi.prefab
+    _rendererPath: U_Char/U_Char_2
+    _materialIndex: 7
+    _originalMaterial: {fileID: 2100000, guid: a5e332c51025b02479a44a23332e8a34, type: 2}
+    _toonMaterial: {fileID: 2100000, guid: 4669e80241b7f04499b9f1300bca1ba7, type: 2}
+    _hadOriginalOverride: 0
+  - _prefabPath: Assets/Prefabs/Characters/Models/Anbi.prefab
+    _rendererPath: U_Char/U_Char_2
+    _materialIndex: 8
+    _originalMaterial: {fileID: 2100000, guid: f9fd1256992ce8a4787a36bda77069e8, type: 2}
+    _toonMaterial: {fileID: 2100000, guid: adb5747c79232384d8a2e43f17502fe9, type: 2}
+    _hadOriginalOverride: 0
+  - _prefabPath: Assets/Prefabs/Characters/Models/Anbi.prefab
+    _rendererPath: U_Char/U_Char_2
+    _materialIndex: 9
+    _originalMaterial: {fileID: 2100000, guid: dd8c75fffa3bd4f46bdbe3766bbe59f8, type: 2}
+    _toonMaterial: {fileID: 2100000, guid: c6957989482a82a4593cdcd977642fd1, type: 2}
+    _hadOriginalOverride: 0
+  - _prefabPath: Assets/Prefabs/Characters/Models/Belle.prefab
+    _rendererPath: Avatar_Female_Size02_Belle_MainCity/Belle_Body_1
+    _materialIndex: 0
+    _originalMaterial: {fileID: 2100000, guid: 7cff5d871133fad4d8d1570987a5ede7, type: 2}
+    _toonMaterial: {fileID: 2100000, guid: 3edfd3201d6321c4c97933f75a4c8822, type: 2}
+    _hadOriginalOverride: 1
+  - _prefabPath: Assets/Prefabs/Characters/Models/Belle.prefab
+    _rendererPath: Avatar_Female_Size02_Belle_MainCity/Belle_Body_2
+    _materialIndex: 0
+    _originalMaterial: {fileID: 2100000, guid: e425df29fcbb077448b4b8ef307736cc, type: 2}
+    _toonMaterial: {fileID: 2100000, guid: 86b36feb88acb21459ec5161918dcbc6, type: 2}
+    _hadOriginalOverride: 1
+  - _prefabPath: Assets/Prefabs/Characters/Models/Belle.prefab
+    _rendererPath: Avatar_Female_Size02_Belle_MainCity/Belle_Face
+    _materialIndex: 0
+    _originalMaterial: {fileID: 2100000, guid: 29b58060847ad564fbbe3bd87d6701a9, type: 2}
+    _toonMaterial: {fileID: 2100000, guid: e29d7a1a7551f8d4d811b1b43e2b6c5e, type: 2}
+    _hadOriginalOverride: 1
+  - _prefabPath: Assets/Prefabs/Characters/Models/Ellen.prefab
+    _rendererPath: "\u827E\u83B2\xB7\u4E54_mesh"
+    _materialIndex: 0
+    _originalMaterial: {fileID: 2100000, guid: 233a38c7d86e4b2478795144a47d9362, type: 2}
+    _toonMaterial: {fileID: 2100000, guid: 6eb6cda783fdb8a4cbb7dd6b875b3a60, type: 2}
+    _hadOriginalOverride: 1
+  - _prefabPath: Assets/Prefabs/Characters/Models/Ellen.prefab
+    _rendererPath: "\u827E\u83B2\xB7\u4E54_mesh"
+    _materialIndex: 1
+    _originalMaterial: {fileID: 2100000, guid: 661a02adda2ec24448d0f9b8f2226747, type: 2}
+    _toonMaterial: {fileID: 2100000, guid: 8fb0a9f2f96772544953fd521f39187c, type: 2}
+    _hadOriginalOverride: 1
+  - _prefabPath: Assets/Prefabs/Characters/Models/Ellen.prefab
+    _rendererPath: "\u827E\u83B2\xB7\u4E54_mesh"
+    _materialIndex: 2
+    _originalMaterial: {fileID: 2100000, guid: 330fb0aa787269444b697a1a47e84f08, type: 2}
+    _toonMaterial: {fileID: 2100000, guid: 66d68fd34a9b0e54b8b90ef5e4c823bb, type: 2}
+    _hadOriginalOverride: 1
+  - _prefabPath: Assets/Prefabs/Characters/Models/Ellen.prefab
+    _rendererPath: "\u827E\u83B2\xB7\u4E54_mesh"
+    _materialIndex: 3
+    _originalMaterial: {fileID: 2100000, guid: 04289047f0691ee4f9726ed74f4f1140, type: 2}
+    _toonMaterial: {fileID: 2100000, guid: ac91f5b05add62e448ca7a282023e747, type: 2}
+    _hadOriginalOverride: 1
+  - _prefabPath: Assets/Prefabs/Characters/Models/Ellen.prefab
+    _rendererPath: "\u827E\u83B2\xB7\u4E54_mesh"
+    _materialIndex: 4
+    _originalMaterial: {fileID: 2100000, guid: 856ee994be0630748b18c45110eac61c, type: 2}
+    _toonMaterial: {fileID: 2100000, guid: 9502f9d09ac8f68448e4daf2d9d374ec, type: 2}
+    _hadOriginalOverride: 1
+  - _prefabPath: Assets/Prefabs/Characters/Models/Ellen.prefab
+    _rendererPath: "\u827E\u83B2\xB7\u4E54_mesh"
+    _materialIndex: 5
+    _originalMaterial: {fileID: 2100000, guid: b1bf58d8903676849af1890ca2e895c5, type: 2}
+    _toonMaterial: {fileID: 2100000, guid: c7b9772f2b317e9419d32c33aed150ff, type: 2}
+    _hadOriginalOverride: 1
+  - _prefabPath: Assets/Prefabs/Characters/Models/Ellen.prefab
+    _rendererPath: "\u827E\u83B2\xB7\u4E54_mesh"
+    _materialIndex: 6
+    _originalMaterial: {fileID: 2100000, guid: 16a255e0a208aef428866522874dedf1, type: 2}
+    _toonMaterial: {fileID: 2100000, guid: ec715e7aab238a84da1ddd23bb258e17, type: 2}
+    _hadOriginalOverride: 1
+  - _prefabPath: Assets/Prefabs/Characters/Models/Ellen.prefab
+    _rendererPath: "\u827E\u83B2\xB7\u4E54_mesh"
+    _materialIndex: 7
+    _originalMaterial: {fileID: 2100000, guid: 9c20a4e77985b2a43a8b40012c5d3199, type: 2}
+    _toonMaterial: {fileID: 2100000, guid: 1d6358035e337b043822094faad69260, type: 2}
+    _hadOriginalOverride: 1
+  - _prefabPath: Assets/Prefabs/Characters/Models/Ellen.prefab
+    _rendererPath: "\u827E\u83B2\xB7\u4E54_mesh"
+    _materialIndex: 8
+    _originalMaterial: {fileID: 2100000, guid: ebe7c3506ae579b4f9d69178429fb5fd, type: 2}
+    _toonMaterial: {fileID: 2100000, guid: 06d58ede294e3d44c893016a1fa623f5, type: 2}
+    _hadOriginalOverride: 1
+  - _prefabPath: Assets/Prefabs/Characters/Models/Ellen.prefab
+    _rendererPath: "\u827E\u83B2\xB7\u4E54_mesh"
+    _materialIndex: 9
+    _originalMaterial: {fileID: 2100000, guid: 25ae5c9418535b94dae11b8d9a4b577b, type: 2}
+    _toonMaterial: {fileID: 2100000, guid: 19c519bd750f99a4485b1d7223df0e34, type: 2}
+    _hadOriginalOverride: 1
+  - _prefabPath: Assets/Prefabs/Characters/Models/Ellen.prefab
+    _rendererPath: "\u827E\u83B2\xB7\u4E54_mesh"
+    _materialIndex: 10
+    _originalMaterial: {fileID: 2100000, guid: 7f97bf30af3b52e498b69f71b74a096c, type: 2}
+    _toonMaterial: {fileID: 2100000, guid: 6ca4141c7bb15c84ca6a68c909311830, type: 2}
+    _hadOriginalOverride: 1
+  - _prefabPath: Assets/Prefabs/Characters/Models/Ellen.prefab
+    _rendererPath: "\u827E\u83B2\xB7\u4E54_mesh"
+    _materialIndex: 11
+    _originalMaterial: {fileID: 2100000, guid: 40cef396ec0e30246baae47bea55426e, type: 2}
+    _toonMaterial: {fileID: 2100000, guid: e62a17bd1108d0a44b1778f0c714d99a, type: 2}
+    _hadOriginalOverride: 1
+  - _prefabPath: Assets/Prefabs/Characters/Models/Ellen.prefab
+    _rendererPath: "\u827E\u83B2\xB7\u4E54_mesh"
+    _materialIndex: 12
+    _originalMaterial: {fileID: 2100000, guid: 655c9adf60bbdfb4d98cdccc804b2413, type: 2}
+    _toonMaterial: {fileID: 2100000, guid: 54ee537167c77b94a825513ccfb44af1, type: 2}
+    _hadOriginalOverride: 1
+  - _prefabPath: Assets/Prefabs/Characters/Models/Miyabi.prefab
+    _rendererPath: Unagi_Body
+    _materialIndex: 0
+    _originalMaterial: {fileID: 2100000, guid: d9066b6e8e3807d4cb9e7abcef14fc43, type: 2}
+    _toonMaterial: {fileID: 2100000, guid: 00a2b6af77aada542a33634b41dc6365, type: 2}
+    _hadOriginalOverride: 1
+  - _prefabPath: Assets/Prefabs/Characters/Models/Miyabi.prefab
+    _rendererPath: Unagi_Face
+    _materialIndex: 0
+    _originalMaterial: {fileID: 2100000, guid: 966d5285bd83cbc479fe5683d166c8ea, type: 2}
+    _toonMaterial: {fileID: 2100000, guid: 3804a4eb182e1ca49963b25e317ac6bf, type: 2}
+    _hadOriginalOverride: 1
+  - _prefabPath: Assets/Prefabs/Characters/Models/Miyabi.prefab
+    _rendererPath: Unagi_Hair
+    _materialIndex: 0
+    _originalMaterial: {fileID: 2100000, guid: 6bf1c592c766c2b4ba753835b56d194b, type: 2}
+    _toonMaterial: {fileID: 2100000, guid: 88948f2309f941e40b031b139ca877da, type: 2}
+    _hadOriginalOverride: 1
+  - _prefabPath: Assets/Prefabs/Characters/Models/Miyabi.prefab
+    _rendererPath: Unagi_PET
+    _materialIndex: 0
+    _originalMaterial: {fileID: 4788464312401335876, guid: ae32bc2b81267c944a71c069e47bee07, type: 3}
+    _toonMaterial: {fileID: 2100000, guid: 618da3237f31b0842a7ba0be8cea252d, type: 2}
+    _hadOriginalOverride: 0
+  - _prefabPath: Assets/Prefabs/Characters/Models/Miyabi.prefab
+    _rendererPath: Unagi_Weapon01
+    _materialIndex: 0
+    _originalMaterial: {fileID: 4788464312401335876, guid: ae32bc2b81267c944a71c069e47bee07, type: 3}
+    _toonMaterial: {fileID: 2100000, guid: 618da3237f31b0842a7ba0be8cea252d, type: 2}
+    _hadOriginalOverride: 0
+  - _prefabPath: Assets/Prefabs/Characters/Models/Miyabi.prefab
+    _rendererPath: Unagi_Weapon02
+    _materialIndex: 0
+    _originalMaterial: {fileID: 4788464312401335876, guid: ae32bc2b81267c944a71c069e47bee07, type: 3}
+    _toonMaterial: {fileID: 2100000, guid: 618da3237f31b0842a7ba0be8cea252d, type: 2}
+    _hadOriginalOverride: 0
+  - _prefabPath: Assets/Prefabs/Characters/Models/Miyabi.prefab
+    _rendererPath: Unagi_Weapon03
+    _materialIndex: 0
+    _originalMaterial: {fileID: 4788464312401335876, guid: ae32bc2b81267c944a71c069e47bee07, type: 3}
+    _toonMaterial: {fileID: 2100000, guid: 618da3237f31b0842a7ba0be8cea252d, type: 2}
+    _hadOriginalOverride: 0
+  - _prefabPath: Assets/Prefabs/Characters/Models/Miyabi.prefab
+    _rendererPath: Unagi_Weapon04
+    _materialIndex: 0
+    _originalMaterial: {fileID: 4788464312401335876, guid: ae32bc2b81267c944a71c069e47bee07, type: 3}
+    _toonMaterial: {fileID: 2100000, guid: 618da3237f31b0842a7ba0be8cea252d, type: 2}
+    _hadOriginalOverride: 0
+  - _prefabPath: Assets/Prefabs/Characters/Models/Miyabi.prefab
+    _rendererPath: Unagi_Weapon05
+    _materialIndex: 0
+    _originalMaterial: {fileID: 4788464312401335876, guid: ae32bc2b81267c944a71c069e47bee07, type: 3}
+    _toonMaterial: {fileID: 2100000, guid: 618da3237f31b0842a7ba0be8cea252d, type: 2}
+    _hadOriginalOverride: 0
+  - _prefabPath: Assets/Prefabs/Characters/Models/ZhuYuan.prefab
+    _rendererPath: "\u6731\u9E22_mesh"
+    _materialIndex: 0
+    _originalMaterial: {fileID: 2100000, guid: 38ed935ef98166241bef86739a7703e5, type: 2}
+    _toonMaterial: {fileID: 2100000, guid: ab3059b2924c3ed4abb94c0344dd5c69, type: 2}
+    _hadOriginalOverride: 1
+  - _prefabPath: Assets/Prefabs/Characters/Models/ZhuYuan.prefab
+    _rendererPath: "\u6731\u9E22_mesh"
+    _materialIndex: 1
+    _originalMaterial: {fileID: 2100000, guid: 5259293527573c6439a4d77010b1f724, type: 2}
+    _toonMaterial: {fileID: 2100000, guid: 325d057d89a03f0489439e648b545722, type: 2}
+    _hadOriginalOverride: 1
+  - _prefabPath: Assets/Prefabs/Characters/Models/ZhuYuan.prefab
+    _rendererPath: "\u6731\u9E22_mesh"
+    _materialIndex: 2
+    _originalMaterial: {fileID: 2100000, guid: a13a145c873bf4e4990ded06cbce2cc0, type: 2}
+    _toonMaterial: {fileID: 2100000, guid: 0154375875304c648ab40241797ee35c, type: 2}
+    _hadOriginalOverride: 1
+  - _prefabPath: Assets/Prefabs/Characters/Models/ZhuYuan.prefab
+    _rendererPath: "\u6731\u9E22_mesh"
+    _materialIndex: 3
+    _originalMaterial: {fileID: 2100000, guid: 92f1e122d690f62449168d23067c61cc, type: 2}
+    _toonMaterial: {fileID: 2100000, guid: 0f024f0834c391f49ba909dc3a2689bd, type: 2}
+    _hadOriginalOverride: 1
+  - _prefabPath: Assets/Prefabs/Characters/Models/ZhuYuan.prefab
+    _rendererPath: "\u6731\u9E22_mesh"
+    _materialIndex: 4
+    _originalMaterial: {fileID: 2100000, guid: 98bbeb724bb12744893efbaf96acc9ac, type: 2}
+    _toonMaterial: {fileID: 2100000, guid: abfe03d6aba003e49a9ad862b1468ccd, type: 2}
+    _hadOriginalOverride: 1
+  - _prefabPath: Assets/Prefabs/Characters/Models/ZhuYuan.prefab
+    _rendererPath: "\u6731\u9E22_mesh"
+    _materialIndex: 5
+    _originalMaterial: {fileID: 2100000, guid: e8e237d7b3aa63540a583a13dffe9985, type: 2}
+    _toonMaterial: {fileID: 2100000, guid: 0483c2373e27f9d47b0fe7b87f71014c, type: 2}
+    _hadOriginalOverride: 1
+  - _prefabPath: Assets/Prefabs/Characters/Models/ZhuYuan.prefab
+    _rendererPath: "\u6731\u9E22_mesh"
+    _materialIndex: 6
+    _originalMaterial: {fileID: 2100000, guid: 68f983bcd80ca6649b6159adbcdb0c77, type: 2}
+    _toonMaterial: {fileID: 2100000, guid: e7c7acc08dbfbc54cb6a04c9112c9cbc, type: 2}
+    _hadOriginalOverride: 1
+  - _prefabPath: Assets/Prefabs/Characters/Models/ZhuYuan.prefab
+    _rendererPath: "\u6731\u9E22_mesh"
+    _materialIndex: 7
+    _originalMaterial: {fileID: 2100000, guid: 7534eb2692efb524dbf40389df3079e2, type: 2}
+    _toonMaterial: {fileID: 2100000, guid: 3c6c4c9ab8c3dd0429a10789706a1477, type: 2}
+    _hadOriginalOverride: 1
+  - _prefabPath: Assets/Prefabs/Characters/Models/ZhuYuan.prefab
+    _rendererPath: "\u6731\u9E22_mesh"
+    _materialIndex: 8
+    _originalMaterial: {fileID: 2100000, guid: 3474d4a9303719343a2c9fe3accc0e60, type: 2}
+    _toonMaterial: {fileID: 2100000, guid: 8186c8cb6a03f7248a9f6c13c19f49b5, type: 2}
+    _hadOriginalOverride: 1
+  - _prefabPath: Assets/Prefabs/Characters/Models/ZhuYuan.prefab
+    _rendererPath: "\u6731\u9E22_mesh"
+    _materialIndex: 9
+    _originalMaterial: {fileID: 2100000, guid: c118ae9e97ddff24f9515808c78fbd82, type: 2}
+    _toonMaterial: {fileID: 2100000, guid: f6a454896a338964f84664f10225514e, type: 2}
+    _hadOriginalOverride: 1
+  - _prefabPath: Assets/Prefabs/Characters/Models/ZhuYuan.prefab
+    _rendererPath: "\u6731\u9E22_mesh"
+    _materialIndex: 10
+    _originalMaterial: {fileID: 2100000, guid: e5f6c7e38498efd4897ee221b562a75a, type: 2}
+    _toonMaterial: {fileID: 2100000, guid: c5563fa42475ab14789ccb3e341955e8, type: 2}
+    _hadOriginalOverride: 1
+  - _prefabPath: Assets/Prefabs/Characters/Models/ZhuYuan.prefab
+    _rendererPath: "\u6731\u9E22_mesh"
+    _materialIndex: 11
+    _originalMaterial: {fileID: 2100000, guid: 3b662b78e4041f54d95482324475184b, type: 2}
+    _toonMaterial: {fileID: 2100000, guid: b3b9fe8a91c620a4ebc50dceba003263, type: 2}
+    _hadOriginalOverride: 1
+  - _prefabPath: Assets/Prefabs/Characters/Models/ZhuYuan.prefab
+    _rendererPath: "\u6731\u9E22_mesh"
+    _materialIndex: 12
+    _originalMaterial: {fileID: 2100000, guid: 0159ab6652de2634984154b502eb51d2, type: 2}
+    _toonMaterial: {fileID: 2100000, guid: 2790fb6a405632744a651fc64137a729, type: 2}
+    _hadOriginalOverride: 1
+  - _prefabPath: Assets/Prefabs/Characters/Models/ZhuYuan.prefab
+    _rendererPath: "\u6731\u9E22_mesh"
+    _materialIndex: 13
+    _originalMaterial: {fileID: 2100000, guid: 223579d4fe4151142a910322ab6b75b3, type: 2}
+    _toonMaterial: {fileID: 2100000, guid: d3019cda1b857c44bbc999768a107acb, type: 2}
+    _hadOriginalOverride: 1
+  - _prefabPath: Assets/Prefabs/Characters/Models/ZhuYuan.prefab
+    _rendererPath: "\u6731\u9E22_mesh"
+    _materialIndex: 14
+    _originalMaterial: {fileID: 2100000, guid: c46b42789f3cf374d9ded9f9387f527a, type: 2}
+    _toonMaterial: {fileID: 2100000, guid: f7fa817bf44ce8840ae78c0bb8aa536c, type: 2}
+    _hadOriginalOverride: 1
+  - _prefabPath: Assets/Prefabs/Characters/Models/ZhuYuan.prefab
+    _rendererPath: "\u6731\u9E22_mesh"
+    _materialIndex: 15
+    _originalMaterial: {fileID: 2100000, guid: 0d0859f14949dc04b9a01b3717ce9705, type: 2}
+    _toonMaterial: {fileID: 2100000, guid: 4db05dce1a6a642489f8133b1b36c4a5, type: 2}
+    _hadOriginalOverride: 1
+  - _prefabPath: Assets/Prefabs/Characters/Models/ZhuYuan.prefab
+    _rendererPath: "\u6731\u9E22_mesh"
+    _materialIndex: 16
+    _originalMaterial: {fileID: 2100000, guid: 6d1dca901c70d784f879e7d10607a189, type: 2}
+    _toonMaterial: {fileID: 2100000, guid: acf22165085e51d4e9ec08120914e04b, type: 2}
+    _hadOriginalOverride: 1
+  - _prefabPath: Assets/Prefabs/Characters/Models/ZhuYuan.prefab
+    _rendererPath: "\u6731\u9E22_mesh"
+    _materialIndex: 17
+    _originalMaterial: {fileID: 2100000, guid: 676a975c971c6da4598aa3eee3d54650, type: 2}
+    _toonMaterial: {fileID: 2100000, guid: 0a6b3a9443e22c74aaef9ef88a534b63, type: 2}
+    _hadOriginalOverride: 1
+  - _prefabPath: Assets/Prefabs/Characters/Models/ZhuYuan.prefab
+    _rendererPath: "\u6731\u9E22_mesh"
+    _materialIndex: 18
+    _originalMaterial: {fileID: 2100000, guid: 40e759c25433fee4196ea557f12a2c43, type: 2}
+    _toonMaterial: {fileID: 2100000, guid: 4a4dac2a8077cb64ea4f51efe3931daa, type: 2}
+    _hadOriginalOverride: 1
+  - _prefabPath: Assets/Prefabs/Characters/Models/ZhuYuan.prefab
+    _rendererPath: "\u6731\u9E22_mesh"
+    _materialIndex: 19
+    _originalMaterial: {fileID: 2100000, guid: 8f7be9adc4d1eed408bbb6eb1d5483c0, type: 2}
+    _toonMaterial: {fileID: 2100000, guid: c8f15c3df543b2c4388c97bbd2cabb7b, type: 2}
+    _hadOriginalOverride: 1
+  - _prefabPath: Assets/Prefabs/Characters/Models/ZhuYuan.prefab
+    _rendererPath: "\u6731\u9E22_mesh"
+    _materialIndex: 20
+    _originalMaterial: {fileID: 2100000, guid: 8997dee58cb3ef1478f34bae354efc21, type: 2}
+    _toonMaterial: {fileID: 2100000, guid: 016777345e8fa604ea471e81c9514c5c, type: 2}
+    _hadOriginalOverride: 1
+  - _prefabPath: Assets/Prefabs/Characters/Models/ZhuYuan.prefab
+    _rendererPath: "\u6731\u9E22_mesh"
+    _materialIndex: 21
+    _originalMaterial: {fileID: 2100000, guid: 192fdcf17f97f1342ad0830b32b863c6, type: 2}
+    _toonMaterial: {fileID: 2100000, guid: d2b1be5218e51c34c8903b12bd650a24, type: 2}
+    _hadOriginalOverride: 1
+  - _prefabPath: Assets/Prefabs/Characters/Models/ZhuYuan.prefab
+    _rendererPath: "\u6731\u9E22_mesh"
+    _materialIndex: 22
+    _originalMaterial: {fileID: 2100000, guid: 676102f3b81108540a7264d07e1960cc, type: 2}
+    _toonMaterial: {fileID: 2100000, guid: ba7ae3c7a3c4de24aa869f25340a2dd0, type: 2}
+    _hadOriginalOverride: 1
+  - _prefabPath: Assets/Prefabs/Characters/Player.prefab
+    _rendererPath: U_Char/U_Char_0
+    _materialIndex: 0
+    _originalMaterial: {fileID: 2100000, guid: f2bd49a2ca44aa447aff3c8fc3cdbf8f, type: 2}
+    _toonMaterial: {fileID: 2100000, guid: 8a7e2ae42634c8d4bb4491c14b36da69, type: 2}
+    _hadOriginalOverride: 0
+  - _prefabPath: Assets/Prefabs/Characters/Player.prefab
+    _rendererPath: U_Char/U_Char_0
+    _materialIndex: 1
+    _originalMaterial: {fileID: 2100000, guid: 803eed1229ec45040a99e2a9c4a3fbf2, type: 2}
+    _toonMaterial: {fileID: 2100000, guid: 725ad3928664f324a88d2bfd29a48920, type: 2}
+    _hadOriginalOverride: 0
+  - _prefabPath: Assets/Prefabs/Characters/Player.prefab
+    _rendererPath: U_Char/U_Char_0
+    _materialIndex: 2
+    _originalMaterial: {fileID: 2100000, guid: 22ea1174c5dea7847b64afbe218a9a91, type: 2}
+    _toonMaterial: {fileID: 2100000, guid: 070d6993c2242214597c30852ca4834a, type: 2}
+    _hadOriginalOverride: 0
+  - _prefabPath: Assets/Prefabs/Characters/Player.prefab
+    _rendererPath: U_Char/U_Char_0
+    _materialIndex: 3
+    _originalMaterial: {fileID: 2100000, guid: e1ae5499b58155942b992f3c75a0fd8b, type: 2}
+    _toonMaterial: {fileID: 2100000, guid: 6d0d1f69f845e0c459d45d3ba99ec2e2, type: 2}
+    _hadOriginalOverride: 0
+  - _prefabPath: Assets/Prefabs/Characters/Player.prefab
+    _rendererPath: U_Char/U_Char_0
+    _materialIndex: 4
+    _originalMaterial: {fileID: 2100000, guid: 58dbbebe983bb144ca7e54749f41cb62, type: 2}
+    _toonMaterial: {fileID: 2100000, guid: ec35333983f3e214485b435135c2f52f, type: 2}
+    _hadOriginalOverride: 0
+  - _prefabPath: Assets/Prefabs/Characters/Player.prefab
+    _rendererPath: U_Char/U_Char_0
+    _materialIndex: 5
+    _originalMaterial: {fileID: 2100000, guid: 0ab773137c52a81459a699caaf1774ab, type: 2}
+    _toonMaterial: {fileID: 2100000, guid: 6d5b3bc8869830e419adf7e4a0dd8683, type: 2}
+    _hadOriginalOverride: 0
+  - _prefabPath: Assets/Prefabs/Characters/Player.prefab
+    _rendererPath: U_Char/U_Char_0
+    _materialIndex: 6
+    _originalMaterial: {fileID: 2100000, guid: d72fa5435d321c941bbcb3fcb16d5d75, type: 2}
+    _toonMaterial: {fileID: 2100000, guid: 132cdde7777ba7748a85c0adbf023c42, type: 2}
+    _hadOriginalOverride: 0
+  - _prefabPath: Assets/Prefabs/Characters/Player.prefab
+    _rendererPath: U_Char/U_Char_0
+    _materialIndex: 7
+    _originalMaterial: {fileID: 2100000, guid: c25439484992b8346aebc51b1b0f1afd, type: 2}
+    _toonMaterial: {fileID: 2100000, guid: 1d9bbcfd6be6ae24497b52e4ca00d7bb, type: 2}
+    _hadOriginalOverride: 0
+  - _prefabPath: Assets/Prefabs/Characters/Player.prefab
+    _rendererPath: U_Char/U_Char_0
+    _materialIndex: 8
+    _originalMaterial: {fileID: 2100000, guid: 0f118c52b5b328f4db79266d0a5ee50b, type: 2}
+    _toonMaterial: {fileID: 2100000, guid: 7c1b2df11a2305843ba04aa624fbe4ba, type: 2}
+    _hadOriginalOverride: 0
+  - _prefabPath: Assets/Prefabs/Characters/Player.prefab
+    _rendererPath: U_Char/U_Char_0
+    _materialIndex: 9
+    _originalMaterial: {fileID: 2100000, guid: 1522de0af6875fb42bd94846ba037859, type: 2}
+    _toonMaterial: {fileID: 2100000, guid: 3efe0d12a5234364e9a3c3dc990e42c2, type: 2}
+    _hadOriginalOverride: 0
+  - _prefabPath: Assets/Prefabs/Characters/Player.prefab
+    _rendererPath: U_Char/U_Char_0
+    _materialIndex: 10
+    _originalMaterial: {fileID: 2100000, guid: 44094a7363ef7ea478eead672a0c06bf, type: 2}
+    _toonMaterial: {fileID: 2100000, guid: 8836fadefa7935a4187d8a82bc61ce17, type: 2}
+    _hadOriginalOverride: 0
+  - _prefabPath: Assets/Prefabs/Characters/Player.prefab
+    _rendererPath: U_Char/U_Char_0
+    _materialIndex: 11
+    _originalMaterial: {fileID: 2100000, guid: 8fb130e9735d7a5429bc969b11695ae0, type: 2}
+    _toonMaterial: {fileID: 2100000, guid: d64dc8be9517aa84e9a9c0af6484f187, type: 2}
+    _hadOriginalOverride: 0
+  - _prefabPath: Assets/Prefabs/Characters/Player.prefab
+    _rendererPath: U_Char/U_Char_0
+    _materialIndex: 12
+    _originalMaterial: {fileID: 2100000, guid: 7df5042f1c1d0674db642b0774725eb5, type: 2}
+    _toonMaterial: {fileID: 2100000, guid: 1049d0771db9ab84aa92a197b3251325, type: 2}
+    _hadOriginalOverride: 0
+  - _prefabPath: Assets/Prefabs/Characters/Player.prefab
+    _rendererPath: U_Char/U_Char_0
+    _materialIndex: 13
+    _originalMaterial: {fileID: 2100000, guid: 19b850adef164c542b12c21dd1cf9757, type: 2}
+    _toonMaterial: {fileID: 2100000, guid: aabf802db08fd0944a2d919f4ba40bec, type: 2}
+    _hadOriginalOverride: 0
+  - _prefabPath: Assets/Prefabs/Characters/Player.prefab
+    _rendererPath: U_Char/U_Char_1
+    _materialIndex: 0
+    _originalMaterial: {fileID: 2100000, guid: df6f9943aecc06f42bed47310ea7e5be, type: 2}
+    _toonMaterial: {fileID: 2100000, guid: 73ec4a812d1c950438cab85cf4de936f, type: 2}
+    _hadOriginalOverride: 0
+  - _prefabPath: Assets/Prefabs/Characters/Player.prefab
+    _rendererPath: U_Char/U_Char_1
+    _materialIndex: 1
+    _originalMaterial: {fileID: 2100000, guid: 3aa9678bb083a5048b7d5de6df1d4d6b, type: 2}
+    _toonMaterial: {fileID: 2100000, guid: 2a5a5feff07755c4baa8ddfab728b1c1, type: 2}
+    _hadOriginalOverride: 0
+  - _prefabPath: Assets/Prefabs/Characters/Player.prefab
+    _rendererPath: U_Char/U_Char_1
+    _materialIndex: 2
+    _originalMaterial: {fileID: 2100000, guid: 987de5a2fb75bba4fb87ae8cb797ee7f, type: 2}
+    _toonMaterial: {fileID: 2100000, guid: 9d8907abfedb740498d4019951974c81, type: 2}
+    _hadOriginalOverride: 0
+  - _prefabPath: Assets/Prefabs/Characters/Player.prefab
+    _rendererPath: U_Char/U_Char_1
+    _materialIndex: 3
+    _originalMaterial: {fileID: 2100000, guid: e739cc55959b8ff4591b885a3c9f6c70, type: 2}
+    _toonMaterial: {fileID: 2100000, guid: 26689da8e4ead3e45b2272592979857c, type: 2}
+    _hadOriginalOverride: 0
+  - _prefabPath: Assets/Prefabs/Characters/Player.prefab
+    _rendererPath: U_Char/U_Char_2
+    _materialIndex: 0
+    _originalMaterial: {fileID: 2100000, guid: 02462797c41b42446b2135041a2f8dc3, type: 2}
+    _toonMaterial: {fileID: 2100000, guid: 38d5b1352595c3447bfc0d5bf68892ec, type: 2}
+    _hadOriginalOverride: 0
+  - _prefabPath: Assets/Prefabs/Characters/Player.prefab
+    _rendererPath: U_Char/U_Char_2
+    _materialIndex: 1
+    _originalMaterial: {fileID: 2100000, guid: 3b102c7c02d33ef4aa00cdc4349d657e, type: 2}
+    _toonMaterial: {fileID: 2100000, guid: e4f9caa2ff4dcde44b1a02146508950b, type: 2}
+    _hadOriginalOverride: 0
+  - _prefabPath: Assets/Prefabs/Characters/Player.prefab
+    _rendererPath: U_Char/U_Char_2
+    _materialIndex: 2
+    _originalMaterial: {fileID: 2100000, guid: 670835ca216fe534a8c4035fe611404e, type: 2}
+    _toonMaterial: {fileID: 2100000, guid: 7d291cf86c3f67449af12074d58fb833, type: 2}
+    _hadOriginalOverride: 0
+  - _prefabPath: Assets/Prefabs/Characters/Player.prefab
+    _rendererPath: U_Char/U_Char_2
+    _materialIndex: 3
+    _originalMaterial: {fileID: 2100000, guid: 2c291442b46786846b589aff61362b49, type: 2}
+    _toonMaterial: {fileID: 2100000, guid: 005c2fdc4be228e43a4ba0601ec5d5cb, type: 2}
+    _hadOriginalOverride: 0
+  - _prefabPath: Assets/Prefabs/Characters/Player.prefab
+    _rendererPath: U_Char/U_Char_2
+    _materialIndex: 4
+    _originalMaterial: {fileID: 2100000, guid: 73bb984b92cfbe6458571add087782fc, type: 2}
+    _toonMaterial: {fileID: 2100000, guid: 70ee95828532c3241ac0f6e2139ea25d, type: 2}
+    _hadOriginalOverride: 0
+  - _prefabPath: Assets/Prefabs/Characters/Player.prefab
+    _rendererPath: U_Char/U_Char_2
+    _materialIndex: 5
+    _originalMaterial: {fileID: 2100000, guid: d916da7ef627ad34f8de00672fb3c6a2, type: 2}
+    _toonMaterial: {fileID: 2100000, guid: a81ef4d1eaedc4543a8e9238f1f9b03a, type: 2}
+    _hadOriginalOverride: 0
+  - _prefabPath: Assets/Prefabs/Characters/Player.prefab
+    _rendererPath: U_Char/U_Char_2
+    _materialIndex: 6
+    _originalMaterial: {fileID: 2100000, guid: 7d7cfd7b09d6c0c40b4409101f60038b, type: 2}
+    _toonMaterial: {fileID: 2100000, guid: 7103f186d58e3d84db5ecc17fa8afcfe, type: 2}
+    _hadOriginalOverride: 0
+  - _prefabPath: Assets/Prefabs/Characters/Player.prefab
+    _rendererPath: U_Char/U_Char_2
+    _materialIndex: 7
+    _originalMaterial: {fileID: 2100000, guid: a5e332c51025b02479a44a23332e8a34, type: 2}
+    _toonMaterial: {fileID: 2100000, guid: 4669e80241b7f04499b9f1300bca1ba7, type: 2}
+    _hadOriginalOverride: 0
+  - _prefabPath: Assets/Prefabs/Characters/Player.prefab
+    _rendererPath: U_Char/U_Char_2
+    _materialIndex: 8
+    _originalMaterial: {fileID: 2100000, guid: f9fd1256992ce8a4787a36bda77069e8, type: 2}
+    _toonMaterial: {fileID: 2100000, guid: adb5747c79232384d8a2e43f17502fe9, type: 2}
+    _hadOriginalOverride: 0
+  - _prefabPath: Assets/Prefabs/Characters/Player.prefab
+    _rendererPath: U_Char/U_Char_2
+    _materialIndex: 9
+    _originalMaterial: {fileID: 2100000, guid: dd8c75fffa3bd4f46bdbe3766bbe59f8, type: 2}
+    _toonMaterial: {fileID: 2100000, guid: c6957989482a82a4593cdcd977642fd1, type: 2}
+    _hadOriginalOverride: 0
+  - _prefabPath: Assets/Prefabs/Characters/Player.prefab
+    _rendererPath: "CameraPitchPivot/Main Camera/\u7B2C\u4E00\u4EBA\u79F0\u8868\u73B0/\u7B2C\u4E00\u4EBA\u79F0\u624B\u81C2/\u5B89\u6BD4\u7B2C\u4E00\u4EBA\u79F0\u624B\u81C2\u7F51\u683C"
+    _materialIndex: 0
+    _originalMaterial: {fileID: 2100000, guid: f2bd49a2ca44aa447aff3c8fc3cdbf8f, type: 2}
+    _toonMaterial: {fileID: 2100000, guid: 8a7e2ae42634c8d4bb4491c14b36da69, type: 2}
+    _hadOriginalOverride: 0
+  - _prefabPath: Assets/Prefabs/Characters/LobbyPlayer.prefab
+    _rendererPath: Anbi/U_Char/U_Char_0
+    _materialIndex: 0
+    _originalMaterial: {fileID: 2100000, guid: f2bd49a2ca44aa447aff3c8fc3cdbf8f, type: 2}
+    _toonMaterial: {fileID: 2100000, guid: 8a7e2ae42634c8d4bb4491c14b36da69, type: 2}
+    _hadOriginalOverride: 0
+  - _prefabPath: Assets/Prefabs/Characters/LobbyPlayer.prefab
+    _rendererPath: Anbi/U_Char/U_Char_0
+    _materialIndex: 1
+    _originalMaterial: {fileID: 2100000, guid: 803eed1229ec45040a99e2a9c4a3fbf2, type: 2}
+    _toonMaterial: {fileID: 2100000, guid: 725ad3928664f324a88d2bfd29a48920, type: 2}
+    _hadOriginalOverride: 0
+  - _prefabPath: Assets/Prefabs/Characters/LobbyPlayer.prefab
+    _rendererPath: Anbi/U_Char/U_Char_0
+    _materialIndex: 2
+    _originalMaterial: {fileID: 2100000, guid: 22ea1174c5dea7847b64afbe218a9a91, type: 2}
+    _toonMaterial: {fileID: 2100000, guid: 070d6993c2242214597c30852ca4834a, type: 2}
+    _hadOriginalOverride: 0
+  - _prefabPath: Assets/Prefabs/Characters/LobbyPlayer.prefab
+    _rendererPath: Anbi/U_Char/U_Char_0
+    _materialIndex: 3
+    _originalMaterial: {fileID: 2100000, guid: e1ae5499b58155942b992f3c75a0fd8b, type: 2}
+    _toonMaterial: {fileID: 2100000, guid: 6d0d1f69f845e0c459d45d3ba99ec2e2, type: 2}
+    _hadOriginalOverride: 0
+  - _prefabPath: Assets/Prefabs/Characters/LobbyPlayer.prefab
+    _rendererPath: Anbi/U_Char/U_Char_0
+    _materialIndex: 4
+    _originalMaterial: {fileID: 2100000, guid: 58dbbebe983bb144ca7e54749f41cb62, type: 2}
+    _toonMaterial: {fileID: 2100000, guid: ec35333983f3e214485b435135c2f52f, type: 2}
+    _hadOriginalOverride: 0
+  - _prefabPath: Assets/Prefabs/Characters/LobbyPlayer.prefab
+    _rendererPath: Anbi/U_Char/U_Char_0
+    _materialIndex: 5
+    _originalMaterial: {fileID: 2100000, guid: 0ab773137c52a81459a699caaf1774ab, type: 2}
+    _toonMaterial: {fileID: 2100000, guid: 6d5b3bc8869830e419adf7e4a0dd8683, type: 2}
+    _hadOriginalOverride: 0
+  - _prefabPath: Assets/Prefabs/Characters/LobbyPlayer.prefab
+    _rendererPath: Anbi/U_Char/U_Char_0
+    _materialIndex: 6
+    _originalMaterial: {fileID: 2100000, guid: d72fa5435d321c941bbcb3fcb16d5d75, type: 2}
+    _toonMaterial: {fileID: 2100000, guid: 132cdde7777ba7748a85c0adbf023c42, type: 2}
+    _hadOriginalOverride: 0
+  - _prefabPath: Assets/Prefabs/Characters/LobbyPlayer.prefab
+    _rendererPath: Anbi/U_Char/U_Char_0
+    _materialIndex: 7
+    _originalMaterial: {fileID: 2100000, guid: c25439484992b8346aebc51b1b0f1afd, type: 2}
+    _toonMaterial: {fileID: 2100000, guid: 1d9bbcfd6be6ae24497b52e4ca00d7bb, type: 2}
+    _hadOriginalOverride: 0
+  - _prefabPath: Assets/Prefabs/Characters/LobbyPlayer.prefab
+    _rendererPath: Anbi/U_Char/U_Char_0
+    _materialIndex: 8
+    _originalMaterial: {fileID: 2100000, guid: 0f118c52b5b328f4db79266d0a5ee50b, type: 2}
+    _toonMaterial: {fileID: 2100000, guid: 7c1b2df11a2305843ba04aa624fbe4ba, type: 2}
+    _hadOriginalOverride: 0
+  - _prefabPath: Assets/Prefabs/Characters/LobbyPlayer.prefab
+    _rendererPath: Anbi/U_Char/U_Char_0
+    _materialIndex: 9
+    _originalMaterial: {fileID: 2100000, guid: 1522de0af6875fb42bd94846ba037859, type: 2}
+    _toonMaterial: {fileID: 2100000, guid: 3efe0d12a5234364e9a3c3dc990e42c2, type: 2}
+    _hadOriginalOverride: 0
+  - _prefabPath: Assets/Prefabs/Characters/LobbyPlayer.prefab
+    _rendererPath: Anbi/U_Char/U_Char_0
+    _materialIndex: 10
+    _originalMaterial: {fileID: 2100000, guid: 44094a7363ef7ea478eead672a0c06bf, type: 2}
+    _toonMaterial: {fileID: 2100000, guid: 8836fadefa7935a4187d8a82bc61ce17, type: 2}
+    _hadOriginalOverride: 0
+  - _prefabPath: Assets/Prefabs/Characters/LobbyPlayer.prefab
+    _rendererPath: Anbi/U_Char/U_Char_0
+    _materialIndex: 11
+    _originalMaterial: {fileID: 2100000, guid: 8fb130e9735d7a5429bc969b11695ae0, type: 2}
+    _toonMaterial: {fileID: 2100000, guid: d64dc8be9517aa84e9a9c0af6484f187, type: 2}
+    _hadOriginalOverride: 0
+  - _prefabPath: Assets/Prefabs/Characters/LobbyPlayer.prefab
+    _rendererPath: Anbi/U_Char/U_Char_0
+    _materialIndex: 12
+    _originalMaterial: {fileID: 2100000, guid: 7df5042f1c1d0674db642b0774725eb5, type: 2}
+    _toonMaterial: {fileID: 2100000, guid: 1049d0771db9ab84aa92a197b3251325, type: 2}
+    _hadOriginalOverride: 0
+  - _prefabPath: Assets/Prefabs/Characters/LobbyPlayer.prefab
+    _rendererPath: Anbi/U_Char/U_Char_0
+    _materialIndex: 13
+    _originalMaterial: {fileID: 2100000, guid: 19b850adef164c542b12c21dd1cf9757, type: 2}
+    _toonMaterial: {fileID: 2100000, guid: aabf802db08fd0944a2d919f4ba40bec, type: 2}
+    _hadOriginalOverride: 0
+  - _prefabPath: Assets/Prefabs/Characters/LobbyPlayer.prefab
+    _rendererPath: Anbi/U_Char/U_Char_1
+    _materialIndex: 0
+    _originalMaterial: {fileID: 2100000, guid: df6f9943aecc06f42bed47310ea7e5be, type: 2}
+    _toonMaterial: {fileID: 2100000, guid: 73ec4a812d1c950438cab85cf4de936f, type: 2}
+    _hadOriginalOverride: 0
+  - _prefabPath: Assets/Prefabs/Characters/LobbyPlayer.prefab
+    _rendererPath: Anbi/U_Char/U_Char_1
+    _materialIndex: 1
+    _originalMaterial: {fileID: 2100000, guid: 3aa9678bb083a5048b7d5de6df1d4d6b, type: 2}
+    _toonMaterial: {fileID: 2100000, guid: 2a5a5feff07755c4baa8ddfab728b1c1, type: 2}
+    _hadOriginalOverride: 0
+  - _prefabPath: Assets/Prefabs/Characters/LobbyPlayer.prefab
+    _rendererPath: Anbi/U_Char/U_Char_1
+    _materialIndex: 2
+    _originalMaterial: {fileID: 2100000, guid: 987de5a2fb75bba4fb87ae8cb797ee7f, type: 2}
+    _toonMaterial: {fileID: 2100000, guid: 9d8907abfedb740498d4019951974c81, type: 2}
+    _hadOriginalOverride: 0
+  - _prefabPath: Assets/Prefabs/Characters/LobbyPlayer.prefab
+    _rendererPath: Anbi/U_Char/U_Char_1
+    _materialIndex: 3
+    _originalMaterial: {fileID: 2100000, guid: e739cc55959b8ff4591b885a3c9f6c70, type: 2}
+    _toonMaterial: {fileID: 2100000, guid: 26689da8e4ead3e45b2272592979857c, type: 2}
+    _hadOriginalOverride: 0
+  - _prefabPath: Assets/Prefabs/Characters/LobbyPlayer.prefab
+    _rendererPath: Anbi/U_Char/U_Char_2
+    _materialIndex: 0
+    _originalMaterial: {fileID: 2100000, guid: 02462797c41b42446b2135041a2f8dc3, type: 2}
+    _toonMaterial: {fileID: 2100000, guid: 38d5b1352595c3447bfc0d5bf68892ec, type: 2}
+    _hadOriginalOverride: 0
+  - _prefabPath: Assets/Prefabs/Characters/LobbyPlayer.prefab
+    _rendererPath: Anbi/U_Char/U_Char_2
+    _materialIndex: 1
+    _originalMaterial: {fileID: 2100000, guid: 3b102c7c02d33ef4aa00cdc4349d657e, type: 2}
+    _toonMaterial: {fileID: 2100000, guid: e4f9caa2ff4dcde44b1a02146508950b, type: 2}
+    _hadOriginalOverride: 0
+  - _prefabPath: Assets/Prefabs/Characters/LobbyPlayer.prefab
+    _rendererPath: Anbi/U_Char/U_Char_2
+    _materialIndex: 2
+    _originalMaterial: {fileID: 2100000, guid: 670835ca216fe534a8c4035fe611404e, type: 2}
+    _toonMaterial: {fileID: 2100000, guid: 7d291cf86c3f67449af12074d58fb833, type: 2}
+    _hadOriginalOverride: 0
+  - _prefabPath: Assets/Prefabs/Characters/LobbyPlayer.prefab
+    _rendererPath: Anbi/U_Char/U_Char_2
+    _materialIndex: 3
+    _originalMaterial: {fileID: 2100000, guid: 2c291442b46786846b589aff61362b49, type: 2}
+    _toonMaterial: {fileID: 2100000, guid: 005c2fdc4be228e43a4ba0601ec5d5cb, type: 2}
+    _hadOriginalOverride: 0
+  - _prefabPath: Assets/Prefabs/Characters/LobbyPlayer.prefab
+    _rendererPath: Anbi/U_Char/U_Char_2
+    _materialIndex: 4
+    _originalMaterial: {fileID: 2100000, guid: 73bb984b92cfbe6458571add087782fc, type: 2}
+    _toonMaterial: {fileID: 2100000, guid: 70ee95828532c3241ac0f6e2139ea25d, type: 2}
+    _hadOriginalOverride: 0
+  - _prefabPath: Assets/Prefabs/Characters/LobbyPlayer.prefab
+    _rendererPath: Anbi/U_Char/U_Char_2
+    _materialIndex: 5
+    _originalMaterial: {fileID: 2100000, guid: d916da7ef627ad34f8de00672fb3c6a2, type: 2}
+    _toonMaterial: {fileID: 2100000, guid: a81ef4d1eaedc4543a8e9238f1f9b03a, type: 2}
+    _hadOriginalOverride: 0
+  - _prefabPath: Assets/Prefabs/Characters/LobbyPlayer.prefab
+    _rendererPath: Anbi/U_Char/U_Char_2
+    _materialIndex: 6
+    _originalMaterial: {fileID: 2100000, guid: 7d7cfd7b09d6c0c40b4409101f60038b, type: 2}
+    _toonMaterial: {fileID: 2100000, guid: 7103f186d58e3d84db5ecc17fa8afcfe, type: 2}
+    _hadOriginalOverride: 0
+  - _prefabPath: Assets/Prefabs/Characters/LobbyPlayer.prefab
+    _rendererPath: Anbi/U_Char/U_Char_2
+    _materialIndex: 7
+    _originalMaterial: {fileID: 2100000, guid: a5e332c51025b02479a44a23332e8a34, type: 2}
+    _toonMaterial: {fileID: 2100000, guid: 4669e80241b7f04499b9f1300bca1ba7, type: 2}
+    _hadOriginalOverride: 0
+  - _prefabPath: Assets/Prefabs/Characters/LobbyPlayer.prefab
+    _rendererPath: Anbi/U_Char/U_Char_2
+    _materialIndex: 8
+    _originalMaterial: {fileID: 2100000, guid: f9fd1256992ce8a4787a36bda77069e8, type: 2}
+    _toonMaterial: {fileID: 2100000, guid: adb5747c79232384d8a2e43f17502fe9, type: 2}
+    _hadOriginalOverride: 0
+  - _prefabPath: Assets/Prefabs/Characters/LobbyPlayer.prefab
+    _rendererPath: Anbi/U_Char/U_Char_2
+    _materialIndex: 9
+    _originalMaterial: {fileID: 2100000, guid: dd8c75fffa3bd4f46bdbe3766bbe59f8, type: 2}
+    _toonMaterial: {fileID: 2100000, guid: c6957989482a82a4593cdcd977642fd1, type: 2}
+    _hadOriginalOverride: 0
+  - _prefabPath: Assets/Prefabs/Characters/Arms/Ellen.prefab
+    _rendererPath: "Ellen_FPS_\u827E\u83B2\xB7\u4E54_mesh"
+    _materialIndex: 0
+    _originalMaterial: {fileID: 2100000, guid: 233a38c7d86e4b2478795144a47d9362, type: 2}
+    _toonMaterial: {fileID: 2100000, guid: 6eb6cda783fdb8a4cbb7dd6b875b3a60, type: 2}
+    _hadOriginalOverride: 1
+  - _prefabPath: Assets/Prefabs/Characters/Arms/Ellen.prefab
+    _rendererPath: "Ellen_FPS_\u827E\u83B2\xB7\u4E54_mesh"
+    _materialIndex: 1
+    _originalMaterial: {fileID: 2100000, guid: 16a255e0a208aef428866522874dedf1, type: 2}
+    _toonMaterial: {fileID: 2100000, guid: ec715e7aab238a84da1ddd23bb258e17, type: 2}
+    _hadOriginalOverride: 1
+  - _prefabPath: Assets/Prefabs/Characters/Arms/ZhuYuan.prefab
+    _rendererPath: "ZhuYuan_FPS_\u6731\u9E22_mesh"
+    _materialIndex: 0
+    _originalMaterial: {fileID: 2100000, guid: 5259293527573c6439a4d77010b1f724, type: 2}
+    _toonMaterial: {fileID: 2100000, guid: 325d057d89a03f0489439e648b545722, type: 2}
+    _hadOriginalOverride: 1
+  - _prefabPath: Assets/Prefabs/Characters/Arms/ZhuYuan.prefab
+    _rendererPath: "ZhuYuan_FPS_\u6731\u9E22_mesh"
+    _materialIndex: 1
+    _originalMaterial: {fileID: 2100000, guid: 223579d4fe4151142a910322ab6b75b3, type: 2}
+    _toonMaterial: {fileID: 2100000, guid: d3019cda1b857c44bbc999768a107acb, type: 2}
+    _hadOriginalOverride: 1
+  - _prefabPath: Assets/Prefabs/Characters/Arms/Belle.prefab
+    _rendererPath: Belle_FPS_Belle_Body_1
+    _materialIndex: 0
+    _originalMaterial: {fileID: 2100000, guid: 7cff5d871133fad4d8d1570987a5ede7, type: 2}
+    _toonMaterial: {fileID: 2100000, guid: 3edfd3201d6321c4c97933f75a4c8822, type: 2}
+    _hadOriginalOverride: 1
+  - _prefabPath: Assets/Prefabs/Characters/Arms/Miyabi.prefab
+    _rendererPath: Miyabi_FPS_Unagi_Body
+    _materialIndex: 0
+    _originalMaterial: {fileID: 2100000, guid: d9066b6e8e3807d4cb9e7abcef14fc43, type: 2}
+    _toonMaterial: {fileID: 2100000, guid: 00a2b6af77aada542a33634b41dc6365, type: 2}
+    _hadOriginalOverride: 1
+  _originalNullOverrideKeys:
+  - Assets/Prefabs/Characters/Models/Anbi.prefab|ebcd729811b8c3843b52a280533834c4|214518543563770945|_characterHealth
+  - Assets/Prefabs/Characters/Models/Anbi.prefab|ebcd729811b8c3843b52a280533834c4|2704738466402913340|_characterHealth
+  - Assets/Prefabs/Characters/Models/Anbi.prefab|ebcd729811b8c3843b52a280533834c4|4883826775163903567|_characterHealth
+  - Assets/Prefabs/Characters/Models/Anbi.prefab|ebcd729811b8c3843b52a280533834c4|5914566498291943043|_aimCtrl
+  - Assets/Prefabs/Characters/Models/Anbi.prefab|ebcd729811b8c3843b52a280533834c4|5914566498291943043|_inputCtrl
+  _generatedNullOverrideKeys:
+  - Assets/Prefabs/Characters/Models/Anbi.prefab|ebcd729811b8c3843b52a280533834c4|2032796771254381953|_aim
+  - Assets/Prefabs/Characters/Models/Anbi.prefab|ebcd729811b8c3843b52a280533834c4|2032796771254381953|_life
+  - Assets/Prefabs/Characters/Models/Anbi.prefab|ebcd729811b8c3843b52a280533834c4|2032796771254381953|_move
+  - Assets/Prefabs/Characters/Models/Anbi.prefab|ebcd729811b8c3843b52a280533834c4|2032796771254381953|_input
+  - Assets/Prefabs/Characters/Models/Anbi.prefab|ebcd729811b8c3843b52a280533834c4|2032796771254381953|_action
+  - Assets/Prefabs/Characters/Models/Anbi.prefab|ebcd729811b8c3843b52a280533834c4|2032796771254381953|_combat
+  - Assets/Prefabs/Characters/Models/Anbi.prefab|ebcd729811b8c3843b52a280533834c4|2032796771254381953|_authority
+  - Assets/Prefabs/Characters/Models/Anbi.prefab|ebcd729811b8c3843b52a280533834c4|2032796771254381953|_weaponAction
+  - Assets/Prefabs/Characters/Models/Anbi.prefab|ebcd729811b8c3843b52a280533834c4|5914566498291943043|_controlAuthority
+  - Assets/Prefabs/Characters/Models/Anbi.prefab|ebcd729811b8c3843b52a280533834c4|7901374722301701580|_authority
+  - Assets/Prefabs/Characters/Models/Anbi.prefab|ebcd729811b8c3843b52a280533834c4|7901374722301701580|_weaponView
+  - Assets/Prefabs/Characters/Models/Anbi.prefab|ebcd729811b8c3843b52a280533834c4|7901374722301701580|_kinemationView

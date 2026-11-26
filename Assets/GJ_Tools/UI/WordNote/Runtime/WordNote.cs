@@ -69,6 +69,14 @@ public static class WordNote
         return ui.Enqueue(region, content, style, duration);
     }
 
+    public static void ShowTransient(string content, float duration = 2f)
+    {
+        if (TryGetUI(out WordNoteUI ui))
+        {
+            ui.ShowTransient(content, duration);
+        }
+    }
+
     public static bool Close(WordNoteHandle handle)
     {
         return handle != null && handle.Close();

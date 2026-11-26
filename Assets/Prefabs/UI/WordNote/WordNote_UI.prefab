@@ -1029,7 +1029,7 @@ MonoBehaviour:
   _exitDuration: 0.18
   _safeArea: {fileID: 5744713394516465885}
   _text: {fileID: 7652126119146707167}
-  _dontDestroyOnLoad: 1
+  _dontDestroyOnLoad: 0
   _stackRegions:
   - {fileID: 3739719316783749713}
 --- !u!114 &3336184835957968142

@@ -278,7 +278,7 @@ public static class MatchPostGameContentBuilder
         return catalog;
     }
 
-    [MenuItem("工具/Gun Demo/对局/安装赛后展示点到爆破地图")]
+    [MenuItem("工具/Gun Demo/对局/安装赛后展示点到爆破及团队地图")]
     public static void InstallStageInBombMaps()
     {
         GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(StagePrefabPath);
@@ -295,7 +295,9 @@ public static class MatchPostGameContentBuilder
         {
             MapDefinitionSO map = AssetDatabase.LoadAssetAtPath<MapDefinitionSO>(
                 AssetDatabase.GUIDToAssetPath(mapGuids[i]));
-            if (!map || !map.SupportsMode(ModeKind.Bomb) ||
+            if (!map ||
+                (!map.SupportsMode(ModeKind.Bomb) &&
+                 !map.SupportsMode(ModeKind.TeamDeathmatch)) ||
                 string.IsNullOrWhiteSpace(map.SceneName)) continue;
             string scenePath = $"Assets/Scenes/{map.SceneName}.unity";
             if (!System.IO.File.Exists(scenePath)) continue;
@@ -489,6 +491,10 @@ public static class MatchPostGameContentBuilder
         headerTime.rectTransform.anchoredPosition = new Vector2(-70f, 0f);
         headerTime.rectTransform.sizeDelta = new Vector2(250f, 70f);
 
+        GameObject replayPlayerCard = CreateReplayPlayerCard(
+            canvasObject.transform, out Image portrait,
+            out TMP_Text cardPlayerName, out TMP_Text cardKda);
+
         GameObject replayHudObject = UiChild(canvasObject.transform, "全场最佳回放HUD");
         RectTransform replayHudRect = replayHudObject.GetComponent<RectTransform>();
         replayHudRect.anchorMin = new Vector2(0f, 0f);
@@ -577,6 +583,12 @@ public static class MatchPostGameContentBuilder
         serialized.FindProperty("_replayHeaderPlayerName").objectReferenceValue = headerPlayer;
         serialized.FindProperty("_replayHeaderScore").objectReferenceValue = headerScore;
         serialized.FindProperty("_replayHeaderTime").objectReferenceValue = headerTime;
+        serialized.FindProperty("_replayPlayerCard").objectReferenceValue = replayPlayerCard;
+        serialized.FindProperty("_replayPlayerPortrait").objectReferenceValue = portrait;
+        serialized.FindProperty("_replayPortraitFallback").objectReferenceValue =
+            portrait.transform.parent.Find("头像缺失占位").GetComponent<TMP_Text>();
+        serialized.FindProperty("_replayCardPlayerName").objectReferenceValue = cardPlayerName;
+        serialized.FindProperty("_replayCardKda").objectReferenceValue = cardKda;
         serialized.FindProperty("_replayHealth").objectReferenceValue = health;
         serialized.FindProperty("_replayArmor").objectReferenceValue = armor;
         serialized.FindProperty("_replayHelmet").objectReferenceValue = helmet;
@@ -586,6 +598,90 @@ public static class MatchPostGameContentBuilder
         serialized.FindProperty("_returnButton").objectReferenceValue = returnButton;
         serialized.ApplyModifiedPropertiesWithoutUndo();
         return ui;
+    }
+
+    private static GameObject CreateReplayPlayerCard(
+        Transform parent,
+        out Image portrait,
+        out TMP_Text playerName,
+        out TMP_Text kda)
+    {
+        GameObject card = UiChild(parent, "回放玩家卡片");
+        RectTransform rect = card.GetComponent<RectTransform>();
+        rect.anchorMin = new Vector2(1f, 0.5f);
+        rect.anchorMax = new Vector2(1f, 0.5f);
+        rect.pivot = new Vector2(1f, 0.5f);
+        rect.anchoredPosition = new Vector2(-42f, -40f);
+        rect.sizeDelta = new Vector2(360f, 430f);
+        RoundedRectGraphic border = card.AddComponent<RoundedRectGraphic>();
+        border.Radius = 30f;
+        border.color = new Color(0.79f, 0.82f, 0.86f, 0.98f);
+        border.raycastTarget = false;
+
+        GameObject fill = UiChild(rect, "灰色圆角底板");
+        RectTransform fillRect = fill.GetComponent<RectTransform>();
+        Stretch(fillRect);
+        fillRect.offsetMin = new Vector2(4f, 4f);
+        fillRect.offsetMax = new Vector2(-4f, -4f);
+        RoundedRectGraphic fillGraphic = fill.AddComponent<RoundedRectGraphic>();
+        fillGraphic.Radius = 27f;
+        fillGraphic.color = new Color(0.19f, 0.21f, 0.24f, 0.94f);
+        fillGraphic.raycastTarget = false;
+
+        GameObject portraitBorder = UiChild(rect, "圆形头像边框");
+        RectTransform portraitBorderRect = portraitBorder.GetComponent<RectTransform>();
+        portraitBorderRect.anchorMin = new Vector2(0.5f, 1f);
+        portraitBorderRect.anchorMax = new Vector2(0.5f, 1f);
+        portraitBorderRect.pivot = new Vector2(0.5f, 1f);
+        portraitBorderRect.anchoredPosition = new Vector2(0f, -38f);
+        portraitBorderRect.sizeDelta = new Vector2(214f, 214f);
+        RoundedRectGraphic portraitRim = portraitBorder.AddComponent<RoundedRectGraphic>();
+        portraitRim.Radius = 107f;
+        portraitRim.color = new Color(0.84f, 0.86f, 0.89f, 1f);
+        portraitRim.raycastTarget = false;
+
+        GameObject maskObject = UiChild(portraitBorderRect, "圆形头像遮罩");
+        RectTransform maskRect = maskObject.GetComponent<RectTransform>();
+        Stretch(maskRect);
+        maskRect.offsetMin = new Vector2(5f, 5f);
+        maskRect.offsetMax = new Vector2(-5f, -5f);
+        RoundedRectGraphic maskGraphic = maskObject.AddComponent<RoundedRectGraphic>();
+        maskGraphic.Radius = 102f;
+        maskGraphic.color = new Color(0.32f, 0.35f, 0.39f, 1f);
+        maskGraphic.raycastTarget = false;
+        maskObject.AddComponent<Mask>().showMaskGraphic = true;
+        portrait = CreateImage(maskRect, "玩家头像", Color.white);
+        Stretch(portrait.rectTransform);
+        portrait.raycastTarget = false;
+        portrait.gameObject.SetActive(false);
+
+        TMP_Text fallback = CreateText(maskRect, "头像缺失占位", 54f, TextAlignmentOptions.Center);
+        Stretch(fallback.rectTransform);
+        fallback.color = new Color(0.9f, 0.91f, 0.93f, 1f);
+        fallback.fontStyle = FontStyles.Bold;
+
+        playerName = CreateText(rect, "红色斜体玩家名", 38f, TextAlignmentOptions.Center);
+        RectTransform nameRect = playerName.rectTransform;
+        nameRect.anchorMin = new Vector2(0.5f, 1f);
+        nameRect.anchorMax = new Vector2(0.5f, 1f);
+        nameRect.pivot = new Vector2(0.5f, 1f);
+        nameRect.anchoredPosition = new Vector2(0f, -276f);
+        nameRect.sizeDelta = new Vector2(320f, 62f);
+        playerName.color = new Color(0.98f, 0.25f, 0.3f, 1f);
+        playerName.fontStyle = FontStyles.Bold | FontStyles.Italic;
+        ConfigureSingleLineText(playerName);
+
+        kda = CreateText(rect, "历史KDA", 27f, TextAlignmentOptions.Center);
+        RectTransform kdaRect = kda.rectTransform;
+        kdaRect.anchorMin = new Vector2(0.5f, 1f);
+        kdaRect.anchorMax = new Vector2(0.5f, 1f);
+        kdaRect.pivot = new Vector2(0.5f, 1f);
+        kdaRect.anchoredPosition = new Vector2(0f, -355f);
+        kdaRect.sizeDelta = new Vector2(324f, 46f);
+        kda.color = new Color(0.94f, 0.95f, 0.96f, 1f);
+        ConfigureSingleLineText(kda);
+        card.SetActive(false);
+        return card;
     }
 
     private static Image CreateFullscreenOverlay(

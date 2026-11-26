@@ -17,6 +17,7 @@ public sealed class LocalPlayerSpectatorCtrl : MonoBehaviour
     [Header("界面")]
     [SerializeField] private PlayerRequiredEnvironmentCtrl _environment;
     [SerializeField] private SpectatorOverlayUI _overlay;
+    [SerializeField] private DeathDamageCardUI _deathDamageCard;
 
     [Header("时序")]
     [SerializeField, Min(0f), InspectorName("死亡镜头保留时间")]
@@ -41,6 +42,23 @@ public sealed class LocalPlayerSpectatorCtrl : MonoBehaviour
     private bool _exitStarted;
     private bool _moveHeld;
     private float _nextBindAttempt;
+    private PlayerInfo _lastDeadControlledInfo;
+    private readonly Dictionary<CharacterHealth, DamageParts> _damageByTarget =
+        new Dictionary<CharacterHealth, DamageParts>();
+
+    private sealed class DamageParts
+    {
+        public float Head;
+        public float Upper;
+        public float Lower;
+
+        public void Add(BodyPart part, float damage)
+        {
+            if (part == BodyPart.Head) Head += damage;
+            else if (part == BodyPart.UpperBody) Upper += damage;
+            else if (part == BodyPart.LowerBody) Lower += damage;
+        }
+    }
 
     public MatchParticipant HomeParticipant { get { return _homeParticipant; } }
     public MatchParticipant ControlledParticipant { get { return _controlledParticipant; } }
@@ -51,13 +69,16 @@ public sealed class LocalPlayerSpectatorCtrl : MonoBehaviour
     {
         if (!_environment) _environment = GetComponent<PlayerRequiredEnvironmentCtrl>();
         if (!_overlay) _overlay = GetComponentInChildren<SpectatorOverlayUI>(true);
+        if (!_deathDamageCard) _deathDamageCard = GetComponentInChildren<DeathDamageCardUI>(true);
         _overlay?.HideImmediate();
+        _deathDamageCard?.Hide();
     }
 
     private void OnEnable()
     {
         BindMatch();
         TryBindHomePlayer();
+        CombatDamage.DamageResolved += HandleDamageResolved;
     }
 
     private void OnDisable()
@@ -67,6 +88,9 @@ public sealed class LocalPlayerSpectatorCtrl : MonoBehaviour
         UnbindHomePlayer();
         UnbindMatch();
         _overlay?.HideImmediate();
+        _deathDamageCard?.Hide();
+        _damageByTarget.Clear();
+        CombatDamage.DamageResolved -= HandleDamageResolved;
     }
 
     private void Update()
@@ -282,6 +306,9 @@ public sealed class LocalPlayerSpectatorCtrl : MonoBehaviour
         _homeView?.SetCameraOutput(true);
         _environment?.ClearPresentationOverride();
         _overlay?.HideImmediate();
+        _deathDamageCard?.Hide();
+        _damageByTarget.Clear();
+        _lastDeadControlledInfo = null;
         _exitStarted = false;
         _moveHeld = false;
         _controlledParticipant = _homeParticipant;
@@ -462,7 +489,11 @@ public sealed class LocalPlayerSpectatorCtrl : MonoBehaviour
         if (!CanPossessViewedPlayer() || !_viewedParticipant.Info) return false;
         PlayerControlAuthorityCtrl targetAuthority =
             _viewedParticipant.Info.GetComponent<PlayerControlAuthorityCtrl>();
-        if (!targetAuthority || !_homeAuthority) return false;
+        if (!targetAuthority || !_homeAuthority || !_match ||
+            !_match.TryBeginPossession(_homeParticipant, _viewedParticipant))
+        {
+            return false;
+        }
 
         _homeLife?.SuspendAutomaticRespawnUntilRoundReset();
         _homeAuthority.SetAuthority(PlayerControlAuthority.RemotePlayer);
@@ -472,6 +503,8 @@ public sealed class LocalPlayerSpectatorCtrl : MonoBehaviour
         _environment?.SetPresentationOverride(_viewedParticipant.Info.gameObject);
         _viewedView?.ReleaseObservation(this);
         _overlay?.HideImmediate();
+        _deathDamageCard?.Hide();
+        _damageByTarget.Clear();
         _moveHeld = false;
         _state = SpectatorState.Possessing;
         return true;
@@ -480,6 +513,7 @@ public sealed class LocalPlayerSpectatorCtrl : MonoBehaviour
     private void HandlePossessedBodyDied()
     {
         MatchParticipant deadPossession = _possessionLease;
+        _lastDeadControlledInfo = deadPossession != null ? deadPossession.Info : null;
         if (deadPossession != null && deadPossession.Info &&
             deadPossession.Info.TryGetComponent(
                 out PlayerControlAuthorityCtrl targetAuthority))
@@ -526,8 +560,73 @@ public sealed class LocalPlayerSpectatorCtrl : MonoBehaviour
         _overlay?.HideImmediate();
     }
 
+    private void HandleDamageResolved(DamageResult result)
+    {
+        if (result == null || !result.WasApplied)
+        {
+            return;
+        }
+
+        PlayerInfo controlledInfo = _controlledParticipant != null
+            ? _controlledParticipant.Info
+            : _homeHealth && !_homeHealth.IsDead ? _homeHealth.PlayerInfo : null;
+        if (controlledInfo && result.Instigator == controlledInfo && result.Target &&
+            result.Target != _homeHealth)
+        {
+            if (!_damageByTarget.TryGetValue(result.Target, out DamageParts parts))
+            {
+                parts = new DamageParts();
+                _damageByTarget.Add(result.Target, parts);
+            }
+            parts.Add(result.BodyPart, result.AppliedDamage);
+        }
+
+        if (result.WasKill && result.Target && result.Instigator != controlledInfo)
+        {
+            bool isHomeDeath = result.Target == _homeHealth;
+            bool isPossessedDeath = _lastDeadControlledInfo &&
+                result.Victim == _lastDeadControlledInfo &&
+                _state == SpectatorState.PossessedDeathCamera;
+            if (isHomeDeath || isPossessedDeath)
+            {
+                ShowDeathDamageCard(result);
+                _lastDeadControlledInfo = null;
+            }
+        }
+
+        if (result.WasKill && result.Target)
+        {
+            _damageByTarget.Remove(result.Target);
+        }
+    }
+
+    private void ShowDeathDamageCard(DamageResult result)
+    {
+        if (!_deathDamageCard || !result.Instigator ||
+            !result.Instigator.TryGetComponent(out CharacterHealth killerHealth))
+        {
+            _deathDamageCard?.Hide();
+            return;
+        }
+        _damageByTarget.TryGetValue(killerHealth, out DamageParts parts);
+        MatchParticipant killer = _match ? _match.GetParticipant(result.Instigator) : null;
+        _deathDamageCard.Show(
+            result.Instigator.PlayerName,
+            killer != null ? killer.ConfiguredModelId : string.Empty,
+            result.SourceIconId,
+            parts != null ? parts.Head : 0f,
+            parts != null ? parts.Upper : 0f,
+            parts != null ? parts.Lower : 0f,
+            killerHealth.CurrentHealth,
+            killerHealth.MaxHealth);
+    }
+
     private void RevokePossessionLease(bool restoreHomeAuthority)
     {
+        if (_match && _possessionLease != null)
+        {
+            _match.EndPossession(_possessionLease);
+        }
         if (_possessionLease != null && _possessionLease.Info &&
             _possessionLease.Info.TryGetComponent(
                 out PlayerControlAuthorityCtrl targetAuthority))
@@ -560,6 +659,11 @@ public sealed class LocalPlayerSpectatorCtrl : MonoBehaviour
 
     private void HandleRoundStateChanged(MatchState state)
     {
+        if (state == MatchState.MatchOver)
+        {
+            _deathDamageCard?.Hide();
+            return;
+        }
         if (state == MatchState.Countdown || state == MatchState.Idle)
         {
             ResetForRound();
@@ -573,6 +677,9 @@ public sealed class LocalPlayerSpectatorCtrl : MonoBehaviour
         _homeView?.SetCameraOutput(true);
         _environment?.ClearPresentationOverride();
         _overlay?.HideImmediate();
+        _deathDamageCard?.Hide();
+        _damageByTarget.Clear();
+        _lastDeadControlledInfo = null;
         _exitStarted = false;
         _moveHeld = false;
         _state = _homeHealth && _homeHealth.IsDead

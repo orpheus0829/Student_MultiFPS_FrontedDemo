@@ -159,7 +159,8 @@ public sealed class MatchHighlightTracker
             heat.ComboCount,
             data.RoundIndex,
             data.WeaponId,
-            data.WasHeadshot);
+            data.WasHeadshot,
+            data.KillerActor);
         PeakChanged?.Invoke(_bestPeak);
     }
 }

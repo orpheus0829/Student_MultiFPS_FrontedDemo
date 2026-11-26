@@ -45,6 +45,11 @@ public sealed class RoomPlayerIdentity : MonoBehaviour
     private void Start()
     {
         RegisterActive();
+        if (TryGetLocal(out RoomPlayerIdentity local) && local == this)
+        {
+            LocalPlayerNameService.ApplyToActiveLocalPlayer();
+            RosterChanged?.Invoke();
+        }
     }
 
     private void OnDisable()

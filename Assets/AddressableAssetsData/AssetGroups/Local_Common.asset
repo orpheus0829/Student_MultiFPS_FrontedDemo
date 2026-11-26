@@ -64,6 +64,28 @@ MonoBehaviour:
     m_SerializedLabels:
     - type.ui
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 28eb68de453f3854495f5cda47b55def
+    m_Address: ui.scene_loading.prefab
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - type.prefab
+    - type.ui
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 2b84cad80a5c671489d054fbc860c42a
+    m_Address: ui.name_change.tablet
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - type.prefab
+    - type.ui
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 2da8e22488a7e37499a0cc22c1902313
+    m_Address: ui.match.replay.portrait_catalog
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - type.data
+    - type.post_game
+    - type.ui
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 31fac8aa8dc397241bfda584381a3e6e
     m_Address: gameplay.bomb_shop.stage
     m_ReadOnly: 0
@@ -158,6 +180,13 @@ MonoBehaviour:
     - type.texture
     - type.ui
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 68349575d747c9c489aef840997f4906
+    m_Address: ui.lobby.shortcut.switch_character
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - type.lobby
+    - type.ui
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 6a3da22d881bd0e48a0bc8c6addac7df
     m_Address: equipment.helmet.data
     m_ReadOnly: 0
@@ -169,7 +198,9 @@ MonoBehaviour:
     m_Address: scene.lobby
     m_ReadOnly: 0
     m_SerializedLabels:
+    - type.lobby
     - type.match
+    - type.scene
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 6e6900a4636249b4d833cc54d24a062b
     m_Address: ui.match.map.battlefield5.preview
@@ -184,6 +215,13 @@ MonoBehaviour:
     m_SerializedLabels:
     - type.data
     - type.map
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 7106ef609be12404398795e0f00ccbfc
+    m_Address: ui.death_damage.blood_drop_sprite_asset
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - type.match
+    - type.ui
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 734950ea81f42e246b8771002b38245e
     m_Address: ui.match.mode.bomb.logo
@@ -208,6 +246,13 @@ MonoBehaviour:
     - type.data
     - type.match
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 806f811d1d6537845894cc99db354546
+    m_Address: scene.name_start
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - type.scene
+    - type.ui
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 82648d1e5c2cda144a9e35143a284dc7
     m_Address: audio.settings
     m_ReadOnly: 0
@@ -215,12 +260,40 @@ MonoBehaviour:
     - type.audio
     - type.data
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 8507d7b244318934f8f1e9762e206b74
+    m_Address: scene.battlefield3
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - type.match
+    - type.scene
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 854f9e5b31cf8c34caafd88f66d36043
+    m_Address: scene.battlefield1
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - type.match
+    - type.scene
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 8d12245f461edad48bfb8173030cc39a
+    m_Address: ui.lobby.shortcut.loadout
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - type.lobby
+    - type.ui
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 90e1f18d2d5faf5468ca8885a62270c2
     m_Address: map.catalog
     m_ReadOnly: 0
     m_SerializedLabels:
     - type.data
     - type.map
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 94071a5830e75eb44ac3e8a830b1f194
+    m_Address: ui.lobby.shortcut.range
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - type.lobby
+    - type.ui
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 9c507ab7a2e3d5044aefbaabcff02cd7
     m_Address: ui.interaction.key.square
@@ -251,12 +324,26 @@ MonoBehaviour:
     m_SerializedLabels:
     - type.data
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: bcb68d28c573a1744846d7f05137baa6
+    m_Address: ui.lobby.shortcut.lobby
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - type.lobby
+    - type.ui
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: c3f16089043b6644bada895cba90d40f
     m_Address: audio.feedback.headshot-kill
     m_ReadOnly: 0
     m_SerializedLabels:
     - audio.feedback
     - type.audio
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: cde60e74e814e1e47b12114177a59c05
+    m_Address: ui.lobby.shortcut.return_world
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - type.lobby
+    - type.ui
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: ce761e57cab39f44590ad28b2abbeffa
     m_Address: prop.equipment.armor_crate
@@ -273,12 +360,26 @@ MonoBehaviour:
     - type.match
     - type.shop
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: d7fa4ee6755490946b617f1e8e7ff9fa
+    m_Address: ui.lobby.shortcut.start_game
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - type.lobby
+    - type.ui
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: daaf82cbdb86a5c41b0648088ae505a1
     m_Address: ui.match.map.battlefield4.preview
     m_ReadOnly: 0
     m_SerializedLabels:
     - type.map
     - type.ui
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: db671717969128d48a947b05e106793a
+    m_Address: scene.battlefield2
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - type.match
+    - type.scene
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: dbc642940ebd925409b7a2c11c0cadde
     m_Address: audio.combat-feedback.data
@@ -287,6 +388,13 @@ MonoBehaviour:
     - audio.feedback
     - type.audio
     - type.data
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: e08d4d99a21be704ca931b7adcfbb3d0
+    m_Address: ui.lobby.shortcut.friends
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - type.lobby
+    - type.ui
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: e30dfb49ec8bcd3478e75c6eb13c0810
     m_Address: ui.interaction.key.wide
@@ -300,6 +408,7 @@ MonoBehaviour:
     m_ReadOnly: 0
     m_SerializedLabels:
     - type.match
+    - type.prefab
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: e3de6b4126d91b54abd4b1c67514d18f
     m_Address: map.battlefield5.data
@@ -307,6 +416,20 @@ MonoBehaviour:
     m_SerializedLabels:
     - type.data
     - type.map
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: e474d56d59463f141ae8cdd35d9786d7
+    m_Address: scene.battlefield5
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - type.match
+    - type.scene
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: ea373ad9e16793441ac79f6dbe7d6973
+    m_Address: match.history.settings
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - type.data
+    - type.match
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: ed6f1be0037cca0429931c2fa62c2ab1
     m_Address: map.battlefield3.data
@@ -320,12 +443,21 @@ MonoBehaviour:
     m_ReadOnly: 0
     m_SerializedLabels:
     - type.match
+    - type.prefab
+    - type.ui
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: f369f75cb1f932541b5e11a576b4da7b
     m_Address: ui.character_select.arrow.right
     m_ReadOnly: 0
     m_SerializedLabels:
     - type.ui
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: fd3f5604fe65e7d4cb18dd36f31ca1ad
+    m_Address: scene.battlefield4
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - type.match
+    - type.scene
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: fdcf06556ce8dd24e8582deacf64f0d8
     m_Address: ui.match.setup.tablet

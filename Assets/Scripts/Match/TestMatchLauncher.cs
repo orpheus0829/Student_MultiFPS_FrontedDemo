@@ -20,14 +20,18 @@ public sealed class TestMatchLauncher : MonoBehaviour
         DontDestroyOnLoad(launcherObject);
         TestMatchLauncher launcher = launcherObject.AddComponent<TestMatchLauncher>();
         launcher._pendingConfig = config;
-        SceneManager.sceneLoaded += launcher.HandleSceneLoaded;
-        SceneManager.LoadScene(config.Map.SceneName);
+        if (!SceneTransitionService.LoadScene(
+            "scene." + config.Map.SceneName.ToLowerInvariant(),
+            launcher.HandleSceneLoaded))
+        {
+            Destroy(launcherObject);
+            return false;
+        }
         return true;
     }
 
-    private void HandleSceneLoaded(Scene scene, LoadSceneMode mode)
+    private void HandleSceneLoaded(Scene scene)
     {
-        SceneManager.sceneLoaded -= HandleSceneLoaded;
         StartCoroutine(StartMatchAfterSceneReady());
     }
 
@@ -64,6 +68,5 @@ public sealed class TestMatchLauncher : MonoBehaviour
 
     private void OnDestroy()
     {
-        SceneManager.sceneLoaded -= HandleSceneLoaded;
     }
 }

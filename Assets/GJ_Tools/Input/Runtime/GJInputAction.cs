@@ -17,5 +17,11 @@ public enum GJInputAction
     Interact = 14,
     OpenShop = 15,
     DropWeapon = 16,
-    PickupWeapon = 17
+    PickupWeapon = 17,
+    LobbyStartGame = 18,
+    LobbyLoadout = 19,
+    LobbySwitchCharacter = 20,
+    LobbyToggleArea = 21,
+    LobbyFriends = 22,
+    LobbyReturnWorld = 23
 }

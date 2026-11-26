@@ -1,0 +1,272 @@
+using UnityEngine;
+using UnityEngine.SceneManagement;
+
+[DisallowMultipleComponent]
+public sealed class LobbyShortcutBarUI : MonoBehaviour
+{
+    private const string LobbySceneName = "Lobby";
+    private const string NameTabletResourceId = "ui.name_change.tablet";
+
+    [Header("大厅快捷入口")]
+    [SerializeField] private LobbyShortcutButtonUI[] _buttons;
+    [SerializeField] private GameObject _wordNotePrefab;
+
+    [Header("大厅人数布局")]
+    [SerializeField] private RectTransform _aliveCountRoot;
+    [SerializeField] private RectTransform _aliveCountContent;
+    [SerializeField] private Vector2 _aliveCountLobbyPosition = new Vector2(0f, -22f);
+
+    private InputBindingService _bindings;
+    private GameObject _localPlayer;
+    private Vector2 _aliveCountDefaultAnchorMin;
+    private Vector2 _aliveCountDefaultAnchorMax;
+    private Vector2 _aliveCountDefaultPosition;
+    private Vector2 _aliveCountDefaultPivot;
+    private Vector2 _aliveCountContentDefaultAnchorMin;
+    private Vector2 _aliveCountContentDefaultAnchorMax;
+    private Vector2 _aliveCountContentDefaultPosition;
+    private Vector2 _aliveCountContentDefaultPivot;
+    private bool _isLobbyCountLayoutApplied;
+    private NameChangeTabletUI _nameTablet;
+    private bool _openingNameTablet;
+
+    private void Awake()
+    {
+        if (!_aliveCountRoot || !_aliveCountContent)
+        {
+            Debug.LogError(name + " 缺少人数栏或人数内容引用。", this);
+            enabled = false;
+            return;
+        }
+
+        _aliveCountDefaultAnchorMin = _aliveCountRoot.anchorMin;
+        _aliveCountDefaultAnchorMax = _aliveCountRoot.anchorMax;
+        _aliveCountDefaultPosition = _aliveCountRoot.anchoredPosition;
+        _aliveCountDefaultPivot = _aliveCountRoot.pivot;
+        _aliveCountContentDefaultAnchorMin = _aliveCountContent.anchorMin;
+        _aliveCountContentDefaultAnchorMax = _aliveCountContent.anchorMax;
+        _aliveCountContentDefaultPosition = _aliveCountContent.anchoredPosition;
+        _aliveCountContentDefaultPivot = _aliveCountContent.pivot;
+    }
+
+    private void OnEnable()
+    {
+        EnsureWordNote();
+        ApplyLobbyCountLayout();
+        for (int i = 0; i < _buttons.Length; i++)
+        {
+            if (_buttons[i]) _buttons[i].Activated += ExecuteAction;
+        }
+    }
+
+    private void Start()
+    {
+        RefreshVisibility();
+        ConnectBindings();
+    }
+
+    private void Update()
+    {
+        if (SceneManager.GetActiveScene().name != LobbySceneName)
+        {
+            if (gameObject.activeSelf) gameObject.SetActive(false);
+            return;
+        }
+
+        RefreshVisibility();
+        ConnectBindings();
+        if (!TryGetLocalPlayer(out GameObject local) || IsInputBlocked(local)) return;
+
+        InputMgr input = InputMgr.instance;
+        for (int i = 0; i < _buttons.Length; i++)
+        {
+            LobbyShortcutButtonUI button = _buttons[i];
+            if (button && button.gameObject.activeInHierarchy &&
+                input.WasPressedThisFrame(button.Action)) button.Press();
+        }
+    }
+
+    private void OnDisable()
+    {
+        RestoreCountLayout();
+        for (int i = 0; i < _buttons.Length; i++)
+        {
+            if (_buttons[i]) _buttons[i].Activated -= ExecuteAction;
+        }
+        if (_bindings != null) _bindings.Changed -= RefreshBindings;
+        _bindings = null;
+        _localPlayer = null;
+    }
+
+    private void ConnectBindings()
+    {
+        InputBindingService current = InputMgr.instance.BindingService;
+        if (_bindings == current) return;
+        if (_bindings != null) _bindings.Changed -= RefreshBindings;
+        _bindings = current;
+        if (_bindings != null) _bindings.Changed += RefreshBindings;
+        RefreshBindings();
+    }
+
+    private void RefreshBindings()
+    {
+        for (int i = 0; i < _buttons.Length; i++)
+        {
+            if (_buttons[i]) _buttons[i].RefreshBinding();
+        }
+    }
+
+    private void ApplyLobbyCountLayout()
+    {
+        if (SceneManager.GetActiveScene().name != LobbySceneName || !_aliveCountRoot)
+        {
+            return;
+        }
+
+        Vector2 topCenter = new Vector2(0.5f, 1f);
+        _aliveCountRoot.anchorMin = topCenter;
+        _aliveCountRoot.anchorMax = topCenter;
+        _aliveCountRoot.pivot = topCenter;
+        _aliveCountRoot.anchoredPosition = _aliveCountLobbyPosition;
+        _aliveCountContent.anchorMin = topCenter;
+        _aliveCountContent.anchorMax = topCenter;
+        _aliveCountContent.pivot = topCenter;
+        _aliveCountContent.anchoredPosition = Vector2.zero;
+        _isLobbyCountLayoutApplied = true;
+    }
+
+    private void EnsureWordNote()
+    {
+        // 战斗环境已经在自身 Prefab 中配置 WordNote。这里仅为独立大厅 HUD 补齐实例。
+        if (SceneManager.GetActiveScene().name != LobbySceneName ||
+            GetComponentInParent<PlayerRequiredEnvironmentCtrl>() || WordNoteUI.Instance)
+        {
+            return;
+        }
+
+        if (!_wordNotePrefab)
+        {
+            Debug.LogError(name + " 缺少 WordNote 预制体引用。", this);
+            return;
+        }
+
+        Instantiate(_wordNotePrefab);
+    }
+
+    private void RestoreCountLayout()
+    {
+        if (!_isLobbyCountLayoutApplied || !_aliveCountRoot)
+        {
+            return;
+        }
+
+        _aliveCountRoot.anchorMin = _aliveCountDefaultAnchorMin;
+        _aliveCountRoot.anchorMax = _aliveCountDefaultAnchorMax;
+        _aliveCountRoot.pivot = _aliveCountDefaultPivot;
+        _aliveCountRoot.anchoredPosition = _aliveCountDefaultPosition;
+        _aliveCountContent.anchorMin = _aliveCountContentDefaultAnchorMin;
+        _aliveCountContent.anchorMax = _aliveCountContentDefaultAnchorMax;
+        _aliveCountContent.pivot = _aliveCountContentDefaultPivot;
+        _aliveCountContent.anchoredPosition = _aliveCountContentDefaultPosition;
+        _isLobbyCountLayoutApplied = false;
+    }
+
+    private void RefreshVisibility()
+    {
+        LobbyCombatMode mode = LobbyCombatModeInteraction.ActiveMode;
+        for (int i = 0; i < _buttons.Length; i++)
+        {
+            LobbyShortcutButtonUI button = _buttons[i];
+            if (!button) continue;
+            bool visible = button.IsVisibleIn(mode);
+            if (button.gameObject.activeSelf != visible) button.gameObject.SetActive(visible);
+        }
+    }
+
+    private void ExecuteAction(GJInputAction action)
+    {
+        if (!TryGetLocalPlayer(out GameObject interactor) || IsInputBlocked(interactor)) return;
+        switch (action)
+        {
+            case GJInputAction.LobbyStartGame:
+                MatchSetupInteraction setup = FindFirstObjectByType<MatchSetupInteraction>();
+                if (setup && setup.CanInteract(interactor)) setup.Interact(interactor);
+                break;
+            case GJInputAction.LobbyLoadout:
+                LoadoutEditorInteraction loadout = FindFirstObjectByType<LoadoutEditorInteraction>();
+                if (loadout && loadout.CanInteract(interactor)) loadout.Interact(interactor);
+                break;
+            case GJInputAction.LobbySwitchCharacter:
+                CharacterSelectionManager characters = FindFirstObjectByType<CharacterSelectionManager>();
+                if (characters && characters.CanOpen(interactor)) characters.Open(interactor, null);
+                break;
+            case GJInputAction.LobbyToggleArea:
+                SwitchMode(LobbyCombatModeInteraction.ActiveMode == LobbyCombatMode.Lobby
+                    ? LobbyCombatMode.ShootingRange : LobbyCombatMode.Lobby, interactor);
+                break;
+            case GJInputAction.LobbyFriends:
+                OpenNameTablet(interactor);
+                break;
+        }
+    }
+
+    private async void OpenNameTablet(GameObject interactor)
+    {
+        if (_nameTablet || _openingNameTablet || !interactor)
+        {
+            return;
+        }
+
+        _openingNameTablet = true;
+        GameObject instance;
+        try
+        {
+            instance = await ResourceMgr.instance.InstantiateAsync(NameTabletResourceId);
+        }
+        finally
+        {
+            _openingNameTablet = false;
+        }
+        if (!instance || !interactor)
+        {
+            if (instance) ResourceMgr.instance.ReleaseInstance(instance);
+            return;
+        }
+        if (!instance.TryGetComponent(out _nameTablet))
+        {
+            Debug.LogError("更名平板预制体缺少 NameChangeTabletUI。", instance);
+            ResourceMgr.instance.ReleaseInstance(instance);
+            return;
+        }
+        _nameTablet.Open(interactor);
+    }
+
+    private static void SwitchMode(LobbyCombatMode target, GameObject interactor)
+    {
+        LobbyCombatModeInteraction[] entrances = FindObjectsByType<LobbyCombatModeInteraction>(
+            FindObjectsSortMode.None);
+        for (int i = 0; i < entrances.Length; i++)
+        {
+            if (entrances[i].TargetMode != target || !entrances[i].CanInteract(interactor)) continue;
+            entrances[i].Interact(interactor);
+            return;
+        }
+    }
+
+    private static bool IsInputBlocked(GameObject interactor)
+    {
+        if (interactor.TryGetComponent(out LobbyPlayerInputCtrl lobby))
+            return lobby.IsGameplayInputBlocked;
+        if (interactor.TryGetComponent(out PlayerInputCtrl combat))
+            return combat.IsGameplayInputBlocked;
+        return false;
+    }
+
+    private bool TryGetLocalPlayer(out GameObject player)
+    {
+        if (!_localPlayer && RoomPlayerIdentity.TryGetLocal(out RoomPlayerIdentity local))
+            _localPlayer = local.gameObject;
+        player = _localPlayer;
+        return player;
+    }
+}

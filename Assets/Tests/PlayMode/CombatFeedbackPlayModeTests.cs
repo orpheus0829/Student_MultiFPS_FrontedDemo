@@ -12,6 +12,78 @@ namespace GunDemo.Tests
     public sealed class CombatFeedbackPlayModeTests
     {
         [UnityTest]
+        public IEnumerator LobbyCombatEnvironmentOwnsOnlyOneFeedbackCanvas()
+        {
+            AsyncOperation load = SceneManager.LoadSceneAsync("Lobby", LoadSceneMode.Single);
+            Assert.That(load, Is.Not.Null);
+            yield return load;
+            yield return null;
+            yield return DestroyWordNoteUI();
+
+            Type interactionType = GetRuntimeType("LobbyCombatModeInteraction");
+            Component entrance = UnityEngine.Object.FindFirstObjectByType(interactionType) as Component;
+            Assert.That(entrance, Is.Not.Null);
+            FieldInfo prefabField = interactionType.GetField(
+                "_combatEnvironmentPrefab", BindingFlags.Instance | BindingFlags.NonPublic);
+            Assert.That(prefabField, Is.Not.Null);
+            GameObject environmentPrefab = prefabField.GetValue(entrance) as GameObject;
+            Assert.That(environmentPrefab, Is.Not.Null);
+
+            GameObject environment = UnityEngine.Object.Instantiate(environmentPrefab);
+            yield return null;
+            Assert.That(UnityEngine.Object.FindObjectsByType(
+                GetRuntimeType("WordNoteUI"), FindObjectsInactive.Include,
+                FindObjectsSortMode.None).Length, Is.EqualTo(1));
+            Assert.That(UnityEngine.Object.FindObjectsByType(
+                GetRuntimeType("KillFeedUI"), FindObjectsInactive.Include,
+                FindObjectsSortMode.None).Length, Is.EqualTo(1));
+            Assert.That(UnityEngine.Object.FindObjectsByType(
+                GetRuntimeType("CombatScoreFeedbackUI"), FindObjectsInactive.Include,
+                FindObjectsSortMode.None).Length, Is.EqualTo(1));
+
+            Component feedback = environment.GetComponentInChildren(
+                GetRuntimeType("CombatFeedbackCtrl"), true);
+            Assert.That(feedback, Is.Not.Null);
+            FieldInfo crosshairField = feedback.GetType().GetField(
+                "_crosshairFeedbackUI", BindingFlags.Instance | BindingFlags.NonPublic);
+            Component crosshair = crosshairField.GetValue(feedback) as Component;
+            Assert.That(crosshair, Is.Not.Null);
+            Assert.That(crosshair.transform.IsChildOf(environment.transform), Is.True);
+
+            FieldInfo localPlayerField = feedback.GetType().GetField(
+                "_localPlayer", BindingFlags.Instance | BindingFlags.NonPublic);
+            Component localPlayer = localPlayerField.GetValue(feedback) as Component;
+            Assert.That(localPlayer, Is.Not.Null, "战斗反馈必须绑定本地玩家身份。");
+
+            GameObject target = new GameObject("靶场反馈测试目标");
+            Component health = target.AddComponent(GetRuntimeType("CharacterHealth"));
+            Type requestType = GetRuntimeType("DamageRequest");
+            object request = Activator.CreateInstance(requestType, health, 10f);
+            requestType.GetProperty("Instigator").SetValue(request, localPlayer);
+            requestType.GetProperty("BaseHitScore").SetValue(request, 10f);
+            requestType.GetProperty("WeaponScoreFactor").SetValue(request, 1f);
+            requestType.GetProperty("DistanceScoreFactor").SetValue(request, 1f);
+            requestType.GetProperty("BodyScoreFactor").SetValue(request, 1f);
+            Type combatDamageType = GetRuntimeType("CombatDamage");
+            combatDamageType.GetMethod("Apply", new[] { requestType }).Invoke(null, new[] { request });
+            yield return null;
+
+            Component scoreFeedback = environment.GetComponentInChildren(
+                GetRuntimeType("CombatScoreFeedbackUI"), true);
+            int score = (int)scoreFeedback.GetType().GetProperty("CurrentCycleScore")
+                .GetValue(scoreFeedback);
+            Assert.That(score, Is.GreaterThan(0), "本地命中应触发中央分数。");
+            FieldInfo nextAllowedTime = crosshair.GetType().GetField(
+                "_nextAllowedTime", BindingFlags.Instance | BindingFlags.NonPublic);
+            Assert.That((float)nextAllowedTime.GetValue(crosshair),
+                Is.GreaterThan(0f), "本地命中应触发准心反馈。");
+
+            UnityEngine.Object.Destroy(target);
+            UnityEngine.Object.Destroy(environment);
+            yield return null;
+        }
+
+        [UnityTest]
         public IEnumerator KillFeedKeepsNewestMessageAtTop()
         {
             yield return LoadExampleScene();

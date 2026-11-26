@@ -37,6 +37,8 @@ public sealed class LobbyCombatModeInteraction : MonoBehaviour, IWorldInteractio
 
     public LobbyCombatMode TargetMode { get { return _targetMode; } }
 
+    public static LobbyCombatMode ActiveMode { get { return _activeMode; } }
+
     private void Start()
     {
         if (_activeMode == LobbyCombatMode.Lobby && !_modeUiInstance && _crosshairHudPrefab)
@@ -108,7 +110,23 @@ public sealed class LobbyCombatModeInteraction : MonoBehaviour, IWorldInteractio
 
     private void RebuildModeUi(LobbyCombatMode mode)
     {
-        if (_modeUiInstance) Destroy(_modeUiInstance);
+        if (_modeUiInstance)
+        {
+            _modeUiInstance.SetActive(false);
+            Destroy(_modeUiInstance);
+            _modeUiInstance = null;
+        }
+        // WordNote 可能由大厅快捷栏单独创建，也可能属于战斗环境。
+        // 统一退场后再生成新模式 UI，避免延迟销毁期间的单例互抢。
+        WordNoteUI[] outgoingNotes = Object.FindObjectsByType<WordNoteUI>(
+            FindObjectsInactive.Include, FindObjectsSortMode.None);
+        for (int i = 0; i < outgoingNotes.Length; i++)
+        {
+            if (!outgoingNotes[i]) continue;
+            GameObject outgoingNote = outgoingNotes[i].gameObject;
+            outgoingNote.SetActive(false);
+            Destroy(outgoingNote);
+        }
         GameObject uiPrefab = mode == LobbyCombatMode.ShootingRange ? _combatEnvironmentPrefab : _crosshairHudPrefab;
         if (!uiPrefab)
         {

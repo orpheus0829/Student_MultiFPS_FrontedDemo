@@ -51,7 +51,7 @@ PrefabInstance:
     - target: {fileID: -1757581622192938782, guid: 1218e81536e50694f80632ea05238ab2, type: 3}
       propertyPath: 'm_Materials.Array.data[0]'
       value: 
-      objectReference: {fileID: 2100000, guid: 7cff5d871133fad4d8d1570987a5ede7, type: 2}
+      objectReference: {fileID: 2100000, guid: 3edfd3201d6321c4c97933f75a4c8822, type: 2}
     - target: {fileID: 919132149155446097, guid: 1218e81536e50694f80632ea05238ab2, type: 3}
       propertyPath: m_Name
       value: Belle
@@ -59,7 +59,7 @@ PrefabInstance:
     - target: {fileID: 4305279078813538987, guid: 1218e81536e50694f80632ea05238ab2, type: 3}
       propertyPath: 'm_Materials.Array.data[0]'
       value: 
-      objectReference: {fileID: 2100000, guid: e425df29fcbb077448b4b8ef307736cc, type: 2}
+      objectReference: {fileID: 2100000, guid: 86b36feb88acb21459ec5161918dcbc6, type: 2}
     - target: {fileID: 5866666021909216657, guid: 1218e81536e50694f80632ea05238ab2, type: 3}
       propertyPath: m_Controller
       value: 
@@ -67,7 +67,7 @@ PrefabInstance:
     - target: {fileID: 7578957752942169233, guid: 1218e81536e50694f80632ea05238ab2, type: 3}
       propertyPath: 'm_Materials.Array.data[0]'
       value: 
-      objectReference: {fileID: 2100000, guid: 29b58060847ad564fbbe3bd87d6701a9, type: 2}
+      objectReference: {fileID: 2100000, guid: e29d7a1a7551f8d4d811b1b43e2b6c5e, type: 2}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []

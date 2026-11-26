@@ -100,6 +100,10 @@ public sealed class CombatVoiceSubtitleUI : MonoBehaviour
     {
         CombatVoiceEvents.LineStarted -= HandleLineStarted;
         Clear();
+        if (_instance == this)
+        {
+            _instance = null;
+        }
     }
 
     private void Update()

@@ -77,15 +77,15 @@ PrefabInstance:
     - target: {fileID: 1045405878447696168, guid: dea46a62341013247a607e6342525a30, type: 3}
       propertyPath: m_sharedMaterial
       value: 
-      objectReference: {fileID: 7965647340730346336, guid: 762a485e2e256bd4da64b1abadbc3886, type: 2}
+      objectReference: {fileID: -5730851722919209607, guid: 5f15e935425b0e946a13861786f11978, type: 2}
     - target: {fileID: 1533994750769986654, guid: dea46a62341013247a607e6342525a30, type: 3}
       propertyPath: m_sharedMaterial
       value: 
-      objectReference: {fileID: 7965647340730346336, guid: 762a485e2e256bd4da64b1abadbc3886, type: 2}
+      objectReference: {fileID: -5730851722919209607, guid: 5f15e935425b0e946a13861786f11978, type: 2}
     - target: {fileID: 2204666337819471037, guid: dea46a62341013247a607e6342525a30, type: 3}
       propertyPath: m_sharedMaterial
       value: 
-      objectReference: {fileID: 7965647340730346336, guid: 762a485e2e256bd4da64b1abadbc3886, type: 2}
+      objectReference: {fileID: -5730851722919209607, guid: 5f15e935425b0e946a13861786f11978, type: 2}
     - target: {fileID: 2671017111796367763, guid: dea46a62341013247a607e6342525a30, type: 3}
       propertyPath: m_Name
       value: PlayerHUD
@@ -93,15 +93,15 @@ PrefabInstance:
     - target: {fileID: 4344682315036747517, guid: dea46a62341013247a607e6342525a30, type: 3}
       propertyPath: m_sharedMaterial
       value: 
-      objectReference: {fileID: 7965647340730346336, guid: 762a485e2e256bd4da64b1abadbc3886, type: 2}
+      objectReference: {fileID: -5730851722919209607, guid: 5f15e935425b0e946a13861786f11978, type: 2}
     - target: {fileID: 5617790361287181341, guid: dea46a62341013247a607e6342525a30, type: 3}
       propertyPath: m_sharedMaterial
       value: 
-      objectReference: {fileID: 7965647340730346336, guid: 762a485e2e256bd4da64b1abadbc3886, type: 2}
+      objectReference: {fileID: -5730851722919209607, guid: 5f15e935425b0e946a13861786f11978, type: 2}
     - target: {fileID: 5696934328487306036, guid: dea46a62341013247a607e6342525a30, type: 3}
       propertyPath: m_sharedMaterial
       value: 
-      objectReference: {fileID: 7965647340730346336, guid: 762a485e2e256bd4da64b1abadbc3886, type: 2}
+      objectReference: {fileID: -5730851722919209607, guid: 5f15e935425b0e946a13861786f11978, type: 2}
     - target: {fileID: 6381585546172963672, guid: dea46a62341013247a607e6342525a30, type: 3}
       propertyPath: m_Pivot.x
       value: 0
@@ -185,15 +185,15 @@ PrefabInstance:
     - target: {fileID: 6669071056898320378, guid: dea46a62341013247a607e6342525a30, type: 3}
       propertyPath: m_sharedMaterial
       value: 
-      objectReference: {fileID: 7965647340730346336, guid: 762a485e2e256bd4da64b1abadbc3886, type: 2}
+      objectReference: {fileID: -5730851722919209607, guid: 5f15e935425b0e946a13861786f11978, type: 2}
     - target: {fileID: 7841335858536109988, guid: dea46a62341013247a607e6342525a30, type: 3}
       propertyPath: m_sharedMaterial
       value: 
-      objectReference: {fileID: 7965647340730346336, guid: 762a485e2e256bd4da64b1abadbc3886, type: 2}
+      objectReference: {fileID: -5730851722919209607, guid: 5f15e935425b0e946a13861786f11978, type: 2}
     - target: {fileID: 7874972692042989969, guid: dea46a62341013247a607e6342525a30, type: 3}
       propertyPath: m_sharedMaterial
       value: 
-      objectReference: {fileID: 7965647340730346336, guid: 762a485e2e256bd4da64b1abadbc3886, type: 2}
+      objectReference: {fileID: -5730851722919209607, guid: 5f15e935425b0e946a13861786f11978, type: 2}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []

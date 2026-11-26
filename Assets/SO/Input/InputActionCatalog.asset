@@ -217,9 +217,9 @@ MonoBehaviour:
     _bindings:
     - _name: "\u952E\u76D8"
       _path: <Keyboard>/e
-      _interactions:
-      _processors:
-      _groups:
+      _interactions: 
+      _processors: 
+      _groups: 
       _isComposite: 0
       _isPartOfComposite: 0
   - _id: 15
@@ -229,9 +229,9 @@ MonoBehaviour:
     _bindings:
     - _name: "\u952E\u76D8"
       _path: <Keyboard>/b
-      _interactions:
-      _processors:
-      _groups:
+      _interactions: 
+      _processors: 
+      _groups: 
       _isComposite: 0
       _isPartOfComposite: 0
   - _id: 16
@@ -241,9 +241,9 @@ MonoBehaviour:
     _bindings:
     - _name: "\u952E\u76D8"
       _path: <Keyboard>/g
-      _interactions:
-      _processors:
-      _groups:
+      _interactions: 
+      _processors: 
+      _groups: 
       _isComposite: 0
       _isPartOfComposite: 0
   - _id: 17
@@ -253,8 +253,80 @@ MonoBehaviour:
     _bindings:
     - _name: "\u952E\u76D8"
       _path: <Keyboard>/f
-      _interactions:
-      _processors:
-      _groups:
+      _interactions: 
+      _processors: 
+      _groups: 
+      _isComposite: 0
+      _isPartOfComposite: 0
+  - _id: 18
+    _type: 1
+    _expectedControlType: Button
+    _activationMode: 0
+    _bindings:
+    - _name: "\u952E\u76D8"
+      _path: <Keyboard>/1
+      _interactions: 
+      _processors: 
+      _groups: 
+      _isComposite: 0
+      _isPartOfComposite: 0
+  - _id: 19
+    _type: 1
+    _expectedControlType: Button
+    _activationMode: 0
+    _bindings:
+    - _name: "\u952E\u76D8"
+      _path: <Keyboard>/2
+      _interactions: 
+      _processors: 
+      _groups: 
+      _isComposite: 0
+      _isPartOfComposite: 0
+  - _id: 20
+    _type: 1
+    _expectedControlType: Button
+    _activationMode: 0
+    _bindings:
+    - _name: "\u952E\u76D8"
+      _path: <Keyboard>/3
+      _interactions: 
+      _processors: 
+      _groups: 
+      _isComposite: 0
+      _isPartOfComposite: 0
+  - _id: 21
+    _type: 1
+    _expectedControlType: Button
+    _activationMode: 0
+    _bindings:
+    - _name: "\u952E\u76D8"
+      _path: <Keyboard>/4
+      _interactions: 
+      _processors: 
+      _groups: 
+      _isComposite: 0
+      _isPartOfComposite: 0
+  - _id: 22
+    _type: 1
+    _expectedControlType: Button
+    _activationMode: 0
+    _bindings:
+    - _name: "\u952E\u76D8"
+      _path: <Keyboard>/5
+      _interactions: 
+      _processors: 
+      _groups: 
+      _isComposite: 0
+      _isPartOfComposite: 0
+  - _id: 23
+    _type: 1
+    _expectedControlType: Button
+    _activationMode: 0
+    _bindings:
+    - _name: "\u952E\u76D8"
+      _path: <Keyboard>/6
+      _interactions: 
+      _processors: 
+      _groups: 
       _isComposite: 0
       _isPartOfComposite: 0

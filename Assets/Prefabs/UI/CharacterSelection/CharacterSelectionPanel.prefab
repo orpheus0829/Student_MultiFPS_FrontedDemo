@@ -120,7 +120,7 @@ MonoBehaviour:
       m_Calls: []
   m_text: "\u5E94\u7528"
   m_isRightToLeft: 0
-  m_fontAsset: {fileID: 11400000, guid: 762a485e2e256bd4da64b1abadbc3886, type: 2}
+  m_fontAsset: {fileID: 11400000, guid: 5f15e935425b0e946a13861786f11978, type: 2}
   m_sharedMaterial: {fileID: 0}
   m_fontSharedMaterials: []
   m_fontMaterial: {fileID: 0}

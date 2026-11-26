@@ -51,7 +51,7 @@ PrefabInstance:
     - target: {fileID: -3906439162714592436, guid: 699ce76b5b2c33c4887474d704069314, type: 3}
       propertyPath: 'm_Materials.Array.data[0]'
       value: 
-      objectReference: {fileID: 2100000, guid: 7cff5d871133fad4d8d1570987a5ede7, type: 2}
+      objectReference: {fileID: 2100000, guid: 3edfd3201d6321c4c97933f75a4c8822, type: 2}
     - target: {fileID: 919132149155446097, guid: 699ce76b5b2c33c4887474d704069314, type: 3}
       propertyPath: m_Name
       value: Belle

@@ -51,11 +51,11 @@ PrefabInstance:
     - target: {fileID: -1030575913614283161, guid: eee4653fade455449b748303f299bf89, type: 3}
       propertyPath: 'm_Materials.Array.data[0]'
       value: 
-      objectReference: {fileID: 2100000, guid: 233a38c7d86e4b2478795144a47d9362, type: 2}
+      objectReference: {fileID: 2100000, guid: 6eb6cda783fdb8a4cbb7dd6b875b3a60, type: 2}
     - target: {fileID: -1030575913614283161, guid: eee4653fade455449b748303f299bf89, type: 3}
       propertyPath: 'm_Materials.Array.data[1]'
       value: 
-      objectReference: {fileID: 2100000, guid: 16a255e0a208aef428866522874dedf1, type: 2}
+      objectReference: {fileID: 2100000, guid: ec715e7aab238a84da1ddd23bb258e17, type: 2}
     - target: {fileID: 919132149155446097, guid: eee4653fade455449b748303f299bf89, type: 3}
       propertyPath: m_Name
       value: Ellen

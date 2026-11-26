@@ -102,7 +102,9 @@ public sealed class MatchReplayRecorder
         CopyRange(_eventBuffer, _candidateEvents, _candidateStart, _candidateEnd);
     }
 
-    public MatchReplayClip BuildClip(MatchConfig matchConfig)
+    public MatchReplayClip BuildClip(
+        MatchConfig matchConfig,
+        IReadOnlyList<MatchParticipant> roster)
     {
         if (!_config.Enabled || _candidatePeak == null || _candidateFrames.Count < 2)
         {
@@ -115,14 +117,30 @@ public sealed class MatchReplayRecorder
                 ? matchConfig.Mode.ModeId : string.Empty,
             MapId = matchConfig != null && matchConfig.Map
                 ? matchConfig.Map.MapId : string.Empty,
-            HighlightSlot = _candidatePeak.ParticipantSlot,
+            HighlightSlot = _candidatePeak.ActorSlot,
+            HighlightOwnerSlot = _candidatePeak.ParticipantSlot,
             HighlightPlayerName = _candidatePeak.PlayerName,
             StartTime = _candidateFrames[0].Time,
             PeakTime = _candidatePeak.PeakTime,
             EndTime = _candidateFrames[_candidateFrames.Count - 1].Time,
             Frames = new List<MatchReplayFrame>(_candidateFrames),
-            Events = BuildClipEvents(_candidatePeak.ParticipantSlot)
+            Events = BuildClipEvents(_candidatePeak.ActorSlot)
         };
+        if (roster != null)
+        {
+            for (int i = 0; i < roster.Count; i++)
+            {
+                MatchParticipant participant = roster[i];
+                if (participant == null || participant.Slot != clip.HighlightOwnerSlot)
+                {
+                    continue;
+                }
+                clip.FinalKills = participant.Kills;
+                clip.FinalDeaths = participant.Deaths;
+                clip.FinalAssists = participant.Assists;
+                break;
+            }
+        }
         return clip;
     }
 

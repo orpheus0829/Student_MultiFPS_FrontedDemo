@@ -69,10 +69,12 @@ public sealed class CombatFeedbackCtrl : MonoBehaviour
 
     private void Start()
     {
-        if (!_crosshairFeedbackUI)
+        PlayerRequiredEnvironmentCtrl environment =
+            GetComponentInParent<PlayerRequiredEnvironmentCtrl>();
+        if (environment)
         {
-            _crosshairFeedbackUI = FindFirstObjectByType<CrosshairHitFeedbackUI>(
-                FindObjectsInactive.Include);
+            // 准心属于同一个玩家环境。全场景查找可能拿到正在销毁的旧 HUD。
+            _crosshairFeedbackUI = environment.GetComponentInChildren<CrosshairHitFeedbackUI>(true);
         }
 
         _resourceMgr = ResourceMgr.instance;
@@ -281,6 +283,11 @@ public sealed class CombatFeedbackCtrl : MonoBehaviour
 
     private void ShowCrosshairFeedback(bool isHeadshot)
     {
+        if (!_crosshairFeedbackUI || !_crosshairFeedbackUI.isActiveAndEnabled)
+        {
+            return;
+        }
+
         if (isHeadshot)
         {
             _crosshairFeedbackUI.ShowHeadshot();

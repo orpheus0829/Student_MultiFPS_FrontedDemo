@@ -5,18 +5,18 @@ public sealed class AssistTracker
 {
     private const float AssistThreshold = 0.25f;
 
-    private readonly Dictionary<PlayerInfo, VictimDamageLedger> _damageByVictim =
-        new Dictionary<PlayerInfo, VictimDamageLedger>();
-    private readonly List<PlayerInfo> _resolved = new List<PlayerInfo>();
+    private readonly Dictionary<MatchParticipant, VictimDamageLedger> _damageByVictim =
+        new Dictionary<MatchParticipant, VictimDamageLedger>();
+    private readonly List<MatchParticipant> _resolved = new List<MatchParticipant>();
 
     public void RecordDamage(
-        PlayerInfo attacker,
-        PlayerInfo victim,
+        MatchParticipant attacker,
+        MatchParticipant victim,
         float appliedDamage,
         float victimMaxHealth)
     {
-        if (!attacker || !victim || attacker == victim || appliedDamage <= 0f ||
-            victimMaxHealth <= 0f)
+        if (attacker == null || victim == null || attacker == victim ||
+            appliedDamage <= 0f || victimMaxHealth <= 0f)
         {
             return;
         }
@@ -32,20 +32,21 @@ public sealed class AssistTracker
         ledger.Attackers[attacker] = totalDamage + Mathf.Min(appliedDamage, victimMaxHealth);
     }
 
-    public IReadOnlyList<PlayerInfo> ResolveAssists(
-        PlayerInfo killer,
-        PlayerInfo victim)
+    public IReadOnlyList<MatchParticipant> ResolveAssists(
+        MatchParticipant killer,
+        MatchParticipant victim)
     {
         _resolved.Clear();
-        if (!victim || !_damageByVictim.TryGetValue(victim, out VictimDamageLedger ledger))
+        if (victim == null || !_damageByVictim.TryGetValue(
+            victim, out VictimDamageLedger ledger))
         {
             return _resolved;
         }
 
         float threshold = ledger.MaxHealth * AssistThreshold;
-        foreach (KeyValuePair<PlayerInfo, float> entry in ledger.Attackers)
+        foreach (KeyValuePair<MatchParticipant, float> entry in ledger.Attackers)
         {
-            if (!entry.Key || entry.Key == killer || entry.Value < threshold)
+            if (entry.Key == killer || entry.Value < threshold)
             {
                 continue;
             }
@@ -59,8 +60,8 @@ public sealed class AssistTracker
 
     private sealed class VictimDamageLedger
     {
-        public readonly Dictionary<PlayerInfo, float> Attackers =
-            new Dictionary<PlayerInfo, float>();
+        public readonly Dictionary<MatchParticipant, float> Attackers =
+            new Dictionary<MatchParticipant, float>();
         public float MaxHealth;
 
         public VictimDamageLedger(float maxHealth)
@@ -69,9 +70,9 @@ public sealed class AssistTracker
         }
     }
 
-    public void ClearVictim(PlayerInfo victim)
+    public void ClearVictim(MatchParticipant victim)
     {
-        if (victim)
+        if (victim != null)
         {
             _damageByVictim.Remove(victim);
         }

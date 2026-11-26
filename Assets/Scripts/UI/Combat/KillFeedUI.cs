@@ -60,6 +60,14 @@ public sealed class KillFeedUI : MonoBehaviour
         }
     }
 
+    private void OnDisable()
+    {
+        if (_instance == this)
+        {
+            _instance = null;
+        }
+    }
+
     public static WordNoteHandle Request(KillFeedMessage message)
     {
         if (!_instance)

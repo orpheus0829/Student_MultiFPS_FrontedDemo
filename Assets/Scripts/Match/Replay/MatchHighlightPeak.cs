@@ -1,6 +1,8 @@
 public sealed class MatchHighlightPeak
 {
+    // 热度按参赛身份累积，出镜身体在峰值产生时单独锁定。
     public int ParticipantSlot { get; private set; }
+    public int ActorSlot { get; private set; }
     public string PlayerName { get; private set; }
     public float Score { get; private set; }
     public double PeakTime { get; private set; }
@@ -19,9 +21,11 @@ public sealed class MatchHighlightPeak
         int comboCount,
         int roundIndex,
         string weaponId,
-        bool wasHeadshot)
+        bool wasHeadshot,
+        MatchParticipant actor = null)
     {
         ParticipantSlot = participant != null ? participant.Slot : -1;
+        ActorSlot = actor != null ? actor.Slot : ParticipantSlot;
         PlayerName = participant != null && participant.Info
             ? participant.Info.PlayerName
             : participant != null ? participant.ConfiguredName : string.Empty;

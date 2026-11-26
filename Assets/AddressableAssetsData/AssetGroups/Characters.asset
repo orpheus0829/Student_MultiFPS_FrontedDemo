@@ -376,12 +376,28 @@ MonoBehaviour:
     - type.animator
     - weapon.striker-v
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: adf4164b67385304d94eb1345726e7e7
+    m_Address: ui.match.replay.portrait.ellen
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - type.character
+    - type.post_game
+    - type.ui
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: ae5f67890123456789abcdef01234567
     m_Address: player.leisure.controller
     m_ReadOnly: 0
     m_SerializedLabels:
     - player.leisure
     - type.animator
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: aef12a66f29ee254393cdb80e71eaa2b
+    m_Address: ui.match.replay.portrait.anbi
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - type.character
+    - type.post_game
+    - type.ui
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: b52825ddb24a82a47a0938b30bf593f5
     m_Address: animation.leisure.movementanimsetpro.movementanimsetpro_idles
@@ -442,6 +458,14 @@ MonoBehaviour:
     - type.match
     - type.post_game
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: cdc309b82a6579648a20bf04496c0cb6
+    m_Address: ui.match.replay.portrait.belle
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - type.character
+    - type.post_game
+    - type.ui
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: cf31dd4daa2102c4fb164ae118f6262c
     m_Address: character.ellen.arms
     m_ReadOnly: 0
@@ -477,6 +501,14 @@ MonoBehaviour:
     m_SerializedLabels:
     - type.animation
     - type.recoil
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: ec99d8692b274c546b34451130fde928
+    m_Address: ui.match.replay.portrait.zhuyuan
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - type.character
+    - type.post_game
+    - type.ui
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: f061995a2e07bcf4a8ebc9c8da2bf83e
     m_Address: animation.lobby_idle.ka_sit_crosslegged

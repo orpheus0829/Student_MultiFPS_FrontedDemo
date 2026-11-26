@@ -17,6 +17,11 @@ public sealed class MatchPostGameUI : MonoBehaviour
     [SerializeField, InspectorName("回放顶部玩家名")] private TMP_Text _replayHeaderPlayerName;
     [SerializeField, InspectorName("回放顶部比分")] private TMP_Text _replayHeaderScore;
     [SerializeField, InspectorName("回放顶部时间")] private TMP_Text _replayHeaderTime;
+    [SerializeField, InspectorName("回放玩家卡片")] private GameObject _replayPlayerCard;
+    [SerializeField, InspectorName("回放玩家头像")] private Image _replayPlayerPortrait;
+    [SerializeField, InspectorName("头像缺失时角色文字")] private TMP_Text _replayPortraitFallback;
+    [SerializeField, InspectorName("回放卡片玩家名")] private TMP_Text _replayCardPlayerName;
+    [SerializeField, InspectorName("回放卡片KDA")] private TMP_Text _replayCardKda;
     [SerializeField, InspectorName("回放血量")] private Slider _replayHealth;
     [SerializeField, InspectorName("回放护甲")] private Slider _replayArmor;
     [SerializeField, InspectorName("回放头盔状态")] private TMP_Text _replayHelmet;
@@ -50,6 +55,8 @@ public sealed class MatchPostGameUI : MonoBehaviour
         ConfigureSingleLine(_highlightCaption);
         ConfigureSingleLine(_highlightPlayerName);
         ConfigureSingleLine(_replayHeaderPlayerName);
+        ConfigureSingleLine(_replayCardPlayerName);
+        ConfigureSingleLine(_replayCardKda);
         SetHighlightTitle(string.Empty, false);
         SetReplayHud(false);
         if (_replayKillFeedback) _replayKillFeedback.gameObject.SetActive(false);
@@ -142,11 +149,13 @@ public sealed class MatchPostGameUI : MonoBehaviour
         _replayHud.interactable = false;
         _replayHud.blocksRaycasts = false;
         if (_replayHeaderRoot) _replayHeaderRoot.SetActive(visible);
+        if (_replayPlayerCard) _replayPlayerCard.SetActive(visible);
     }
 
     public void SetReplayHeader(bool visible)
     {
         if (_replayHeaderRoot) _replayHeaderRoot.SetActive(visible);
+        if (_replayPlayerCard) _replayPlayerCard.SetActive(visible);
     }
 
     public void UpdateReplayHud(
@@ -194,6 +203,35 @@ public sealed class MatchPostGameUI : MonoBehaviour
         if (_resultRoot)
         {
             _resultRoot.SetActive(visible);
+        }
+    }
+
+    public void SetReplayPlayerCard(
+        string playerName,
+        int kills,
+        int deaths,
+        int assists,
+        Sprite portrait,
+        string fallbackText)
+    {
+        if (_replayCardPlayerName)
+        {
+            _replayCardPlayerName.text = playerName ?? string.Empty;
+        }
+        if (_replayCardKda)
+        {
+            _replayCardKda.text = string.Format(
+                "K:{0}  D:{1}  A:{2}", kills, deaths, assists);
+        }
+        if (_replayPlayerPortrait)
+        {
+            _replayPlayerPortrait.sprite = portrait;
+            _replayPlayerPortrait.gameObject.SetActive(portrait);
+        }
+        if (_replayPortraitFallback)
+        {
+            _replayPortraitFallback.text = fallbackText ?? string.Empty;
+            _replayPortraitFallback.gameObject.SetActive(!portrait);
         }
     }
 

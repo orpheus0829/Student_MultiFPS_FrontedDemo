@@ -10,6 +10,11 @@ public sealed class LobbyPlayerInputCtrl : MonoBehaviour
     private readonly HashSet<object> _blockOwners = new HashSet<object>();
     public event Action<PlayerInputCommand> CommandIssued;
 
+    public bool IsGameplayInputBlocked
+    {
+        get { return _blockOwners.Count > 0; }
+    }
+
     private void OnEnable()
     {
         InputMgr.instance.Configure(_inputCatalog);

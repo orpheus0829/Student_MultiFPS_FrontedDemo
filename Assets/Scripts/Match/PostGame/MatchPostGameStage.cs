@@ -5,8 +5,6 @@ using System.Threading.Tasks;
 using TMPro;
 using UnityEngine;
 using UnityEngine.Playables;
-using UnityEngine.ResourceManagement.ResourceProviders;
-using UnityEngine.SceneManagement;
 using UnityEngine.Timeline;
 
 [DisallowMultipleComponent]
@@ -46,12 +44,13 @@ public sealed class MatchPostGameStage : MonoBehaviour
     private string _nameplateResourceId = "ui.match.post_game.nameplate";
     [SerializeField, ResourceId(typeof(UnityEngine.Object)), InspectorName("大厅场景资源 ID")]
     private string _lobbySceneResourceId = "scene.lobby";
+    [SerializeField, ResourceId(typeof(MatchReplayPortraitCatalogSO)), InspectorName("回放头像目录资源 ID")]
+    private string _replayPortraitCatalogResourceId = "ui.match.replay.portrait_catalog";
 
     [Header("阶段时长")]
     [SerializeField, Min(0f), InspectorName("胜利提示等待")] private float _victoryMessageDuration = 2f;
     [SerializeField, Min(0.01f), InspectorName("快速黑屏时间")] private float _fastFadeDuration = 0.2f;
     [SerializeField, Min(0.01f), InspectorName("快速睁眼时间")] private float _fastRevealDuration = 0.3f;
-    [SerializeField, Min(0.01f), InspectorName("返回大厅黑屏时间")] private float _lobbyFadeDuration = 0.6f;
 
     private readonly List<GameObject> _spawnedVisuals = new List<GameObject>();
     private readonly List<string> _loadedResourceIds = new List<string>();
@@ -400,14 +399,15 @@ public sealed class MatchPostGameStage : MonoBehaviour
             yield return FadeBlack(1f, _fastFadeDuration);
             CleanupVisuals();
             SetStageVisible(false, true, false);
-            SpawnHighlightHero(clip.HighlightSlot);
+            SpawnHighlightHero(clip.HighlightOwnerSlot);
             ActivateExclusiveCamera(_highlightIntroCamera);
             PlayDirector(_highlightIntroDirector);
             yield return FadeBlack(0f, _fastRevealDuration);
-            float introDuration = GetDirectorDuration(_highlightIntroDirector, 6f);
-            yield return ShowHighlightTitle(clip.HighlightPlayerName, introDuration);
+            yield return ShowHighlightTitle(clip.HighlightPlayerName, _highlightIntroDirector, 6f);
 
+            yield return FadeBlack(1f, _fastFadeDuration);
             SetStageVisible(false, false, true);
+            ActivateExclusiveCamera(_replayCamera);
             yield return PlayReplay(clip);
         }
 
@@ -698,16 +698,19 @@ public sealed class MatchPostGameStage : MonoBehaviour
     {
         CleanupVisuals();
         yield return BuildReplayVisuals(clip);
+        yield return LoadReplayPlayerCard(clip);
         InitializeReplayDeadActors(clip.Frames[0]);
         ActivateExclusiveCamera(_replayCamera);
         if (_scoreboard) _scoreboard.SetPostMatchVisible(false);
         if (_hudGate) _hudGate.SetPostMatchMode(false);
-        _replayCombatHud = FindFirstObjectByType<PlayerCombatHudUI>(
-            FindObjectsInactive.Include);
-        _replayCombatFeedback = FindFirstObjectByType<CombatFeedbackCtrl>(
-            FindObjectsInactive.Include);
-        _replayAliveCount = FindFirstObjectByType<PlayerAliveCountUI>(
-            FindObjectsInactive.Include);
+        PlayerRequiredEnvironmentCtrl localEnvironment =
+            FindFirstObjectByType<PlayerRequiredEnvironmentCtrl>(FindObjectsInactive.Include);
+        _replayCombatHud = localEnvironment
+            ? localEnvironment.GetComponentInChildren<PlayerCombatHudUI>(true) : null;
+        _replayCombatFeedback = localEnvironment
+            ? localEnvironment.GetComponentInChildren<CombatFeedbackCtrl>(true) : null;
+        _replayAliveCount = localEnvironment
+            ? localEnvironment.GetComponentInChildren<PlayerAliveCountUI>(true) : null;
         if (!_replaySubtitle)
         {
             _replaySubtitle = FindFirstObjectByType<CombatVoiceSubtitleUI>(
@@ -761,13 +764,16 @@ public sealed class MatchPostGameStage : MonoBehaviour
                     if (replayEvent.WasKill) TriggerReplayDeath(replayEvent);
                     MatchReplayActorFrame attacker = FindActor(current, replayEvent.AttackerSlot);
                     MatchReplayActorFrame victimActor = FindActor(current, replayEvent.VictimSlot);
-                    _replayCombatFeedback?.PlayReplayDamage(
-                        attacker != null ? attacker.PlayerName : string.Empty,
-                        victimActor != null ? victimActor.PlayerName : "敌人",
-                        replayEvent.WeaponSpriteToken,
-                        replayEvent.WasHeadshot,
-                        replayEvent.WasKill,
-                        replayEvent.AttackerSlot == clip.HighlightSlot);
+                    if (_replayCombatFeedback)
+                    {
+                        _replayCombatFeedback.PlayReplayDamage(
+                            attacker != null ? attacker.PlayerName : string.Empty,
+                            victimActor != null ? victimActor.PlayerName : "敌人",
+                            replayEvent.WeaponSpriteToken,
+                            replayEvent.WasHeadshot,
+                            replayEvent.WasKill,
+                            replayEvent.AttackerSlot == clip.HighlightSlot);
+                    }
                 }
                 if (replayEvent.Type == MatchReplayEventType.Subtitle)
                 {
@@ -852,6 +858,58 @@ public sealed class MatchPostGameStage : MonoBehaviour
         }
         if (_hudGate) _hudGate.SetPostMatchMode(true);
         _ui?.SetReplayHeader(false);
+    }
+
+    private IEnumerator LoadReplayPlayerCard(MatchReplayClip clip)
+    {
+        MatchParticipant owner = FindParticipant(clip.HighlightOwnerSlot);
+        PlayerCharacterModelCtrl ownerModels = owner != null && owner.Info
+            ? owner.Info.GetComponent<PlayerCharacterModelCtrl>() : null;
+        string modelId = ownerModels ? ownerModels.CurrentModelId
+            : owner != null ? owner.ConfiguredModelId : string.Empty;
+        string fallback = modelId == "character.miyabi" ? "雅" : "?";
+        _ui?.SetReplayPlayerCard(
+            clip.HighlightPlayerName,
+            clip.FinalKills,
+            clip.FinalDeaths,
+            clip.FinalAssists,
+            null,
+            fallback);
+
+        Task<MatchReplayPortraitCatalogSO> catalogTask = ResourceMgr.instance
+            .LoadAsync<MatchReplayPortraitCatalogSO>(_replayPortraitCatalogResourceId);
+        while (!catalogTask.IsCompleted)
+        {
+            yield return null;
+        }
+        if (catalogTask.IsFaulted || !catalogTask.Result)
+        {
+            yield break;
+        }
+        string portraitId = catalogTask.Result.FindResourceId(modelId);
+        ResourceMgr.instance.Release<MatchReplayPortraitCatalogSO>(
+            _replayPortraitCatalogResourceId);
+        if (string.IsNullOrWhiteSpace(portraitId))
+        {
+            yield break;
+        }
+        Task<Sprite> portraitTask = ResourceMgr.instance.LoadAsync<Sprite>(portraitId);
+        while (!portraitTask.IsCompleted)
+        {
+            yield return null;
+        }
+        if (portraitTask.IsFaulted || !portraitTask.Result)
+        {
+            yield break;
+        }
+        _loadedResourceIds.Add(portraitId);
+        _ui?.SetReplayPlayerCard(
+            clip.HighlightPlayerName,
+            clip.FinalKills,
+            clip.FinalDeaths,
+            clip.FinalAssists,
+            portraitTask.Result,
+            fallback);
     }
 
     private IEnumerator BuildReplayVisuals(MatchReplayClip clip)
@@ -2116,21 +2174,30 @@ public sealed class MatchPostGameStage : MonoBehaviour
         if (!ResourceMgr.instance.ReleaseInstance(effect)) Destroy(effect);
     }
 
-    private IEnumerator ShowHighlightTitle(string playerName, float duration)
+    private IEnumerator ShowHighlightTitle(
+        string playerName,
+        PlayableDirector director,
+        float fallbackDuration)
     {
+        float duration = GetPlayableDuration(director, fallbackDuration);
+        float elapsed = director && director.playableAsset
+            ? (float)director.time : 0f;
         if (!_ui)
         {
-            yield return new WaitForSecondsRealtime(duration);
+            while (elapsed < duration)
+            {
+                yield return null;
+                elapsed = director && director.playableAsset
+                    ? (float)director.time : elapsed + Time.unscaledDeltaTime;
+            }
             yield break;
         }
         _ui.SetHighlightTitle(playerName, true);
-        float elapsed = 0f;
         float enterDuration = Mathf.Min(0.35f, duration * 0.25f);
         float exitDuration = Mathf.Min(1f, Mathf.Max(0f, duration - enterDuration));
         float exitStartsAt = Mathf.Max(enterDuration, duration - exitDuration);
         while (elapsed < duration)
         {
-            elapsed += Time.unscaledDeltaTime;
             if (elapsed < enterDuration)
             {
                 float enterProgress = enterDuration > 0f ? elapsed / enterDuration : 1f;
@@ -2148,6 +2215,8 @@ public sealed class MatchPostGameStage : MonoBehaviour
                 _ui.SetHighlightTitlePosition(1f);
             }
             yield return null;
+            elapsed = director && director.playableAsset
+                ? (float)director.time : elapsed + Time.unscaledDeltaTime;
         }
         _ui.SetHighlightTitle(playerName, false);
     }
@@ -2190,20 +2259,8 @@ public sealed class MatchPostGameStage : MonoBehaviour
     private IEnumerator ReturnToLobbyRoutine()
     {
         _returning = true;
-        yield return FadeBlack(1f, _lobbyFadeDuration);
-        Task<SceneInstance> loadTask = ResourceMgr.instance.LoadSceneAsync(
-            _lobbySceneResourceId,
-            LoadSceneMode.Single,
-            true);
-        while (!loadTask.IsCompleted)
-        {
-            yield return null;
-        }
-        if (loadTask.IsFaulted)
-        {
-            Debug.LogException(loadTask.Exception, this);
-            _returning = false;
-        }
+        SceneTransitionService.LoadScene(_lobbySceneResourceId);
+        yield break;
     }
 
     private List<MatchParticipant> GetWinners(int winningTeam)
@@ -2446,12 +2503,20 @@ public sealed class MatchPostGameStage : MonoBehaviour
 
     private static float GetDirectorDuration(PlayableDirector director, float fallback)
     {
-        if (director && director.playableAsset &&
-            !double.IsNaN(director.duration) &&
-            !double.IsInfinity(director.duration) &&
-            director.duration > 0.05d)
+        return Mathf.Max(Mathf.Max(0f, fallback), GetPlayableDuration(director, 0f));
+    }
+
+    private static float GetPlayableDuration(PlayableDirector director, float fallback)
+    {
+        if (director && director.playableAsset)
         {
-            return Mathf.Max(Mathf.Max(0f, fallback), (float)director.duration);
+            double duration = director.playableAsset is TimelineAsset timeline
+                ? timeline.duration : director.duration;
+            if (!double.IsNaN(duration) && !double.IsInfinity(duration) &&
+                duration > 0.05d)
+            {
+                return (float)duration;
+            }
         }
         return Mathf.Max(0f, fallback);
     }
