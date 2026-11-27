@@ -543,6 +543,24 @@ public class InputBindingEditorWindow : EditorWindow
                 return "丢弃武器";
             case GJInputAction.PickupWeapon:
                 return "拾取武器";
+            case GJInputAction.CycleWeapon:
+                return "切换武器";
+            case GJInputAction.Slide:
+                return "滑铲";
+            case GJInputAction.Punch:
+                return "近战";
+            case GJInputAction.LobbyStartGame:
+                return "开始比赛";
+            case GJInputAction.LobbyLoadout:
+                return "战备配置";
+            case GJInputAction.LobbySwitchCharacter:
+                return "切换角色";
+            case GJInputAction.LobbyToggleArea:
+                return "进入大厅 / 靶场";
+            case GJInputAction.LobbyFriends:
+                return "好友";
+            case GJInputAction.LobbyReturnWorld:
+                return "回到自己的世界";
             default:
                 return id.ToString();
         }

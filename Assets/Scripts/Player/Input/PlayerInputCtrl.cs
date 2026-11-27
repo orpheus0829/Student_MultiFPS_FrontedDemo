@@ -81,16 +81,12 @@ public class PlayerInputCtrl : MonoBehaviour
         {
             return;
         }
-
-        CommandIssued?.Invoke(new PlayerInputCommand(
-            GJInputAction.Fire,
-            PlayerInputPhase.Canceled));
-        CommandIssued?.Invoke(new PlayerInputCommand(
-            GJInputAction.Aim,
-            PlayerInputPhase.Canceled));
-        CommandIssued?.Invoke(new PlayerInputCommand(
-            GJInputAction.Sprint,
-            PlayerInputPhase.Canceled));
+        foreach (GJInputAction action in _activeStates)
+            CommandIssued?.Invoke(new PlayerInputCommand(action, PlayerInputPhase.Canceled));
+        _activeStates.Clear();
+        CommandIssued?.Invoke(new PlayerInputCommand(GJInputAction.Fire, PlayerInputPhase.Canceled));
+        CommandIssued?.Invoke(new PlayerInputCommand(GJInputAction.Aim, PlayerInputPhase.Canceled));
+        CommandIssued?.Invoke(new PlayerInputCommand(GJInputAction.Sprint, PlayerInputPhase.Canceled));
     }
 
     private void EmitContinuous(GJInputAction action, Vector2 value)

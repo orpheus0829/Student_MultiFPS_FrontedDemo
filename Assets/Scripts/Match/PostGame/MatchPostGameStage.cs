@@ -11,6 +11,7 @@ using UnityEngine.Timeline;
 public sealed class MatchPostGameStage : MonoBehaviour
 {
     private const string RifleIdleState = "Rifle_Idle_GunDown";
+    private const string Kar98kResourceId = "weapon.kar98k.data";
     private const string ReplayMeleeWeaponId = "weapon.melee-fist.data";
     private const string ReplayMeleeBladeId = "weapon.melee-fist.blade";
 
@@ -617,8 +618,23 @@ public sealed class MatchPostGameStage : MonoBehaviour
             ? pose.ThirdPersonGripRotation : pose.WeaponRotationOffset;
         model.transform.localScale = pose.UseThirdPersonGrip
             ? pose.ThirdPersonGripScale : Vector3.one;
+        bool isKar98k = string.Equals(
+            weaponId, Kar98kResourceId, StringComparison.Ordinal);
+        if (isKar98k)
+        {
+            WeaponBoneVisibilityCtrl[] visibilityControls =
+                model.GetComponentsInChildren<WeaponBoneVisibilityCtrl>(true);
+            for (int i = 0; i < visibilityControls.Length; i++)
+            {
+                visibilityControls[i].HideConfiguredBonesNow();
+            }
+        }
         PlayerPresentationFacade.PrepareExternalVisual(model);
         PlayerPresentationFacade.SetRenderersVisible(model, true);
+        if (isKar98k)
+        {
+            HideVictoryKar98kLooseAmmo(model);
+        }
         int presentationLayer = LayerMask.NameToLayer("PostGamePresentation");
         if (presentationLayer >= 0)
         {
@@ -630,6 +646,27 @@ public sealed class MatchPostGameStage : MonoBehaviour
         {
             animator.Play(stateHash, 0, UnityEngine.Random.value);
             animator.Update(0f);
+        }
+    }
+
+    private static void HideVictoryKar98kLooseAmmo(GameObject model)
+    {
+        // 胜利展示只要静态持枪；停掉枪自身 Animator，避免重新写回已隐藏的弹夹骨骼。
+        Animator[] weaponAnimators = model.GetComponentsInChildren<Animator>(true);
+        for (int i = 0; i < weaponAnimators.Length; i++)
+        {
+            weaponAnimators[i].enabled = false;
+        }
+        Transform[] children = model.GetComponentsInChildren<Transform>(true);
+        for (int i = 0; i < children.Length; i++)
+        {
+            Transform child = children[i];
+            if (child == model.transform ||
+                !child.name.StartsWith("Cartridge", StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+            child.gameObject.SetActive(false);
         }
     }
 
@@ -777,11 +814,18 @@ public sealed class MatchPostGameStage : MonoBehaviour
                 }
                 if (replayEvent.Type == MatchReplayEventType.Subtitle)
                 {
-                    _replaySubtitle?.ShowReplay(
-                        replayEvent.SpeakerName,
-                        replayEvent.SubtitleText,
-                        replayEvent.AttackerSlot == clip.HighlightSlot,
-                        replayEvent.SubtitleDuration);
+                    MatchParticipant listener = _match
+                        ? _match.GetParticipantBySlot(clip.HighlightSlot) : null;
+                    MatchParticipant speaker = _match
+                        ? _match.GetParticipantBySlot(replayEvent.AttackerSlot) : null;
+                    if (_match && _match.AreFriendlyParticipants(listener, speaker))
+                    {
+                        _replaySubtitle?.ShowReplay(
+                            replayEvent.SpeakerName,
+                            replayEvent.SubtitleText,
+                            replayEvent.AttackerSlot == clip.HighlightSlot,
+                            replayEvent.SubtitleDuration);
+                    }
                 }
             }
             if (currentActor != null && nextActor != null && _replayCamera)
@@ -2119,21 +2163,22 @@ public sealed class MatchPostGameStage : MonoBehaviour
         while (!load.IsCompleted) yield return null;
         if (!load.IsCompletedSuccessfully || !load.Result) yield break;
         WeaponDefinitionSO weapon = load.Result;
-        yield return SpawnTimedReplayEffect(
+        // 同一发的枪口火焰、烟雾与弹道必须同时开始，而不是等前一个特效寿命结束。
+        StartCoroutine(SpawnTimedReplayEffect(
             weapon.Effects.MuzzleFlashResourceId,
             replayEvent.Origin,
             replayEvent.Direction,
-            1f);
-        yield return SpawnTimedReplayEffect(
+            1f));
+        StartCoroutine(SpawnTimedReplayEffect(
             weapon.Effects.MuzzleSmokeResourceId,
             replayEvent.Origin,
             replayEvent.Direction,
-            1.5f);
-        yield return SpawnTimedReplayEffect(
+            1.5f));
+        StartCoroutine(SpawnTimedReplayEffect(
             weapon.Effects.TracerResourceId,
             replayEvent.Origin,
             replayEvent.Direction,
-            0.35f);
+            0.35f));
         ResourceMgr.instance.Release<WeaponDefinitionSO>(replayEvent.WeaponResourceId);
     }
 
@@ -2169,6 +2214,12 @@ public sealed class MatchPostGameStage : MonoBehaviour
             origin,
             Quaternion.LookRotation(direction.sqrMagnitude > 0.001f ? direction : Vector3.forward));
         _spawnedVisuals.Add(effect);
+        // 正式枪口火焰 Prefab 关闭了 playOnAwake；回放要像实时开火一样显式播放。
+        ParticleSystem[] particles = effect.GetComponentsInChildren<ParticleSystem>(true);
+        for (int i = 0; i < particles.Length; i++)
+        {
+            particles[i].Play(true);
+        }
         yield return new WaitForSecondsRealtime(lifetime);
         _spawnedVisuals.Remove(effect);
         if (!ResourceMgr.instance.ReleaseInstance(effect)) Destroy(effect);

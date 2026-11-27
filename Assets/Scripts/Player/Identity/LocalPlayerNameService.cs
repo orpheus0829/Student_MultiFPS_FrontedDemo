@@ -10,7 +10,18 @@ public static class LocalPlayerNameService
 
     public static string CurrentName
     {
-        get { return PlayerPrefs.GetString(PlayerPrefsKey, string.Empty); }
+        get
+        {
+            AccountDataService account = AccountDataService.Current;
+            if (string.IsNullOrWhiteSpace(account.Identity.Nickname) &&
+                account.AccountId == MatchHistoryService.OfflineAccountId &&
+                PlayerPrefs.HasKey(PlayerPrefsKey))
+            {
+                account.Identity.Nickname = PlayerPrefs.GetString(PlayerPrefsKey);
+                account.SaveChanged();
+            }
+            return account.Identity.Nickname ?? string.Empty;
+        }
     }
 
     public static bool HasName
@@ -26,8 +37,9 @@ public static class LocalPlayerNameService
             return false;
         }
 
-        PlayerPrefs.SetString(PlayerPrefsKey, normalized);
-        PlayerPrefs.Save();
+        AccountDataService account = AccountDataService.Current;
+        account.Identity.Nickname = normalized;
+        if (!account.SaveChanged()) return false;
         ApplyToActiveLocalPlayer();
         Changed?.Invoke(normalized);
         return true;

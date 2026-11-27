@@ -7,6 +7,7 @@ public sealed class LobbyPlayerInputCtrl : MonoBehaviour
 {
     [SerializeField] private InputActionCatalogSO _inputCatalog;
     private bool _sprintHeld;
+    private readonly HashSet<GJInputAction> _toggledActions = new HashSet<GJInputAction>();
     private readonly HashSet<object> _blockOwners = new HashSet<object>();
     public event Action<PlayerInputCommand> CommandIssued;
 
@@ -44,6 +45,9 @@ public sealed class LobbyPlayerInputCtrl : MonoBehaviour
         {
             _blockOwners.Add(owner);
             _sprintHeld = false;
+            foreach (GJInputAction action in _toggledActions)
+                CommandIssued?.Invoke(new PlayerInputCommand(action, PlayerInputPhase.Canceled));
+            _toggledActions.Clear();
         }
         else
         {
@@ -58,10 +62,23 @@ public sealed class LobbyPlayerInputCtrl : MonoBehaviour
             _sprintHeld = false;
             CommandIssued?.Invoke(new PlayerInputCommand(GJInputAction.Sprint, PlayerInputPhase.Canceled));
         }
+        foreach (GJInputAction action in _toggledActions)
+            CommandIssued?.Invoke(new PlayerInputCommand(action, PlayerInputPhase.Canceled));
+        _toggledActions.Clear();
     }
 
     private void EmitButton(GJInputAction action)
     {
+        if (InputMgr.instance.GetActivationMode(action) == InputActivationMode.Toggle)
+        {
+            if (!InputMgr.instance.WasPressedThisFrame(action)) return;
+            bool active = !_toggledActions.Remove(action);
+            if (active) _toggledActions.Add(action);
+            if (action == GJInputAction.Sprint) _sprintHeld = active;
+            CommandIssued?.Invoke(new PlayerInputCommand(action,
+                active ? PlayerInputPhase.Started : PlayerInputPhase.Canceled));
+            return;
+        }
         if (!InputMgr.instance.WasPressedThisFrame(action) && !InputMgr.instance.WasReleasedThisFrame(action))
         {
             return;

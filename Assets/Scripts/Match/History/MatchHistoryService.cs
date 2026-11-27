@@ -30,12 +30,19 @@ public sealed class MatchHistoryService
 
     private static string _activeAccountId = OfflineAccountId;
     private readonly string _directory;
+    private readonly bool _useAccountData;
 
     public static string ActiveAccountId { get { return _activeAccountId; } }
 
     public MatchHistoryService(string directory)
+        : this(directory, false)
+    {
+    }
+
+    private MatchHistoryService(string directory, bool useAccountData)
     {
         _directory = directory;
+        _useAccountData = useAccountData;
     }
 
     public static void SetActiveAccountId(string accountId)
@@ -74,6 +81,21 @@ public sealed class MatchHistoryService
             return false;
         }
         string normalizedId = accountId.Trim();
+        if (_useAccountData)
+        {
+            AccountDataService account = AccountDataService.ForAccount(normalizedId);
+            if (!account.CanSave) return false;
+            List<MatchHistoryRecord> records = GetAccountRecords(account);
+            if (records == null) return false;
+            for (int i = 0; i < records.Count; i++)
+            {
+                if (string.Equals(records[i].MatchId, record.MatchId,
+                    StringComparison.Ordinal)) return true;
+            }
+            records.Insert(0, record);
+            TrimOldest(records, maximumCount);
+            return account.SaveChanged();
+        }
         if (!TryLoad(normalizedId, out MatchHistoryDocument document))
         {
             return false;
@@ -95,6 +117,15 @@ public sealed class MatchHistoryService
         string accountId,
         int maximumCount)
     {
+        if (_useAccountData && !string.IsNullOrWhiteSpace(accountId))
+        {
+            AccountDataService account = AccountDataService.ForAccount(accountId.Trim());
+            if (!account.CanSave) return Array.Empty<MatchHistoryRecord>();
+            List<MatchHistoryRecord> records = GetAccountRecords(account);
+            if (records == null) return Array.Empty<MatchHistoryRecord>();
+            if (TrimOldest(records, maximumCount)) account.SaveChanged();
+            return records.AsReadOnly();
+        }
         if (string.IsNullOrWhiteSpace(accountId) ||
             !TryLoad(accountId.Trim(), out MatchHistoryDocument document))
         {
@@ -110,7 +141,15 @@ public sealed class MatchHistoryService
     private static MatchHistoryService CreateLocalService()
     {
         return new MatchHistoryService(Path.Combine(
-            Application.persistentDataPath, "Profiles", "MatchHistory"));
+            Application.persistentDataPath, "Profiles", "MatchHistory"), true);
+    }
+
+    private List<MatchHistoryRecord> GetAccountRecords(AccountDataService account)
+    {
+        if (account.MatchHistory != null) return account.MatchHistory;
+        if (!TryLoad(account.AccountId, out MatchHistoryDocument legacy)) return null;
+        if (!account.SetMatchHistory(legacy.Records)) return null;
+        return account.MatchHistory;
     }
 
     private static async Task<int> LoadMaximumCountAsync()

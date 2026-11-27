@@ -37,6 +37,8 @@ public sealed class ScoreboardUI : MonoBehaviour
     private int _previousSortingOrder;
     private bool _replayOverride;
 
+    public bool IsVisible { get { return _visible; } }
+
     public void BeginReplayOverride()
     {
         _replayOverride = true;
@@ -421,5 +423,17 @@ public sealed class ScoreboardUI : MonoBehaviour
         _hasCrosshairVisibilitySnapshot = false;
     }
     private void HandleParticipantChanged(MatchParticipant participant) { Refresh(); }
-    private void HandleStateChanged(MatchState state) { if (_visible) Refresh(); }
+    private void HandleStateChanged(MatchState state)
+    {
+        if (state == MatchState.Idle)
+        {
+            _replayOverride = false;
+            _postMatchCinematic = false;
+            _postMatchForcedVisible = false;
+            SetPostMatchSorting(false);
+            SetVisible(false);
+        }
+        RefreshTopScore();
+        if (_visible) Refresh();
+    }
 }

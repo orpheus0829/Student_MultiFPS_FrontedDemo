@@ -49,7 +49,7 @@ namespace GunDemo.Tests
         }
 
         [UnityTest]
-        public IEnumerator LocalAndNearbyAiLinesAppearImmediatelyInBottomSubtitle()
+        public IEnumerator LocalLinesAppearButUnassignedAiVoiceAndSubtitleStayHidden()
         {
             AsyncOperation load = SceneManager.LoadSceneAsync("example", LoadSceneMode.Single);
             Assert.That(load, Is.Not.Null);
@@ -109,6 +109,16 @@ namespace GunDemo.Tests
             clear.Invoke(subtitle, null);
             PropertyInfo count = subtitleType.GetProperty("VisibleCount");
             MethodInfo speak = voiceType.GetMethod("Speak");
+            MethodInfo canHear = voiceType.GetMethod("CanLocalHearVoice",
+                BindingFlags.Instance | BindingFlags.NonPublic);
+            MethodInfo stopVoice = voiceType.GetMethod("StopVoice",
+                BindingFlags.Instance | BindingFlags.NonPublic);
+            stopVoice.Invoke(localVoice, null);
+            stopVoice.Invoke(aiVoice, null);
+
+            Assert.That(canHear.Invoke(localVoice, null), Is.EqualTo(true));
+            Assert.That(canHear.Invoke(aiVoice, null), Is.EqualTo(false),
+                "未配置友方身份的 AI 不应默认被本地听见。");
 
             speak.Invoke(localVoice, new[] { Enum.Parse(cueType, "Reload") });
             Assert.That(count.GetValue(subtitle), Is.EqualTo(1));
@@ -116,14 +126,18 @@ namespace GunDemo.Tests
 
             ai.transform.position = local.transform.position + Vector3.right * 2f;
             speak.Invoke(aiVoice, new[] { Enum.Parse(cueType, "Hurt") });
-            Assert.That(count.GetValue(subtitle), Is.EqualTo(2));
-            string stacked = GetVisibleText(subtitle, subtitleType);
-            Assert.That(stacked, Does.Contain("我</color>："));
-            Assert.That(stacked.Split('：').Length, Is.EqualTo(3));
+            yield return new WaitForSecondsRealtime(0.2f);
+            Assert.That(count.GetValue(subtitle), Is.EqualTo(1),
+                "附近敌方 AI 的字幕不应出现。");
+            AudioSource aiSource = voiceType.GetField("_audioSource",
+                BindingFlags.Instance | BindingFlags.NonPublic)?.GetValue(aiVoice) as AudioSource;
+            Assert.That(aiSource, Is.Not.Null);
+            Assert.That(aiSource.isPlaying, Is.False,
+                "附近敌方 AI 的语音不应播放。");
 
             ai.transform.position = local.transform.position + Vector3.right * 1000f;
             speak.Invoke(aiVoice, new[] { Enum.Parse(cueType, "Hurt") });
-            Assert.That(count.GetValue(subtitle), Is.EqualTo(2), "范围外的 AI 不应进入本地字幕堆叠。");
+            Assert.That(count.GetValue(subtitle), Is.EqualTo(1), "范围外的 AI 不应进入本地字幕堆叠。");
 
             clear.Invoke(subtitle, null);
             Assert.That(count.GetValue(subtitle), Is.EqualTo(0));

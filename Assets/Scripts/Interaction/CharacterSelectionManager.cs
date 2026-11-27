@@ -150,6 +150,14 @@ public sealed class CharacterSelectionManager : MonoBehaviour
         while (!switchTask.IsCompleted) yield return null;
         if (switchTask.IsFaulted)
             Debug.LogWarning("角色模型应用失败：" + switchTask.Exception, this);
+        else if (switchTask.Result && _player &&
+            RoomPlayerIdentity.TryGetLocal(out RoomPlayerIdentity local) &&
+            local.gameObject == _player)
+        {
+            AccountDataService account = AccountDataService.Current;
+            account.Identity.LastModelId = _options[_index].ModelId;
+            account.SaveChanged();
+        }
 
         RestoreGameplayCamera();
         yield return FadeTo(0f);

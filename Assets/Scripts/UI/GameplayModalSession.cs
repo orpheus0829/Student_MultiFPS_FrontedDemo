@@ -6,10 +6,17 @@ public sealed class GameplayModalSession
         new System.Collections.Generic.List<GameplayModalSession>();
     private static CursorLockMode _baselineLockMode;
     private static bool _baselineCursorVisible;
+    private static int _lastReleaseFrame = -1;
 
     private readonly object _owner;
     private readonly GameObject _player;
     private bool _active;
+
+    public static bool IsAnyActive { get { return ActiveSessions.Count > 0; } }
+    public static bool IsAnyActiveOrReleasedThisFrame
+    {
+        get { return IsAnyActive || _lastReleaseFrame == Time.frameCount; }
+    }
 
     public GameplayModalSession(object owner, GameObject player)
     {
@@ -60,6 +67,7 @@ public sealed class GameplayModalSession
         }
         CameraControlAuthority.Release(_owner);
         ActiveSessions.Remove(this);
+        _lastReleaseFrame = Time.frameCount;
         if (ActiveSessions.Count == 0)
         {
             Cursor.lockState = _baselineLockMode;
@@ -76,6 +84,7 @@ public sealed class GameplayModalSession
     private static void ResetStaticState()
     {
         ActiveSessions.Clear();
+        _lastReleaseFrame = -1;
         _baselineLockMode = CursorLockMode.None;
         _baselineCursorVisible = true;
     }

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Threading.Tasks;
 using UnityEngine;
 using UnityEngine.AI;
+using UnityEngine.SceneManagement;
 
 public enum MatchState
 {
@@ -79,6 +80,7 @@ public sealed class MatchManager : BaseMgr<MatchManager>
     private IMatchReplayTransport _replayTransport;
     private MatchReplayClip _bestReplayClip;
     private double _matchTimelineTime;
+    private int _matchSceneHandle = -1;
 
     public static MatchManager Instance
     {
@@ -229,6 +231,8 @@ public sealed class MatchManager : BaseMgr<MatchManager>
 
     private void OnEnable()
     {
+        SceneManager.activeSceneChanged -= HandleActiveSceneChanged;
+        SceneManager.activeSceneChanged += HandleActiveSceneChanged;
         CombatDamage.DamageResolved -= HandleDamageResolved;
         CombatDamage.DamageResolved += HandleDamageResolved;
         SubscribeBoundRespawns();
@@ -274,8 +278,20 @@ public sealed class MatchManager : BaseMgr<MatchManager>
 
     private void OnDisable()
     {
+        SceneManager.activeSceneChanged -= HandleActiveSceneChanged;
         CombatDamage.DamageResolved -= HandleDamageResolved;
         DetachRespawnSubscriptions();
+    }
+
+    private void HandleActiveSceneChanged(Scene previous, Scene next)
+    {
+        // MatchManager 跨场景存活；离开承载本局比赛的地图时，所有返回入口
+        // 共用同一处清理，避免大厅继续读取上一局的名单、比分和回放状态。
+        if (_matchSceneHandle != -1 && previous.handle == _matchSceneHandle &&
+            next.handle != _matchSceneHandle)
+        {
+            StopMatch();
+        }
     }
 
     public bool StartMatch(MatchConfig config)
@@ -294,6 +310,7 @@ public sealed class MatchManager : BaseMgr<MatchManager>
         }
 
         ResetRuntimeData();
+        _matchSceneHandle = SceneManager.GetActiveScene().handle;
         _config = config;
         _historyAccountId = MatchHistoryService.ActiveAccountId;
         _highlightTracker = new MatchHighlightTracker(
@@ -607,20 +624,22 @@ public sealed class MatchManager : BaseMgr<MatchManager>
 
     public bool IsFriendlyToLocal(MatchParticipant participant)
     {
-        if (participant == null)
+        MatchParticipant local = LocalParticipant;
+        return local != null
+            ? AreFriendlyParticipants(local, participant)
+            : participant != null && participant.Team == 0;
+    }
+
+    public bool AreFriendlyParticipants(MatchParticipant listener, MatchParticipant speaker)
+    {
+        if (listener == null || speaker == null)
         {
             return false;
         }
 
-        MatchParticipant local = LocalParticipant;
-        if (local == null)
-        {
-            return participant.Team == 0;
-        }
-
         bool solo = _config != null && _config.Mode &&
             _config.Mode.Kind == ModeKind.Solo;
-        return participant == local || !solo && participant.Team == local.Team;
+        return listener == speaker || !solo && listener.Team == speaker.Team;
     }
 
     public int GetFriendlyTeamScore()
@@ -1173,6 +1192,7 @@ public sealed class MatchManager : BaseMgr<MatchManager>
 
     private void ResetRuntimeData()
     {
+        _matchSceneHandle = -1;
         if (_highlightTracker != null)
         {
             _highlightTracker.PeakChanged -= HandleHighlightPeakChanged;

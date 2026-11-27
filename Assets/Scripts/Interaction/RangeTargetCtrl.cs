@@ -64,6 +64,7 @@ public sealed class RangeTargetCtrl : MonoBehaviour
         }
     }
     public float MaximumHealth { get { return _health ? _health.MaxHealth : 100f; } }
+    public Vector3 PlacementOriginPosition { get { return _originPosition; } }
     public RangeTargetMoveAxis MoveAxis { get { return _moveAxis; } }
     public float MoveDistance { get { return _moveDistance; } }
     public float MoveSpeed { get { return _moveSpeed; } }

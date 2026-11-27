@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.Reflection;
 using System.Threading.Tasks;
 using NUnit.Framework;
@@ -9,6 +10,89 @@ using UnityEngine.TestTools;
 
 namespace GunDemo.Tests
 {
+    public sealed class MatchSceneLifetimePlayModeTests
+    {
+        [UnityTest]
+        public IEnumerator ClosingModalConsumesOpeningInputForTheSameFrame()
+        {
+            Type modalType = FindRuntimeType("GameplayModalSession");
+            object modal = Activator.CreateInstance(modalType, new object[] { new object(), null });
+            PropertyInfo occupied = modalType.GetProperty("IsAnyActiveOrReleasedThisFrame",
+                BindingFlags.Static | BindingFlags.Public);
+            Assert.That(occupied, Is.Not.Null);
+            try
+            {
+                modalType.GetMethod("Acquire").Invoke(modal, null);
+                Assert.That((bool)occupied.GetValue(null), Is.True);
+                modalType.GetMethod("Release").Invoke(modal, null);
+                Assert.That((bool)occupied.GetValue(null), Is.True);
+                yield return null;
+                Assert.That((bool)occupied.GetValue(null), Is.False);
+            }
+            finally
+            {
+                modalType.GetMethod("Release").Invoke(modal, null);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator LeavingMatchSceneClearsPersistentMatchState()
+        {
+            Type managerType = FindRuntimeType("MatchManager");
+            MonoBehaviour manager = (MonoBehaviour)managerType.GetProperty("Instance",
+                BindingFlags.Static | BindingFlags.Public).GetValue(null);
+            Scene original = SceneManager.GetActiveScene();
+            Scene destination = SceneManager.CreateScene("MatchLifetimeDestination");
+            FieldInfo sceneHandle = managerType.GetField("_matchSceneHandle",
+                BindingFlags.Instance | BindingFlags.NonPublic);
+            FieldInfo state = managerType.GetField("_state",
+                BindingFlags.Instance | BindingFlags.NonPublic);
+            FieldInfo config = managerType.GetField("_config",
+                BindingFlags.Instance | BindingFlags.NonPublic);
+            FieldInfo scores = managerType.GetField("_teamScores",
+                BindingFlags.Instance | BindingFlags.NonPublic);
+            Assert.That(sceneHandle, Is.Not.Null);
+            Assert.That(state, Is.Not.Null);
+            Assert.That(config, Is.Not.Null);
+            Assert.That(scores, Is.Not.Null);
+            ScriptableObject mode = ScriptableObject.CreateInstance(
+                FindRuntimeType("ModeDefinitionSO"));
+
+            try
+            {
+                sceneHandle.SetValue(manager, (int)original.handle);
+                state.SetValue(manager, Enum.Parse(FindRuntimeType("MatchState"), "Preparing"));
+                config.SetValue(manager, Activator.CreateInstance(FindRuntimeType("MatchConfig"),
+                    new object[] { mode, null, null }));
+                var teamScores = (Dictionary<int, int>)scores.GetValue(manager);
+                teamScores[1] = 7;
+                Assert.That(SceneManager.SetActiveScene(destination), Is.True);
+                Assert.That(state.GetValue(manager).ToString(), Is.EqualTo("Idle"));
+                Assert.That(config.GetValue(manager), Is.Null);
+                Assert.That(teamScores, Is.Empty);
+                Assert.That((int)sceneHandle.GetValue(manager), Is.EqualTo(-1));
+            }
+            finally
+            {
+                SceneManager.SetActiveScene(original);
+                managerType.GetMethod("StopMatch").Invoke(manager, null);
+                SceneManager.UnloadSceneAsync(destination);
+                UnityEngine.Object.Destroy(mode);
+            }
+            yield return null;
+        }
+
+        private static Type FindRuntimeType(string typeName)
+        {
+            foreach (Assembly assembly in AppDomain.CurrentDomain.GetAssemblies())
+            {
+                Type type = assembly.GetType(typeName);
+                if (type != null) return type;
+            }
+            throw new InvalidOperationException("Missing runtime type: " + typeName);
+        }
+    }
+
     public sealed class ProjectPlayModeSmokeTests
     {
         [UnityTest]

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 [DisallowMultipleComponent]
 public sealed class CombatVoiceCtrl : MonoBehaviour
@@ -272,6 +273,12 @@ public sealed class CombatVoiceCtrl : MonoBehaviour
         }
         ReleasePlayingAudio();
         CombatVoiceLine line = _audioQueue.Dequeue();
+        if (!CanLocalHearVoice())
+        {
+            PublishSubtitle(line.Subtitle, _voiceData ? _voiceData.TextDuration : 2.2f);
+            PlayNextAudio();
+            return;
+        }
         string resourceId = line.AudioResourceId;
         int version = _loadVersion;
         _isLoadingAudio = true;
@@ -291,6 +298,13 @@ public sealed class CombatVoiceCtrl : MonoBehaviour
             return;
         }
         _isLoadingAudio = false;
+        if (!CanLocalHearVoice())
+        {
+            _resources?.Release<AudioClip>(resourceId);
+            PublishSubtitle(line.Subtitle, _voiceData ? _voiceData.TextDuration : 2.2f);
+            PlayNextAudio();
+            return;
+        }
         if (!clip)
         {
             _resources?.Release<AudioClip>(resourceId);
@@ -314,7 +328,7 @@ public sealed class CombatVoiceCtrl : MonoBehaviour
             subtitle,
             safeDuration,
             _voiceData ? _voiceData.HearingDistance : 0f);
-        if (!_playerInfo || !_localListener || !_localListener._playerInfo)
+        if (!CanLocalHearVoice() || !_localListener || !_localListener._playerInfo)
         {
             return;
         }
@@ -326,6 +340,26 @@ public sealed class CombatVoiceCtrl : MonoBehaviour
         }
         CombatVoiceEvents.RaiseLineStarted(_playerInfo, subtitle,
             safeDuration, isLocal);
+    }
+
+    private bool CanLocalHearVoice()
+    {
+        if (!_playerInfo || !_localListener || !_localListener._playerInfo)
+        {
+            return false;
+        }
+
+        MatchManager match = MatchManager.Current;
+        if (match && match.State != MatchState.Idle)
+        {
+            return match.AreFriendlyParticipants(
+                match.LocalParticipant, match.GetParticipant(_playerInfo));
+        }
+
+        return _localListener == this ||
+            SceneManager.GetActiveScene().name == "Lobby" &&
+            _localListener.TryGetComponent(out RoomPlayerIdentity _) &&
+            TryGetComponent(out RoomPlayerIdentity _);
     }
 
     private void StopVoice()

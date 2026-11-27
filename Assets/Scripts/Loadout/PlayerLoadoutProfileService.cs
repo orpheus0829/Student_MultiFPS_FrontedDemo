@@ -14,6 +14,7 @@ public sealed class PlayerLoadoutProfileService
 
     private PlayerLoadoutProfile _profile;
     private readonly string _profilePath;
+    private readonly AccountDataService _account;
 
     public static PlayerLoadoutProfileService Instance
     {
@@ -45,6 +46,8 @@ public sealed class PlayerLoadoutProfileService
 
     private PlayerLoadoutProfileService(string participantId)
     {
+        _account = AccountDataService.ForAccount(string.IsNullOrWhiteSpace(participantId)
+            ? MatchHistoryService.ActiveAccountId : participantId);
         string fileName = string.IsNullOrWhiteSpace(participantId)
             ? ProfileFileName
             : "player-loadout-" + SanitizeFileName(participantId) + ".json";
@@ -52,7 +55,11 @@ public sealed class PlayerLoadoutProfileService
             Application.persistentDataPath,
             ProfileDirectoryName,
             fileName);
-        _profile = LoadProfile();
+        _profile = _account.Loadout ?? LoadProfile();
+        if (_account.Loadout == null && _account.CanSave)
+        {
+            _account.SetLoadout(_profile);
+        }
     }
 
     public static PlayerLoadoutProfileService ForInteractor(GameObject interactor)
@@ -109,7 +116,7 @@ public sealed class PlayerLoadoutProfileService
         }
         copy.Normalize();
         _profile = copy;
-        if (saveImmediately && !Save())
+        if (!_account.SetLoadout(_profile, saveImmediately))
         {
             return false;
         }
@@ -184,21 +191,7 @@ public sealed class PlayerLoadoutProfileService
 
     public bool Save()
     {
-        try
-        {
-            string directory = Path.GetDirectoryName(ProfilePath);
-            if (!string.IsNullOrWhiteSpace(directory))
-            {
-                Directory.CreateDirectory(directory);
-            }
-            File.WriteAllText(ProfilePath, JsonUtility.ToJson(_profile, true));
-            return true;
-        }
-        catch (Exception exception)
-        {
-            Debug.LogWarning("保存玩家战备失败：" + exception.Message);
-            return false;
-        }
+        return _account.SetLoadout(_profile);
     }
 
     private PlayerLoadoutProfile LoadProfile()
@@ -228,10 +221,7 @@ public sealed class PlayerLoadoutProfileService
     private void Commit(bool saveImmediately)
     {
         _profile.Normalize();
-        if (saveImmediately)
-        {
-            Save();
-        }
+        _account.SetLoadout(_profile, saveImmediately);
         ProfileChanged?.Invoke();
     }
 

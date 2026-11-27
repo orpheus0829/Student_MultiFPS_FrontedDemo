@@ -18,6 +18,7 @@ public sealed class RangeTargetManagerInteraction : MonoBehaviour, IWorldInterac
     private readonly Dictionary<GameObject, Session> _sessions =
         new Dictionary<GameObject, Session>();
     private readonly List<GameObject> _sessionKeys = new List<GameObject>();
+    private bool _restoringLayout;
 
     public bool CanInteract(GameObject interactor)
     {
@@ -31,6 +32,7 @@ public sealed class RangeTargetManagerInteraction : MonoBehaviour, IWorldInterac
         // Existing scene targets need the assigned movement area even if the
         // player never opens the management tablet.
         GetTargets();
+        RestoreLayout();
     }
 
     public void Interact(GameObject interactor)
@@ -98,7 +100,7 @@ public sealed class RangeTargetManagerInteraction : MonoBehaviour, IWorldInterac
     {
         if (!target || !_lineShooting) return 0f;
         return Mathf.Clamp(Vector3.Dot(
-            target.transform.position - _lineShooting.position,
+            target.PlacementOriginPosition - _lineShooting.position,
             _lineShooting.right), MinimumPlacementDistance, MaximumPlacementDistance);
     }
 
@@ -168,11 +170,60 @@ public sealed class RangeTargetManagerInteraction : MonoBehaviour, IWorldInterac
         target.ApplyConfiguration(data.Name, data.Health, data.MoveAxis,
             data.MoveDistance, data.MoveSpeed, data.AutoWander, data.ReverseOnObstacle,
             data.FallAngle, data.FallDuration, data.DeathDuration, data.StandUpDuration);
+        if (!_restoringLayout) SaveLayout();
     }
 
     public void DeleteTarget(RangeTargetCtrl target)
     {
-        if (target) Destroy(target.gameObject);
+        if (!target) return;
+        SaveLayout(target);
+        Destroy(target.gameObject);
+    }
+
+    private void RestoreLayout()
+    {
+        AccountRangeData saved = AccountDataService.Current.ShootingRange;
+        if (!saved.HasSavedLayout) return;
+        ResolveSceneReferences();
+        if (!_shootingRange || !_lineShooting || !_targetPrefab) return;
+        _restoringLayout = true;
+        IReadOnlyList<RangeTargetCtrl> existing = GetTargets();
+        for (int i = 0; i < existing.Count; i++)
+        {
+            if (!existing[i]) continue;
+            existing[i].gameObject.SetActive(false);
+            Destroy(existing[i].gameObject);
+        }
+        for (int i = 0; i < saved.Targets.Count; i++) CreateTarget(saved.Targets[i]);
+        _restoringLayout = false;
+    }
+
+    private void SaveLayout(RangeTargetCtrl excluded = null)
+    {
+        if (_restoringLayout) return;
+        List<RangeTargetEditData> layout = new List<RangeTargetEditData>();
+        IReadOnlyList<RangeTargetCtrl> targets = GetTargets();
+        for (int i = 0; i < targets.Count; i++)
+        {
+            RangeTargetCtrl target = targets[i];
+            if (!target || target == excluded || !target.gameObject.activeSelf) continue;
+            layout.Add(new RangeTargetEditData
+            {
+                Name = target.DisplayName,
+                Health = target.MaximumHealth,
+                MoveAxis = target.MoveAxis,
+                MoveDistance = target.MoveDistance,
+                MoveSpeed = target.MoveSpeed,
+                AutoWander = target.AutoWander,
+                ReverseOnObstacle = target.ReverseOnObstacle,
+                PlacementDistance = GetPlacementDistance(target),
+                FallAngle = target.FallAngle,
+                FallDuration = target.FallDuration,
+                DeathDuration = target.DeathDuration,
+                StandUpDuration = target.StandUpDuration
+            });
+        }
+        AccountDataService.Current.SetRangeLayout(layout);
     }
 
     public string NextDefaultName()

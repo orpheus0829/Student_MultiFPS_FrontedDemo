@@ -35,7 +35,6 @@ public static class GunDemoAddressableConfigurator
     private const string BombShopHostNoteAddress = "ui.bomb_shop.decor.host_note";
     private const string BombPrefabPath = "Assets/Prefabs/Props/Bomb.prefab";
     private const string BombPrefabAddress = "prop.bomb.prefab";
-    private const string BombCarryAnimationAddress = "animation.bomb.carry";
     private const string PostGameStagePath =
         "Assets/Prefabs/Match/PostGame/赛后展示点.prefab";
     private const string PostGameStageAddress = "match.post_game.stage";
@@ -46,12 +45,6 @@ public static class GunDemoAddressableConfigurator
         "Assets/SO/PostGame/MatchReplayPortraitCatalog.asset";
     private const string MatchHistorySettingsPath =
         "Assets/SO/Match/MatchHistorySettings.asset";
-    private const string PostGameAnbiPoseAnimationPath =
-        "Assets/Resource/Animations/PostGame/@KA_Idle35_FingerSnap.FBX";
-    private const string PostGameBellePoseAnimationPath =
-        "Assets/Resource/Animations/PostGame/@KA_Idle08_ComeUpWithAnIdea.FBX";
-    private const string PostGameTeamRifleAnimationPath =
-        "Assets/Resource/Animations/ThirdPerson/Rifle/Clips/RifleAnimsetPro_Additionals.fbx";
     private const string LobbyScenePath = "Assets/Scenes/Lobby.unity";
     private const string LobbySceneAddress = "scene.lobby";
     private const string BulletImpactPrefabPath =
@@ -88,6 +81,25 @@ public static class GunDemoAddressableConfigurator
         report.Problems.AddRange(actionReport.Problems);
         report.Problems.AddRange(BombCarryAnimationConfigurator.Configure());
         Dictionary<string, string> configuredGuids = new Dictionary<string, string>();
+        RemoveEntriesByAddressPrefix(settings, "animation.lobby_idle.", null);
+        RemoveEntriesByAddressPrefix(settings, "animation.leisure.", null);
+        RemoveEntriesByAddressPrefix(settings, "animation.post_game.", null);
+        RemoveEntriesByAddressPrefix(settings, "animation.bomb.carry", null);
+        RemoveEntriesByAddressPrefix(settings, "ui.lobby.shortcut.", null);
+        RemoveEntriesByAddressPrefix(settings, "ui.player-status.avatar.", null);
+        RemoveEntriesByAddressPrefix(settings, "ui.settings.close_icon", null);
+        RemoveEntriesByAddressPrefix(settings, "ui.interaction.tablet.civilian", null);
+        RemoveEntriesByAddressPrefix(settings, "ui.interaction.key.wide", null);
+        RemoveEntriesByAddressPrefix(settings, "ui.combat.c4-carrier", null);
+        RemoveEntriesByAddressPrefix(settings, "character.lobby_player.prefab", null);
+        RemoveEntriesByAddressPrefix(settings, "player.leisure.controller", null);
+        RemoveEntriesByAddressPrefix(settings, "player.leisure.movement.data", null);
+        RemoveEntriesByAddressPrefix(settings, "mode.", null);
+        RemoveEntriesByAddressPrefix(settings, "map.", null);
+        RemoveEntriesByAddressPrefix(settings, "ui.loadout.editor.tablet", null);
+        RemoveEntriesByAddressPrefix(settings, "ui.match.setup.tablet", null);
+        RemoveEntriesByAddressPrefix(settings, "effect.melee.hit-burst", null);
+        RemoveEntriesByAddressPrefix(settings, "ui.killfeed.melee-fist.sprite_asset", null);
         ConfigureSharedEffects(settings, groups[EffectsGroup], configuredGuids, report);
         ConfigureKinemationRecoil(
             settings,
@@ -127,11 +139,6 @@ public static class GunDemoAddressableConfigurator
             "Assets/Resource/UI/DeathDamage/BloodDropSpriteAsset.asset",
             "ui.death_damage.blood_drop_sprite_asset",
             new[] { "type.ui", "type.match" }, configuredGuids, report);
-        RegisterPostGameAnimations(
-            settings,
-            groups[CharactersGroup],
-            configuredGuids,
-            report);
         Register(
             settings,
             groups[LocalCommonGroup],
@@ -158,41 +165,11 @@ public static class GunDemoAddressableConfigurator
             "Assets/Prefabs/UI/NameStart/NameChangeTablet.prefab",
             "ui.name_change.tablet",
             new[] { "type.prefab", "type.ui" }, configuredGuids, report);
-        Register(
-            settings,
-            groups[CharactersGroup],
-            "Assets/Prefabs/Characters/LobbyPlayer.prefab",
-            "character.lobby_player.prefab",
-            new[] { "type.prefab", "type.character", "player.leisure" },
-            configuredGuids,
-            report);
-        Register(
-            settings,
-            groups[CharactersGroup],
-            "Assets/Resource/Animations/Leisure/PlayerLeisure.controller",
-            "player.leisure.controller",
-            new[] { "type.animator", "player.leisure" },
-            configuredGuids,
-            report);
-        Register(
-            settings,
-            groups[CharactersGroup],
-            "Assets/SO/Player/LeisureMovementData.asset",
-            "player.leisure.movement.data",
-            new[] { "type.data", "player.leisure" },
-            configuredGuids,
-            report);
+        Register(settings, groups[LocalCommonGroup],
+            "Assets/Prefabs/UI/Settings/PauseSettingsMenu.prefab",
+            "ui.settings.pause_menu",
+            new[] { "type.prefab", "type.ui" }, configuredGuids, report);
         RemoveEntriesUnderFolder(settings, "Assets/Resource/Animations/Leisure/Kawaii100");
-        RemoveEntriesByAddressPrefix(settings, "animation.leisure.", "animation.leisure.movementanimsetpro.");
-        const string leisureAnimationFolder = "Assets/Resource/Animations/Leisure/MovementAnimsetPro";
-        string[] leisureAnimationGuids = AssetDatabase.FindAssets("t:Model", new[] { leisureAnimationFolder });
-        for (int i = 0; i < leisureAnimationGuids.Length; i++)
-        {
-            string animationPath = AssetDatabase.GUIDToAssetPath(leisureAnimationGuids[i]);
-            Register(settings, groups[CharactersGroup], animationPath,
-                "animation.leisure.movementanimsetpro." + Normalize(Path.GetFileNameWithoutExtension(animationPath)),
-                new[] { "type.animation", "player.leisure", "player.leisure.movementanimsetpro" }, configuredGuids, report);
-        }
         Register(
             settings,
             groups[LocalCommonGroup],
@@ -201,62 +178,11 @@ public static class GunDemoAddressableConfigurator
             new[] { "type.prefab", "type.match" },
             configuredGuids,
             report);
-        Register(
-            settings,
-            groups[CharactersGroup],
-            BombCarryAnimationConfigurator.CarryAnimationPath,
-            BombCarryAnimationAddress,
-            new[] { "type.animation", "type.match" },
-            configuredGuids,
-            report);
         RegisterBombShopResources(
             settings,
             groups,
             configuredGuids,
             report);
-        Register(
-            settings,
-            groups[LocalCommonGroup],
-            MatchContentConfigurator.SoloModePath,
-            "mode.solo.data",
-            new[] { "type.data", "type.match" },
-            configuredGuids,
-            report);
-        Register(
-            settings,
-            groups[LocalCommonGroup],
-            MatchContentConfigurator.TdmModePath,
-            "mode.tdm.short.data",
-            new[] { "type.data", "type.match" },
-            configuredGuids,
-            report);
-        Register(
-            settings,
-            groups[LocalCommonGroup],
-            MatchContentConfigurator.BombModePath,
-            "mode.bomb.data",
-            new[] { "type.data", "type.match" },
-            configuredGuids,
-            report);
-        Register(
-            settings,
-            groups[LocalCommonGroup],
-            MatchContentConfigurator.MapCatalogPath,
-            "map.catalog",
-            new[] { "type.data", "type.map" },
-            configuredGuids,
-            report);
-        for (int mapNumber = 2; mapNumber <= 5; mapNumber++)
-        {
-            Register(
-                settings,
-                groups[LocalCommonGroup],
-                $"Assets/SO/Maps/BattleField{mapNumber}.asset",
-                $"map.battlefield{mapNumber}.data",
-                new[] { "type.data", "type.map" },
-                configuredGuids,
-                report);
-        }
         RegisterMatchLogo(
             settings, groups[LocalCommonGroup], configuredGuids, report,
             "Assets/Resource/UI/Match/Mode_Solo.png", "ui.match.mode.solo.logo");
@@ -278,41 +204,6 @@ public static class GunDemoAddressableConfigurator
                 "Assets/Resource/UI/Match/Maps/" + mapPreviewFiles[i],
                 $"ui.match.map.battlefield{i + 1}.preview",
                 new[] { "type.ui", "type.map" },
-                configuredGuids,
-                report);
-        }
-        Register(
-            settings,
-            groups[LocalCommonGroup],
-            "Assets/Prefabs/UI/MatchSetup/MatchSetupTablet.prefab",
-            "ui.match.setup.tablet",
-            new[] { "type.prefab", "type.ui", "type.match" },
-            configuredGuids,
-            report);
-        Register(
-            settings,
-            groups[LocalCommonGroup],
-            "Assets/Prefabs/UI/Loadout/LoadoutEditorTablet.prefab",
-            "ui.loadout.editor.tablet",
-            new[] { "type.prefab", "type.ui", "type.loadout" },
-            configuredGuids,
-            report);
-        string[] lobbyButtonNames =
-        {
-            "Friends", "Loadout", "Lobby", "Range", "ReturnWorld", "StartGame", "SwitchChar"
-        };
-        string[] lobbyButtonIds =
-        {
-            "friends", "loadout", "lobby", "range", "return_world", "start_game", "switch_character"
-        };
-        for (int i = 0; i < lobbyButtonNames.Length; i++)
-        {
-            Register(
-                settings,
-                groups[LocalCommonGroup],
-                "Assets/Resource/UI/LobbyButtons/Lobby_" + lobbyButtonNames[i] + ".png",
-                "ui.lobby.shortcut." + lobbyButtonIds[i],
-                new[] { "type.ui", "type.lobby" },
                 configuredGuids,
                 report);
         }
@@ -409,24 +300,8 @@ public static class GunDemoAddressableConfigurator
         Register(
             settings,
             group,
-            "Assets/Resource/UI/Interaction/Tablet_Civilian.png",
-            "ui.interaction.tablet.civilian",
-            new[] { "type.ui", "type.interaction" },
-            configuredGuids,
-            report);
-        Register(
-            settings,
-            group,
             "Assets/Resource/UI/Interaction/Key_Square.png",
             "ui.interaction.key.square",
-            new[] { "type.ui", "type.interaction" },
-            configuredGuids,
-            report);
-        Register(
-            settings,
-            group,
-            "Assets/Resource/UI/Interaction/Key_Wide.png",
-            "ui.interaction.key.wide",
             new[] { "type.ui", "type.interaction" },
             configuredGuids,
             report);
@@ -436,30 +311,6 @@ public static class GunDemoAddressableConfigurator
             "Assets/Prefabs/UI/BombShop/BombShopTablet.prefab",
             "ui.bomb_shop.tablet",
             new[] { "type.ui", "type.prefab", "mode.bomb" },
-            configuredGuids,
-            report);
-        Register(
-            settings,
-            group,
-            "Assets/Resource/UI/Combat/C4_Carrier.png",
-            "ui.combat.c4-carrier",
-            new[] { "type.ui", "type.match", "objective.c4" },
-            configuredGuids,
-            report);
-        Register(
-            settings,
-            group,
-            "Assets/Resource/UI/PlayerStatus/Avatar_Blue.png",
-            "ui.player-status.avatar.blue",
-            new[] { "type.ui", "type.match", "type.player-status" },
-            configuredGuids,
-            report);
-        Register(
-            settings,
-            group,
-            "Assets/Resource/UI/PlayerStatus/Avatar_Red.png",
-            "ui.player-status.avatar.red",
-            new[] { "type.ui", "type.match", "type.player-status" },
             configuredGuids,
             report);
         Register(
@@ -483,39 +334,6 @@ public static class GunDemoAddressableConfigurator
 
         Debug.Log(
             $"Addressables 配置完成：{report.WeaponCount} 把枪，登记 {report.EntryCount} 个资源。");
-    }
-
-    private static void RegisterPostGameAnimations(
-        AddressableAssetSettings settings,
-        AddressableAssetGroup group,
-        Dictionary<string, string> configuredGuids,
-        GunDemoAddressableConfigureReport report)
-    {
-        string[] labels = { "type.animation", "type.match", "type.post_game" };
-        Register(
-            settings,
-            group,
-            PostGameAnbiPoseAnimationPath,
-            "animation.post_game.anbi.finger_snap",
-            labels,
-            configuredGuids,
-            report);
-        Register(
-            settings,
-            group,
-            PostGameBellePoseAnimationPath,
-            "animation.post_game.belle.idea",
-            labels,
-            configuredGuids,
-            report);
-        Register(
-            settings,
-            group,
-            PostGameTeamRifleAnimationPath,
-            "animation.post_game.team.rifle_idle_gun_down",
-            labels,
-            configuredGuids,
-            report);
     }
 
     private static void RegisterReplayPortraits(
@@ -1228,7 +1046,11 @@ public static class GunDemoAddressableConfigurator
         {
             if (!group) continue;
             foreach (AddressableAssetEntry entry in group.entries)
-                if (entry.address.StartsWith(prefix, StringComparison.Ordinal) && !entry.address.StartsWith(keepPrefix, StringComparison.Ordinal)) remove.Add(entry.guid);
+                if (entry.address.StartsWith(prefix, StringComparison.Ordinal) &&
+                    (string.IsNullOrEmpty(keepPrefix) || !entry.address.StartsWith(keepPrefix, StringComparison.Ordinal)))
+                {
+                    remove.Add(entry.guid);
+                }
         }
         foreach (string guid in remove) settings.RemoveAssetEntry(guid);
     }

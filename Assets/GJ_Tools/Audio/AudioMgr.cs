@@ -6,7 +6,7 @@ using UnityEngine;
 public sealed class AudioMgr : BaseMgr<AudioMgr>
 {
     private const string SettingsResourceId = "audio.settings";
-    private const string PrefsPrefix = "GunDemo.Audio.";
+    public static Func<IAudioVolumeStorage> VolumeStorageFactory;
 
     private sealed class SourceBinding
     {
@@ -25,6 +25,7 @@ public sealed class AudioMgr : BaseMgr<AudioMgr>
     private bool _loadedSettings;
     private bool _isDestroyed;
     private bool _hasUnsavedVolumes;
+    private IAudioVolumeStorage _volumeStorage;
 
     public event Action<GJAudioVolumeChannel, float> VolumeChanged;
 
@@ -44,6 +45,8 @@ public sealed class AudioMgr : BaseMgr<AudioMgr>
         _musicSource = gameObject.AddComponent<AudioSource>();
         _musicSource.playOnAwake = false;
         _musicSource.spatialBlend = 0f;
+        _volumeStorage = VolumeStorageFactory != null
+            ? VolumeStorageFactory() : new PlayerPrefsAudioVolumeStorage();
         _ = LoadSettingsAsync();
     }
 
@@ -88,7 +91,7 @@ public sealed class AudioMgr : BaseMgr<AudioMgr>
         }
 
         _volumes[index] = value;
-        PlayerPrefs.SetFloat(PrefsPrefix + channel, value);
+        _volumeStorage.Save(channel, value);
         _hasUnsavedVolumes = true;
         RefreshSources();
         VolumeChanged?.Invoke(channel, value);
@@ -101,7 +104,7 @@ public sealed class AudioMgr : BaseMgr<AudioMgr>
             return;
         }
 
-        PlayerPrefs.Save();
+        _volumeStorage.Flush();
         _hasUnsavedVolumes = false;
     }
 
@@ -285,7 +288,7 @@ public sealed class AudioMgr : BaseMgr<AudioMgr>
     private void SetInitialVolume(GJAudioVolumeChannel channel, float fallback)
     {
         _volumes[(int)channel] = Mathf.Clamp01(
-            PlayerPrefs.GetFloat(PrefsPrefix + channel, fallback));
+            _volumeStorage.TryLoad(channel, out float stored) ? stored : fallback);
     }
 
     private void BindSource(AudioSource source, GJAudioBus bus, float baseVolume)

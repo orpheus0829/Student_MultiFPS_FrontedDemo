@@ -18,7 +18,6 @@ public sealed class BombEconomyPlayerCtrl : MonoBehaviour
     private BombEconomyService.Account _account;
     private MatchParticipant _participant;
     private PlayerInfo _playerInfo;
-    private PlayerInputCtrl _inputCtrl;
     private PlayerActionCtrl _actionCtrl;
     private PlayerWeaponInventoryCtrl _inventory;
     private WeaponCombatCtrl _combat;
@@ -26,7 +25,6 @@ public sealed class BombEconomyPlayerCtrl : MonoBehaviour
     private PlayerArmorCtrl _armor;
     private PlayerWeaponWorldInteractionCtrl _worldInteraction;
     private PlayerCharacterModelCtrl _models;
-    private PlayerMoveCtrl _moveCtrl;
     private readonly Dictionary<string, Sprite> _shopSprites =
         new Dictionary<string, Sprite>(StringComparer.Ordinal);
     private readonly Dictionary<string, string> _shopSpriteResourceIds =
@@ -41,6 +39,7 @@ public sealed class BombEconomyPlayerCtrl : MonoBehaviour
     private string _pistolResourceId = "weapon.m1911.data";
     private PlayerLoadoutSnapshot _loadoutSnapshot;
     private bool _shopOpen;
+    private GameplayModalSession _shopModal;
     private bool _transactionBusy;
     private bool _autoBuyBusy;
     private bool _autoBuyRequested;
@@ -68,7 +67,6 @@ public sealed class BombEconomyPlayerCtrl : MonoBehaviour
             : null;
         _pistolResourceId = string.IsNullOrWhiteSpace(pistolResourceId)
             ? _pistolResourceId : pistolResourceId;
-        TryGetComponent(out _inputCtrl);
         TryGetComponent(out _actionCtrl);
         TryGetComponent(out _inventory);
         TryGetComponent(out _combat);
@@ -76,7 +74,6 @@ public sealed class BombEconomyPlayerCtrl : MonoBehaviour
         TryGetComponent(out _armor);
         TryGetComponent(out _worldInteraction);
         TryGetComponent(out _models);
-        TryGetComponent(out _moveCtrl);
         if (!_armor) _armor = gameObject.AddComponent<PlayerArmorCtrl>();
         _account = _service.Bind(participant);
         if (_account != null)
@@ -460,8 +457,6 @@ public sealed class BombEconomyPlayerCtrl : MonoBehaviour
         }
 
         _shopOpen = true;
-        _inputCtrl?.SetGameplayInputBlocked(this, true);
-        _actionCtrl?.SetGameplayInputBlocked(this, true);
         _actionCtrl?.Receive(new PlayerInputCommand(
             GJInputAction.Fire,
             PlayerInputPhase.Canceled));
@@ -471,10 +466,8 @@ public sealed class BombEconomyPlayerCtrl : MonoBehaviour
         _actionCtrl?.Receive(new PlayerInputCommand(
             GJInputAction.Sprint,
             PlayerInputPhase.Canceled));
-        _moveCtrl?.SetExternalLock(this, true);
-        CameraControlAuthority.Acquire(this);
-        Cursor.lockState = CursorLockMode.None;
-        Cursor.visible = true;
+        _shopModal = new GameplayModalSession(this, gameObject);
+        _shopModal.Acquire();
         _ = OpenPresentationAsync();
         return true;
     }
@@ -508,20 +501,13 @@ public sealed class BombEconomyPlayerCtrl : MonoBehaviour
     {
         if (!_shopOpen) return;
         _shopOpen = false;
-        _inputCtrl?.SetGameplayInputBlocked(this, false);
-        _actionCtrl?.SetGameplayInputBlocked(this, false);
-        _moveCtrl?.SetExternalLock(this, false);
-        CameraControlAuthority.Release(this);
+        _shopModal?.Release();
+        _shopModal = null;
         if (_tabletView)
         {
             _tabletView.Close(false);
         }
         _hoveredItemId = string.Empty;
-        if (_isLocal)
-        {
-            Cursor.lockState = CursorLockMode.Locked;
-            Cursor.visible = false;
-        }
     }
 
     public async Task<bool> TryPurchaseAsync(string itemId)

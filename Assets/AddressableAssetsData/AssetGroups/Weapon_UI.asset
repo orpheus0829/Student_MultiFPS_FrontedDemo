@@ -133,13 +133,6 @@ MonoBehaviour:
     - type.ui
     - weapon.kar98k
     FlaggedDuringContentUpdateRestriction: 0
-  - m_GUID: ae159c17fa727454abda3819af91bdad
-    m_Address: ui.killfeed.melee-fist.sprite_asset
-    m_ReadOnly: 0
-    m_SerializedLabels:
-    - type.ui
-    - weapon.melee-fist
-    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: b06fecff00215814780e542df947f3a4
     m_Address: weapon.dgl-50.silhouette
     m_ReadOnly: 0

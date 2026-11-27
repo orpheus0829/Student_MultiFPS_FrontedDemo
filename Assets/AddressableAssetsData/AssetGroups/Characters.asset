@@ -29,21 +29,6 @@ MonoBehaviour:
     - type.animator
     - weapon.drake-12
     FlaggedDuringContentUpdateRestriction: 0
-  - m_GUID: 0cf6cd90fa783f74d9a28a42e2071737
-    m_Address: animation.leisure.movementanimsetpro.movementanimsetpro_fighting
-    m_ReadOnly: 0
-    m_SerializedLabels:
-    - player.leisure
-    - player.leisure.movementanimsetpro
-    - type.animation
-    FlaggedDuringContentUpdateRestriction: 0
-  - m_GUID: 0db32a701752b4a4dabc92d837a09e55
-    m_Address: animation.bomb.carry
-    m_ReadOnly: 0
-    m_SerializedLabels:
-    - type.animation
-    - type.match
-    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 20fb4fc03e5d78846ac9549039634f65
     m_Address: character.ai_player.prefab
     m_ReadOnly: 0
@@ -57,12 +42,6 @@ MonoBehaviour:
     m_SerializedLabels:
     - type.animation
     - type.recoil
-    FlaggedDuringContentUpdateRestriction: 0
-  - m_GUID: 241a7aff60d49104184210174f7bfa9b
-    m_Address: animation.lobby_idle.mcu_am_walllean_idle_loop_06_lookdown
-    m_ReadOnly: 0
-    m_SerializedLabels:
-    - type.animation
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 244564eab3852b9498c7180b88d95cb5
     m_Address: weapon.as_val.animator.first_person_character
@@ -120,12 +99,6 @@ MonoBehaviour:
     - type.animator
     - weapon.svd
     FlaggedDuringContentUpdateRestriction: 0
-  - m_GUID: 493eb4a132de0f2468933fcd08912843
-    m_Address: animation.lobby_idle.ka_sit_lookattoes
-    m_ReadOnly: 0
-    m_SerializedLabels:
-    - type.animation
-    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 498aecba751906d45a0c3fabaa2aaf8d
     m_Address: weapon.kinemation.recoil.mk14
     m_ReadOnly: 0
@@ -139,32 +112,6 @@ MonoBehaviour:
     m_SerializedLabels:
     - type.animator
     - weapon.m1911
-    FlaggedDuringContentUpdateRestriction: 0
-  - m_GUID: 4d61a7648b7cc4b499047230464d7218
-    m_Address: animation.lobby_idle.mcu_am_stand_idle_lookatnails_04_bite
-    m_ReadOnly: 0
-    m_SerializedLabels:
-    - type.animation
-    FlaggedDuringContentUpdateRestriction: 0
-  - m_GUID: 535b2997d66fd8e448e28b1817a43c89
-    m_Address: animation.lobby_idle.mcu_am_stand_idle_tired_07_fallforward
-    m_ReadOnly: 0
-    m_SerializedLabels:
-    - type.animation
-    FlaggedDuringContentUpdateRestriction: 0
-  - m_GUID: 5c9b7aa850111ff47a79ef83323febb3
-    m_Address: animation.lobby_idle.mcu_am_stand_idle_waiting_03_checkwatch
-    m_ReadOnly: 0
-    m_SerializedLabels:
-    - type.animation
-    FlaggedDuringContentUpdateRestriction: 0
-  - m_GUID: 6844dcb6a866ab34fa96c67e39eab693
-    m_Address: animation.leisure.movementanimsetpro.movementanimsetpro
-    m_ReadOnly: 0
-    m_SerializedLabels:
-    - player.leisure
-    - player.leisure.movementanimsetpro
-    - type.animation
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 6ad61b5a3e0968341a9eee28d0396e3d
     m_Address: weapon.pdw90.animator.first_person_character
@@ -180,14 +127,6 @@ MonoBehaviour:
     - type.animation
     - type.recoil
     FlaggedDuringContentUpdateRestriction: 0
-  - m_GUID: 6b6fa1251502c0a4983fbd6ce6088d2d
-    m_Address: animation.post_game.belle.idea
-    m_ReadOnly: 0
-    m_SerializedLabels:
-    - type.animation
-    - type.match
-    - type.post_game
-    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 6bec316cc9ccb784d9580ebe298fe1eb
     m_Address: weapon.viper_357.animator.first_person_character
     m_ReadOnly: 0
@@ -201,14 +140,6 @@ MonoBehaviour:
     m_SerializedLabels:
     - type.animation
     - type.recoil
-    FlaggedDuringContentUpdateRestriction: 0
-  - m_GUID: 72bc559d4b44eb14bb687cefb4d1c638
-    m_Address: animation.leisure.movementanimsetpro.movementanimsetpro_additionals
-    m_ReadOnly: 0
-    m_SerializedLabels:
-    - player.leisure
-    - player.leisure.movementanimsetpro
-    - type.animation
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 76d92bbbe94b278408bc10e6d7025d6f
     m_Address: character.belle.arms
@@ -224,24 +155,12 @@ MonoBehaviour:
     - type.animator
     - weapon.mgx5
     FlaggedDuringContentUpdateRestriction: 0
-  - m_GUID: 7a51f4ac2ed28094ba03ff4d7e746a08
-    m_Address: animation.lobby_idle.mcu_am_standwide_trans_stand_idle
-    m_ReadOnly: 0
-    m_SerializedLabels:
-    - type.animation
-    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 7afbf1e70ac54904a957479194f046f1
     m_Address: weapon.kinemation.recoil.l96x
     m_ReadOnly: 0
     m_SerializedLabels:
     - type.animation
     - type.recoil
-    FlaggedDuringContentUpdateRestriction: 0
-  - m_GUID: 7c6b8a1b44b03a94cbefbde25c6774be
-    m_Address: animation.lobby_idle.mcu_am_stand_idle_tired_01
-    m_ReadOnly: 0
-    m_SerializedLabels:
-    - type.animation
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 812fa77b7f1592a4db4455537155ad97
     m_Address: character.ellen.prefab
@@ -263,14 +182,6 @@ MonoBehaviour:
     m_SerializedLabels:
     - type.animator
     - weapon.g3
-    FlaggedDuringContentUpdateRestriction: 0
-  - m_GUID: 87e6bba8b3ae86e4da9c84f6d832e37d
-    m_Address: animation.leisure.movementanimsetpro.movementanimsetpro_runstrafeupdate
-    m_ReadOnly: 0
-    m_SerializedLabels:
-    - player.leisure
-    - player.leisure.movementanimsetpro
-    - type.animation
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 88ca262daccc2af478b0fa6138581526
     m_Address: weapon.x18.animator.first_person_character
@@ -300,14 +211,6 @@ MonoBehaviour:
     - type.animation
     - type.recoil
     FlaggedDuringContentUpdateRestriction: 0
-  - m_GUID: 95035dd95572462438afc3b2cdd8a79d
-    m_Address: animation.leisure.movementanimsetpro.movementanimsetpro_slideclimb
-    m_ReadOnly: 0
-    m_SerializedLabels:
-    - player.leisure
-    - player.leisure.movementanimsetpro
-    - type.animation
-    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 95be6c22eb55fc04e9bca8fd7ad198f7
     m_Address: weapon.kinemation.recoil.svd
     m_ReadOnly: 0
@@ -315,31 +218,12 @@ MonoBehaviour:
     - type.animation
     - type.recoil
     FlaggedDuringContentUpdateRestriction: 0
-  - m_GUID: 9952fe079fca9d741872944eca357418
-    m_Address: animation.lobby_idle.mcu_am_walllean_idle_loop_02_lookaround
-    m_ReadOnly: 0
-    m_SerializedLabels:
-    - type.animation
-    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 9ce8145f3e6955840a0ae1cbf890b0ba
     m_Address: weapon.kxg_12.animator.first_person_character
     m_ReadOnly: 0
     m_SerializedLabels:
     - type.animator
     - weapon.kxg-12
-    FlaggedDuringContentUpdateRestriction: 0
-  - m_GUID: 9d4e5f67890123456789abcdef012345
-    m_Address: player.leisure.movement.data
-    m_ReadOnly: 0
-    m_SerializedLabels:
-    - player.leisure
-    - type.data
-    FlaggedDuringContentUpdateRestriction: 0
-  - m_GUID: 9f93617f460d68345acee1f9b0522cad
-    m_Address: animation.lobby_idle.mcu_am_stand_idle_lookatnails_01
-    m_ReadOnly: 0
-    m_SerializedLabels:
-    - type.animation
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: a2f6d9f27ea0484d9c1718b7e752ce62
     m_Address: character.anbi.voice
@@ -384,13 +268,6 @@ MonoBehaviour:
     - type.post_game
     - type.ui
     FlaggedDuringContentUpdateRestriction: 0
-  - m_GUID: ae5f67890123456789abcdef01234567
-    m_Address: player.leisure.controller
-    m_ReadOnly: 0
-    m_SerializedLabels:
-    - player.leisure
-    - type.animator
-    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: aef12a66f29ee254393cdb80e71eaa2b
     m_Address: ui.match.replay.portrait.anbi
     m_ReadOnly: 0
@@ -398,14 +275,6 @@ MonoBehaviour:
     - type.character
     - type.post_game
     - type.ui
-    FlaggedDuringContentUpdateRestriction: 0
-  - m_GUID: b52825ddb24a82a47a0938b30bf593f5
-    m_Address: animation.leisure.movementanimsetpro.movementanimsetpro_idles
-    m_ReadOnly: 0
-    m_SerializedLabels:
-    - player.leisure
-    - player.leisure.movementanimsetpro
-    - type.animation
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: bdaffbbaf7444e289f221ff0bb8a1101
     m_Address: character.ellen.voice
@@ -435,28 +304,12 @@ MonoBehaviour:
     - type.character
     - type.prefab
     FlaggedDuringContentUpdateRestriction: 0
-  - m_GUID: bf67890123456789abcdef0123456780
-    m_Address: character.lobby_player.prefab
-    m_ReadOnly: 0
-    m_SerializedLabels:
-    - player.leisure
-    - type.character
-    - type.prefab
-    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: c44f170eee4bf0e40b8f2132421314c8
     m_Address: character.zhuyuan.arms
     m_ReadOnly: 0
     m_SerializedLabels:
     - type.character
     - type.prefab
-    FlaggedDuringContentUpdateRestriction: 0
-  - m_GUID: cbe59511e5516594bb6f2ddde2607cb4
-    m_Address: animation.post_game.anbi.finger_snap
-    m_ReadOnly: 0
-    m_SerializedLabels:
-    - type.animation
-    - type.match
-    - type.post_game
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: cdc309b82a6579648a20bf04496c0cb6
     m_Address: ui.match.replay.portrait.belle
@@ -480,14 +333,6 @@ MonoBehaviour:
     - type.animator
     - weapon.kolibri
     FlaggedDuringContentUpdateRestriction: 0
-  - m_GUID: e1a10e208460bd04ba003bff821cac3f
-    m_Address: animation.leisure.movementanimsetpro.movementanimsetpro_sprintfixed
-    m_ReadOnly: 0
-    m_SerializedLabels:
-    - player.leisure
-    - player.leisure.movementanimsetpro
-    - type.animation
-    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: e5826642d7422da46b3fff4ba9c184f4
     m_Address: weapon.kinemation.recoil.x18
     m_ReadOnly: 0
@@ -510,26 +355,12 @@ MonoBehaviour:
     - type.post_game
     - type.ui
     FlaggedDuringContentUpdateRestriction: 0
-  - m_GUID: f061995a2e07bcf4a8ebc9c8da2bf83e
-    m_Address: animation.lobby_idle.ka_sit_crosslegged
-    m_ReadOnly: 0
-    m_SerializedLabels:
-    - type.animation
-    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: f9f7a274348619e4488d962b77fd0b5c
     m_Address: weapon.mps5.animator.first_person_character
     m_ReadOnly: 0
     m_SerializedLabels:
     - type.animator
     - weapon.mps5
-    FlaggedDuringContentUpdateRestriction: 0
-  - m_GUID: fa608feaf64a07040bef63f640abf835
-    m_Address: animation.post_game.team.rifle_idle_gun_down
-    m_ReadOnly: 0
-    m_SerializedLabels:
-    - type.animation
-    - type.match
-    - type.post_game
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: fd1f40b74ab8a7a4eb65ec01ce2b7400
     m_Address: weapon.kinemation.recoil.striker_v

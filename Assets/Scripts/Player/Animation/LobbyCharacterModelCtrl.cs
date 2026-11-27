@@ -50,6 +50,15 @@ public sealed class LobbyCharacterModelCtrl : MonoBehaviour
         }
     }
 
+    private void Start()
+    {
+        if (!TryGetComponent(out LobbyPlayerInputCtrl input) || !input.enabled)
+            return;
+        string savedModelId = AccountDataService.Current.Identity.LastModelId;
+        if (!string.IsNullOrWhiteSpace(savedModelId))
+            _ = SwitchModelAsync(savedModelId);
+    }
+
     public void ApplyModel(int index)
     {
         if (_modelOptions == null || _modelOptions.Length == 0) return;
