@@ -295,9 +295,7 @@ namespace GunDemo.Tests
 
         private static IEnumerator LoadExampleScene()
         {
-            AsyncOperation load = SceneManager.LoadSceneAsync("example", LoadSceneMode.Single);
-            Assert.That(load, Is.Not.Null);
-            yield return load;
+            yield return ProjectPlayModeSmokeTests.LoadValidationSceneAsync();
             yield return null;
         }
 

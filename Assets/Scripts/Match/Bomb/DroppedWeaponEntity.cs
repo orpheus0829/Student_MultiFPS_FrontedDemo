@@ -10,7 +10,10 @@ public sealed class DroppedWeaponEntity : MonoBehaviour, IWorldInteraction
     [SerializeField] private string _weaponResourceId;
     [SerializeField] private int _magazineAmmo;
     [SerializeField] private int _reserveAmmo;
+    [SerializeField, Min(1f), InspectorName("自动清理秒数")]
+    private float _lifetimeSeconds = 60f;
     private bool _isBeingPickedUp;
+    private SmartTimer.TimerTask _lifetimeTask;
 
     public string WeaponResourceId { get { return _weaponResourceId; } }
     public int MagazineAmmo { get { return _magazineAmmo; } }
@@ -19,11 +22,28 @@ public sealed class DroppedWeaponEntity : MonoBehaviour, IWorldInteraction
     private void OnEnable()
     {
         if (!All.Contains(this)) All.Add(this);
+        _lifetimeTask = SmartTimer.instance.SetTimer(
+            this, SmartTimer.Mode.Realtime, _lifetimeSeconds,
+            onEnd: RemoveExpired);
     }
 
     private void OnDisable()
     {
         All.Remove(this);
+        if (_lifetimeTask != null)
+        {
+            _lifetimeTask.OnEnd -= RemoveExpired;
+            _lifetimeTask.Stop();
+            _lifetimeTask = null;
+        }
+    }
+
+    private void RemoveExpired()
+    {
+        if (this)
+        {
+            Destroy(gameObject);
+        }
     }
 
     public static void ClearAll()

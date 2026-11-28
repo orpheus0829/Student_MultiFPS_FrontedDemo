@@ -23,5 +23,7 @@ public enum GJInputAction
     LobbySwitchCharacter = 20,
     LobbyToggleArea = 21,
     LobbyFriends = 22,
-    LobbyReturnWorld = 23
+    LobbyReturnWorld = 23,
+    Chat = 24,
+    ChatToggleChannel = 25
 }

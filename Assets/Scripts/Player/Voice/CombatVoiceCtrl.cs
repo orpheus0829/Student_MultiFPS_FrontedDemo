@@ -96,7 +96,7 @@ public sealed class CombatVoiceCtrl : MonoBehaviour
         StopVoice();
         if (_audioSource)
         {
-            AudioMgr.instance.UnregisterSource(_audioSource);
+            if (AudioMgr.Existing) AudioMgr.Existing.UnregisterSource(_audioSource);
         }
     }
 
@@ -368,7 +368,7 @@ public sealed class CombatVoiceCtrl : MonoBehaviour
         _audioQueue.Clear();
         if (_audioSource)
         {
-            AudioMgr.instance.Stop(_audioSource);
+            if (AudioMgr.Existing) AudioMgr.Existing.Stop(_audioSource);
         }
         ReleasePlayingAudio();
         _isLoadingAudio = false;

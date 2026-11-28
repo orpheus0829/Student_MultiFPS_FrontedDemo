@@ -58,9 +58,17 @@ public sealed class MatchHistoryService
         string accountId,
         MatchHistoryRecord record)
     {
-        int maximumCount = await LoadMaximumCountAsync();
         MatchHistoryService service = CreateLocalService();
-        return service.AddRecord(accountId, record, maximumCount);
+        // 先同步落盘本场结果；退出、场景切换不能抢在配置资源异步加载之前。
+        // 临时不裁剪旧记录，避免最大场次配置尚未读到时误删用户数据。
+        if (!service.AddRecord(accountId, record, int.MaxValue))
+        {
+            return false;
+        }
+
+        int maximumCount = await LoadMaximumCountAsync();
+        service.GetRecords(accountId, maximumCount);
+        return true;
     }
 
     public static async Task<IReadOnlyList<MatchHistoryRecord>>

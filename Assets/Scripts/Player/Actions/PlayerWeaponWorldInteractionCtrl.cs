@@ -168,41 +168,31 @@ public sealed class PlayerWeaponWorldInteractionCtrl : MonoBehaviour
         string primaryId = _inventory.PrimaryWeaponResourceId;
         Vector3 position = transform.position + Vector3.up * 0.35f;
         DroppedWeaponEntity dropped = null;
-        if (_inventory.CurrentWeaponResourceId == primaryId &&
-            _view.ThirdPersonWeapon)
+        ResourceMgr resources = ResourceMgr.instance;
+        WeaponDefinitionSO data = null;
+        try
         {
-            dropped = DroppedWeaponEntity.Create(
-                _view, primaryId, _combat.MagazineAmmo, _combat.ReserveAmmo,
-                position, Vector3.zero);
-        }
-        if (!dropped)
-        {
-            ResourceMgr resources = ResourceMgr.instance;
-            WeaponDefinitionSO data = null;
-            try
+            data = await resources.LoadAsync<WeaponDefinitionSO>(primaryId);
+            if (!this || !_life || !_life.IsDead || !data)
             {
-                data = await resources.LoadAsync<WeaponDefinitionSO>(primaryId);
-                if (!this || !_life || !_life.IsDead || !data)
-                {
-                    return;
-                }
-
-                _combat.TryGetAmmo(data, out int magazineAmmo, out int reserveAmmo);
-                dropped = await DroppedWeaponEntity.CreateFromResourceAsync(
-                    primaryId, magazineAmmo, reserveAmmo, position,
-                    transform.rotation, Vector3.zero);
-            }
-            catch (Exception exception)
-            {
-                Debug.LogWarning($"{name} 死亡掉落主武器失败：{exception.Message}", this);
                 return;
             }
-            finally
+
+            _combat.TryGetAmmo(data, out int magazineAmmo, out int reserveAmmo);
+            dropped = await DroppedWeaponEntity.CreateFromResourceAsync(
+                primaryId, magazineAmmo, reserveAmmo, position,
+                transform.rotation, Vector3.zero);
+        }
+        catch (Exception exception)
+        {
+            Debug.LogWarning($"{name} 死亡掉落主武器失败：{exception.Message}", this);
+            return;
+        }
+        finally
+        {
+            if (data)
             {
-                if (data)
-                {
-                    resources.Release<WeaponDefinitionSO>(primaryId);
-                }
+                resources.Release<WeaponDefinitionSO>(primaryId);
             }
         }
 
@@ -238,20 +228,34 @@ public sealed class PlayerWeaponWorldInteractionCtrl : MonoBehaviour
         }
 
         string resourceId = _inventory.CurrentWeaponResourceId;
+        int magazineAmmo = _combat.MagazineAmmo;
+        int reserveAmmo = _combat.ReserveAmmo;
         Vector3 position = GetDropPosition();
-        DroppedWeaponEntity dropped = DroppedWeaponEntity.Create(
-            _view,
-            resourceId,
-            _combat.MagazineAmmo,
-            _combat.ReserveAmmo,
-            position,
-            GetDropImpulse());
+        _transactionBusy = true;
+        DroppedWeaponEntity dropped = null;
+        try
+        {
+            dropped = await DroppedWeaponEntity.CreateFromResourceAsync(
+                resourceId, magazineAmmo, reserveAmmo,
+                position, transform.rotation, GetDropImpulse());
+        }
+        catch (Exception exception)
+        {
+            Debug.LogWarning($"丢弃武器 {resourceId} 失败：{exception.Message}", this);
+        }
         if (!dropped)
         {
+            _transactionBusy = false;
             return;
         }
 
-        _transactionBusy = true;
+        if (!this || _inventory.CurrentWeaponResourceId != resourceId)
+        {
+            if (dropped) Destroy(dropped.gameObject);
+            _transactionBusy = false;
+            return;
+        }
+
         bool removed = await _inventory.RemoveCurrentWeaponAsync();
         _transactionBusy = false;
         if (!removed && dropped)

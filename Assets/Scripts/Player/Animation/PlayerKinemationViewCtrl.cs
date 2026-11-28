@@ -45,7 +45,7 @@ public sealed class PlayerKinemationViewCtrl : MonoBehaviour
     private const float RightHandUnlockBlendDuration = 0.12f;
     private const float ReloadIkDisableBlendDuration = 0.05f;
     private const float ReloadIkRestoreDuration = 0.14f;
-    private const float AkReloadRightArmSmoothingTime = 0.12f;
+    private const float AkReloadRightArmSmoothingTime = 0.28f;
     private const string DefaultCharacterModelId = "character.anbi";
     private static readonly string[] RightFingerBoneNames =
     {
@@ -108,6 +108,9 @@ public sealed class PlayerKinemationViewCtrl : MonoBehaviour
     private int _tacSprintLayerIndex = -1;
     private int _triggerDisciplineLayerIndex = -1;
     private int _rightHandLayerIndex = -1;
+    private bool _hasGaitParameter;
+    private bool _hasTacSprintWeightParameter;
+    private bool _hasRightHandWeightParameter;
     private float _smoothGait;
     private float _sprintLayerWeight;
     private bool _isReady;
@@ -296,13 +299,20 @@ public sealed class PlayerKinemationViewCtrl : MonoBehaviour
         }
 
         ApplyAkReloadRightArmBoneLengthSafety(action);
-        if (!ShouldPreserveAkRightHandGrip(action))
+        bool smoothReloadExit = action != null && IsReloadAction(action.ActionType) &&
+            _weaponActionCtrl && _weaponActionCtrl.CurrentWeaponData &&
+            (string.Equals(_weaponActionCtrl.CurrentWeaponData.Basic.WeaponId,
+                "ak", StringComparison.Ordinal) ||
+             string.Equals(_weaponActionCtrl.CurrentWeaponData.Basic.WeaponId,
+                "pdw90", StringComparison.Ordinal));
+        if (smoothReloadExit)
+        {
+            // 动作中不覆盖右手锁定；只记住最后一帧的骨链姿势，供回到待机时平滑交接。
+            BeginAkReloadRightArmRotationSmoothing();
+        }
+        else if (!ShouldPreserveAkRightHandGrip(action))
         {
             ApplyAkReloadRightArmRotationSmoothing(action);
-        }
-        else
-        {
-            _akReloadRightArmSmoothingActive = false;
         }
         ApplyFirstPersonFingerSafety();
         CapturePresentationPose();
@@ -617,7 +627,8 @@ public sealed class PlayerKinemationViewCtrl : MonoBehaviour
             _smoothGait,
             desiredGait,
             KMath.ExpDecayAlpha(GaitSmoothing, Time.deltaTime));
-        _animator.SetFloat(PlayerAnimatorContract.Gait, _smoothGait);
+        if (_hasGaitParameter)
+            _animator.SetFloat(PlayerAnimatorContract.Gait, _smoothGait);
         float targetSprintWeight = _sprintActionOverrides || !_moveCtrl || !_moveCtrl.IsSprinting
             ? 0f
             : 1f;
@@ -627,13 +638,15 @@ public sealed class PlayerKinemationViewCtrl : MonoBehaviour
         SetLayerWeight(_tacSprintLayerIndex, _sprintLayerWeight);
 
         float triggerWeight = _runtimeWeaponSettings &&
-            _runtimeWeaponSettings.useSprintTriggerDiscipline
+            _runtimeWeaponSettings.useSprintTriggerDiscipline &&
+            _hasTacSprintWeightParameter
             ? _animator.GetFloat(PlayerAnimatorContract.TacSprintWeight)
             : 0f;
         SetLayerWeight(_triggerDisciplineLayerIndex, triggerWeight);
         SetLayerWeight(
             _rightHandLayerIndex,
-            _animator.GetFloat(PlayerAnimatorContract.RightHandWeight));
+            _hasRightHandWeightParameter
+                ? _animator.GetFloat(PlayerAnimatorContract.RightHandWeight) : 0f);
     }
 
     private void RefreshLayerIndices()
@@ -645,6 +658,19 @@ public sealed class PlayerKinemationViewCtrl : MonoBehaviour
             PlayerAnimatorContract.TriggerDisciplineLayerName);
         _rightHandLayerIndex = _animator.GetLayerIndex(
             PlayerAnimatorContract.RightHandLayerName);
+        _hasGaitParameter = false;
+        _hasTacSprintWeightParameter = false;
+        _hasRightHandWeightParameter = false;
+        foreach (AnimatorControllerParameter parameter in _animator.parameters)
+        {
+            if (parameter.type != AnimatorControllerParameterType.Float) continue;
+            if (parameter.nameHash == PlayerAnimatorContract.Gait)
+                _hasGaitParameter = true;
+            else if (parameter.nameHash == PlayerAnimatorContract.TacSprintWeight)
+                _hasTacSprintWeightParameter = true;
+            else if (parameter.nameHash == PlayerAnimatorContract.RightHandWeight)
+                _hasRightHandWeightParameter = true;
+        }
     }
 
     private void HandleWeaponReady(WeaponDefinitionSO weaponData, Transform muzzlePoint)
@@ -936,13 +962,20 @@ public sealed class PlayerKinemationViewCtrl : MonoBehaviour
             ? _weaponActionCtrl.CurrentAction
             : null;
         bool preserveGrip = ShouldPreserveAkRightHandGrip(action);
+        // AK 换弹动画结束不代表双骨 IK 已恢复。过早解锁会在交接首帧把
+        // 右手拉离后握把；待 IK 权重恢复后再按原解锁时长平滑放开。
+        bool restoringAkReloadGrip = !preserveGrip &&
+            _weaponActionCtrl && _weaponActionCtrl.CurrentWeaponData &&
+            string.Equals(_weaponActionCtrl.CurrentWeaponData.Basic.WeaponId,
+                "ak", StringComparison.Ordinal) &&
+            _currentIkWeight < _ikWeight - 0.0001f;
         bool fireLock = _weaponCombatCtrl &&
             _weaponCombatCtrl.IsFireHeld &&
             _weaponCombatCtrl.MagazineAmmo > 0 &&
             !ShouldUseAuthoredReloadHands(action) &&
             _currentIkWeight >= _ikWeight - 0.0001f;
-        bool shouldLock = preserveGrip || fireLock;
-        if (preserveGrip)
+        bool shouldLock = preserveGrip || fireLock || restoringAkReloadGrip;
+        if (preserveGrip || restoringAkReloadGrip)
         {
             // AK 的待机握位本来就是正确的。换弹和疾跑只允许枪械/左手播放动作，
             // 右手始终使用进入动作前缓存的后握把相对姿势。

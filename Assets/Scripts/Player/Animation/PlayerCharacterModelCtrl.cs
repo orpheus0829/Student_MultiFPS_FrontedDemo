@@ -327,6 +327,7 @@ public sealed class PlayerCharacterModelCtrl : MonoBehaviour
                 newBody.transform.SetParent(_thirdPersonView.transform, false);
                 newBody.transform.localPosition = Vector3.zero;
                 newBody.transform.localRotation = Quaternion.identity;
+                CharacterAnimatedFootBinding.Bind(newAnimator);
             }
 
             Transform weaponRoot = _thirdPersonView.WeaponRoot;

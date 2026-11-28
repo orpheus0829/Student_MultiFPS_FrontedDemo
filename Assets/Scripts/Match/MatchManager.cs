@@ -60,6 +60,7 @@ public sealed class MatchManager : BaseMgr<MatchManager>
 
     private MatchConfig _config;
     private string _historyAccountId = MatchHistoryService.OfflineAccountId;
+    private Task _matchHistorySaveTask;
     private MatchState _state = MatchState.Idle;
     private IModeRules _rules;
     private bool _isEndingRound;
@@ -69,6 +70,7 @@ public sealed class MatchManager : BaseMgr<MatchManager>
     private float _countdownEndTime = -1f;
     private bool _roundStartRequested;
     private int _roundIndex;
+    private long _nextKillSequence;
     private int _initialBombAttackerTeam = BombRules.DefaultAttackerTeam;
     private int _initialBombDefenderTeam = BombRules.DefaultDefenderTeam;
     private int _bombAttackerTeam = BombRules.DefaultAttackerTeam;
@@ -117,6 +119,7 @@ public sealed class MatchManager : BaseMgr<MatchManager>
     }
     public double MatchTimelineTime { get { return _matchTimelineTime; } }
     public MatchReplayClip BestReplayClip { get { return _bestReplayClip; } }
+    public Task MatchHistorySaveTask { get { return _matchHistorySaveTask; } }
     public MatchParticipant LocalParticipant
     {
         get
@@ -313,7 +316,9 @@ public sealed class MatchManager : BaseMgr<MatchManager>
         }
 
         ResetRuntimeData();
+        LocalChatService.Clear("Match");
         _matchSceneHandle = SceneManager.GetActiveScene().handle;
+        _matchHistorySaveTask = null;
         _config = config;
         _historyAccountId = MatchHistoryService.ActiveAccountId;
         _highlightTracker = new MatchHighlightTracker(
@@ -367,6 +372,7 @@ public sealed class MatchManager : BaseMgr<MatchManager>
         }
 
         _isEndingRound = true;
+        DroppedWeaponEntity.ClearAll();
         _assistTracker.Clear();
         AddRoundWin(winningTeam);
         _rules?.OnRoundEnd(winningTeam == _bombAttackerTeam);
@@ -454,6 +460,7 @@ public sealed class MatchManager : BaseMgr<MatchManager>
             _replayTransport?.Publish(_bestReplayClip);
         }
         _bombRuntime?.OnMatchEnd();
+        DroppedWeaponEntity.ClearAll();
         SetState(MatchState.MatchOver);
         SetMovementLocked(true);
         _nextRoundStartTime = -1f;
@@ -480,7 +487,7 @@ public sealed class MatchManager : BaseMgr<MatchManager>
         }
         MatchHistoryRecord record = new MatchHistoryRecord(
             _config, _roster, local, winningTeam);
-        _ = SaveLocalMatchHistoryAsync(_historyAccountId, record);
+        _matchHistorySaveTask = SaveLocalMatchHistoryAsync(_historyAccountId, record);
     }
 
     private static async System.Threading.Tasks.Task SaveLocalMatchHistoryAsync(
@@ -489,7 +496,10 @@ public sealed class MatchManager : BaseMgr<MatchManager>
     {
         try
         {
-            await MatchHistoryService.RecordCompletedMatchAsync(accountId, record);
+            if (!await MatchHistoryService.RecordCompletedMatchAsync(accountId, record))
+            {
+                Debug.LogError("记录本场战绩失败：本地账户数据未成功写入。");
+            }
         }
         catch (Exception exception)
         {
@@ -953,6 +963,7 @@ public sealed class MatchManager : BaseMgr<MatchManager>
                 ? _config.Registry.GetInt("score.headshotBonus", 25)
                 : 0;
             attackerOwner.AddKill(killScore + headshotScore);
+            attackerOwner.RecordScoreReached(++_nextKillSequence);
             AddTeamScore(attackerActor.Team, 1);
             ParticipantStatChanged?.Invoke(attackerOwner);
         }
@@ -1252,6 +1263,7 @@ public sealed class MatchManager : BaseMgr<MatchManager>
         _countdownEndTime = -1f;
         _roundStartRequested = false;
         _roundIndex = 0;
+        _nextKillSequence = 0;
         _initialBombAttackerTeam = BombRules.DefaultAttackerTeam;
         _initialBombDefenderTeam = BombRules.DefaultDefenderTeam;
         _bombAttackerTeam = BombRules.DefaultAttackerTeam;

@@ -346,6 +346,8 @@ public sealed class PauseSettingsMenuUI : MonoBehaviour
             case GJInputAction.LobbyToggleArea: return "进入大厅 / 靶场";
             case GJInputAction.LobbyFriends: return "好友";
             case GJInputAction.LobbyReturnWorld: return "回到自己的世界";
+            case GJInputAction.Chat: return "聊天 / 发送";
+            case GJInputAction.ChatToggleChannel: return "切换聊天频道";
             default: return action.ToString();
         }
     }

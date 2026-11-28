@@ -101,7 +101,7 @@ public sealed class WeaponFeedbackCtrl : MonoBehaviour
         _loadVersion++;
         if (_audioSource)
         {
-            AudioMgr.instance.UnregisterSource(_audioSource);
+            if (AudioMgr.Existing) AudioMgr.Existing.UnregisterSource(_audioSource);
         }
         ReleaseFeedbackResources();
     }

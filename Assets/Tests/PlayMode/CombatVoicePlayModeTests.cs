@@ -13,9 +13,7 @@ namespace GunDemo.Tests
         [UnityTest]
         public IEnumerator CombatVoiceUsesItsOwnThreeDimensionalAudioSource()
         {
-            AsyncOperation load = SceneManager.LoadSceneAsync("example", LoadSceneMode.Single);
-            Assert.That(load, Is.Not.Null);
-            yield return load;
+            yield return ProjectPlayModeSmokeTests.LoadValidationSceneAsync();
             yield return null;
 
             Type inputType = Type.GetType("PlayerInputCtrl, Assembly-CSharp");
@@ -51,9 +49,7 @@ namespace GunDemo.Tests
         [UnityTest]
         public IEnumerator LocalLinesAppearButUnassignedAiVoiceAndSubtitleStayHidden()
         {
-            AsyncOperation load = SceneManager.LoadSceneAsync("example", LoadSceneMode.Single);
-            Assert.That(load, Is.Not.Null);
-            yield return load;
+            yield return ProjectPlayModeSmokeTests.LoadValidationSceneAsync();
             yield return null;
 
             Type inputType = Type.GetType("PlayerInputCtrl, Assembly-CSharp");

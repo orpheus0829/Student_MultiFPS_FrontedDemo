@@ -33,6 +33,7 @@ public sealed class MatchPostGameUI : MonoBehaviour
     [SerializeField, InspectorName("返回大厅按钮")] private Button _returnButton;
 
     public Button ReturnButton { get { return _returnButton; } }
+    public Transform ResultRoot { get { return _resultRoot ? _resultRoot.transform : null; } }
     public float BlackAlpha
     {
         get { return _blackout ? _blackout.color.a : 0f; }

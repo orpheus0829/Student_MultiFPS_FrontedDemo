@@ -232,6 +232,13 @@ public sealed class PlayerAnimationCtrl : MonoBehaviour
             return;
         }
 
+        // 连续近战可能在上一次表现尚未结束时再次开始，先收回旧实例，
+        // 否则旧棍子失去引用后会留在场景里，看起来悬浮在空中。
+        if (_isPunchPresentationActive)
+        {
+            FinishMeleePresentation(false);
+        }
+
         _isPunchPresentationActive = true;
         _weaponViewCtrl?.SetWeaponModelsVisible(false);
         SetFirstPersonArmsVisible(false);

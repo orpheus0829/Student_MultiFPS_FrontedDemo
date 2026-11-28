@@ -212,7 +212,9 @@ public class InputActionCatalogSO : ScriptableObject
             new InputActionData(GJInputAction.LobbySwitchCharacter, InputActionType.Button, "Button", InputActivationMode.Press, new InputBindingData("键盘", "<Keyboard>/f3")),
             new InputActionData(GJInputAction.LobbyToggleArea, InputActionType.Button, "Button", InputActivationMode.Press, new InputBindingData("键盘", "<Keyboard>/f4")),
             new InputActionData(GJInputAction.LobbyFriends, InputActionType.Button, "Button", InputActivationMode.Press, new InputBindingData("键盘", "<Keyboard>/f5")),
-            new InputActionData(GJInputAction.LobbyReturnWorld, InputActionType.Button, "Button", InputActivationMode.Press, new InputBindingData("键盘", "<Keyboard>/f6"))
+            new InputActionData(GJInputAction.LobbyReturnWorld, InputActionType.Button, "Button", InputActivationMode.Press, new InputBindingData("键盘", "<Keyboard>/f6")),
+            new InputActionData(GJInputAction.Chat, InputActionType.Button, "Button", InputActivationMode.Press, new InputBindingData("键盘", "<Keyboard>/enter")),
+            new InputActionData(GJInputAction.ChatToggleChannel, InputActionType.Button, "Button", InputActivationMode.Press, new InputBindingData("键盘", "<Keyboard>/tab"))
         };
     }
 

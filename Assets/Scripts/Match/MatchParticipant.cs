@@ -15,6 +15,7 @@ public sealed class MatchParticipant
     private int _deaths;
     private int _assists;
     private int _score;
+    private long _scoreReachedSequence;
     private bool _isAlive;
 
     public int Slot { get { return _slot; } }
@@ -30,6 +31,7 @@ public sealed class MatchParticipant
     public int Deaths { get { return _deaths; } }
     public int Assists { get { return _assists; } }
     public int Score { get { return _score; } }
+    public long ScoreReachedSequence { get { return _scoreReachedSequence; } }
     public bool IsAlive { get { return _isAlive; } }
     public bool IsBound { get { return _info; } }
 
@@ -62,6 +64,11 @@ public sealed class MatchParticipant
     {
         _kills++;
         _score += Mathf.Max(0, score);
+    }
+
+    internal void RecordScoreReached(long sequence)
+    {
+        _scoreReachedSequence = sequence;
     }
 
     internal void AddDeath()

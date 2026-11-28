@@ -159,6 +159,7 @@ public sealed class LobbyCharacterModelCtrl : MonoBehaviour
         Animator animator = instance.GetComponentInChildren<Animator>(true);
         if (animator)
         {
+            CharacterAnimatedFootBinding.Bind(animator);
             animator.applyRootMotion = false;
             animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
             if (_leisureController) animator.runtimeAnimatorController = _leisureController;

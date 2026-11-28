@@ -4,6 +4,9 @@ public abstract class BaseMgr<T> : MonoBehaviour where T : BaseMgr<T>
 {
     private static T _instance;
 
+    // 清理阶段只读取现存管理器，避免场景卸载的 OnDisable/OnDestroy 反向创建新对象。
+    public static T Existing => _instance;
+
     public static T instance
     {
         get

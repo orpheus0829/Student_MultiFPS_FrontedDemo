@@ -1,4 +1,5 @@
 using System;
+using System.Threading.Tasks;
 using UnityEngine;
 
 [DisallowMultipleComponent]
@@ -37,6 +38,7 @@ public sealed class PlayerLifeCtrl : MonoBehaviour
     private WeaponCombatCtrl _combatCtrl;
     private WeaponActionCtrl _weaponActionCtrl;
     private PlayerWeaponWorldInteractionCtrl _weaponWorldInteraction;
+    private PlayerWeaponInventoryCtrl _weaponInventory;
     private FirstPersonCameraCtrl _cameraCtrl;
     private FirstPersonCameraMotionCtrl _cameraMotionCtrl;
     private Camera _camera;
@@ -152,6 +154,7 @@ public sealed class PlayerLifeCtrl : MonoBehaviour
         TryGetComponent(out _combatCtrl);
         TryGetComponent(out _weaponActionCtrl);
         TryGetComponent(out _weaponWorldInteraction);
+        TryGetComponent(out _weaponInventory);
         if (!_ragdoll)
         {
             TryGetComponent(out _ragdoll);
@@ -277,12 +280,15 @@ public sealed class PlayerLifeCtrl : MonoBehaviour
         }
         _ragdoll?.StandUp();
         MoveToSpawnPoint();
+        _weaponActionCtrl?.CancelCurrentAction(
+            WeaponActionCancelReason.Disabled, true);
 
         RestoreCamera();
         ClearKillerTracking();
         SetHitboxesEnabled(true);
         _health.ResetHealth();
         _combatCtrl?.ResetAllAmmoToFull();
+        _ = RestoreSpawnLoadoutAsync();
         if (_characterController)
         {
             _characterController.enabled = true;
@@ -319,6 +325,7 @@ public sealed class PlayerLifeCtrl : MonoBehaviour
         _weaponActionCtrl?.CancelCurrentAction(WeaponActionCancelReason.Disabled, true);
         _health.ResetHealth();
         _combatCtrl?.ResetAllAmmoToFull();
+        _ = RestoreSpawnLoadoutAsync();
         if (_characterController)
         {
             _characterController.enabled = true;
@@ -363,6 +370,30 @@ public sealed class PlayerLifeCtrl : MonoBehaviour
         if (_autoRespawn)
         {
             ScheduleRespawn(RespawnDelay);
+        }
+    }
+
+    private async Task RestoreSpawnLoadoutAsync()
+    {
+        if (!_weaponInventory)
+        {
+            return;
+        }
+
+        try
+        {
+            bool restored = await _weaponInventory.RestoreConfiguredLoadoutAsync();
+            if (this && restored)
+            {
+                _combatCtrl?.ResetAllAmmoToFull();
+            }
+        }
+        catch (Exception exception)
+        {
+            if (this)
+            {
+                Debug.LogWarning($"{name} 复活战备恢复失败：{exception.Message}", this);
+            }
         }
     }
 

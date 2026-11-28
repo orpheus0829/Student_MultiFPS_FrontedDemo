@@ -9,6 +9,7 @@ public sealed class ScoreboardUI : MonoBehaviour
 
     [Header("顶部比分（Prefab层级）")]
     [SerializeField] private GameObject _topScorePanel;
+    [SerializeField] private SoloTopScoreUI _soloTopScore;
     [SerializeField] private TMP_Text _friendlyScoreText;
     [SerializeField] private TMP_Text _hostileScoreText;
     [SerializeField] private TMP_Text _scoreCaptionText;
@@ -35,11 +36,9 @@ public sealed class ScoreboardUI : MonoBehaviour
     private float _nextTopRefreshTime;
     private bool _postMatchForcedVisible;
     private bool _postMatchCinematic;
-    private Canvas _rootCanvas;
-    private bool _canvasSortingCaptured;
-    private bool _previousOverrideSorting;
-    private int _previousSortingOrder;
     private bool _replayOverride;
+    private Transform _panelHome;
+    private int _panelHomeSibling;
 
     public bool IsVisible { get { return _visible; } }
 
@@ -48,6 +47,7 @@ public sealed class ScoreboardUI : MonoBehaviour
         _replayOverride = true;
         _postMatchCinematic = false;
         if (_topScorePanel) _topScorePanel.SetActive(true);
+        if (_soloTopScore) _soloTopScore.gameObject.SetActive(false);
     }
 
     public void ApplyReplaySnapshot(MatchReplayFrame frame)
@@ -60,9 +60,14 @@ public sealed class ScoreboardUI : MonoBehaviour
         if (_hostileScoreText) _hostileScoreText.text = frame.HostileScore.ToString("00");
         if (_scoreCaptionText) _scoreCaptionText.text = caption;
         if (_roundProgressText)
-            _roundProgressText.text = string.Format("{0}/{1}",
-                Mathf.Max(0, frame.CompletedRoundCount),
-                Mathf.Max(0, frame.TotalRoundCount));
+        {
+            bool team = GetScoreStyle() == "team";
+            _roundProgressText.text = team ? GetTeamTargetScore().ToString() :
+                string.Format("{0}/{1}",
+                    Mathf.Max(0, frame.CompletedRoundCount),
+                    Mathf.Max(0, frame.TotalRoundCount));
+            _roundProgressText.color = team ? new Color(1f, 0.2f, 0.18f) : Color.white;
+        }
         if (_roundTimerText)
         {
             int seconds = Mathf.Max(0, Mathf.CeilToInt(frame.RoundTimeRemaining));
@@ -84,13 +89,13 @@ public sealed class ScoreboardUI : MonoBehaviour
 
     private void Awake()
     {
-        _rootCanvas = GetComponentInParent<Canvas>();
         if (_roundTimerText && _bombTimerSpriteAsset)
         {
             _roundTimerText.spriteAsset = _bombTimerSpriteAsset;
         }
         SetVisible(false);
         if (_topScorePanel) _topScorePanel.SetActive(false);
+        if (_soloTopScore) _soloTopScore.gameObject.SetActive(false);
         ClearRows();
     }
 
@@ -126,7 +131,7 @@ public sealed class ScoreboardUI : MonoBehaviour
         if (_lobbyInput) _lobbyInput.CommandIssued -= HandleCommand;
         _input = null;
         _lobbyInput = null;
-        SetVisible(false);
+        SetPostMatchVisible(false);
     }
 
     private void TryBindLocalPlayer()
@@ -159,27 +164,27 @@ public sealed class ScoreboardUI : MonoBehaviour
     public void SetPostMatchVisible(bool visible)
     {
         _postMatchForcedVisible = visible;
-        SetPostMatchSorting(visible);
+        if (!visible) RestorePostMatchParent();
         SetVisible(visible);
     }
 
-    private void SetPostMatchSorting(bool enabled)
+    public void SetPostMatchParent(Transform resultRoot)
     {
-        if (!_rootCanvas) return;
-        if (enabled && !_canvasSortingCaptured)
+        if (!_panel || !resultRoot || _panel.transform.parent == resultRoot) return;
+        if (!_panelHome)
         {
-            _canvasSortingCaptured = true;
-            _previousOverrideSorting = _rootCanvas.overrideSorting;
-            _previousSortingOrder = _rootCanvas.sortingOrder;
-            _rootCanvas.overrideSorting = true;
-            _rootCanvas.sortingOrder = 2100;
+            _panelHome = _panel.transform.parent;
+            _panelHomeSibling = _panel.transform.GetSiblingIndex();
         }
-        else if (!enabled && _canvasSortingCaptured)
-        {
-            _rootCanvas.overrideSorting = _previousOverrideSorting;
-            _rootCanvas.sortingOrder = _previousSortingOrder;
-            _canvasSortingCaptured = false;
-        }
+        _panel.transform.SetParent(resultRoot, false);
+    }
+
+    private void RestorePostMatchParent()
+    {
+        if (!_panelHome || !_panel) return;
+        _panel.transform.SetParent(_panelHome, false);
+        _panel.transform.SetSiblingIndex(_panelHomeSibling);
+        _panelHome = null;
     }
 
     public void SetPostMatchCinematic(bool cinematic)
@@ -189,6 +194,7 @@ public sealed class ScoreboardUI : MonoBehaviour
         {
             _topScorePanel.SetActive(!cinematic);
         }
+        if (_soloTopScore && cinematic) _soloTopScore.gameObject.SetActive(false);
         if (cinematic && !_postMatchForcedVisible)
         {
             SetVisible(false);
@@ -293,9 +299,16 @@ public sealed class ScoreboardUI : MonoBehaviour
             !_manager.Config.Mode)
         {
             _topScorePanel.SetActive(false);
+            if (_soloTopScore) _soloTopScore.gameObject.SetActive(false);
             return;
         }
-        _topScorePanel.SetActive(true);
+        bool solo = GetScoreStyle() == "solo";
+        _topScorePanel.SetActive(!solo);
+        if (_soloTopScore)
+        {
+            _soloTopScore.gameObject.SetActive(solo);
+            if (solo) _soloTopScore.Refresh(_manager);
+        }
         RefreshRoundTimer();
         ModeDefinitionSO mode = _manager.Config.Mode;
         string style = GetScoreStyle();
@@ -307,22 +320,7 @@ public sealed class ScoreboardUI : MonoBehaviour
                 mode.DisplayName);
             return;
         }
-        if (style == "solo")
-        {
-            int localKills = 0;
-            for (int i = 0; i < _manager.Roster.Count; i++)
-            {
-                MatchParticipant p = _manager.Roster[i];
-                if (p.IsLocalPlayer) localKills = p.Kills;
-            }
-            // 个人战顶部改成「自己的击杀 / 本局目标分」，
-            // 目标分与 SoloRules 判定胜利用的是同一个配置项。
-            int scoreToWin = _manager.Config.Registry.GetInt(
-                "solo.scoreToWin",
-                mode.ScoreToWin > 0 ? mode.ScoreToWin : 30);
-            SetTopScores(localKills, scoreToWin, mode.DisplayName);
-            return;
-        }
+        if (style == "solo") return;
         SetTopScores(
             _manager.GetFriendlyTeamScore(),
             _manager.GetHostileTeamScore(),
@@ -334,10 +332,24 @@ public sealed class ScoreboardUI : MonoBehaviour
         _friendlyScoreText.text = friendly.ToString("00");
         _hostileScoreText.text = hostile.ToString("00");
         _scoreCaptionText.text = caption;
-        _roundProgressText.text = string.Format(
-            "{0}/{1}",
-            Mathf.Clamp(_manager.CompletedRoundCount, 0, _manager.TotalRoundCount),
-            _manager.TotalRoundCount);
+        bool team = GetScoreStyle() == "team";
+        _roundProgressText.text = team ? GetTeamTargetScore().ToString() :
+            string.Format(
+                "{0}/{1}",
+                Mathf.Clamp(_manager.CompletedRoundCount, 0, _manager.TotalRoundCount),
+                _manager.TotalRoundCount);
+        _roundProgressText.color = team ? new Color(1f, 0.2f, 0.18f) : Color.white;
+    }
+
+    private int GetTeamTargetScore()
+    {
+        if (!_manager || _manager.Config == null || !_manager.Config.Mode)
+        {
+            return 30;
+        }
+
+        return _manager.Config.Registry.GetInt("tdm.scoreToWin",
+            _manager.Config.Mode.ScoreToWin);
     }
 
     private string GetScoreStyle()
@@ -458,8 +470,7 @@ public sealed class ScoreboardUI : MonoBehaviour
             _replayOverride = false;
             _postMatchCinematic = false;
             _postMatchForcedVisible = false;
-            SetPostMatchSorting(false);
-            SetVisible(false);
+            SetPostMatchVisible(false);
         }
         RefreshTopScore();
         if (_visible) Refresh();

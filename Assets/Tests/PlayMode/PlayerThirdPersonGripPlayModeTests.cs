@@ -13,6 +13,11 @@ namespace GunDemo.Tests
 {
     public sealed class PlayerThirdPersonGripPlayModeTests
     {
+        [TearDown]
+        public void RestoreMatchProgression()
+        {
+            ProjectPlayModeSmokeTests.RestoreMatchProgressionAfterWeaponTests();
+        }
         private const string LeftAnchorPath = "ThirdPersonGrip/LeftHand";
         private const float MaxPositionError = 0.015f;
         private const float MaxPalmForwardError = 12f;
@@ -103,9 +108,7 @@ namespace GunDemo.Tests
         [UnityTest]
         public IEnumerator EveryCharacterWeaponAndStateMeetsThirdPersonGrip()
         {
-            AsyncOperation load = SceneManager.LoadSceneAsync("example", LoadSceneMode.Single);
-            Assert.That(load, Is.Not.Null);
-            yield return load;
+            yield return ProjectPlayModeSmokeTests.LoadValidationSceneAsync();
             yield return null;
 
             DisableSceneAI();
@@ -158,7 +161,7 @@ namespace GunDemo.Tests
             Assert.That(tryCycle, Is.Not.Null);
             Assert.That(switchModel, Is.Not.Null);
 
-            yield return WaitForFirstWeapon(weaponView, firstGunProperty, 30f);
+            yield return WaitForWeaponViews(weaponView, firstGunProperty, thirdGunProperty, 30f);
             VerifyWeaponOrder(inventory, slotCountProperty, resourceIdsProperty);
 
             foreach (string characterId in CharacterIds)
@@ -189,6 +192,8 @@ namespace GunDemo.Tests
                         yield return WaitForSwitch(inventory, isSwitchingProperty, action,
                             currentActionProperty, 30f);
                         // 规格十：切枪结束两个渲染帧内必须重新解析新枪锚点。
+                        yield return WaitForWeaponViews(weaponView, firstGunProperty,
+                            thirdGunProperty, 30f);
                         yield return new WaitForEndOfFrame();
                         yield return new WaitForEndOfFrame();
                     }
@@ -279,11 +284,10 @@ namespace GunDemo.Tests
         [UnityTest]
         public IEnumerator AutomaticFireKeepsBodyAndFingersStable()
         {
-            AsyncOperation load = SceneManager.LoadSceneAsync("example", LoadSceneMode.Single);
-            Assert.That(load, Is.Not.Null);
-            yield return load;
+            yield return ProjectPlayModeSmokeTests.LoadValidationSceneAsync();
             yield return null;
 
+            ProjectPlayModeSmokeTests.DisablePostGameCinematicsForWeaponTests();
             DisableSceneAI();
 
             Type inputType = RequireType("PlayerInputCtrl");
@@ -315,7 +319,7 @@ namespace GunDemo.Tests
             PropertyInfo currentWeaponProperty = actionType.GetProperty("CurrentWeaponData");
             PropertyInfo isSwitchingProperty = inventoryType.GetProperty("IsSwitching");
             MethodInfo tryCycle = inventoryType.GetMethod("TryCycle");
-            yield return WaitForFirstWeapon(weaponView, firstGunProperty, 30f);
+            yield return WaitForWeaponViews(weaponView, firstGunProperty, thirdGunProperty, 30f);
             yield return WaitForActionIdle(action, currentActionProperty, "AK 连发前");
             yield return WaitForProjectile(combat, 10f);
 
@@ -335,6 +339,8 @@ namespace GunDemo.Tests
                 kinemation, "AK");
 
             MethodInfo replacePrimary = inventoryType.GetMethod("AddOrReplaceWeaponAtAsync");
+            GameObject previousFirstGun = firstGunProperty.GetValue(weaponView) as GameObject;
+            GameObject previousThirdGun = thirdGunProperty.GetValue(weaponView) as GameObject;
             Task<bool> replaceTask = replacePrimary.Invoke(
                 inventory,
                 new object[] { "weapon.pdw90.data", 0 }) as Task<bool>;
@@ -344,6 +350,33 @@ namespace GunDemo.Tests
             yield return WaitForProjectile(combat, 10f);
             Assert.That(GetWeaponName(currentWeaponProperty.GetValue(action)), Is.EqualTo("PDW90"),
                 "长枪槽替换后应为 PDW90");
+
+            yield return WaitForWeaponViews(weaponView, firstGunProperty, thirdGunProperty, 30f);
+            float pdwViewsDeadline = Time.realtimeSinceStartup + 30f;
+            while (((firstGunProperty.GetValue(weaponView) as GameObject) == previousFirstGun ||
+                (thirdGunProperty.GetValue(weaponView) as GameObject) == previousThirdGun ||
+                firstGunProperty.GetValue(weaponView) as GameObject == null ||
+                thirdGunProperty.GetValue(weaponView) as GameObject == null) &&
+                Time.realtimeSinceStartup < pdwViewsDeadline)
+            {
+                yield return null;
+            }
+            Assert.That(firstGunProperty.GetValue(weaponView) as GameObject,
+                Is.Not.Null.And.Not.SameAs(previousFirstGun), "PDW90 第一人称新枪未完成加载");
+            Assert.That(thirdGunProperty.GetValue(weaponView) as GameObject,
+                Is.Not.Null.And.Not.SameAs(previousThirdGun), "PDW90 第三人称新枪未完成加载");
+            yield return WaitForActionIdle(action, currentActionProperty, "PDW90 连发前");
+            float idleDeadline = Time.realtimeSinceStartup + 5f;
+            while ((body.IsInTransition(0) ||
+                !body.GetCurrentAnimatorStateInfo(0).IsName("Idle")) &&
+                Time.realtimeSinceStartup < idleDeadline)
+            {
+                yield return null;
+            }
+            Assert.That(body.GetCurrentAnimatorStateInfo(0).IsName("Idle"), Is.True,
+                "PDW90 连发前第三人称身体未回到待机");
+            yield return null;
+            yield return null;
 
             yield return VerifyAutomaticFireStability(
                 playerAction, combat, grip, body, firstPersonBody, thirdView,
@@ -399,6 +432,15 @@ namespace GunDemo.Tests
             int layerIndex = (int)GetField(thirdView, "_upperBodyWeaponLayerIndex");
             Assert.That(layerIndex, Is.GreaterThanOrEqualTo(0),
                 context + " 缺少 UpperBodyWeapon 层");
+            float settledDeadline = Time.realtimeSinceStartup + 5f;
+            while ((body.IsInTransition(0) || firstPersonBody.IsInTransition(0) ||
+                body.GetLayerWeight(layerIndex) > 0.001f) &&
+                Time.realtimeSinceStartup < settledDeadline)
+            {
+                yield return new WaitForEndOfFrame();
+            }
+            Assert.That(body.GetLayerWeight(layerIndex), Is.LessThanOrEqualTo(0.001f),
+                context + " 待机基准仍受上一段上半身动作影响");
             Quaternion[] neutralRotations =
                 (Quaternion[])GetField(grip, "_fingerNeutralLocalRotations");
             Transform[] fingerTransforms = new Transform[FingerBones.Length];
@@ -414,8 +456,10 @@ namespace GunDemo.Tests
             }
 
             PropertyInfo magazineAmmoProperty = combat.GetType().GetProperty("MagazineAmmo");
+            Component sampledAction = playerAction.GetComponent(RequireType("WeaponActionCtrl"));
             int ammoBefore = (int)magazineAmmoProperty.GetValue(combat);
             float idleMaxRightHandRotationStep = 0f;
+            string idleJumpContext = string.Empty;
             Vector3 idlePreviousPosition =
                 bodyReference.InverseTransformPoint(rightHand.position);
             Quaternion idlePreviousRotation =
@@ -428,16 +472,37 @@ namespace GunDemo.Tests
                     bodyReference.InverseTransformPoint(rightHand.position);
                 Quaternion idleRotation =
                     Quaternion.Inverse(bodyReference.rotation) * rightHand.rotation;
-                idleMaxRightHandRotationStep = Mathf.Max(
-                    idleMaxRightHandRotationStep,
-                    Quaternion.Angle(idlePreviousRotation, idleRotation));
+                float idleStep = Quaternion.Angle(idlePreviousRotation, idleRotation);
+                if (idleStep > idleMaxRightHandRotationStep)
+                {
+                    idleMaxRightHandRotationStep = idleStep;
+                    idleJumpContext = "动作=" +
+                        sampledAction.GetType().GetProperty("CurrentAction")?.GetValue(sampledAction) +
+                        "，握持目标=" + GetField(grip, "_hasGripTarget") +
+                        "，待校准=" + GetField(grip, "_needsNeutralGripCalibration") +
+                        "，待恢复=" + GetField(grip, "_resumeFromAnimationTakeover") +
+                        "，右臂基准=" + GetField(grip, "_hasRightHandNeutralRotation") +
+                        "，上半身层=" + body.GetLayerWeight(layerIndex) +
+                        "，右腕局部误差=" + Quaternion.Angle(rightHand.localRotation,
+                            ((List<Quaternion>)GetField(grip, "_rightGripNeutralLocalRotations"))[0]) +
+                        "，右臂链末端父级=" +
+                        ((List<Transform>)GetField(grip, "_rightGripChain"))
+                            [((List<Transform>)GetField(grip, "_rightGripChain")).Count - 1]
+                            .parent.name + "，参考胸骨=" + bodyReference.name +
+                        "，握持组件启用=" + ((Behaviour)grip).isActiveAndEnabled +
+                        "，Animator 启用=" + body.isActiveAndEnabled +
+                        "，角色死亡=" +
+                        playerAction.GetComponent(RequireType("CharacterHealth"))
+                            .GetType().GetProperty("IsDead")?.GetValue(
+                                playerAction.GetComponent(RequireType("CharacterHealth")));
+                }
                 idlePreviousPosition = idlePosition;
                 idlePreviousRotation = idleRotation;
             }
             Assert.That(idleMaxRightHandRotationStep,
                 Is.LessThanOrEqualTo(MaxAutomaticRightHandRotationStep),
                 context + " 不开火时右手腕已有待机循环跳变 " +
-                idleMaxRightHandRotationStep.ToString("F2") + "°");
+                idleMaxRightHandRotationStep.ToString("F2") + "°；" + idleJumpContext);
             Vector3 previousRelativePosition = Vector3.zero;
             Quaternion previousRelativeRotation = Quaternion.identity;
             bool hasPreviousPose = false;
@@ -568,14 +633,20 @@ namespace GunDemo.Tests
             Assert.That((bool)GetField(recoil, "_isLooping"), Is.False,
                 context + " 松开扳机后全自动后坐仍在自循环");
 
-            float recoilDeadline = Time.realtimeSinceStartup + 1.75f;
+            float recoilGameplayTime = 0f;
+            float recoilWallDeadline = Time.realtimeSinceStartup + 8f;
             while ((bool)GetField(recoil, "_isPlaying") &&
-                Time.realtimeSinceStartup < recoilDeadline)
+                recoilGameplayTime < 1.75f &&
+                Time.realtimeSinceStartup < recoilWallDeadline)
             {
                 yield return new WaitForEndOfFrame();
+                recoilGameplayTime += Time.deltaTime;
             }
             Assert.That((bool)GetField(recoil, "_isPlaying"), Is.False,
-                context + " 后坐尾段未在 1.75 秒内结束");
+                context + " 后坐尾段未在 1.75 游戏秒内结束；实际游戏秒=" +
+                recoilGameplayTime + "，时间倍率=" +
+                Time.timeScale + "，帧时=" + Time.deltaTime +
+                "，Animator 图有效=" + firstPersonBody.playableGraph.IsValid());
             Vector3 outLoc = (Vector3)recoil.GetType().GetProperty("OutLoc").GetValue(recoil);
             Quaternion outRot = (Quaternion)recoil.GetType().GetProperty("OutRot").GetValue(recoil);
             Assert.That(outLoc.magnitude, Is.LessThanOrEqualTo(0.001f),
@@ -596,7 +667,10 @@ namespace GunDemo.Tests
                     firstPersonWeaponBone.rotation;
                 Assert.That(Vector3.Distance(previousGunPosition, gunPosition),
                     Is.LessThanOrEqualTo(0.00025f),
-                    context + " 停火回正后第一人称枪骨仍在位置抖动");
+                    context + " 停火回正后第一人称枪骨仍在位置抖动；采样帧=" + frame +
+                    "，Animator 状态=" + firstPersonBody.GetCurrentAnimatorStateInfo(0).shortNameHash +
+                    "，过渡=" + firstPersonBody.IsInTransition(0) +
+                    "，后坐播放=" + GetField(recoil, "_isPlaying"));
                 Assert.That(Quaternion.Angle(previousGunRotation, gunRotation),
                     Is.LessThanOrEqualTo(0.15f),
                     context + " 停火回正后第一人称枪骨仍在旋转抖动");
@@ -612,9 +686,7 @@ namespace GunDemo.Tests
         [UnityTest]
         public IEnumerator DeathStopsThirdPersonGripWrite()
         {
-            AsyncOperation load = SceneManager.LoadSceneAsync("example", LoadSceneMode.Single);
-            Assert.That(load, Is.Not.Null);
-            yield return load;
+            yield return ProjectPlayModeSmokeTests.LoadValidationSceneAsync();
             yield return null;
 
             Type inputType = RequireType("PlayerInputCtrl");
@@ -641,7 +713,7 @@ namespace GunDemo.Tests
 
             PropertyInfo firstGunProperty = weaponViewType.GetProperty("FirstPersonWeapon");
             PropertyInfo thirdGunProperty = weaponViewType.GetProperty("ThirdPersonWeapon");
-            yield return WaitForFirstWeapon(weaponView, firstGunProperty, 30f);
+            yield return WaitForWeaponViews(weaponView, firstGunProperty, thirdGunProperty, 30f);
             yield return new WaitForEndOfFrame();
             yield return new WaitForEndOfFrame();
 
@@ -695,9 +767,7 @@ namespace GunDemo.Tests
         [UnityTest]
         public IEnumerator DisabledAnimatorMissingWeaponAndBadAnchorStopGripWrite()
         {
-            AsyncOperation load = SceneManager.LoadSceneAsync("example", LoadSceneMode.Single);
-            Assert.That(load, Is.Not.Null);
-            yield return load;
+            yield return ProjectPlayModeSmokeTests.LoadValidationSceneAsync();
             yield return null;
 
             Type inputType = RequireType("PlayerInputCtrl");
@@ -716,7 +786,7 @@ namespace GunDemo.Tests
 
             PropertyInfo firstGunProperty = weaponViewType.GetProperty("FirstPersonWeapon");
             PropertyInfo thirdGunProperty = weaponViewType.GetProperty("ThirdPersonWeapon");
-            yield return WaitForFirstWeapon(weaponView, firstGunProperty, 30f);
+            yield return WaitForWeaponViews(weaponView, firstGunProperty, thirdGunProperty, 30f);
             yield return new WaitForEndOfFrame();
             yield return new WaitForEndOfFrame();
 
@@ -817,17 +887,21 @@ namespace GunDemo.Tests
             }
         }
 
-        private static IEnumerator WaitForFirstWeapon(
-            Component weaponView, PropertyInfo firstGunProperty, float timeout)
+        private static IEnumerator WaitForWeaponViews(
+            Component weaponView, PropertyInfo firstGunProperty,
+            PropertyInfo thirdGunProperty, float timeout)
         {
             float deadline = Time.realtimeSinceStartup + timeout;
-            while (firstGunProperty.GetValue(weaponView) as GameObject == null &&
+            while ((firstGunProperty.GetValue(weaponView) as GameObject == null ||
+                thirdGunProperty.GetValue(weaponView) as GameObject == null) &&
                 Time.realtimeSinceStartup < deadline)
             {
                 yield return null;
             }
             Assert.That(firstGunProperty.GetValue(weaponView) as GameObject, Is.Not.Null,
                 "等待第一人称武器加载超时");
+            Assert.That(thirdGunProperty.GetValue(weaponView) as GameObject, Is.Not.Null,
+                "等待第三人称武器加载超时");
         }
 
         private static IEnumerator WaitForProjectile(Component combat, float timeout)

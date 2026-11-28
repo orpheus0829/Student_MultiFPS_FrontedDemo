@@ -701,6 +701,11 @@ public sealed class PlayerMoveCtrl : MonoBehaviour
 
     private void MoveCharacter(Vector3 worldDisplacement)
     {
+        if (!_characterController || !_characterController.enabled ||
+            !_characterController.gameObject.activeInHierarchy)
+        {
+            return;
+        }
         CollisionFlags collisionFlags = _characterController.Move(worldDisplacement);
         _localVelocity = transform.InverseTransformDirection(_characterController.velocity);
         _horizontalVelocity = Vector3.ProjectOnPlane(

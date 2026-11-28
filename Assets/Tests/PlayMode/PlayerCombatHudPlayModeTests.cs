@@ -5,6 +5,9 @@ using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.TestTools;
 using UnityEngine.UI;
+#if UNITY_EDITOR
+using UnityEditor;
+#endif
 
 public sealed class PlayerCombatHudPlayModeTests
 {
@@ -12,13 +15,16 @@ public sealed class PlayerCombatHudPlayModeTests
     public IEnumerator HudTracksHealthAndHidesImmediatelyOnDeath()
     {
         Type hudType = RequireType("PlayerCombatHudUI");
-        GameObject canvasObject = new GameObject(
-            "HUD测试画布", typeof(RectTransform), typeof(Canvas));
-        Component hud = canvasObject.AddComponent(hudType);
+        GameObject canvasObject = CreateHudInstance();
+        Component hud = canvasObject.GetComponent(hudType);
+        Assert.That(hud, Is.Not.Null);
 
         try
         {
             yield return null;
+            // 场景中的结算阶段可能暂时接管 HUD；本用例只检查 HUD 自身的生死响应。
+            hudType.GetMethod("Bind")?.Invoke(hud, new object[] { null });
+            hudType.GetMethod("SetPostMatchHidden")?.Invoke(hud, new object[] { false });
             Invoke(hud, "SetAlive", true);
             Invoke(hud, "HandleHealthChanged", 100f, 100f);
 
@@ -50,12 +56,12 @@ public sealed class PlayerCombatHudPlayModeTests
     {
         Type hudType = RequireType("PlayerCombatHudUI");
         Type aiType = RequireType("AIPlayerCtrl");
-        GameObject canvasObject = new GameObject(
-            "HUD测试画布", typeof(RectTransform), typeof(Canvas));
+        GameObject canvasObject = CreateHudInstance();
         GameObject ai = new GameObject("HUD测试AI");
         ai.SetActive(false);
         ai.AddComponent(aiType);
-        Component hud = canvasObject.AddComponent(hudType);
+        Component hud = canvasObject.GetComponent(hudType);
+        Assert.That(hud, Is.Not.Null);
 
         try
         {
@@ -77,6 +83,18 @@ public sealed class PlayerCombatHudPlayModeTests
             methodName, BindingFlags.Instance | BindingFlags.NonPublic);
         Assert.That(method, Is.Not.Null);
         method.Invoke(target, arguments);
+    }
+
+    private static GameObject CreateHudInstance()
+    {
+#if UNITY_EDITOR
+        GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(
+            "Assets/Prefabs/UI/PlayerHUD/PlayerHUD.prefab");
+        Assert.That(prefab, Is.Not.Null, "缺少正式 PlayerHUD Prefab");
+        return UnityEngine.Object.Instantiate(prefab);
+#else
+        throw new InvalidOperationException("此测试需要编辑器中的正式 HUD Prefab");
+#endif
     }
 
     private static Type RequireType(string typeName)

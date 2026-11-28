@@ -20,11 +20,12 @@ public sealed class PlayerCombatHudUI : MonoBehaviour
     [SerializeField, InspectorName("护甲耐久剪影")] private Image _armorDurabilityFill;
 
     [Header("低血量表现")]
-    [SerializeField, Range(0f, 1f), InspectorName("血污最大透明度")] private float _maximumBloodAlpha = 0.62f;
-    [SerializeField, Range(0f, 1f), InspectorName("辉光最大透明度")] private float _maximumGlowAlpha = 0.72f;
+    [SerializeField, Range(0f, 1f), InspectorName("血污最大透明度")] private float _maximumBloodAlpha = 0.85f;
+    [SerializeField, Range(0f, 1f), InspectorName("辉光最大透明度")] private float _maximumGlowAlpha = 0.95f;
+    [SerializeField, Range(0f, 1f), InspectorName("半血以下灰幕最大透明度")] private float _maximumGrayAlpha = 0.48f;
     [SerializeField, Min(0.01f), InspectorName("淡入淡出速度")] private float _overlayFollowSpeed = 5f;
-    [SerializeField, Min(0.01f), InspectorName("呼吸频率")] private float _breathingFrequency = 1.15f;
-    [SerializeField, Range(0f, 0.5f), InspectorName("呼吸幅度")] private float _breathingAmplitude = 0.16f;
+    [SerializeField, Min(0.01f), InspectorName("濒死心跳频率")] private float _breathingFrequency = 1.15f;
+    [SerializeField, Range(0f, 0.5f), InspectorName("濒死心跳幅度")] private float _breathingAmplitude = 0.26f;
 
     private CanvasGroup _hudGroup;
     private Slider _healthSlider;
@@ -37,6 +38,7 @@ public sealed class PlayerCombatHudUI : MonoBehaviour
     private TMP_Text _reserveText;
     private Image _bloodOverlay;
     private Image _redGlow;
+    private Image _grayOverlay;
     private Sprite _fallbackBloodSprite;
     private Sprite _fallbackGlowSprite;
 
@@ -52,6 +54,7 @@ public sealed class PlayerCombatHudUI : MonoBehaviour
     private int _silhouetteLoadVersion;
     private float _targetDamageSeverity;
     private float _displayedDamageSeverity;
+    private float _healthNormalized = 1f;
     private bool _isBound;
     private bool _hasExplicitBindingRequest;
     private bool _postMatchHidden;
@@ -303,6 +306,7 @@ public sealed class PlayerCombatHudUI : MonoBehaviour
         _armor = null;
         _boundPlayer = null;
         _isBound = false;
+        ClearDamageScreen();
         SetBombCarried(false);
         RefreshProtectionVisuals();
     }
@@ -358,6 +362,7 @@ public sealed class PlayerCombatHudUI : MonoBehaviour
     private void HandleHealthChanged(float current, float maximum)
     {
         float normalized = maximum > 0f ? Mathf.Clamp01(current / maximum) : 0f;
+        _healthNormalized = normalized;
         if (_healthSlider)
         {
             _healthSlider.SetValueWithoutNotify(normalized);
@@ -417,15 +422,13 @@ public sealed class PlayerCombatHudUI : MonoBehaviour
 
     private void HandleDied()
     {
-        _targetDamageSeverity = 0f;
-        _displayedDamageSeverity = 0f;
-        UpdateDamageOverlays();
+        ClearDamageScreen();
         SetAlive(false);
     }
 
     private void HandleRespawned()
     {
-        _displayedDamageSeverity = 0f;
+        ClearDamageScreen();
         HandleHealthChanged(_health ? _health.CurrentHealth : 0f, _health ? _health.MaxHealth : 1f);
         HandleAmmoChanged(
             _weaponCombat ? _weaponCombat.MagazineAmmo : 0,
@@ -469,7 +472,10 @@ public sealed class PlayerCombatHudUI : MonoBehaviour
         }
         catch (Exception exception)
         {
-            Debug.LogWarning($"武器剪影加载失败：{exception.Message}", this);
+            if (this && isActiveAndEnabled && version == _silhouetteLoadVersion)
+            {
+                Debug.LogWarning($"武器剪影加载失败：{exception.Message}", this);
+            }
         }
     }
 
@@ -511,19 +517,33 @@ public sealed class PlayerCombatHudUI : MonoBehaviour
 
     private void UpdateDamageOverlays()
     {
-        if (!_bloodOverlay || !_redGlow)
+        if (!_bloodOverlay || !_redGlow || !_grayOverlay)
         {
             return;
         }
 
         float severity = IsHudVisible ? _displayedDamageSeverity : 0f;
-        SetImageAlpha(_bloodOverlay, severity * _maximumBloodAlpha);
-        float breathing = 1f - _breathingAmplitude * 0.5f +
-            Mathf.Sin(Time.unscaledTime * Mathf.PI * 2f * _breathingFrequency) *
-            _breathingAmplitude * 0.5f;
-        SetImageAlpha(_redGlow, severity * _maximumGlowAlpha * breathing);
+        float pulse = _healthNormalized > 0f && _healthNormalized < 0.2f
+            ? 1f - _breathingAmplitude + _breathingAmplitude *
+                Mathf.Sin(Time.unscaledTime * Mathf.PI * 2f * _breathingFrequency)
+            : 1f;
+        float graySeverity = IsHudVisible && _healthNormalized > 0f
+            ? Mathf.InverseLerp(0.5f, 0f, _healthNormalized)
+            : 0f;
+        SetImageAlpha(_grayOverlay, graySeverity * _maximumGrayAlpha);
+        SetImageAlpha(_bloodOverlay, severity * _maximumBloodAlpha * pulse);
+        SetImageAlpha(_redGlow, severity * _maximumGlowAlpha * pulse);
+        _grayOverlay.enabled = graySeverity > 0.001f;
         _bloodOverlay.enabled = severity > 0.001f;
         _redGlow.enabled = severity > 0.001f;
+    }
+
+    private void ClearDamageScreen()
+    {
+        _healthNormalized = 1f;
+        _targetDamageSeverity = 0f;
+        _displayedDamageSeverity = 0f;
+        UpdateDamageOverlays();
     }
 
     private void BuildInterface()
@@ -531,6 +551,11 @@ public sealed class PlayerCombatHudUI : MonoBehaviour
         GameObject root = CreateUiObject("战斗状态HUD", transform);
         Stretch(root.GetComponent<RectTransform>());
         _hudGroup = root.AddComponent<CanvasGroup>();
+
+        _grayOverlay = CreateImage("半血以下灰幕", root.transform,
+            new Color(0.18f, 0.19f, 0.21f, 0f));
+        Stretch(_grayOverlay.rectTransform);
+        _grayOverlay.raycastTarget = false;
 
         _bloodOverlay = CreateImage("受伤血污", root.transform, Color.white);
         Stretch(_bloodOverlay.rectTransform);

@@ -95,6 +95,40 @@ try
         & $unityCli command --project-path=$ProjectPath gundemo project_snapshot --format json
     } -Required | Out-Null
 
+    Invoke-CapturedStep "刷新外部文件" "refresh.json" {
+        & $unityCli command --project-path=$ProjectPath editor invoke_menu --path "Assets/Refresh" --format json
+    } -Required | Out-Null
+
+    Invoke-CapturedStep "等待刷新后连接恢复" "ready-after-refresh.json" {
+        $deadline = (Get-Date).AddSeconds(90)
+        while ((Get-Date) -lt $deadline)
+        {
+            $statusText = & $unityCli command --project-path=$ProjectPath editor status --format json 2>&1 | Out-String
+            if ($LASTEXITCODE -eq 0)
+            {
+                try
+                {
+                    $status = $statusText | ConvertFrom-Json
+                    if ($status.success -and $status.data.result.status -eq "ready" -and
+                        !$status.data.result.compiling -and !$status.data.result.domainReloadInProgress)
+                    {
+                        Write-Output $statusText
+                        $global:LASTEXITCODE = 0
+                        return
+                    }
+                }
+                catch
+                {
+                }
+            }
+
+            Start-Sleep -Seconds 1
+        }
+
+        Write-Output '{"success":false,"error":"刷新后 Unity Pipeline 连接未在 90 秒内恢复"}'
+        $global:LASTEXITCODE = 1
+    } -Required | Out-Null
+
     $compiled = Invoke-CapturedStep "Unity编译" "compile.json" {
         & $unityCli recompile --project-path=$ProjectPath --timeout 300 --format json
     } -Required

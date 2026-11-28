@@ -313,7 +313,7 @@ MonoBehaviour:
     motionConstraint:
       useMaxDistance: 1
       maxDistance:
-        value: 0.78
+        value: 0.08
         useCurve: 1
         curve:
           serializedVersion: 2
@@ -435,7 +435,7 @@ MonoBehaviour:
       syncPartner: {fileID: 0}
       clothMass: 0
     wind:
-      influence: 2
+      influence: 0
       frequency: 1.41
       turbulence: 1.43
       blend: 0.7

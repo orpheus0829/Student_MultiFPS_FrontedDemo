@@ -12,6 +12,13 @@ namespace GunDemo.Tests
 {
     public sealed class PlayerCharacterModelPlayModeTests
     {
+        [TearDown]
+        public void RestoreFrameTiming()
+        {
+            Time.captureFramerate = 0;
+            ProjectPlayModeSmokeTests.RestoreMatchProgressionAfterWeaponTests();
+        }
+
         [UnityTest]
         public IEnumerator AutomaticFireKeepsRightHandStableRelativeToWeapon()
         {
@@ -19,22 +26,23 @@ namespace GunDemo.Tests
             // runner renders slowly. Raw per-frame pose derivatives are meaningless at
             // the 8-15 FPS occasionally seen while Addressables stream in the test.
             Time.captureFramerate = 60;
-            AsyncOperation load = SceneManager.LoadSceneAsync("example", LoadSceneMode.Single);
-            Assert.That(load, Is.Not.Null);
-            yield return load;
+            yield return ProjectPlayModeSmokeTests.LoadValidationSceneAsync();
             yield return null;
+            ProjectPlayModeSmokeTests.DisablePostGameCinematicsForWeaponTests();
             DisableSceneAI();
 
             Type inputType = Type.GetType("PlayerInputCtrl, Assembly-CSharp");
             Type actionType = Type.GetType("WeaponActionCtrl, Assembly-CSharp");
             Type combatType = Type.GetType("WeaponCombatCtrl, Assembly-CSharp");
             Type kinemationType = Type.GetType("PlayerKinemationViewCtrl, Assembly-CSharp");
+            Type weaponViewType = Type.GetType("PlayerWeaponViewCtrl, Assembly-CSharp");
             Type phaseType = Type.GetType("PlayerInputPhase, Assembly-CSharp");
             Type fireModeType = Type.GetType("WeaponFireMode, Assembly-CSharp");
             Assert.That(inputType, Is.Not.Null);
             Assert.That(actionType, Is.Not.Null);
             Assert.That(combatType, Is.Not.Null);
             Assert.That(kinemationType, Is.Not.Null);
+            Assert.That(weaponViewType, Is.Not.Null);
             Assert.That(phaseType, Is.Not.Null);
             Assert.That(fireModeType, Is.Not.Null);
 
@@ -52,9 +60,11 @@ namespace GunDemo.Tests
             Component action = input.GetComponent(actionType);
             Component combat = input.GetComponent(combatType);
             Component kinemation = input.GetComponent(kinemationType);
+            Component weaponView = input.GetComponent(weaponViewType);
             Assert.That(action, Is.Not.Null);
             Assert.That(combat, Is.Not.Null);
             Assert.That(kinemation, Is.Not.Null);
+            Assert.That(weaponView, Is.Not.Null);
             input.enabled = false;
 
             MethodInfo loadWeapon = actionType.GetMethod("LoadWeaponAsync");
@@ -62,6 +72,9 @@ namespace GunDemo.Tests
             MethodInfo setFireMode = combatType.GetMethod("TrySetFireMode");
             MethodInfo tryReload = combatType.GetMethod("TryReload");
             PropertyInfo currentAction = actionType.GetProperty("CurrentAction");
+            PropertyInfo currentWeapon = actionType.GetProperty("CurrentWeaponData");
+            PropertyInfo firstPersonGun = weaponViewType.GetProperty("FirstPersonWeapon");
+            PropertyInfo thirdPersonGun = weaponViewType.GetProperty("ThirdPersonWeapon");
             PropertyInfo actionProgress = actionType.GetProperty("Progress");
             PropertyInfo magazineAmmo = combatType.GetProperty("MagazineAmmo");
             object started = Enum.Parse(phaseType, "Started");
@@ -98,6 +111,20 @@ namespace GunDemo.Tests
                 {
                     yield return null;
                 }
+                deadline = Time.realtimeSinceStartup + 15f;
+                while ((firstPersonGun.GetValue(weaponView) as GameObject == null ||
+                    thirdPersonGun.GetValue(weaponView) as GameObject == null ||
+                    GetField(kinemation, "_configuredWeaponData") != currentWeapon.GetValue(action) ||
+                    (float)currentIkWeightField.GetValue(kinemation) < 0.9999f) &&
+                    Time.realtimeSinceStartup < deadline)
+                {
+                    yield return null;
+                }
+                Assert.That(GetField(kinemation, "_configuredWeaponData"),
+                    Is.SameAs(currentWeapon.GetValue(action)),
+                    weapon + " 新枪表现配置未完成");
+                Assert.That((float)currentIkWeightField.GetValue(kinemation),
+                    Is.EqualTo(1f).Within(0.0001f), weapon + " 新枪 IK 尚未就绪");
                 for (int frame = 0; frame < 45; frame++)
                 {
                     yield return null;
@@ -180,6 +207,8 @@ namespace GunDemo.Tests
                         out Quaternion sprintGripRotation);
                     move.enabled = false;
                     sprintField.SetValue(move, true);
+                    // 测试协程可能在本帧 Update 后恢复，先跨一帧让手臂表现消费疾跑状态。
+                    yield return null;
                     float maximumSprintGripPositionError = 0f;
                     float maximumSprintGripRotationError = 0f;
                     for (int frame = 0; frame < 30; frame++)
@@ -233,6 +262,8 @@ namespace GunDemo.Tests
                 Assert.That(startedReloadAction.GetType().GetProperty("ActionType")
                         .GetValue(startedReloadAction).ToString(),
                     Does.Contain("Reload"), weapon + " 没有进入 Reload 动作");
+                // 本帧才发出换弹命令，跨一帧后再检查表现层写入的锁定权重。
+                yield return null;
                 float previousReloadIk =
                     (float)currentIkWeightField.GetValue(kinemation);
                 int reloadFrames = 0;
@@ -292,7 +323,9 @@ namespace GunDemo.Tests
                     weapon + " 换弹动作超时");
                 float previousRestoreIk =
                     (float)currentIkWeightField.GetValue(kinemation);
-                for (int frame = 0; frame < 20; frame++)
+                int restoreFrames = 0;
+                while (previousRestoreIk < 1f - 0.0001f &&
+                    restoreFrames++ < 120)
                 {
                     yield return new WaitForEndOfFrame();
                     reloadHandPositions.Add(
@@ -308,7 +341,20 @@ namespace GunDemo.Tests
                     previousRestoreIk = restoreIk;
                 }
                 Assert.That(previousRestoreIk, Is.EqualTo(1f).Within(0.0001f),
-                    weapon + " 换弹完成后程序 IK 没有恢复");
+                    weapon + " 换弹完成后程序 IK 没有恢复；表现启用=" +
+                    ((Behaviour)kinemation).enabled + "，配置完成=" +
+                    GetField(kinemation, "_hasWeaponConfigured") + "，当前动作=" +
+                    currentAction.GetValue(action) + "，时间倍率=" + Time.timeScale +
+                    "，帧时=" + Time.deltaTime + "，Animator 图有效=" +
+                    handAnimator.playableGraph.IsValid() + "，Animator 启用=" +
+                    handAnimator.isActiveAndEnabled + "，角色物体激活=" +
+                    ((Component)kinemation).gameObject.activeInHierarchy +
+                    "，程序图就绪=" + GetField(kinemation, "_isReady") +
+                    "，健康死亡=" + input.GetComponent(
+                        Type.GetType("CharacterHealth, Assembly-CSharp"))
+                        .GetType().GetProperty("IsDead")?.GetValue(
+                            input.GetComponent(Type.GetType("CharacterHealth, Assembly-CSharp"))) +
+                    "，手部 Animator=" + handAnimator.name);
                 if (akReload)
                 {
                     Assert.That(maximumReloadGripPositionError, Is.LessThanOrEqualTo(0.001f),
@@ -369,9 +415,7 @@ namespace GunDemo.Tests
         [UnityTest]
         public IEnumerator LocalPlayerCanSwitchEveryCharacterAndReturnToAnbi()
         {
-            AsyncOperation load = SceneManager.LoadSceneAsync("example", LoadSceneMode.Single);
-            Assert.That(load, Is.Not.Null);
-            yield return load;
+            yield return ProjectPlayModeSmokeTests.LoadValidationSceneAsync();
             yield return null;
 
             DisableSceneAI();
@@ -499,7 +543,14 @@ namespace GunDemo.Tests
                             HumanBodyBones foot = bone.name.EndsWith(".L")
                                 ? HumanBodyBones.LeftFoot : HumanBodyBones.RightFoot;
                             Assert.That(bone.parent, Is.SameAs(body.GetBoneTransform(foot)),
-                                "朱鸢脚趾蒙皮必须随D链脚踝，不能留在未驱动的普通腿链");
+                                "朱鸢脚趾蒙皮必须随D链脚踝，不能留在未驱动的普通腿链；源父=" +
+                                bone.parent.name + "，Animator脚=" +
+                                body.GetBoneTransform(foot).name + "，Animator脚趾=" +
+                                (body.GetBoneTransform(foot == HumanBodyBones.LeftFoot
+                                    ? HumanBodyBones.LeftToes : HumanBodyBones.RightToes)
+                                    ? body.GetBoneTransform(foot == HumanBodyBones.LeftFoot
+                                        ? HumanBodyBones.LeftToes : HumanBodyBones.RightToes).name
+                                    : "未映射"));
                             Assert.That(Vector3.Distance(bone.position, bone.parent.position),
                                 Is.InRange(0.05f * Mathf.Abs(playerScale.y),
                                     0.25f * Mathf.Abs(playerScale.y)), "朱鸢鞋长异常");

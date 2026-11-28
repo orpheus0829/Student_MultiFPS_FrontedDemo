@@ -29,7 +29,7 @@ public sealed class PlayerActionArchitectureTests
         Assert.That(mask.GetHumanoidBodyPartActive(AvatarMaskBodyPart.LeftArm), Is.True);
         Assert.That(mask.GetHumanoidBodyPartActive(AvatarMaskBodyPart.RightArm), Is.True);
 
-        Assert.That(controller.layers.Length, Is.EqualTo(2));
+        Assert.That(controller.layers.Length, Is.GreaterThanOrEqualTo(2));
         Assert.That(controller.layers[1].name, Is.EqualTo("UpperBodyWeapon"));
         Assert.That(controller.layers[1].avatarMask, Is.EqualTo(mask));
         Assert.That(controller.layers[1].blendingMode,

@@ -174,7 +174,14 @@ public class InputMgr : BaseMgr<InputMgr>
         if (_asset)
         {
             _asset.Disable();
-            Destroy(_asset);
+            if (Application.isPlaying)
+            {
+                Destroy(_asset);
+            }
+            else
+            {
+                DestroyImmediate(_asset);
+            }
             _asset = null;
         }
 

@@ -346,7 +346,7 @@ public static class MatchPostGameContentBuilder
         canvasObject.transform.SetParent(parent, false);
         Canvas canvas = canvasObject.GetComponent<Canvas>();
         canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-        canvas.sortingOrder = 2000;
+        canvas.sortingOrder = 7000;
         CanvasScaler scaler = canvasObject.GetComponent<CanvasScaler>();
         scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
         scaler.referenceResolution = new Vector2(1920f, 1080f);
@@ -553,7 +553,7 @@ public static class MatchPostGameContentBuilder
         Stretch(buttonLayer.GetComponent<RectTransform>());
         Canvas buttonCanvas = buttonLayer.AddComponent<Canvas>();
         buttonCanvas.overrideSorting = true;
-        buttonCanvas.sortingOrder = 2200;
+        buttonCanvas.sortingOrder = 7200;
         buttonLayer.AddComponent<GraphicRaycaster>();
         Button returnButton = CreateButton(
             buttonLayer.transform,

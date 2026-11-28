@@ -107,7 +107,17 @@ public static class GunDemoCliCommands
 
             cameraCount += gameObject.GetComponents<Camera>().Length;
             lightCount += gameObject.GetComponents<Light>().Length;
-            listenerCount += gameObject.GetComponents<AudioListener>().Length;
+            AudioListener[] listeners = gameObject.GetComponents<AudioListener>();
+            if (gameObject.activeInHierarchy)
+            {
+                for (int i = 0; i < listeners.Length; i++)
+                {
+                    if (listeners[i].enabled)
+                    {
+                        listenerCount++;
+                    }
+                }
+            }
             int missing = GunDemoCliUtility.CountMissingScripts(gameObject);
             missingScripts += missing;
             if (missing > 0)

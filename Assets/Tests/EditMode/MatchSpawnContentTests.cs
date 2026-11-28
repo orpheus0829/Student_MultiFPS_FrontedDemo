@@ -1,7 +1,8 @@
-using System.IO;
 using NUnit.Framework;
 using UnityEditor;
+using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 namespace GunDemo.Tests
 {
@@ -91,28 +92,39 @@ namespace GunDemo.Tests
         public void FormalMapKeepsOnlyTheAuthoredPlayerPrefab(string sceneName)
         {
             string scenePath = $"Assets/Scenes/{sceneName}.unity";
-            string yaml = File.ReadAllText(scenePath);
-            string playerPrefabGuid = AssetDatabase.AssetPathToGUID(
+            GameObject playerPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(
                 "Assets/Prefabs/Characters/Player.prefab");
-            string inputScriptGuid = AssetDatabase.AssetPathToGUID(
-                "Assets/Scripts/Player/Input/PlayerInputCtrl.cs");
-            string playerSource =
-                $"m_SourcePrefab: {{fileID: 100100000, guid: {playerPrefabGuid}, type: 3}}";
-
-            Assert.That(CountOccurrences(yaml, playerSource), Is.EqualTo(1), sceneName);
-            Assert.That(yaml, Does.Not.Contain(inputScriptGuid), sceneName);
-        }
-
-        private static int CountOccurrences(string source, string value)
-        {
-            int count = 0;
-            int index = 0;
-            while ((index = source.IndexOf(value, index, System.StringComparison.Ordinal)) >= 0)
+            Assert.That(playerPrefab, Is.Not.Null);
+            Scene scene = EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Additive);
+            try
             {
-                count++;
-                index += value.Length;
+                int playerCount = 0;
+                int inputCount = 0;
+                foreach (GameObject root in scene.GetRootGameObjects())
+                {
+                    if (PrefabUtility.GetCorrespondingObjectFromSource(root) == playerPrefab)
+                    {
+                        playerCount++;
+                    }
+
+                    foreach (MonoBehaviour behaviour in
+                        root.GetComponentsInChildren<MonoBehaviour>(true))
+                    {
+                        if (behaviour && behaviour.GetType().Name == "PlayerInputCtrl")
+                        {
+                            inputCount++;
+                        }
+                    }
+                }
+
+                Assert.That(playerCount, Is.EqualTo(1), sceneName);
+                Assert.That(inputCount, Is.EqualTo(1),
+                    sceneName + " 应只包含玩家 Prefab 自带的输入组件");
             }
-            return count;
+            finally
+            {
+                EditorSceneManager.CloseScene(scene, true);
+            }
         }
 
         private static void AssertMap(

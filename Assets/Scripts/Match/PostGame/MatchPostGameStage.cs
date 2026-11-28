@@ -92,6 +92,7 @@ public sealed class MatchPostGameStage : MonoBehaviour
     private float _previousTimeScale;
     private float _previousFixedDeltaTime;
     private bool _returning;
+    private GameplayModalSession _resultModal;
     private MatchHudPresentationGate _hudGate;
     private ScoreboardUI _scoreboard;
     private GameObject _replayFirstPersonRig;
@@ -182,6 +183,8 @@ public sealed class MatchPostGameStage : MonoBehaviour
 
     private void OnDisable()
     {
+        _resultModal?.Release();
+        _resultModal = null;
         EndSlowMotion();
         if (_match) _match.SetPostMatchTransitionMovement(false);
         _ui?.SetMatchEndVisible(false);
@@ -318,7 +321,11 @@ public sealed class MatchPostGameStage : MonoBehaviour
                 yield return PrewarmPrefab(models.GetCurrentBodyResourceId(), layer);
             }
             string weaponId = inventory ? inventory.CurrentWeaponResourceId : string.Empty;
-            if (string.IsNullOrWhiteSpace(weaponId)) continue;
+            if (string.IsNullOrWhiteSpace(weaponId) ||
+                weaponId == PlayerWeaponInventoryCtrl.BombSlotResourceId)
+            {
+                continue;
+            }
             Task<WeaponDefinitionSO> load =
                 ResourceMgr.instance.LoadAsync<WeaponDefinitionSO>(weaponId);
             while (!load.IsCompleted) yield return null;
@@ -349,9 +356,10 @@ public sealed class MatchPostGameStage : MonoBehaviour
 
     private void ReleasePrewarmedResources()
     {
+        ResourceMgr resources = ResourceMgr.Existing;
         foreach (KeyValuePair<string, GameObject> pair in _prewarmedInstances)
         {
-            if (pair.Value && !ResourceMgr.instance.ReleaseInstance(pair.Value))
+            if (pair.Value && (!resources || !resources.ReleaseInstance(pair.Value)))
                 Destroy(pair.Value);
         }
         _prewarmedInstances.Clear();
@@ -465,6 +473,10 @@ public sealed class MatchPostGameStage : MonoBehaviour
         }
         CleanupVisuals();
         _ui?.SetReplayHud(false);
+        LocalPlayerLocator.TryGet(out GameObject resultPlayer);
+        GameplayEventSystemUtility.Ensure();
+        _resultModal = new GameplayModalSession(this, resultPlayer);
+        _resultModal.Acquire();
         _ui?.SetResultVisible(true);
         ShowFinalScoreboard();
         yield return FadeBlack(0f, _fastRevealDuration);
@@ -2580,7 +2592,16 @@ public sealed class MatchPostGameStage : MonoBehaviour
     private IEnumerator ReturnToLobbyRoutine()
     {
         _returning = true;
-        SceneTransitionService.LoadScene(_lobbySceneResourceId);
+        Task historySave = _match ? _match.MatchHistorySaveTask : null;
+        while (historySave != null && !historySave.IsCompleted)
+        {
+            yield return null;
+        }
+        if (!SceneTransitionService.LoadScene(_lobbySceneResourceId))
+        {
+            _returning = false;
+            Debug.LogWarning("返回大厅未能启动场景加载，可再次点击重试。", this);
+        }
         yield break;
     }
 
@@ -2721,11 +2742,12 @@ public sealed class MatchPostGameStage : MonoBehaviour
 
     private void ShowFinalScoreboard()
     {
-        ScoreboardUI scoreboard = FindFirstObjectByType<ScoreboardUI>(
-            FindObjectsInactive.Include);
+        ScoreboardUI scoreboard = _scoreboard ? _scoreboard :
+            FindFirstObjectByType<ScoreboardUI>(FindObjectsInactive.Include);
         if (scoreboard)
         {
             scoreboard.SetPostMatchCinematic(true);
+            scoreboard.SetPostMatchParent(_ui ? _ui.ResultRoot : null);
             scoreboard.SetPostMatchVisible(true);
         }
     }
@@ -2904,7 +2926,8 @@ public sealed class MatchPostGameStage : MonoBehaviour
         if (_replayShotAudioSource)
         {
             _replayShotAudioSource.Stop();
-            AudioMgr.instance.UnregisterSource(_replayShotAudioSource);
+            if (AudioMgr.Existing)
+                AudioMgr.Existing.UnregisterSource(_replayShotAudioSource);
         }
         for (int i = _spawnedVisuals.Count - 1; i >= 0; i--)
         {
@@ -2913,7 +2936,8 @@ public sealed class MatchPostGameStage : MonoBehaviour
             {
                 continue;
             }
-            if (!ResourceMgr.instance.ReleaseInstance(visual))
+            ResourceMgr resourceManager = ResourceMgr.Existing;
+            if (!resourceManager || !resourceManager.ReleaseInstance(visual))
             {
                 Destroy(visual);
             }
@@ -2943,10 +2967,10 @@ public sealed class MatchPostGameStage : MonoBehaviour
         _pendingFirstPersonBoneFrame = null;
         _pendingFirstPersonBoneNextFrame = null;
         _pendingFirstPersonBoneBlend = 0f;
-        ResourceMgr resources = ResourceMgr.instance;
+        ResourceMgr resources = ResourceMgr.Existing;
         for (int i = 0; i < _loadedResourceIds.Count; i++)
         {
-            resources.Release(_loadedResourceIds[i]);
+            if (resources) resources.Release(_loadedResourceIds[i]);
         }
         _loadedResourceIds.Clear();
     }

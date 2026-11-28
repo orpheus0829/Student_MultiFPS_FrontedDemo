@@ -33,6 +33,9 @@ public sealed class PlayerWeaponInventoryCtrl : MonoBehaviour
     private int _pendingIndex = -1;
     private int _switchVersion;
     private bool _isSwitching;
+    private string _configuredPrimaryResourceId;
+    private string _configuredSidearmResourceId;
+    private bool _restoreConfiguredLoadoutOnRespawn;
 
     public event Action<int, string> ActiveSlotChanged;
     public event Action<bool> BombSelectionChanged;
@@ -173,6 +176,9 @@ public sealed class PlayerWeaponInventoryCtrl : MonoBehaviour
             }
 
             _currentIndex = SidearmSlot;
+            _configuredPrimaryResourceId = string.Empty;
+            _configuredSidearmResourceId = pistolResourceId;
+            _restoreConfiguredLoadoutOnRespawn = false;
             ActiveSlotChanged?.Invoke(_currentIndex, pistolResourceId);
             return true;
         }
@@ -232,6 +238,9 @@ public sealed class PlayerWeaponInventoryCtrl : MonoBehaviour
             }
 
             _currentIndex = PrimarySlot;
+            _configuredPrimaryResourceId = primaryResourceId;
+            _configuredSidearmResourceId = pistolResourceId;
+            _restoreConfiguredLoadoutOnRespawn = true;
             _weaponViewCtrl?.SetWeaponModelsVisible(true);
             BombSelectionChanged?.Invoke(false);
             ActiveSlotChanged?.Invoke(_currentIndex, primaryResourceId);
@@ -486,6 +495,26 @@ public sealed class PlayerWeaponInventoryCtrl : MonoBehaviour
         {
             _weaponResourceIds[0] = string.Empty;
         }
+    }
+
+    public async Task<bool> RestoreConfiguredLoadoutAsync()
+    {
+        if (!_restoreConfiguredLoadoutOnRespawn ||
+            string.IsNullOrWhiteSpace(_configuredSidearmResourceId))
+        {
+            return false;
+        }
+
+        if (string.Equals(PrimaryWeaponResourceId,
+                _configuredPrimaryResourceId, StringComparison.Ordinal) &&
+            string.Equals(GetWeaponResourceId(SidearmSlot),
+                _configuredSidearmResourceId, StringComparison.Ordinal))
+        {
+            return true;
+        }
+
+        return await ConfigureLoadoutAsync(
+            _configuredPrimaryResourceId, _configuredSidearmResourceId);
     }
 
     private void Awake()
