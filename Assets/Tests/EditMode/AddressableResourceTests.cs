@@ -130,12 +130,20 @@ namespace GunDemo.Tests
                 Assert.That(animator.avatar.isHuman, Is.True, bodyPath);
                 Assert.That(skin, Is.Not.Null, armsPath);
                 Assert.That(skin.sharedMesh, Is.Not.Null, armsPath);
+                Assert.That(skin.sharedMesh.name, Is.EqualTo("SK_Glove_01"), armsPath);
                 Assert.That(skin.bones.Length, Is.EqualTo(67), armsPath);
+                Transform sleeve = arms.transform.Find("FirstPersonSleeve");
+                Assert.That(sleeve, Is.Not.Null, armsPath);
+                SkinnedMeshRenderer sleeveSkin = sleeve.GetComponent<SkinnedMeshRenderer>();
+                Assert.That(sleeveSkin, Is.Not.Null, armsPath);
+                Assert.That(sleeveSkin.sharedMesh.triangles.Length, Is.GreaterThan(0), armsPath);
+                Assert.That(AssetDatabase.GetAssetPath(sleeveSkin.sharedMesh), Does.StartWith(
+                    "Assets/Resource/Characters/" + names[i] + "/FirstPerson/"), armsPath);
                 foreach (Material material in skin.sharedMaterials)
                 {
                     Assert.That(material, Is.Not.Null, armsPath);
-                    Assert.That(AssetDatabase.GetAssetPath(material), Does.StartWith(
-                        "Assets/Resource/Characters/" + names[i] + "/Materials/"), armsPath);
+                    Assert.That(AssetDatabase.GetAssetPath(material), Is.EqualTo(
+                        "Assets/Resource/Animations/FirstPerson/Arms/Materials/M_Glove_Anime.mat"), armsPath);
                 }
             }
         }

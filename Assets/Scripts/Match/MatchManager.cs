@@ -108,6 +108,7 @@ public sealed class MatchManager : BaseMgr<MatchManager>
     public int TotalRoundCount { get { return Mathf.Max(1, _totalRoundCount); } }
     public int BombAttackerTeam { get { return _bombAttackerTeam; } }
     public int BombDefenderTeam { get { return _bombDefenderTeam; } }
+    public BombRules BombRuntime { get { return _bombRuntime; } }
     public MatchRespawnPolicy RespawnPolicy { get { return GetRespawnPolicy(null); } }
     public MatchHighlightTracker HighlightTracker { get { return _highlightTracker; } }
     public MatchHighlightPeak BestHighlight
@@ -207,6 +208,8 @@ public sealed class MatchManager : BaseMgr<MatchManager>
     public event Action<MatchState> RoundStateChanged;
     public event Action<int> MatchFinished;
     public event Action<PlayerInfo> BombCarrierChanged;
+    public event Action BombPlanted;
+    public event Action BombDefused;
     public event Action<MatchHighlightPeak> HighlightPeakChanged;
 
     protected override bool Ddol
@@ -450,11 +453,22 @@ public sealed class MatchManager : BaseMgr<MatchManager>
         {
             _replayTransport?.Publish(_bestReplayClip);
         }
+        _bombRuntime?.OnMatchEnd();
         SetState(MatchState.MatchOver);
         SetMovementLocked(true);
         _nextRoundStartTime = -1f;
         SaveLocalMatchHistory(winningTeam);
         MatchFinished?.Invoke(winningTeam);
+    }
+
+    public void SetPostMatchTransitionMovement(bool enabled)
+    {
+        if (_state != MatchState.MatchOver)
+        {
+            return;
+        }
+
+        SetMovementLocked(!enabled);
     }
 
     private void SaveLocalMatchHistory(int winningTeam)
@@ -1302,6 +1316,7 @@ public sealed class MatchManager : BaseMgr<MatchManager>
         (_bombAttackerTeam, _bombDefenderTeam) =
             (_bombDefenderTeam, _bombAttackerTeam);
         _bombSidesSwapped = true;
+        _bombEconomy?.ResetAllAccountsToStartingMoney();
         _bombRuntime?.SetSides(
             _bombAttackerTeam,
             _bombDefenderTeam,
@@ -1473,6 +1488,8 @@ public sealed class MatchManager : BaseMgr<MatchManager>
                 FindSpawnForTeam(_initialBombAttackerTeam));
             _bombRuntime.RoundWon += HandleBombRoundWon;
             _bombRuntime.BombCarrierChanged += HandleBombCarrierChanged;
+            _bombRuntime.BombPlanted += HandleBombPlanted;
+            _bombRuntime.BombDefused += HandleBombDefused;
         }
         if (_config.Registry.GetBool(
             "features.economy", _config.Mode.Kind == ModeKind.Bomb))
@@ -1499,6 +1516,8 @@ public sealed class MatchManager : BaseMgr<MatchManager>
         {
             _bombRuntime.RoundWon -= HandleBombRoundWon;
             _bombRuntime.BombCarrierChanged -= HandleBombCarrierChanged;
+            _bombRuntime.BombPlanted -= HandleBombPlanted;
+            _bombRuntime.BombDefused -= HandleBombDefused;
             Destroy(_bombRuntime);
             _bombRuntime = null;
         }
@@ -1746,6 +1765,16 @@ public sealed class MatchManager : BaseMgr<MatchManager>
     private void HandleBombRoundWon(int team)
     {
         EndRound(team);
+    }
+
+    private void HandleBombPlanted(PlayerInfo planter, BombSite site)
+    {
+        BombPlanted?.Invoke();
+    }
+
+    private void HandleBombDefused(PlayerInfo defuser)
+    {
+        BombDefused?.Invoke();
     }
 
     private void HandleBombCarrierChanged(PlayerInfo carrier)

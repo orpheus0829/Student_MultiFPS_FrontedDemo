@@ -34,6 +34,9 @@ public sealed class BombEntity : MonoBehaviour
     [SerializeField, Min(0.01f), InspectorName("常规闪烁频率")] private float _normalPulseFrequency = 0.65f;
     [SerializeField, Min(0.01f), InspectorName("最后十秒闪烁频率")] private float _urgentPulseFrequency = 5f;
 
+    [Header("拆弹表现")]
+    [SerializeField] private BombDefuseWireView _defuseWires;
+
     private Renderer[] _renderers;
     private Collider[] _colliders;
     private Rigidbody _rigidbody;
@@ -44,6 +47,7 @@ public sealed class BombEntity : MonoBehaviour
     private float _fuseRemaining;
     private float _lightPulsePhase;
     private bool _fuseRunning;
+    private bool _hasBeenDropped;
     private bool _firstPersonPlantPresentationActive;
     private Vector3 _plantPresentationTargetPosition;
     private Quaternion _plantPresentationTargetRotation;
@@ -55,6 +59,7 @@ public sealed class BombEntity : MonoBehaviour
     public BombSite PlantedSite { get { return _plantedSite; } }
     public float FuseRemaining { get { return _fuseRemaining; } }
     public float PickupRadius { get { return _pickupRadius; } }
+    public bool HasBeenDropped { get { return _hasBeenDropped; } }
 
     public event Action<BombEntity, PlayerInfo> PickedUp;
     public event Action<BombEntity, PlayerInfo> Dropped;
@@ -65,6 +70,10 @@ public sealed class BombEntity : MonoBehaviour
 
     private void Awake()
     {
+        if (!_defuseWires)
+        {
+            _defuseWires = GetComponentInChildren<BombDefuseWireView>(true);
+        }
         _defaultWorldScale = transform.lossyScale;
         if (!_armedLight)
         {
@@ -102,6 +111,7 @@ public sealed class BombEntity : MonoBehaviour
 
     private void OnDisable()
     {
+        SetDefuser(null);
         SetArmedLightActive(false);
         UnsubscribeCarrier();
     }
@@ -143,6 +153,7 @@ public sealed class BombEntity : MonoBehaviour
         UnsubscribeCarrier();
         _carrier = null;
         _state = BombEntityState.OnGround;
+        _hasBeenDropped = true;
         SetArmedLightActive(false);
         transform.SetParent(null, true);
         transform.position = worldPosition;
@@ -237,6 +248,14 @@ public sealed class BombEntity : MonoBehaviour
     public void ConfigurePickupRadius(float radius)
     {
         _pickupRadius = Mathf.Max(0.1f, radius);
+    }
+
+    public void SetDefuser(PlayerInfo defuser)
+    {
+        if (_defuseWires)
+        {
+            _defuseWires.SetDefuser(defuser);
+        }
     }
 
     public bool BeginFirstPersonPlantPresentation(
@@ -441,6 +460,10 @@ public sealed class BombEntity : MonoBehaviour
         {
             for (int i = 0; i < _renderers.Length; i++)
             {
+                if (_renderers[i] is LineRenderer)
+                {
+                    continue;
+                }
                 _renderers[i].enabled = rendererVisible;
                 _renderers[i].forceRenderingOff = !rendererVisible;
             }

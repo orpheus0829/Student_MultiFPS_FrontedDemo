@@ -36,6 +36,7 @@ public sealed class PlayerLifeCtrl : MonoBehaviour
     private PlayerAimCtrl _aimCtrl;
     private WeaponCombatCtrl _combatCtrl;
     private WeaponActionCtrl _weaponActionCtrl;
+    private PlayerWeaponWorldInteractionCtrl _weaponWorldInteraction;
     private FirstPersonCameraCtrl _cameraCtrl;
     private FirstPersonCameraMotionCtrl _cameraMotionCtrl;
     private Camera _camera;
@@ -57,7 +58,6 @@ public sealed class PlayerLifeCtrl : MonoBehaviour
     private bool _cameraMotionCtrlWasEnabled;
     private Vector3 _initialPosition;
     private Quaternion _initialRotation;
-    private GameObject _droppedWeapon;
     private Collider[] _hitboxColliders;
     private bool[] _hitboxEnabled;
     private SmartTimer.TimerTask _respawnTask;
@@ -151,6 +151,7 @@ public sealed class PlayerLifeCtrl : MonoBehaviour
         TryGetComponent(out _aimCtrl);
         TryGetComponent(out _combatCtrl);
         TryGetComponent(out _weaponActionCtrl);
+        TryGetComponent(out _weaponWorldInteraction);
         if (!_ragdoll)
         {
             TryGetComponent(out _ragdoll);
@@ -250,10 +251,6 @@ public sealed class PlayerLifeCtrl : MonoBehaviour
     {
         RestoreCamera();
         ClearKillerTracking();
-        if (_droppedWeapon)
-        {
-            Destroy(_droppedWeapon);
-        }
     }
 
     public void BindSpawnZone(PlayerSpawnZone zone)
@@ -281,11 +278,6 @@ public sealed class PlayerLifeCtrl : MonoBehaviour
         _ragdoll?.StandUp();
         MoveToSpawnPoint();
 
-        if (_droppedWeapon)
-        {
-            Destroy(_droppedWeapon);
-            _droppedWeapon = null;
-        }
         RestoreCamera();
         ClearKillerTracking();
         SetHitboxesEnabled(true);
@@ -296,6 +288,7 @@ public sealed class PlayerLifeCtrl : MonoBehaviour
             _characterController.enabled = true;
         }
         RestoreControls();
+        _weaponViewCtrl?.SetWeaponModelsVisible(true);
         if (_animationCtrl && _animationCtrl.FirstPersonView)
         {
             _animationCtrl.FirstPersonView.gameObject.SetActive(true);
@@ -342,12 +335,15 @@ public sealed class PlayerLifeCtrl : MonoBehaviour
 
         _isDead = true;
         BeginKillerTracking(result.Instigator);
-        // 只有爆破模式安装了经济控制器；爆破死亡掉主武器，手枪永不掉落。
-        if (TryGetComponent(out BombEconomyPlayerCtrl economyPlayer) &&
-            economyPlayer.IsActive)
+        bool isBombEconomyActive = TryGetComponent(
+            out BombEconomyPlayerCtrl economyPlayer) && economyPlayer.IsActive;
+        if (isBombEconomyActive)
         {
-            economyPlayer.DropWeaponsOnDeath();
+            economyPlayer.ClearEquipmentOnDeath();
         }
+        // 死亡仅生成可拾取的主武器实体；爆破模式转移所有权，复活模式保留战备。
+        _weaponWorldInteraction?.DropPrimaryOnDeath(isBombEconomyActive);
+        _weaponViewCtrl?.SetWeaponModelsVisible(false);
         PrepareDeathCamera();
         CaptureAndDisableControls();
         if (_hasCameraPose && _camera)
@@ -516,57 +512,4 @@ public sealed class PlayerLifeCtrl : MonoBehaviour
         }
     }
 
-    private void DropWeapon()
-    {
-        if (!_weaponViewCtrl || !_weaponViewCtrl.ThirdPersonWeapon)
-        {
-            return;
-        }
-
-        _droppedWeapon = Instantiate(_weaponViewCtrl.ThirdPersonWeapon);
-        _droppedWeapon.name = "掉落枪械";
-        _droppedWeapon.transform.SetParent(null, true);
-        Animator[] animators = _droppedWeapon.GetComponentsInChildren<Animator>(true);
-        for (int i = 0; i < animators.Length; i++)
-        {
-            animators[i].enabled = false;
-        }
-        Collider[] sourceColliders = _droppedWeapon.GetComponentsInChildren<Collider>(true);
-        for (int i = 0; i < sourceColliders.Length; i++)
-        {
-            sourceColliders[i].enabled = false;
-        }
-        MonoBehaviour[] behaviours = _droppedWeapon.GetComponentsInChildren<MonoBehaviour>(true);
-        for (int i = 0; i < behaviours.Length; i++)
-        {
-            behaviours[i].enabled = false;
-        }
-
-        Renderer[] renderers = _droppedWeapon.GetComponentsInChildren<Renderer>(true);
-        if (renderers.Length == 0)
-        {
-            Destroy(_droppedWeapon);
-            _droppedWeapon = null;
-            return;
-        }
-        for (int i = 0; i < renderers.Length; i++)
-        {
-            renderers[i].forceRenderingOff = false;
-        }
-        Bounds bounds = renderers[0].bounds;
-        for (int i = 1; i < renderers.Length; i++)
-        {
-            bounds.Encapsulate(renderers[i].bounds);
-        }
-        BoxCollider collider = _droppedWeapon.AddComponent<BoxCollider>();
-        collider.center = _droppedWeapon.transform.InverseTransformPoint(bounds.center);
-        Vector3 scale = _droppedWeapon.transform.lossyScale;
-        collider.size = new Vector3(
-            bounds.size.x / Mathf.Max(0.01f, Mathf.Abs(scale.x)),
-            bounds.size.y / Mathf.Max(0.01f, Mathf.Abs(scale.y)),
-            bounds.size.z / Mathf.Max(0.01f, Mathf.Abs(scale.z)));
-        Rigidbody body = _droppedWeapon.AddComponent<Rigidbody>();
-        body.mass = 2f;
-        DroppedWeaponEntity.IgnorePlayerCollisions(_droppedWeapon);
-    }
 }

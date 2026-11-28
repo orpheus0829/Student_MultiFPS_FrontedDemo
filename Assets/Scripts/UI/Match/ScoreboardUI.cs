@@ -5,6 +5,8 @@ using UnityEngine;
 [DisallowMultipleComponent]
 public sealed class ScoreboardUI : MonoBehaviour
 {
+    private const string BombTimerIcon = "<size=80%><sprite name=\"c4\" tint=1></size>  ";
+
     [Header("顶部比分（Prefab层级）")]
     [SerializeField] private GameObject _topScorePanel;
     [SerializeField] private TMP_Text _friendlyScoreText;
@@ -12,12 +14,14 @@ public sealed class ScoreboardUI : MonoBehaviour
     [SerializeField] private TMP_Text _scoreCaptionText;
     [SerializeField] private TMP_Text _roundProgressText;
     [SerializeField] private TMP_Text _roundTimerText;
+    [SerializeField] private TMP_SpriteAsset _bombTimerSpriteAsset;
     [Header("TAB战绩（Prefab层级）")]
     [SerializeField] private GameObject _panel;
     [SerializeField] private RectTransform _panelRect;
     [SerializeField] private TMP_Text _titleText;
     [SerializeField] private TMP_Text _summaryText;
     [SerializeField] private GameObject _statHeader;
+    [SerializeField] private RectTransform _teamDivider;
     [SerializeField] private ScoreboardPlayerRowUI[] _rows;
 
     private readonly List<MatchParticipant> _sorted = new List<MatchParticipant>();
@@ -62,8 +66,12 @@ public sealed class ScoreboardUI : MonoBehaviour
         if (_roundTimerText)
         {
             int seconds = Mathf.Max(0, Mathf.CeilToInt(frame.RoundTimeRemaining));
-            _roundTimerText.text = string.Format("{0:00}:{1:00}", seconds / 60, seconds % 60);
-            _roundTimerText.color = Color.white;
+            bool planted = frame.Bomb != null && frame.Bomb.Exists &&
+                frame.Bomb.State == BombEntityState.Planted;
+            _roundTimerText.text = (planted ? BombTimerIcon : string.Empty) +
+                string.Format("{0:00}:{1:00}", seconds / 60, seconds % 60);
+            _roundTimerText.color = planted
+                ? new Color(1f, 0.18f, 0.12f, 1f) : Color.white;
         }
     }
 
@@ -77,6 +85,10 @@ public sealed class ScoreboardUI : MonoBehaviour
     private void Awake()
     {
         _rootCanvas = GetComponentInParent<Canvas>();
+        if (_roundTimerText && _bombTimerSpriteAsset)
+        {
+            _roundTimerText.spriteAsset = _bombTimerSpriteAsset;
+        }
         SetVisible(false);
         if (_topScorePanel) _topScorePanel.SetActive(false);
         ClearRows();
@@ -230,6 +242,20 @@ public sealed class ScoreboardUI : MonoBehaviour
                 participant.Assists, participant.Score, friendly,
                 participant.IsLocalPlayer, alive, false);
         }
+        if (_teamDivider && !solo)
+        {
+            for (int i = 1; i < count; i++)
+            {
+                if (_sorted[i].Team == _sorted[i - 1].Team)
+                {
+                    continue;
+                }
+
+                _teamDivider.SetSiblingIndex(i);
+                _teamDivider.gameObject.SetActive(true);
+                break;
+            }
+        }
     }
 
     private void RefreshRoomRoster()
@@ -348,7 +374,8 @@ public sealed class ScoreboardUI : MonoBehaviour
             _roundTimerText.color = new Color(1f, 0.76f, 0.2f, 1f);
             return;
         }
-        _roundTimerText.text = string.Format("{0:00}:{1:00}", totalSeconds / 60, totalSeconds % 60);
+        _roundTimerText.text = (_manager.IsBombPlanted ? BombTimerIcon : string.Empty) +
+            string.Format("{0:00}:{1:00}", totalSeconds / 60, totalSeconds % 60);
         _roundTimerText.color = _manager.IsObjectiveTimerActive
             ? new Color(1f, 0.18f, 0.12f, 1f) : Color.white;
     }
@@ -376,6 +403,7 @@ public sealed class ScoreboardUI : MonoBehaviour
 
     private void ClearRows()
     {
+        if (_teamDivider) _teamDivider.gameObject.SetActive(false);
         if (_rows == null) return;
         for (int i = 0; i < _rows.Length; i++) if (_rows[i]) _rows[i].Clear();
     }

@@ -82,6 +82,12 @@ public static class WeaponPresentationConfigurator
             CopyLocalPose(templateGrip, grip);
             Transform leftHand = GetOrCreateChild(grip, LeftHandName);
             CopyLocalPose(templateLeftHand, leftHand);
+            if (template.TemplateName == "M1911" &&
+                TryCalculatePistolSupportHandPosition(root.transform,
+                    out Vector3 supportHandPosition))
+            {
+                leftHand.localPosition = supportHandPosition;
+            }
             EnsureGripGizmo(leftHand.gameObject);
 
             Transform muzzle = GetOrCreateChild(root.transform, MuzzleName);
@@ -319,6 +325,45 @@ public static class WeaponPresentationConfigurator
         child = new GameObject(childName).transform;
         child.SetParent(parent, false);
         return child;
+    }
+
+    // 手枪尺寸差异很大，不能把 M1911 的左手目标原样复制给 Kolibri 等枪。
+    // 以枪体局部包围盒的握把侧、下方和后四分之一处作为支撑腕目标。
+    private static bool TryCalculatePistolSupportHandPosition(
+        Transform root, out Vector3 position)
+    {
+        position = Vector3.zero;
+        Renderer[] renderers = root.GetComponentsInChildren<Renderer>(true);
+        Bounds localBounds = default;
+        bool hasBounds = false;
+        for (int i = 0; i < renderers.Length; i++)
+        {
+            Bounds world = renderers[i].bounds;
+            for (int x = -1; x <= 1; x += 2)
+            for (int y = -1; y <= 1; y += 2)
+            for (int z = -1; z <= 1; z += 2)
+            {
+                Vector3 corner = root.InverseTransformPoint(
+                    world.center + Vector3.Scale(world.extents,
+                        new Vector3(x, y, z)));
+                if (!hasBounds)
+                {
+                    localBounds = new Bounds(corner, Vector3.zero);
+                    hasBounds = true;
+                }
+                else
+                {
+                    localBounds.Encapsulate(corner);
+                }
+            }
+        }
+        if (!hasBounds) return false;
+
+        position = new Vector3(
+            localBounds.min.x - 0.02f,
+            localBounds.min.y + localBounds.size.y * 0.35f,
+            localBounds.min.z + localBounds.size.z * 0.25f);
+        return true;
     }
 
     private static void CopyLocalPose(Transform source, Transform target)

@@ -238,13 +238,19 @@ public sealed class BombInteractCtrl : MonoBehaviour
             BeginInteraction(BombInteractionType.Plant, site);
             return true;
         }
-        if (_rules.CanDefuse(_player))
+        return false;
+    }
+
+    public bool TryBeginDefuse()
+    {
+        if (IsInteracting || !_rules || !_rules.IsRoundActive || _health.IsDead ||
+            !_rules.TryClaimDefuse(_player))
         {
-            BeginInteraction(BombInteractionType.Defuse, null);
-            return true;
+            return false;
         }
 
-        return false;
+        BeginInteraction(BombInteractionType.Defuse, null);
+        return true;
     }
 
     public void CancelInteraction()
@@ -255,6 +261,10 @@ public sealed class BombInteractCtrl : MonoBehaviour
         }
 
         BombInteractionType canceled = _interaction;
+        if (canceled == BombInteractionType.Defuse)
+        {
+            _rules?.ReleaseDefuser(_player);
+        }
         _interaction = BombInteractionType.None;
         _plantSite = null;
         _progress = 0f;
@@ -313,7 +323,8 @@ public sealed class BombInteractCtrl : MonoBehaviour
         {
             return _rules.CanPlant(_player, out BombSite site) && site == _plantSite;
         }
-        return _interaction == BombInteractionType.Defuse && _rules.CanDefuse(_player);
+        return _interaction == BombInteractionType.Defuse &&
+            _rules.IsActiveDefuser(_player);
     }
 
     private void HandleCommand(PlayerInputCommand command)

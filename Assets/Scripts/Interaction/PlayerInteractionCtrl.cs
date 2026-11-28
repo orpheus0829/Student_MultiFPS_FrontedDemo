@@ -21,7 +21,6 @@ public sealed class PlayerInteractionCtrl : MonoBehaviour
     private FirstPersonCameraCtrl _cameraCtrl;
     private ResourceMgr _resources;
     private Camera _camera;
-    private WorldInteractable _aimedTarget;
     private WorldInteractable _promptTarget;
     private Canvas _promptCanvas;
     private RectTransform _promptRoot;
@@ -80,7 +79,6 @@ public sealed class PlayerInteractionCtrl : MonoBehaviour
             IsPlayerDead() || !_camera || !_camera.gameObject.activeInHierarchy)
         {
             SetPromptVisible(false);
-            _aimedTarget = null;
             _promptTarget = null;
             _commandTarget = null;
             return;
@@ -124,9 +122,8 @@ public sealed class PlayerInteractionCtrl : MonoBehaviour
         WorldInteractable target = _commandTarget;
         if (!target && _camera && _camera.gameObject.activeInHierarchy)
         {
-            // 输入到达时重新取一次准心命中，避免 Update 顺序或低帧率让缓存目标落后一帧。
-            _aimedTarget = FindAimedTarget();
-            target = _aimedTarget;
+            // 提示和操作使用同一条选取规则，输入时重新计算以免缓存落后一帧。
+            target = FindPromptTarget();
         }
 
         if (!target || command.Action != target.InputAction)
@@ -162,15 +159,15 @@ public sealed class PlayerInteractionCtrl : MonoBehaviour
 
     private void RefreshTarget()
     {
-        _aimedTarget = FindAimedTarget();
-        _promptTarget = _aimedTarget ? _aimedTarget : FindNearbyPromptTarget();
+        _promptTarget = FindPromptTarget();
     }
 
-    private WorldInteractable FindNearbyPromptTarget()
+    private WorldInteractable FindPromptTarget()
     {
         IReadOnlyList<WorldInteractable> items = WorldInteractable.Items;
-        WorldInteractable nearest = null;
-        float nearestDistance = float.PositiveInfinity;
+        WorldInteractable closestToCrosshair = null;
+        float closestScreenDistance = float.PositiveInfinity;
+        float closestWorldDistance = float.PositiveInfinity;
         for (int i = 0; i < items.Count; i++)
         {
             WorldInteractable item = items[i];
@@ -187,62 +184,29 @@ public sealed class PlayerInteractionCtrl : MonoBehaviour
                 continue;
             }
 
-            float distance = item.GetDistance(transform.position);
-            if (distance >= nearestDistance)
+            float screenDistance = (viewport.x - 0.5f) * (viewport.x - 0.5f) +
+                (viewport.y - 0.5f) * (viewport.y - 0.5f);
+            float worldDistance = item.GetDistance(transform.position);
+            if (screenDistance > closestScreenDistance + 0.0001f ||
+                Mathf.Abs(screenDistance - closestScreenDistance) <= 0.0001f &&
+                worldDistance >= closestWorldDistance)
             {
                 continue;
             }
 
-            nearest = item;
-            nearestDistance = distance;
+            closestToCrosshair = item;
+            closestScreenDistance = screenDistance;
+            closestWorldDistance = worldDistance;
         }
 
-        return nearest;
-    }
-
-    private WorldInteractable FindAimedTarget()
-    {
-        Ray ray = _camera.ViewportPointToRay(new Vector3(0.5f, 0.5f, 0f));
-        int hitCount = Physics.RaycastNonAlloc(
-            ray,
-            _hits,
-            _maximumDistance,
-            _raycastLayers,
-            QueryTriggerInteraction.Collide);
-        if (hitCount <= 0)
-        {
-            return null;
-        }
-
-        SortHits(hitCount);
-        for (int i = 0; i < hitCount; i++)
-        {
-            Collider collider = _hits[i].collider;
-            if (!collider || collider.transform.IsChildOf(transform))
-            {
-                continue;
-            }
-
-            WorldInteractable interactable = collider.GetComponentInParent<WorldInteractable>();
-            if (!interactable)
-            {
-                if (!collider.isTrigger)
-                {
-                    return null;
-                }
-                continue;
-            }
-
-            return IsStillValid(interactable) ? interactable : null;
-        }
-
-        return null;
+        return closestToCrosshair;
     }
 
     private bool IsStillValid(WorldInteractable interactable)
     {
         if (!interactable || !interactable.isActiveAndEnabled ||
-            interactable.GetDistance(transform.position) > interactable.InteractionRadius ||
+            interactable.GetDistance(transform.position) >
+                Mathf.Min(interactable.InteractionRadius, _maximumDistance) ||
             !interactable.CanInteract(gameObject))
         {
             return false;

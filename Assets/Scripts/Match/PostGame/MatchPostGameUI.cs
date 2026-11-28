@@ -9,6 +9,8 @@ public sealed class MatchPostGameUI : MonoBehaviour
     [SerializeField, InspectorName("总画布组")] private CanvasGroup _rootGroup;
     [SerializeField, InspectorName("黑屏")] private Image _blackout;
     [SerializeField, InspectorName("白闪")] private Image _whiteFlash;
+    [SerializeField, InspectorName("终局灰色遮罩")] private Image _matchEndOverlay;
+    [SerializeField, InspectorName("终局胜败文字")] private TMP_Text _matchEndText;
     [SerializeField, InspectorName("全场最佳标题根节点")] private RectTransform _highlightTitleRoot;
     [SerializeField, InspectorName("全场最佳固定文字")] private TMP_Text _highlightCaption;
     [SerializeField, InspectorName("全场最佳玩家名")] private TMP_Text _highlightPlayerName;
@@ -52,6 +54,7 @@ public sealed class MatchPostGameUI : MonoBehaviour
         }
         BlackAlpha = 0f;
         WhiteAlpha = 0f;
+        SetMatchEndVisible(false);
         ConfigureSingleLine(_highlightCaption);
         ConfigureSingleLine(_highlightPlayerName);
         ConfigureSingleLine(_replayHeaderPlayerName);
@@ -75,6 +78,69 @@ public sealed class MatchPostGameUI : MonoBehaviour
         _replayKillFeedback.gameObject.SetActive(true);
         CancelInvoke(nameof(HideReplayKillFeedback));
         Invoke(nameof(HideReplayKillFeedback), 1.2f);
+    }
+
+    public void SetMatchEndVisible(bool visible)
+    {
+        if (_matchEndOverlay)
+        {
+            _matchEndOverlay.gameObject.SetActive(visible);
+        }
+        if (_matchEndText)
+        {
+            _matchEndText.gameObject.SetActive(false);
+        }
+    }
+
+    public void ShowMatchEndText(bool victory)
+    {
+        if (!_matchEndText)
+        {
+            return;
+        }
+
+        _matchEndText.text = victory ? "胜利" : "战败";
+        _matchEndText.color = victory
+            ? new Color(1f, 0.81f, 0.2f, 1f)
+            : new Color(1f, 0.24f, 0.22f, 1f);
+        _matchEndText.gameObject.SetActive(true);
+    }
+
+    public float MatchEndTextStartX
+    {
+        get
+        {
+            if (!_matchEndText)
+            {
+                return 1350f;
+            }
+
+            RectTransform parent = _matchEndText.rectTransform.parent as RectTransform;
+            return parent
+                ? (parent.rect.width + _matchEndText.rectTransform.rect.width) * 0.5f + 32f
+                : 1350f;
+        }
+    }
+
+    public void SetMatchEndTextPosition(float x)
+    {
+        if (_matchEndText)
+        {
+            _matchEndText.rectTransform.anchoredPosition =
+                new Vector2(x, _matchEndText.rectTransform.anchoredPosition.y);
+        }
+    }
+
+    public void SetMatchEndTextAlpha(float alpha)
+    {
+        if (!_matchEndText)
+        {
+            return;
+        }
+
+        Color color = _matchEndText.color;
+        color.a = Mathf.Clamp01(alpha);
+        _matchEndText.color = color;
     }
 
     private void HideReplayKillFeedback()

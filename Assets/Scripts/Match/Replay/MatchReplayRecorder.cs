@@ -37,6 +37,10 @@ public sealed class MatchReplayRecorder
 
         _nextSampleTime = matchTime + 1d / _config.SampleRate;
         MatchReplayFrame frame = CaptureFrame(matchTime, roster, manager);
+        if (_frameBuffer.Count > 0)
+        {
+            RecordRespawns(_frameBuffer[_frameBuffer.Count - 1], frame);
+        }
         _frameBuffer.Add(frame);
         TrimBuffer(matchTime);
         if (_candidatePeak != null && matchTime >= _candidateStart &&
@@ -263,6 +267,23 @@ public sealed class MatchReplayRecorder
             TotalRoundCount = manager ? manager.TotalRoundCount : 0,
             RoundTimeRemaining = manager ? manager.RoundTimeRemaining : 0f
         };
+        BombRules bombRules = manager ? manager.BombRuntime : null;
+        BombEntity bomb = bombRules ? bombRules.Bomb : null;
+        if (bomb)
+        {
+            MatchParticipant carrier = manager.GetParticipant(bomb.Carrier);
+            MatchParticipant defuser = manager.GetParticipant(bombRules.ActiveDefuser);
+            frame.Bomb = new MatchReplayBombFrame
+            {
+                Exists = true,
+                State = bomb.State,
+                Position = bomb.transform.position,
+                Rotation = bomb.transform.rotation,
+                Scale = bomb.transform.lossyScale,
+                CarrierSlot = carrier != null ? carrier.Slot : -1,
+                DefuserSlot = defuser != null ? defuser.Slot : -1
+            };
+        }
         for (int i = 0; i < roster.Count; i++)
         {
             MatchParticipant participant = roster[i];
@@ -284,6 +305,7 @@ public sealed class MatchReplayRecorder
             WeaponActionCtrl weaponAction = actor.GetComponent<WeaponActionCtrl>();
             PlayerWeaponViewCtrl weaponView = actor.GetComponent<PlayerWeaponViewCtrl>();
             PlayerArmorCtrl armor = actor.GetComponent<PlayerArmorCtrl>();
+            BombInteractCtrl bombInteract = actor.GetComponent<BombInteractCtrl>();
             Animator animator = models ? models.CurrentBodyAnimator : null;
             Animator firstPersonAnimator = models ? models.FirstPersonAnimator : null;
             Animator firstPersonWeaponAnimator = weaponView && weaponView.FirstPersonWeapon
@@ -323,6 +345,7 @@ public sealed class MatchReplayRecorder
                 HealthNormalized = participant.Health
                     ? participant.Health.CurrentHealth / maximumHealth : 0f,
                 AimProgress = aim ? aim.AimProgress : 0f,
+                CrosshairSpreadDegrees = combat ? combat.CurrentSpreadDegrees : 0f,
                 Move = move,
                 MoveSpeed = moveSpeed,
                 IsGrounded = !moveCtrl || moveCtrl.IsGrounded,
@@ -349,6 +372,8 @@ public sealed class MatchReplayRecorder
                     ? armor.Armor / Mathf.Max(1f, armor.MaximumArmor) : 0f,
                 HasHelmet = armor && armor.HasHelmet,
                 IsBombSelected = inventory && inventory.IsBombSelected,
+                IsBombPlanting = bombInteract &&
+                    bombInteract.Interaction == BombInteractionType.Plant,
                 IsMeleeActive = actionCtrl && actionCtrl.IsPunching,
                 MeleeProgress = actionCtrl ? actionCtrl.PunchProgress : 0f,
                 IsAlive = participant.IsAlive,
@@ -364,6 +389,40 @@ public sealed class MatchReplayRecorder
             }
         }
         return frame;
+    }
+
+    private void RecordRespawns(MatchReplayFrame previous, MatchReplayFrame current)
+    {
+        for (int i = 0; i < current.Actors.Count; i++)
+        {
+            MatchReplayActorFrame actor = current.Actors[i];
+            MatchReplayActorFrame before = null;
+            for (int j = 0; j < previous.Actors.Count; j++)
+            {
+                if (previous.Actors[j].Slot == actor.Slot)
+                {
+                    before = previous.Actors[j];
+                    break;
+                }
+            }
+            if (!MatchReplayLifeUtility.IsRespawnTransition(before, actor))
+            {
+                continue;
+            }
+
+            MatchReplayEvent replayEvent = new MatchReplayEvent
+            {
+                Type = MatchReplayEventType.Respawn,
+                Time = current.Time,
+                VictimSlot = actor.Slot
+            };
+            _eventBuffer.Add(replayEvent);
+            if (_candidatePeak != null && current.Time >= _candidateStart &&
+                current.Time <= _candidateEnd)
+            {
+                _candidateEvents.Add(replayEvent);
+            }
+        }
     }
 
     private void EnsureShotSubscriptions(IReadOnlyList<MatchParticipant> roster)

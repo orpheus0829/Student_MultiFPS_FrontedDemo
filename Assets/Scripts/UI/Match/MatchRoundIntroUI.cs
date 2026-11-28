@@ -29,6 +29,7 @@ public sealed class MatchRoundIntroUI : MonoBehaviour
     private ResourceMgr _resources;
     private string _loadedLogoId;
     private int _sequenceVersion;
+    private bool _objectiveSignalActive;
 
     private void Awake()
     {
@@ -47,6 +48,8 @@ public sealed class MatchRoundIntroUI : MonoBehaviour
     {
         _manager = MatchManager.Instance;
         _manager.RoundStateChanged += HandleRoundStateChanged;
+        _manager.BombPlanted += HandleBombPlanted;
+        _manager.BombDefused += HandleBombDefused;
         _resources = ResourceMgr.instance;
     }
 
@@ -56,10 +59,13 @@ public sealed class MatchRoundIntroUI : MonoBehaviour
         if (_manager)
         {
             _manager.RoundStateChanged -= HandleRoundStateChanged;
+            _manager.BombPlanted -= HandleBombPlanted;
+            _manager.BombDefused -= HandleBombDefused;
             _manager = null;
         }
 
         ReleaseLogo();
+        _objectiveSignalActive = false;
         HideImmediate();
     }
 
@@ -68,12 +74,21 @@ public sealed class MatchRoundIntroUI : MonoBehaviour
         if (state == MatchState.Preparing || state == MatchState.Idle)
         {
             _sequenceVersion++;
+            _objectiveSignalActive = false;
             ReleaseLogo();
             HideImmediate();
             return;
         }
 
+        // 拆弹会在同一帧结束回合；让已开始的拆弹提示播完同一套动画。
+        if ((state == MatchState.RoundOver || state == MatchState.MatchOver) &&
+            _objectiveSignalActive)
+        {
+            return;
+        }
+
         _sequenceVersion++;
+        _objectiveSignalActive = false;
         HideImmediate();
         if (state == MatchState.Countdown)
         {
@@ -83,8 +98,32 @@ public sealed class MatchRoundIntroUI : MonoBehaviour
 
         if (state == MatchState.InRound)
         {
-            PlayStartSignal(_sequenceVersion, _manager.RoundIndex == 1);
+            PlayStartSignal(_sequenceVersion, _manager.RoundIndex == 1, "开始对战");
         }
+    }
+
+    private void HandleBombPlanted()
+    {
+        PlayObjectiveSignal("炸弹已被安放");
+    }
+
+    private void HandleBombDefused()
+    {
+        PlayObjectiveSignal("炸弹已拆除");
+    }
+
+    private void PlayObjectiveSignal(string message)
+    {
+        if (!_manager || _manager.State != MatchState.InRound)
+        {
+            return;
+        }
+
+        _sequenceVersion++;
+        _objectiveSignalActive = true;
+        ReleaseLogo();
+        HideImmediate();
+        PlayStartSignal(_sequenceVersion, true, message);
     }
 
     private async void PlayCountdown(int version)
@@ -132,7 +171,7 @@ public sealed class MatchRoundIntroUI : MonoBehaviour
         }
     }
 
-    private async void PlayStartSignal(int version, bool showModeLogo)
+    private async void PlayStartSignal(int version, bool showModeLogo, string message)
     {
         try
         {
@@ -142,6 +181,12 @@ public sealed class MatchRoundIntroUI : MonoBehaviour
             }
 
             await LoadModeLogo(showModeLogo, version);
+            if (!CanContinue(version, MatchState.InRound))
+            {
+                return;
+            }
+
+            _startText.text = message;
             _modeLogo.gameObject.SetActive(showModeLogo && _modeLogo.texture);
             _modeNameText.gameObject.SetActive(showModeLogo);
             _modeNameText.text = showModeLogo && _manager &&
@@ -180,9 +225,13 @@ public sealed class MatchRoundIntroUI : MonoBehaviour
         }
         finally
         {
-            if (showModeLogo)
+            if (version == _sequenceVersion)
             {
-                ReleaseLogo();
+                _objectiveSignalActive = false;
+                if (showModeLogo)
+                {
+                    ReleaseLogo();
+                }
             }
         }
     }
@@ -257,7 +306,10 @@ public sealed class MatchRoundIntroUI : MonoBehaviour
     private bool CanContinue(int version, MatchState expectedState)
     {
         return this && isActiveAndEnabled && version == _sequenceVersion &&
-            _manager && _manager.State == expectedState;
+            _manager && (_manager.State == expectedState ||
+            (_objectiveSignalActive && expectedState == MatchState.InRound &&
+                (_manager.State == MatchState.RoundOver ||
+                 _manager.State == MatchState.MatchOver)));
     }
 
     private void ReleaseLogo()

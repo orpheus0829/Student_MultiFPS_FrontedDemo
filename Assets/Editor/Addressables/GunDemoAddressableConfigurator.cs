@@ -139,6 +139,9 @@ public static class GunDemoAddressableConfigurator
             "Assets/Resource/UI/DeathDamage/BloodDropSpriteAsset.asset",
             "ui.death_damage.blood_drop_sprite_asset",
             new[] { "type.ui", "type.match" }, configuredGuids, report);
+        Register(settings, groups[LocalCommonGroup],
+            "Assets/Resource/UI/Branding/Icon_D.png", "ui.brand.game.logo",
+            new[] { "type.ui", "type.brand" }, configuredGuids, report);
         Register(
             settings,
             groups[LocalCommonGroup],

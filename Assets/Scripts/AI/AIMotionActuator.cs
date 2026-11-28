@@ -24,6 +24,11 @@ public sealed class AIMotionActuator
     public int StuckRecoveryCount { get; private set; }
     public int PathFailureCount { get; private set; }
 
+    public bool IsOnCurrentPath(Vector3 position, float radius)
+    {
+        return _hasDestination && _navigator.PassesNear(position, radius);
+    }
+
     public AIMotionActuator(
         Action<GJInputAction, PlayerInputPhase, Vector2> send,
         Transform owner,

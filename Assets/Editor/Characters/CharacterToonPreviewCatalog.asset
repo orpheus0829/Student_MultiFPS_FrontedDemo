@@ -638,12 +638,6 @@ MonoBehaviour:
     _originalMaterial: {fileID: 2100000, guid: dd8c75fffa3bd4f46bdbe3766bbe59f8, type: 2}
     _toonMaterial: {fileID: 2100000, guid: c6957989482a82a4593cdcd977642fd1, type: 2}
     _hadOriginalOverride: 0
-  - _prefabPath: Assets/Prefabs/Characters/Player.prefab
-    _rendererPath: "CameraPitchPivot/Main Camera/\u7B2C\u4E00\u4EBA\u79F0\u8868\u73B0/\u7B2C\u4E00\u4EBA\u79F0\u624B\u81C2/\u5B89\u6BD4\u7B2C\u4E00\u4EBA\u79F0\u624B\u81C2\u7F51\u683C"
-    _materialIndex: 0
-    _originalMaterial: {fileID: 2100000, guid: f2bd49a2ca44aa447aff3c8fc3cdbf8f, type: 2}
-    _toonMaterial: {fileID: 2100000, guid: 8a7e2ae42634c8d4bb4491c14b36da69, type: 2}
-    _hadOriginalOverride: 0
   - _prefabPath: Assets/Prefabs/Characters/LobbyPlayer.prefab
     _rendererPath: Anbi/U_Char/U_Char_0
     _materialIndex: 0
@@ -813,40 +807,46 @@ MonoBehaviour:
     _toonMaterial: {fileID: 2100000, guid: c6957989482a82a4593cdcd977642fd1, type: 2}
     _hadOriginalOverride: 0
   - _prefabPath: Assets/Prefabs/Characters/Arms/Ellen.prefab
-    _rendererPath: "Ellen_FPS_\u827E\u83B2\xB7\u4E54_mesh"
+    _rendererPath: FirstPersonSleeve
     _materialIndex: 0
     _originalMaterial: {fileID: 2100000, guid: 233a38c7d86e4b2478795144a47d9362, type: 2}
     _toonMaterial: {fileID: 2100000, guid: 6eb6cda783fdb8a4cbb7dd6b875b3a60, type: 2}
     _hadOriginalOverride: 1
   - _prefabPath: Assets/Prefabs/Characters/Arms/Ellen.prefab
-    _rendererPath: "Ellen_FPS_\u827E\u83B2\xB7\u4E54_mesh"
+    _rendererPath: FirstPersonSleeve
     _materialIndex: 1
     _originalMaterial: {fileID: 2100000, guid: 16a255e0a208aef428866522874dedf1, type: 2}
     _toonMaterial: {fileID: 2100000, guid: ec715e7aab238a84da1ddd23bb258e17, type: 2}
     _hadOriginalOverride: 1
   - _prefabPath: Assets/Prefabs/Characters/Arms/ZhuYuan.prefab
-    _rendererPath: "ZhuYuan_FPS_\u6731\u9E22_mesh"
+    _rendererPath: FirstPersonSleeve
     _materialIndex: 0
     _originalMaterial: {fileID: 2100000, guid: 5259293527573c6439a4d77010b1f724, type: 2}
     _toonMaterial: {fileID: 2100000, guid: 325d057d89a03f0489439e648b545722, type: 2}
     _hadOriginalOverride: 1
   - _prefabPath: Assets/Prefabs/Characters/Arms/ZhuYuan.prefab
-    _rendererPath: "ZhuYuan_FPS_\u6731\u9E22_mesh"
+    _rendererPath: FirstPersonSleeve
     _materialIndex: 1
     _originalMaterial: {fileID: 2100000, guid: 223579d4fe4151142a910322ab6b75b3, type: 2}
     _toonMaterial: {fileID: 2100000, guid: d3019cda1b857c44bbc999768a107acb, type: 2}
     _hadOriginalOverride: 1
   - _prefabPath: Assets/Prefabs/Characters/Arms/Belle.prefab
-    _rendererPath: Belle_FPS_Belle_Body_1
+    _rendererPath: FirstPersonSleeve
     _materialIndex: 0
     _originalMaterial: {fileID: 2100000, guid: 7cff5d871133fad4d8d1570987a5ede7, type: 2}
     _toonMaterial: {fileID: 2100000, guid: 3edfd3201d6321c4c97933f75a4c8822, type: 2}
     _hadOriginalOverride: 1
   - _prefabPath: Assets/Prefabs/Characters/Arms/Miyabi.prefab
-    _rendererPath: Miyabi_FPS_Unagi_Body
+    _rendererPath: FirstPersonSleeve
     _materialIndex: 0
     _originalMaterial: {fileID: 2100000, guid: d9066b6e8e3807d4cb9e7abcef14fc43, type: 2}
     _toonMaterial: {fileID: 2100000, guid: 00a2b6af77aada542a33634b41dc6365, type: 2}
+    _hadOriginalOverride: 1
+  - _prefabPath: Assets/Prefabs/Characters/Player.prefab
+    _rendererPath: "CameraPitchPivot/Main Camera/\u7B2C\u4E00\u4EBA\u79F0\u8868\u73B0/\u7B2C\u4E00\u4EBA\u79F0\u624B\u81C2/FirstPersonSleeve"
+    _materialIndex: 0
+    _originalMaterial: {fileID: 2100000, guid: f2bd49a2ca44aa447aff3c8fc3cdbf8f, type: 2}
+    _toonMaterial: {fileID: 2100000, guid: 8a7e2ae42634c8d4bb4491c14b36da69, type: 2}
     _hadOriginalOverride: 1
   _originalNullOverrideKeys:
   - Assets/Prefabs/Characters/Models/Anbi.prefab|ebcd729811b8c3843b52a280533834c4|214518543563770945|_characterHealth

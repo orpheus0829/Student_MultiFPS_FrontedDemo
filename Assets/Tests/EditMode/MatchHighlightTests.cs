@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Reflection;
 using NUnit.Framework;
 using UnityEditor;
@@ -243,14 +244,14 @@ namespace GunDemo.Tests
         }
 
         [Test]
-        public void ReplayConfig_UsesFixedSixSecondWindow()
+        public void ReplayConfig_UsesFixedTwelveSecondWindow()
         {
             Type configType = GetRuntimeType("MatchHighlightConfig");
             object config = Activator.CreateInstance(configType, new object[] { null });
 
-            Assert.That(GetProperty<float>(config, "PreRollDuration"), Is.EqualTo(3f));
-            Assert.That(GetProperty<float>(config, "PostRollDuration"), Is.EqualTo(3f));
-            Assert.That(GetProperty<float>(config, "MaximumClipDuration"), Is.EqualTo(6f));
+            Assert.That(GetProperty<float>(config, "PreRollDuration"), Is.EqualTo(6f));
+            Assert.That(GetProperty<float>(config, "PostRollDuration"), Is.EqualTo(6f));
+            Assert.That(GetProperty<float>(config, "MaximumClipDuration"), Is.EqualTo(12f));
         }
 
         [Test]
@@ -258,7 +259,11 @@ namespace GunDemo.Tests
         {
             Type clipType = GetRuntimeType("MatchReplayClip");
             Assert.That((int)clipType.GetField("CurrentVersion").GetRawConstantValue(),
-                Is.EqualTo(9));
+                Is.EqualTo(11));
+            Assert.That(GetRuntimeType("MatchReplayFrame").GetField("Bomb"), Is.Not.Null);
+            Assert.That(GetRuntimeType("MatchReplayBombFrame").GetField("CarrierSlot"), Is.Not.Null);
+            Assert.That(GetRuntimeType("MatchReplayBombFrame").GetField("DefuserSlot"), Is.Not.Null);
+            Assert.That(GetRuntimeType("MatchReplayActorFrame").GetField("IsBombPlanting"), Is.Not.Null);
 
             Assert.That(clipType.GetField("HighlightOwnerSlot"), Is.Not.Null);
             Assert.That(clipType.GetField("FinalKills"), Is.Not.Null);
@@ -268,6 +273,9 @@ namespace GunDemo.Tests
             Type eventType = GetRuntimeType("MatchReplayEvent");
             Type eventKind = GetRuntimeType("MatchReplayEventType");
             Assert.That(Enum.IsDefined(eventKind, "Subtitle"), Is.True);
+            Assert.That(Enum.IsDefined(eventKind, "Respawn"), Is.True);
+            Assert.That(GetRuntimeType("MatchReplayActorFrame").GetField(
+                "CrosshairSpreadDegrees"), Is.Not.Null);
             Assert.That(eventType.GetField("SpeakerName"), Is.Not.Null);
             Assert.That(eventType.GetField("SubtitleText"), Is.Not.Null);
             Assert.That(eventType.GetField("SubtitleDuration"), Is.Not.Null);
@@ -317,6 +325,66 @@ namespace GunDemo.Tests
             object next = CreateReplayActor(new Vector3(20f, 0f, 0f), true);
 
             Assert.That(CanInterpolateReplayPose(current, next, 0.05d, true), Is.False);
+        }
+
+        [Test]
+        public void ReplayLife_OnlyDeadToAliveSameSlotIsRespawn()
+        {
+            Type utility = GetRuntimeType("MatchReplayLifeUtility");
+            MethodInfo method = utility.GetMethod("IsRespawnTransition");
+            Assert.That(method, Is.Not.Null);
+
+            object dead = CreateReplayActor(Vector3.zero, false);
+            object alive = CreateReplayActor(Vector3.zero, true);
+            object otherSlot = CreateReplayActor(Vector3.zero, true);
+            Type actorType = GetRuntimeType("MatchReplayActorFrame");
+            actorType.GetField("Slot").SetValue(otherSlot, 1);
+
+            Assert.That((bool)method.Invoke(null, new[] { dead, alive }), Is.True);
+            Assert.That((bool)method.Invoke(null, new[] { alive, dead }), Is.False);
+            Assert.That((bool)method.Invoke(null, new[] { alive, alive }), Is.False);
+            Assert.That((bool)method.Invoke(null, new[] { dead, otherSlot }), Is.False);
+        }
+
+        [Test]
+        public void ReplayRecorder_RecordsRoundRespawnAsTimedEvent()
+        {
+            Type frameType = GetRuntimeType("MatchReplayFrame");
+            Type recorderType = GetRuntimeType("MatchReplayRecorder");
+            object config = Activator.CreateInstance(
+                GetRuntimeType("MatchHighlightConfig"), new object[] { null });
+            object recorder = Activator.CreateInstance(recorderType, config);
+            try
+            {
+                object before = Activator.CreateInstance(frameType);
+                object after = Activator.CreateInstance(frameType);
+                frameType.GetField("Time").SetValue(after, 9.5d);
+                ((IList)frameType.GetField("Actors").GetValue(before)).Add(
+                    CreateReplayActor(Vector3.zero, false));
+                ((IList)frameType.GetField("Actors").GetValue(after)).Add(
+                    CreateReplayActor(new Vector3(10f, 0f, 0f), true));
+
+                MethodInfo record = recorderType.GetMethod(
+                    "RecordRespawns", BindingFlags.NonPublic | BindingFlags.Instance);
+                Assert.That(record, Is.Not.Null);
+                record.Invoke(recorder, new[] { before, after });
+
+                IList events = (IList)recorderType.GetField(
+                    "_eventBuffer", BindingFlags.NonPublic | BindingFlags.Instance)
+                    .GetValue(recorder);
+                Assert.That(events.Count, Is.EqualTo(1));
+                object replayEvent = events[0];
+                Assert.That(replayEvent.GetType().GetField("Type").GetValue(replayEvent)
+                    .ToString(), Is.EqualTo("Respawn"));
+                Assert.That(replayEvent.GetType().GetField("Time").GetValue(replayEvent),
+                    Is.EqualTo(9.5d));
+                Assert.That(replayEvent.GetType().GetField("VictimSlot").GetValue(replayEvent),
+                    Is.EqualTo(0));
+            }
+            finally
+            {
+                recorderType.GetMethod("Reset").Invoke(recorder, null);
+            }
         }
 
         [Test]

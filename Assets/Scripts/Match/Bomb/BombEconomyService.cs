@@ -163,6 +163,16 @@ public sealed class BombEconomyService : MonoBehaviour
         return account;
     }
 
+    public void ResetAllAccountsToStartingMoney()
+    {
+        int startingMoney = GetInt("economy.startMoney", 800);
+        foreach (Account account in _accounts.Values)
+        {
+            account.Money = startingMoney;
+            account.Notify();
+        }
+    }
+
     public bool TrySpend(PlayerInfo player, int amount)
     {
         if (!IsBuyWindowOpen || !player || amount < 0 ||

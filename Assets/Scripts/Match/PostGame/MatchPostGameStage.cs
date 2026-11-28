@@ -35,7 +35,9 @@ public sealed class MatchPostGameStage : MonoBehaviour
     [Header("历史回放")]
     [SerializeField, InspectorName("历史回放根节点")] private GameObject _replayRoot;
     [SerializeField, InspectorName("回放镜头")] private Camera _replayCamera;
+    [SerializeField, InspectorName("回放枪声音源")] private AudioSource _replayShotAudioSource;
     [SerializeField, InspectorName("回放角色根节点")] private Transform _replayActorRoot;
+    [SerializeField, InspectorName("回放C4表现")] private MatchReplayBombView _replayBombView;
     [SerializeField, InspectorName("最终结算清屏相机")] private Camera _resultCamera;
     [SerializeField, InspectorName("赛后资源预热缓存")] private Transform _prewarmRoot;
 
@@ -49,7 +51,11 @@ public sealed class MatchPostGameStage : MonoBehaviour
     private string _replayPortraitCatalogResourceId = "ui.match.replay.portrait_catalog";
 
     [Header("阶段时长")]
-    [SerializeField, Min(0f), InspectorName("胜利提示等待")] private float _victoryMessageDuration = 2f;
+    [SerializeField, Range(0.01f, 1f), InspectorName("终局慢动作倍率")] private float _endSlowMotionScale = 0.12f;
+    [SerializeField, Min(0f), InspectorName("胜败字幕前慢动作时长")] private float _endSlowMotionLead = 1f;
+    [SerializeField, Min(0.01f), InspectorName("胜败字幕入场时长")] private float _endTitleEnterDuration = 0.22f;
+    [SerializeField, Min(0.01f), InspectorName("胜败字幕缓移时长")] private float _endTitleDriftDuration = 2f;
+    [SerializeField, Min(0.01f), InspectorName("胜败字幕退场时长")] private float _endTitleExitDuration = 0.18f;
     [SerializeField, Min(0.01f), InspectorName("快速黑屏时间")] private float _fastFadeDuration = 0.2f;
     [SerializeField, Min(0.01f), InspectorName("快速睁眼时间")] private float _fastRevealDuration = 0.3f;
 
@@ -74,17 +80,23 @@ public sealed class MatchPostGameStage : MonoBehaviour
         new Dictionary<int, GameObject>();
     private readonly Dictionary<int, ReplayMeleeVisual> _replayMeleeVisuals =
         new Dictionary<int, ReplayMeleeVisual>();
+    private readonly Dictionary<string, ReplayShotAudio> _replayShotAudio =
+        new Dictionary<string, ReplayShotAudio>(StringComparer.Ordinal);
     private readonly HashSet<int> _replayDeadSlots = new HashSet<int>();
     private readonly List<GameObject> _victoryPresentationActors = new List<GameObject>();
     private readonly Dictionary<string, GameObject> _prewarmedInstances =
         new Dictionary<string, GameObject>(StringComparer.Ordinal);
     private MatchManager _match;
     private Coroutine _sequence;
+    private bool _slowMotionActive;
+    private float _previousTimeScale;
+    private float _previousFixedDeltaTime;
     private bool _returning;
     private MatchHudPresentationGate _hudGate;
     private ScoreboardUI _scoreboard;
     private GameObject _replayFirstPersonRig;
     private PlayerCombatHudUI _replayCombatHud;
+    private PlayerCrosshairUI _replayCrosshair;
     private CombatFeedbackCtrl _replayCombatFeedback;
     private PlayerAliveCountUI _replayAliveCount;
     private CombatVoiceSubtitleUI _replaySubtitle;
@@ -147,6 +159,13 @@ public sealed class MatchPostGameStage : MonoBehaviour
         public bool WasActive;
     }
 
+    private sealed class ReplayShotAudio
+    {
+        public readonly List<AudioClip> Clips = new List<AudioClip>();
+        public Vector2 PitchRange;
+        public Vector2 VolumeRange;
+    }
+
     private void OnEnable()
     {
         BindMatch();
@@ -163,6 +182,10 @@ public sealed class MatchPostGameStage : MonoBehaviour
 
     private void OnDisable()
     {
+        EndSlowMotion();
+        if (_match) _match.SetPostMatchTransitionMovement(false);
+        _ui?.SetMatchEndVisible(false);
+        if (_replayBombView) _replayBombView.Hide();
         if (_match)
         {
             _match.MatchFinished -= HandleMatchFinished;
@@ -176,6 +199,7 @@ public sealed class MatchPostGameStage : MonoBehaviour
         if (_scoreboard) _scoreboard.SetPostMatchCinematic(false);
         if (_scoreboard) _scoreboard.SetPostMatchVisible(false);
         if (_replayCombatHud) _replayCombatHud.EndReplayOverride();
+        if (_replayCrosshair) _replayCrosshair.EndReplayOverride();
         if (_replayAliveCount) _replayAliveCount.EndReplayOverride();
         if (_scoreboard) _scoreboard.EndReplayOverride();
         if (_replaySubtitle)
@@ -347,6 +371,7 @@ public sealed class MatchPostGameStage : MonoBehaviour
         {
             StopCoroutine(_sequence);
         }
+        EndSlowMotion();
         _sequence = StartCoroutine(RunSequence(winningTeam));
     }
 
@@ -360,31 +385,50 @@ public sealed class MatchPostGameStage : MonoBehaviour
             _ui.SetHighlightTitle(string.Empty, false);
             _ui.BlackAlpha = 0f;
             _ui.WhiteAlpha = 0f;
+            _ui.SetMatchEndVisible(false);
         }
         CaptureGameplayCameras();
+        _match?.SetPostMatchTransitionMovement(true);
+        BeginSlowMotion();
+        try
+        {
+            _ui?.SetMatchEndVisible(true);
+            yield return new WaitForSecondsRealtime(_endSlowMotionLead);
+            MatchParticipant local = _match ? _match.LocalParticipant : null;
+            float titleStartX = _ui ? _ui.MatchEndTextStartX : 1350f;
+            _ui?.SetMatchEndTextPosition(titleStartX);
+            _ui?.ShowMatchEndText(local != null && local.Team == winningTeam);
+            yield return MoveMatchEndText(titleStartX, 80f, _endTitleEnterDuration);
+            yield return MoveMatchEndText(80f, -80f, _endTitleDriftDuration);
+            yield return MoveMatchEndText(-80f, -310f, _endTitleExitDuration, true);
+            _hudGate = FindFirstObjectByType<MatchHudPresentationGate>(
+                FindObjectsInactive.Include);
+            if (_hudGate) _hudGate.SetPostMatchMode(true);
+            _replaySubtitle = FindFirstObjectByType<CombatVoiceSubtitleUI>(
+                FindObjectsInactive.Include);
+            _replaySubtitle?.SetPostMatchSuppressed(true);
+            _teammateStatus = FindFirstObjectByType<RoomTeammateStatusUI>(
+                FindObjectsInactive.Include);
+            if (_teammateStatus)
+            {
+                _teammateStatusWasEnabled = _teammateStatus.enabled;
+                _teammateStatus.enabled = false;
+            }
+            _scoreboard = FindFirstObjectByType<ScoreboardUI>(FindObjectsInactive.Include);
+            if (_scoreboard)
+            {
+                _scoreboard.SetPostMatchVisible(false);
+                _scoreboard.SetPostMatchCinematic(true);
+            }
+            yield return FadeBlack(1f, _fastFadeDuration);
+        }
+        finally
+        {
+            _ui?.SetMatchEndVisible(false);
+            EndSlowMotion();
+            _match?.SetPostMatchTransitionMovement(false);
+        }
         _postMatchPresentationActive = true;
-        _hudGate = FindFirstObjectByType<MatchHudPresentationGate>(
-            FindObjectsInactive.Include);
-        if (_hudGate) _hudGate.SetPostMatchMode(true);
-        _replaySubtitle = FindFirstObjectByType<CombatVoiceSubtitleUI>(
-            FindObjectsInactive.Include);
-        _replaySubtitle?.SetPostMatchSuppressed(true);
-        _teammateStatus = FindFirstObjectByType<RoomTeammateStatusUI>(
-            FindObjectsInactive.Include);
-        if (_teammateStatus)
-        {
-            _teammateStatusWasEnabled = _teammateStatus.enabled;
-            _teammateStatus.enabled = false;
-        }
-        _scoreboard = FindFirstObjectByType<ScoreboardUI>(FindObjectsInactive.Include);
-        if (_scoreboard)
-        {
-            _scoreboard.SetPostMatchVisible(false);
-            _scoreboard.SetPostMatchCinematic(true);
-        }
-        yield return new WaitForSecondsRealtime(_victoryMessageDuration);
-
-        yield return FadeBlack(1f, _fastFadeDuration);
         HideLiveParticipantVisuals();
         CleanupVisuals();
         SetStageVisible(true, false, false);
@@ -425,6 +469,52 @@ public sealed class MatchPostGameStage : MonoBehaviour
         ShowFinalScoreboard();
         yield return FadeBlack(0f, _fastRevealDuration);
         _sequence = null;
+    }
+
+    private IEnumerator MoveMatchEndText(
+        float from,
+        float to,
+        float duration,
+        bool fadeOut = false)
+    {
+        float elapsed = 0f;
+        while (elapsed < duration)
+        {
+            elapsed += Time.unscaledDeltaTime;
+            float progress = Mathf.Clamp01(elapsed / duration);
+            _ui?.SetMatchEndTextPosition(Mathf.Lerp(from, to, progress));
+            if (fadeOut)
+            {
+                _ui?.SetMatchEndTextAlpha(1f - progress);
+            }
+            yield return null;
+        }
+    }
+
+    private void BeginSlowMotion()
+    {
+        if (_slowMotionActive)
+        {
+            return;
+        }
+
+        _previousTimeScale = Time.timeScale;
+        _previousFixedDeltaTime = Time.fixedDeltaTime;
+        Time.timeScale = _endSlowMotionScale;
+        Time.fixedDeltaTime = _previousFixedDeltaTime * _endSlowMotionScale;
+        _slowMotionActive = true;
+    }
+
+    private void EndSlowMotion()
+    {
+        if (!_slowMotionActive)
+        {
+            return;
+        }
+
+        Time.timeScale = _previousTimeScale;
+        Time.fixedDeltaTime = _previousFixedDeltaTime;
+        _slowMotionActive = false;
     }
 
     private IEnumerator SpawnVictoryTeam(int winningTeam)
@@ -735,6 +825,7 @@ public sealed class MatchPostGameStage : MonoBehaviour
     {
         CleanupVisuals();
         yield return BuildReplayVisuals(clip);
+        yield return PreloadReplayShotAudio(clip);
         yield return LoadReplayPlayerCard(clip);
         InitializeReplayDeadActors(clip.Frames[0]);
         ActivateExclusiveCamera(_replayCamera);
@@ -744,6 +835,8 @@ public sealed class MatchPostGameStage : MonoBehaviour
             FindFirstObjectByType<PlayerRequiredEnvironmentCtrl>(FindObjectsInactive.Include);
         _replayCombatHud = localEnvironment
             ? localEnvironment.GetComponentInChildren<PlayerCombatHudUI>(true) : null;
+        _replayCrosshair = localEnvironment
+            ? localEnvironment.GetComponentInChildren<PlayerCrosshairUI>(true) : null;
         _replayCombatFeedback = localEnvironment
             ? localEnvironment.GetComponentInChildren<CombatFeedbackCtrl>(true) : null;
         _replayAliveCount = localEnvironment
@@ -755,6 +848,7 @@ public sealed class MatchPostGameStage : MonoBehaviour
         }
         _replaySubtitle?.BeginReplayOverride();
         _replayCombatHud?.BeginReplayOverride();
+        _replayCrosshair?.BeginReplayOverride();
         _replayAliveCount?.BeginReplayOverride();
         _scoreboard?.BeginReplayOverride();
         _ui?.SetReplayHud(false);
@@ -770,6 +864,7 @@ public sealed class MatchPostGameStage : MonoBehaviour
             MatchHighlightConfig.FixedReplayDuration,
             Mathf.Max(0f, clip.Duration));
         int frameIndex = 0;
+        int lastFrameIndex = -1;
         int eventIndex = 0;
         while (elapsed < duration)
         {
@@ -789,12 +884,21 @@ public sealed class MatchPostGameStage : MonoBehaviour
                 : 0f;
             MatchReplayActorFrame currentActor = FindActor(current, clip.HighlightSlot);
             MatchReplayActorFrame nextActor = FindActor(next, clip.HighlightSlot) ?? currentActor;
+            if (frameIndex != lastFrameIndex)
+            {
+                RestoreReplayRespawnedActors(current);
+                lastFrameIndex = frameIndex;
+            }
             ApplyReplayActorFrames(current, next, blend);
+            ApplyReplayBomb(current, next, blend, clip.HighlightSlot);
             while (eventIndex < clip.Events.Count && clip.Events[eventIndex].Time <= replayTime)
             {
                 MatchReplayEvent replayEvent = clip.Events[eventIndex++];
                 if (replayEvent.Type == MatchReplayEventType.Shot)
+                {
+                    PlayReplayShotSound(replayEvent);
                     StartCoroutine(PlayReplayShot(replayEvent));
+                }
                 if (replayEvent.Type == MatchReplayEventType.Damage)
                 {
                     StartCoroutine(PlayReplayImpact(replayEvent));
@@ -811,6 +915,10 @@ public sealed class MatchPostGameStage : MonoBehaviour
                             replayEvent.WasKill,
                             replayEvent.AttackerSlot == clip.HighlightSlot);
                     }
+                }
+                if (replayEvent.Type == MatchReplayEventType.Respawn)
+                {
+                    RestoreReplayActor(replayEvent.VictimSlot);
                 }
                 if (replayEvent.Type == MatchReplayEventType.Subtitle)
                 {
@@ -852,6 +960,7 @@ public sealed class MatchPostGameStage : MonoBehaviour
                     cameraBlend);
                 _ui?.UpdateReplayHud(currentActor, current, clip.HighlightPlayerName);
                 _replayCombatHud?.ApplyReplaySnapshot(currentActor);
+                _replayCrosshair?.ApplyReplaySnapshot(currentActor, _replayCamera);
                 _replayAliveCount?.ApplyReplaySnapshot(
                     current.FriendlyAlive,
                     current.HostileAlive);
@@ -859,7 +968,7 @@ public sealed class MatchPostGameStage : MonoBehaviour
                 bool highlightDead = !currentActor.IsAlive ||
                     _replayDeadSlots.Contains(clip.HighlightSlot);
                 bool showFirstPerson = !highlightDead && !currentActor.IsThirdPerson &&
-                    !_replayHighlightMeleeActive;
+                    !_replayHighlightMeleeActive && !currentActor.IsBombSelected;
                 if (_replayFirstPersonRig)
                 {
                     _replayFirstPersonRig.SetActive(showFirstPerson);
@@ -890,9 +999,11 @@ public sealed class MatchPostGameStage : MonoBehaviour
             yield return null;
         }
         _replayCombatHud?.EndReplayOverride();
+        _replayCrosshair?.EndReplayOverride();
         _replayAliveCount?.EndReplayOverride();
         _scoreboard?.EndReplayOverride();
         _replayCombatHud = null;
+        _replayCrosshair = null;
         _replayAliveCount = null;
         _replayCombatFeedback = null;
         if (_replaySubtitle)
@@ -1573,6 +1684,47 @@ public sealed class MatchPostGameStage : MonoBehaviour
         return target ? target.GetComponent<T>() : null;
     }
 
+    private void ApplyReplayBomb(
+        MatchReplayFrame current,
+        MatchReplayFrame next,
+        float blend,
+        int highlightSlot)
+    {
+        if (!_replayBombView)
+        {
+            return;
+        }
+
+        MatchReplayBombFrame bomb = current.Bomb;
+        MatchReplayActorFrame carrier = bomb != null && bomb.CarrierSlot >= 0
+            ? FindActor(current, bomb.CarrierSlot) : null;
+        bool selected = carrier != null && carrier.IsBombSelected;
+        bool firstPerson = selected && bomb.CarrierSlot == highlightSlot &&
+            !carrier.IsThirdPerson;
+        Animator defuserAnimator = null;
+        Transform defuserRoot = null;
+        if (bomb != null && bomb.DefuserSlot >= 0)
+        {
+            _replayBodyAnimators.TryGetValue(bomb.DefuserSlot, out defuserAnimator);
+            if (_replayVisuals.TryGetValue(
+                bomb.DefuserSlot, out GameObject defuserVisual) && defuserVisual)
+            {
+                defuserRoot = defuserVisual.transform;
+            }
+            MatchReplayActorFrame defuser = FindActor(current, bomb.DefuserSlot);
+            if (bomb.DefuserSlot == highlightSlot && defuser != null &&
+                !defuser.IsThirdPerson && _replayFirstPersonAnimator &&
+                _replayFirstPersonRig)
+            {
+                defuserAnimator = _replayFirstPersonAnimator;
+                defuserRoot = _replayFirstPersonRig.transform;
+            }
+        }
+        _replayBombView.Apply(
+            bomb, next.Bomb, blend, selected, firstPerson,
+            defuserAnimator, defuserRoot);
+    }
+
     private void ApplyReplayActorFrames(
         MatchReplayFrame current,
         MatchReplayFrame next,
@@ -1604,6 +1756,11 @@ public sealed class MatchPostGameStage : MonoBehaviour
                 Vector3.Lerp(currentActor.Position, nextActor.Position, poseBlend),
                 Quaternion.Slerp(currentActor.Rotation, nextActor.Rotation, poseBlend));
             visual.SetActive(true);
+            if (_replayThirdPersonWeapons.TryGetValue(
+                currentActor.Slot, out GameObject thirdPersonWeapon) && thirdPersonWeapon)
+            {
+                thirdPersonWeapon.SetActive(!currentActor.IsBombSelected);
+            }
             if (_replayDeadSlots.Contains(currentActor.Slot)) continue;
             Animator animator = _replayBodyAnimators.TryGetValue(
                 currentActor.Slot,
@@ -1623,6 +1780,9 @@ public sealed class MatchPostGameStage : MonoBehaviour
                 currentActor.Slot,
                 out PlayerAnimationView animationView) && animationView)
             {
+                animationView.SetBombCarryPresentation(
+                    currentActor.IsBombSelected,
+                    currentActor.IsBombPlanting);
                 animationView.ApplyFrame(animationFrame);
             }
             // 移动参数负责状态语义，录制的层状态与相位负责精确步频。相邻帧
@@ -2127,6 +2287,39 @@ public sealed class MatchPostGameStage : MonoBehaviour
             replayEvent.Damage);
     }
 
+    private void RestoreReplayRespawnedActors(MatchReplayFrame frame)
+    {
+        for (int i = 0; frame.Actors != null && i < frame.Actors.Count; i++)
+        {
+            MatchReplayActorFrame actor = frame.Actors[i];
+            if (actor != null && actor.IsAlive && _replayDeadSlots.Contains(actor.Slot))
+            {
+                RestoreReplayActor(actor.Slot);
+            }
+        }
+    }
+
+    private void RestoreReplayActor(int slot)
+    {
+        if (!_replayDeadSlots.Remove(slot) ||
+            !_replayVisuals.TryGetValue(slot, out GameObject visual) || !visual)
+        {
+            return;
+        }
+
+        PlayerRagdollCtrl ragdoll = visual.GetComponent<PlayerRagdollCtrl>();
+        if (ragdoll)
+        {
+            ragdoll.StandUp();
+        }
+        if (_replayBodyAnimators.TryGetValue(slot, out Animator animator) && animator)
+        {
+            animator.enabled = true;
+            animator.Rebind();
+            animator.Update(0f);
+        }
+    }
+
     private void ActivateReplayRagdoll(
         int victimSlot,
         bool applyImpulse,
@@ -2145,14 +2338,91 @@ public sealed class MatchPostGameStage : MonoBehaviour
         if (!_replayVisuals.TryGetValue(victimSlot, out GameObject visual) ||
             !visual || !_replayDeadSlots.Add(victimSlot)) return;
         Animator animator = visual.GetComponentInChildren<Animator>(true);
-        if (!animator || !animator.isHuman) return;
-        bool wasActive = visual.activeSelf;
-        visual.SetActive(false);
-        PlayerRagdollCtrl ragdoll = visual.AddComponent<PlayerRagdollCtrl>();
-        ragdoll.ConfigureBodyAnimatorBeforeActivation(animator);
-        visual.SetActive(wasActive);
+        if (!animator || !animator.isHuman)
+        {
+            _replayDeadSlots.Remove(victimSlot);
+            return;
+        }
+        PlayerRagdollCtrl ragdoll = visual.GetComponent<PlayerRagdollCtrl>();
+        if (!ragdoll)
+        {
+            bool wasActive = visual.activeSelf;
+            visual.SetActive(false);
+            ragdoll = visual.AddComponent<PlayerRagdollCtrl>();
+            ragdoll.ConfigureBodyAnimatorBeforeActivation(animator);
+            visual.SetActive(wasActive);
+        }
         if (applyImpulse) ragdoll.Fall(hitPoint, hitDirection, damage);
         else ragdoll.FallWithoutImpulse();
+    }
+
+    private IEnumerator PreloadReplayShotAudio(MatchReplayClip clip)
+    {
+        if (clip == null || clip.Events == null)
+        {
+            yield break;
+        }
+
+        ResourceMgr resources = ResourceMgr.instance;
+        for (int eventIndex = 0; eventIndex < clip.Events.Count; eventIndex++)
+        {
+            MatchReplayEvent replayEvent = clip.Events[eventIndex];
+            string weaponId = replayEvent.WeaponResourceId;
+            if (replayEvent.Type != MatchReplayEventType.Shot ||
+                string.IsNullOrWhiteSpace(weaponId) ||
+                _replayShotAudio.ContainsKey(weaponId))
+            {
+                continue;
+            }
+
+            // 即使没有音效也记录该枪，避免同一片段中重复请求缺失资源。
+            ReplayShotAudio shotAudio = new ReplayShotAudio();
+            _replayShotAudio.Add(weaponId, shotAudio);
+            Task<WeaponDefinitionSO> weaponTask =
+                resources.LoadAsync<WeaponDefinitionSO>(weaponId);
+            while (!weaponTask.IsCompleted) yield return null;
+            if (!weaponTask.IsCompletedSuccessfully || !weaponTask.Result)
+            {
+                continue;
+            }
+
+            WeaponAudioData audio = weaponTask.Result.Audio;
+            shotAudio.PitchRange = audio.FirePitchRange;
+            shotAudio.VolumeRange = audio.FireVolumeRange;
+            IReadOnlyList<string> soundIds = audio.FireSoundResourceIds;
+            for (int soundIndex = 0; soundIds != null &&
+                soundIndex < soundIds.Count; soundIndex++)
+            {
+                string soundId = soundIds[soundIndex];
+                if (string.IsNullOrWhiteSpace(soundId)) continue;
+                Task<AudioClip> clipTask = resources.LoadAsync<AudioClip>(soundId);
+                while (!clipTask.IsCompleted) yield return null;
+                if (!clipTask.IsCompletedSuccessfully || !clipTask.Result) continue;
+                shotAudio.Clips.Add(clipTask.Result);
+                _loadedResourceIds.Add(soundId);
+            }
+            resources.Release<WeaponDefinitionSO>(weaponId);
+        }
+    }
+
+    private void PlayReplayShotSound(MatchReplayEvent replayEvent)
+    {
+        if (!_replayShotAudioSource || replayEvent == null ||
+            !_replayShotAudio.TryGetValue(
+                replayEvent.WeaponResourceId ?? string.Empty,
+                out ReplayShotAudio shotAudio) || shotAudio.Clips.Count == 0)
+        {
+            return;
+        }
+
+        _replayShotAudioSource.pitch = UnityEngine.Random.Range(
+            shotAudio.PitchRange.x, shotAudio.PitchRange.y);
+        float volume = UnityEngine.Random.Range(
+            shotAudio.VolumeRange.x, shotAudio.VolumeRange.y);
+        AudioClip clip = shotAudio.Clips[
+            UnityEngine.Random.Range(0, shotAudio.Clips.Count)];
+        AudioMgr.instance.PlayOneShot(
+            _replayShotAudioSource, clip, GJAudioBus.CombatSfx, volume);
     }
 
     private IEnumerator PlayReplayShot(MatchReplayEvent replayEvent)
@@ -2630,6 +2900,12 @@ public sealed class MatchPostGameStage : MonoBehaviour
     private void CleanupVisuals()
     {
         _visualGeneration++;
+        if (_replayBombView) _replayBombView.Hide();
+        if (_replayShotAudioSource)
+        {
+            _replayShotAudioSource.Stop();
+            AudioMgr.instance.UnregisterSource(_replayShotAudioSource);
+        }
         for (int i = _spawnedVisuals.Count - 1; i >= 0; i--)
         {
             GameObject visual = _spawnedVisuals[i];
@@ -2649,6 +2925,7 @@ public sealed class MatchPostGameStage : MonoBehaviour
         _replayAnimationViews.Clear();
         _replayThirdPersonWeapons.Clear();
         _replayMeleeVisuals.Clear();
+        _replayShotAudio.Clear();
         _replayMeleeWeapon = null;
         _replayHighlightMeleeActive = false;
         _replayUpperBodyBones.Clear();

@@ -36,6 +36,7 @@ public sealed class PlayerCharacterModelCtrl : MonoBehaviour
     [SerializeField, InspectorName("第一人称表现")] private PlayerAnimationView _firstPersonView;
     [SerializeField, InspectorName("第三人称表现")] private PlayerAnimationView _thirdPersonView;
     [SerializeField, InspectorName("第一人称手臂网格")] private SkinnedMeshRenderer _armsRenderer;
+    [SerializeField, InspectorName("第一人称角色原手臂")] private SkinnedMeshRenderer _sleeveRenderer;
     [SerializeField, InspectorName("枪械表现")] private PlayerWeaponViewCtrl _weaponViewCtrl;
     [SerializeField, InspectorName("第三人称镜头")] private FirstPersonCameraCtrl _cameraCtrl;
     [SerializeField, InspectorName("布娃娃")] private PlayerRagdollCtrl _ragdoll;
@@ -56,6 +57,11 @@ public sealed class PlayerCharacterModelCtrl : MonoBehaviour
     private Material[] _defaultArmsMaterials;
     private Transform[] _defaultArmsBones;
     private Transform _defaultArmsRootBone;
+    private Mesh _defaultSleeveMesh;
+    private Material[] _defaultSleeveMaterials;
+    private Transform[] _defaultSleeveBones;
+    private Transform _defaultSleeveRootBone;
+    private Vector3 _defaultSleeveScale;
     private Transform _stagingRoot;
     private GameObject _currentBodyInstance;
     private string _currentArmsResourceId;
@@ -124,10 +130,15 @@ public sealed class PlayerCharacterModelCtrl : MonoBehaviour
         return _armsRenderer;
     }
 
+    public SkinnedMeshRenderer GetCurrentSleeveRenderer()
+    {
+        return _sleeveRenderer;
+    }
+
     private void Awake()
     {
         _defaultBodyAnimator = _thirdPersonView ? _thirdPersonView.CharacterAnimator : null;
-        if (!_defaultBodyAnimator || !_armsRenderer || !_firstPersonView ||
+        if (!_defaultBodyAnimator || !_armsRenderer || !_sleeveRenderer || !_firstPersonView ||
             !_thirdPersonView || !_weaponViewCtrl || !_ragdoll || !_voiceCtrl)
         {
             Debug.LogError($"{name} 的角色模型切换引用不完整。", this);
@@ -150,6 +161,11 @@ public sealed class PlayerCharacterModelCtrl : MonoBehaviour
         _defaultArmsMaterials = _armsRenderer.sharedMaterials;
         _defaultArmsBones = _armsRenderer.bones;
         _defaultArmsRootBone = _armsRenderer.rootBone;
+        _defaultSleeveMesh = _sleeveRenderer.sharedMesh;
+        _defaultSleeveMaterials = _sleeveRenderer.sharedMaterials;
+        _defaultSleeveBones = _sleeveRenderer.bones;
+        _defaultSleeveRootBone = _sleeveRenderer.rootBone;
+        _defaultSleeveScale = _sleeveRenderer.transform.localScale;
         Transform[] armTransforms = _firstPersonView.CharacterAnimator
             .GetComponentsInChildren<Transform>(true);
         for (int i = 0; i < armTransforms.Length; i++)
@@ -297,6 +313,14 @@ public sealed class PlayerCharacterModelCtrl : MonoBehaviour
                 Debug.LogWarning($"{name} 的 {option.DisplayName} 手臂网格无法绑定。", this);
                 return false;
             }
+            if (!TryGetSleeveSkin(newArmsAsset, isDefault,
+                out Mesh sleeveMesh, out Material[] sleeveMaterials,
+                out Transform[] sleeveBones, out Transform sleeveRootBone,
+                out Vector3 sleeveScale))
+            {
+                Debug.LogWarning($"{name} 的 {option.DisplayName} 原手臂网格无法绑定。", this);
+                return false;
+            }
 
             if (newBody)
             {
@@ -340,6 +364,11 @@ public sealed class PlayerCharacterModelCtrl : MonoBehaviour
             _armsRenderer.sharedMaterials = materials;
             _armsRenderer.bones = bones;
             _armsRenderer.rootBone = rootBone;
+            _sleeveRenderer.sharedMesh = sleeveMesh;
+            _sleeveRenderer.sharedMaterials = sleeveMaterials;
+            _sleeveRenderer.bones = sleeveBones;
+            _sleeveRenderer.rootBone = sleeveRootBone;
+            _sleeveRenderer.transform.localScale = sleeveScale;
             SetDefaultBodyVisible(isDefault);
             // 只有本地玩家（持有启用的 PlayerInputCtrl）且相机组件在运行时，才由相机裁决第三人称身体的可见性。
             // AI 变体禁用了 PlayerInputCtrl 与第一人称相机；若它们也调这一句，刚换上的身体会被当成第一人称永久隐藏。
@@ -443,6 +472,51 @@ public sealed class PlayerCharacterModelCtrl : MonoBehaviour
         materials = renderer.sharedMaterials;
         bones = mappedBones;
         rootBone = mappedRoot;
+        return true;
+    }
+
+    private bool TryGetSleeveSkin(GameObject source, bool isDefault,
+        out Mesh mesh, out Material[] materials, out Transform[] bones,
+        out Transform rootBone, out Vector3 scale)
+    {
+        mesh = _defaultSleeveMesh;
+        materials = _defaultSleeveMaterials;
+        bones = _defaultSleeveBones;
+        rootBone = _defaultSleeveRootBone;
+        scale = _defaultSleeveScale;
+        if (isDefault)
+        {
+            return mesh && bones != null && bones.Length > 0;
+        }
+
+        Transform sleeve = source ? source.transform.Find("FirstPersonSleeve") : null;
+        SkinnedMeshRenderer renderer = sleeve
+            ? sleeve.GetComponent<SkinnedMeshRenderer>() : null;
+        if (!renderer || !renderer.sharedMesh || renderer.bones.Length == 0)
+        {
+            return false;
+        }
+
+        Transform[] mappedBones = new Transform[renderer.bones.Length];
+        for (int i = 0; i < renderer.bones.Length; i++)
+        {
+            Transform sourceBone = renderer.bones[i];
+            if (!sourceBone || !_armBones.TryGetValue(sourceBone.name, out mappedBones[i]))
+            {
+                return false;
+            }
+        }
+        if (!renderer.rootBone ||
+            !_armBones.TryGetValue(renderer.rootBone.name, out Transform mappedRoot))
+        {
+            return false;
+        }
+
+        mesh = renderer.sharedMesh;
+        materials = renderer.sharedMaterials;
+        bones = mappedBones;
+        rootBone = mappedRoot;
+        scale = renderer.transform.localScale;
         return true;
     }
 

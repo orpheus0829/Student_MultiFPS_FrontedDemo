@@ -43,6 +43,46 @@ public sealed class DoorRotationInteraction : MonoBehaviour, IWorldInteraction
         }
     }
 
+    public bool TryGetNavigationFootprint(out Vector3 center, out float radius)
+    {
+        center = _doorBody ? _doorBody.position : transform.position;
+        radius = 1f;
+        if (_doorColliders == null || _doorColliders.Length == 0)
+        {
+            return false;
+        }
+
+        bool found = false;
+        Bounds bounds = default;
+        for (int i = 0; i < _doorColliders.Length; i++)
+        {
+            Collider collider = _doorColliders[i];
+            if (!collider || !collider.enabled)
+            {
+                continue;
+            }
+
+            if (!found)
+            {
+                bounds = collider.bounds;
+                found = true;
+            }
+            else
+            {
+                bounds.Encapsulate(collider.bounds);
+            }
+        }
+
+        if (!found)
+        {
+            return false;
+        }
+
+        center = bounds.center;
+        radius = Mathf.Max(0.8f, new Vector2(bounds.extents.x, bounds.extents.z).magnitude);
+        return true;
+    }
+
     private void Awake()
     {
         if (!_doorBody)

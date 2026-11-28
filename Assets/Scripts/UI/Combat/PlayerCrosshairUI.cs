@@ -21,6 +21,7 @@ public sealed class PlayerCrosshairUI : MonoBehaviour
     private Canvas _canvas;
     private float _currentGap;
     private bool _isSubscribed;
+    private bool _replayOverride;
 
     public bool IsReady
     {
@@ -76,6 +77,10 @@ public sealed class PlayerCrosshairUI : MonoBehaviour
 
     private void LateUpdate()
     {
+        if (_replayOverride)
+        {
+            return;
+        }
         SetAimProgress(_aimCtrl ? _aimCtrl.AimProgress : 0f);
         if (!_combatCtrl || !_viewCamera || !_topLine || !_bottomLine ||
             !_leftLine || !_rightLine)
@@ -92,6 +97,44 @@ public sealed class PlayerCrosshairUI : MonoBehaviour
         float weight = 1f - Mathf.Exp(-_spreadFollowSpeed * Time.deltaTime);
         _currentGap = Mathf.Lerp(_currentGap, targetGap, weight);
 
+        ApplyGap();
+    }
+
+    public void BeginReplayOverride()
+    {
+        _replayOverride = true;
+    }
+
+    public void ApplyReplaySnapshot(MatchReplayActorFrame actor, Camera replayCamera)
+    {
+        if (!_replayOverride || actor == null || !replayCamera)
+        {
+            return;
+        }
+
+        SetAimProgress(actor.AimProgress, actor.IsThirdPerson);
+        float halfFov = replayCamera.fieldOfView * Mathf.Deg2Rad * 0.5f;
+        float pixelsPerTangent = replayCamera.pixelHeight * 0.5f / Mathf.Tan(halfFov);
+        float canvasScale = _canvas ? _canvas.scaleFactor : 1f;
+        float spreadRadius = Mathf.Tan(
+            Mathf.Max(0f, actor.CrosshairSpreadDegrees) * Mathf.Deg2Rad) *
+            pixelsPerTangent / Mathf.Max(0.01f, canvasScale);
+        _currentGap = Mathf.Max(_minimumGap, spreadRadius);
+        ApplyGap();
+    }
+
+    public void EndReplayOverride()
+    {
+        _replayOverride = false;
+        SetAimProgress(_aimCtrl ? _aimCtrl.AimProgress : 0f);
+    }
+
+    private void ApplyGap()
+    {
+        if (!_topLine || !_bottomLine || !_leftLine || !_rightLine)
+        {
+            return;
+        }
         _topLine.anchoredPosition = new Vector2(0f, _currentGap + _topLine.rect.height * 0.5f);
         _bottomLine.anchoredPosition = new Vector2(0f, -_currentGap - _bottomLine.rect.height * 0.5f);
         _leftLine.anchoredPosition = new Vector2(-_currentGap - _leftLine.rect.width * 0.5f, 0f);
@@ -122,9 +165,18 @@ public sealed class PlayerCrosshairUI : MonoBehaviour
 
     public void SetAimProgress(float progress)
     {
+        if (_replayOverride)
+        {
+            return;
+        }
+        SetAimProgress(progress, _cameraCtrl && _cameraCtrl.IsThirdPerson);
+    }
+
+    private void SetAimProgress(float progress, bool isThirdPerson)
+    {
         if (_baseCrosshairGroup)
         {
-            _baseCrosshairGroup.alpha = _cameraCtrl && _cameraCtrl.IsThirdPerson
+            _baseCrosshairGroup.alpha = isThirdPerson
                 ? 1f : 1f - Mathf.Clamp01(progress);
         }
     }

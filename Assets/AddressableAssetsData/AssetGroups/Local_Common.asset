@@ -15,6 +15,13 @@ MonoBehaviour:
   m_GroupName: Local_Common
   m_GUID: 49fd055beb77b8241a4321033ae725fb
   m_SerializeEntries:
+  - m_GUID: 8a21c6dd45f4417b96ef6063177e6f0d
+    m_Address: ui.brand.game.logo
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - type.brand
+    - type.ui
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 02c69b7c77c040e4baf2e8f4760231d4
     m_Address: audio.feedback.kill
     m_ReadOnly: 0

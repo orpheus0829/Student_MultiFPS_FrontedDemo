@@ -948,7 +948,7 @@ public sealed class BombTacticalSession : AITacticalSessionBase
         {
             return site.Position + GetFormationOffset(
                 site.transform.forward,
-                BombEscortRadius);
+                Mathf.Min(BombEscortRadius, site.Radius * 0.5f));
         }
 
         return carrier.transform.position +

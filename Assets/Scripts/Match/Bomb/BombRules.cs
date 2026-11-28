@@ -45,6 +45,7 @@ public sealed class BombRules : MonoBehaviour
     private Func<PlayerInfo, int> _teamResolver;
     private BombEntity _bomb;
     private PlayerInfo _bombPlanter;
+    private PlayerInfo _activeDefuser;
     private PlayerMoveCtrl _slowedCarrierMoveCtrl;
     private float _carrierSpeedScale = 0.92f;
     private bool _roundActive;
@@ -61,6 +62,7 @@ public sealed class BombRules : MonoBehaviour
     public float FuseDuration { get { return _fuseDuration; } }
     public int AttackerTeam { get { return _attackerTeam; } }
     public int DefenderTeam { get { return _defenderTeam; } }
+    public PlayerInfo ActiveDefuser { get { return _activeDefuser; } }
 
     public event Action<BombEntity> BombSpawned;
     public event Action<PlayerInfo> BombCarrierChanged;
@@ -90,6 +92,7 @@ public sealed class BombRules : MonoBehaviour
 
     private void OnDisable()
     {
+        ReleaseDefuser(null);
         _roundGeneration++;
         _roundActive = false;
         _roundPrepared = false;
@@ -145,6 +148,7 @@ public sealed class BombRules : MonoBehaviour
 
     public async void OnRoundCountdownStarted()
     {
+        ReleaseDefuser(null);
         int generation = ++_roundGeneration;
         _roundActive = false;
         _roundPrepared = true;
@@ -183,6 +187,7 @@ public sealed class BombRules : MonoBehaviour
 
     public void OnRoundEnd()
     {
+        ReleaseDefuser(null);
         _roundActive = false;
         _roundPrepared = false;
         _roundGeneration++;
@@ -195,6 +200,17 @@ public sealed class BombRules : MonoBehaviour
             _bomb.PauseFuse(true);
         }
         SetInteractionRules(null);
+    }
+
+    public void OnMatchEnd()
+    {
+        ReleaseDefuser(null);
+        _roundActive = false;
+        _roundPrepared = false;
+        _roundGeneration++;
+        SetInteractionRules(null);
+        ReleaseBomb();
+        BombCarrierChanged?.Invoke(null);
     }
 
     public bool CanPlant(PlayerInfo player, out BombSite site)
@@ -256,7 +272,51 @@ public sealed class BombRules : MonoBehaviour
 
     public bool TryDefuse(PlayerInfo defuser)
     {
-        return CanDefuse(defuser) && _bomb.TryDefuse(defuser);
+        if (_activeDefuser != defuser || !CanDefuse(defuser))
+        {
+            return false;
+        }
+
+        bool defused = _bomb.TryDefuse(defuser);
+        if (defused)
+        {
+            ReleaseDefuser(defuser);
+        }
+        return defused;
+    }
+
+    public bool TryClaimDefuse(PlayerInfo defuser)
+    {
+        if (!CanDefuse(defuser) || (_activeDefuser && _activeDefuser != defuser))
+        {
+            return false;
+        }
+
+        _activeDefuser = defuser;
+        if (_bomb)
+        {
+            _bomb.SetDefuser(defuser);
+        }
+        return true;
+    }
+
+    public bool IsActiveDefuser(PlayerInfo defuser)
+    {
+        return defuser && _activeDefuser == defuser && CanDefuse(defuser);
+    }
+
+    public void ReleaseDefuser(PlayerInfo defuser)
+    {
+        if (!_activeDefuser || (defuser && _activeDefuser != defuser))
+        {
+            return;
+        }
+
+        _activeDefuser = null;
+        if (_bomb)
+        {
+            _bomb.SetDefuser(null);
+        }
     }
 
     public bool TryDrop(PlayerInfo carrier)
@@ -651,6 +711,7 @@ public sealed class BombRules : MonoBehaviour
 
     private void ReleaseBomb()
     {
+        ReleaseDefuser(null);
         RestoreCarrierSpeed();
         _bombPlanter = null;
         if (!_bomb)

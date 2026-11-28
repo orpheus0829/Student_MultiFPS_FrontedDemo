@@ -357,7 +357,17 @@ public sealed class AIPlayerCtrl : MonoBehaviour, IAIDifficultyControl
         }
 
         _interactionCtrl?.ClearCommandTarget();
-        Send(GJInputAction.Interact, PlayerInputPhase.Started, Vector2.zero);
+        BombRules bombRules = MatchManager.Current
+            ? MatchManager.Current.BombRuntime : null;
+        if (bombRules && bombRules.CanDefuse(Info) && bombRules.Bomb &&
+            bombRules.Bomb.TryGetComponent(out WorldInteractable bombInteractable))
+        {
+            bombInteractable.Execute(gameObject);
+        }
+        else
+        {
+            Send(GJInputAction.Interact, PlayerInputPhase.Started, Vector2.zero);
+        }
         if (!_bombInteractCtrl.IsInteracting)
         {
             _modeInteractionFailures++;
@@ -480,7 +490,7 @@ public sealed class AIPlayerCtrl : MonoBehaviour, IAIDifficultyControl
             }
 
             if (item.TryGetInteraction(out DoorRotationInteraction door) &&
-                ShouldOpenDoor(item, door, intent, distance) &&
+                ShouldOpenDoor(door, intent, distance) &&
                 distance < bestDoorDistance)
             {
                 bestDoor = item;
@@ -517,7 +527,6 @@ public sealed class AIPlayerCtrl : MonoBehaviour, IAIDifficultyControl
         if (target.TryGetInteraction(out DoorRotationInteraction door))
         {
             return ShouldOpenDoor(
-                target,
                 door,
                 intent,
                 target.GetDistance(transform.position));
@@ -580,7 +589,6 @@ public sealed class AIPlayerCtrl : MonoBehaviour, IAIDifficultyControl
     }
 
     private bool ShouldOpenDoor(
-        WorldInteractable item,
         DoorRotationInteraction door,
         AIIntent intent,
         float distance)
@@ -591,17 +599,13 @@ public sealed class AIPlayerCtrl : MonoBehaviour, IAIDifficultyControl
             return false;
         }
 
-        Vector3 toDestination = intent.MoveDestination - transform.position;
-        Vector3 toDoor = item.GetPromptPosition(transform.position) - transform.position;
-        toDestination.y = 0f;
-        toDoor.y = 0f;
-        if (toDestination.sqrMagnitude < 0.25f || toDoor.sqrMagnitude < 0.01f ||
-            toDoor.sqrMagnitude > toDestination.sqrMagnitude + 1f)
+        if (!door.TryGetNavigationFootprint(out Vector3 center, out float radius))
         {
             return false;
         }
 
-        return Vector3.Dot(toDestination.normalized, toDoor.normalized) >= 0.58f;
+        return _motionActuator != null &&
+            _motionActuator.IsOnCurrentPath(center, radius + 0.65f);
     }
 
     private float GetLootSearchRadius()

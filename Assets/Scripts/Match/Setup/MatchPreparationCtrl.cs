@@ -107,7 +107,16 @@ public sealed class MatchPreparationCtrl : MonoBehaviour
 
     private void OnTriggerEnter(Collider other)
     {
-        if (!_active || !other)
+        if (!_active)
+        {
+            return;
+        }
+        AddInsideCollider(other);
+    }
+
+    private void AddInsideCollider(Collider other)
+    {
+        if (!other)
         {
             return;
         }
@@ -163,16 +172,33 @@ public sealed class MatchPreparationCtrl : MonoBehaviour
         _remaining = _waitingCountdown;
         _majority = false;
         _active = true;
+        CaptureAlreadyInside();
         SetVeilVisible(true);
         MatchPreparationHud hud = GetHud();
         if (hud)
         {
             SetHudVisible(true);
             hud.SetDestination(config.Map.DisplayName);
-            hud.SetOccupancy(0, _confirmedHumans.Count);
+            hud.SetOccupancy(CountValidInside(), _confirmedHumans.Count);
             hud.SetCountdown(_remaining, false);
         }
         return true;
+    }
+
+    private void CaptureAlreadyInside()
+    {
+        BoxCollider area = GetComponent<BoxCollider>();
+        Physics.SyncTransforms();
+        Vector3 scale = transform.lossyScale;
+        Vector3 halfSize = Vector3.Scale(area.size * 0.5f,
+            new Vector3(Mathf.Abs(scale.x), Mathf.Abs(scale.y), Mathf.Abs(scale.z)));
+        Collider[] overlaps = Physics.OverlapBox(
+            transform.TransformPoint(area.center), halfSize, transform.rotation,
+            ~0, QueryTriggerInteraction.Collide);
+        for (int i = 0; i < overlaps.Length; i++)
+        {
+            AddInsideCollider(overlaps[i]);
+        }
     }
 
     public void CancelPreparation()

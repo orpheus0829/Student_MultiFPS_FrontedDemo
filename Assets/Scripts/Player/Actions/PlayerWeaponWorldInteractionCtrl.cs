@@ -15,6 +15,7 @@ public sealed class PlayerWeaponWorldInteractionCtrl : MonoBehaviour
     private WeaponActionCtrl _weaponAction;
     private WeaponCombatCtrl _combat;
     private PlayerWeaponViewCtrl _view;
+    private PlayerLifeCtrl _life;
     private bool _transactionBusy;
 
     public bool IsBusy { get { return _transactionBusy; } }
@@ -26,6 +27,7 @@ public sealed class PlayerWeaponWorldInteractionCtrl : MonoBehaviour
         TryGetComponent(out _weaponAction);
         TryGetComponent(out _combat);
         TryGetComponent(out _view);
+        TryGetComponent(out _life);
         if (!_actionCtrl || !_inventory || !_weaponAction || !_combat || !_view)
         {
             Debug.LogError($"{name} 的武器丢拾组件缺少玩家武器依赖。", this);
@@ -147,6 +149,75 @@ public sealed class PlayerWeaponWorldInteractionCtrl : MonoBehaviour
         if (command.Action == GJInputAction.DropWeapon)
         {
             _ = TryDropCurrentAsync();
+        }
+    }
+
+    public void DropPrimaryOnDeath(bool transferOwnership)
+    {
+        if (!_inventory || !_combat || !_view || !_life || !_life.IsDead ||
+            string.IsNullOrWhiteSpace(_inventory.PrimaryWeaponResourceId))
+        {
+            return;
+        }
+
+        _ = DropPrimaryOnDeathAsync(transferOwnership);
+    }
+
+    private async Task DropPrimaryOnDeathAsync(bool transferOwnership)
+    {
+        string primaryId = _inventory.PrimaryWeaponResourceId;
+        Vector3 position = transform.position + Vector3.up * 0.35f;
+        DroppedWeaponEntity dropped = null;
+        if (_inventory.CurrentWeaponResourceId == primaryId &&
+            _view.ThirdPersonWeapon)
+        {
+            dropped = DroppedWeaponEntity.Create(
+                _view, primaryId, _combat.MagazineAmmo, _combat.ReserveAmmo,
+                position, Vector3.zero);
+        }
+        if (!dropped)
+        {
+            ResourceMgr resources = ResourceMgr.instance;
+            WeaponDefinitionSO data = null;
+            try
+            {
+                data = await resources.LoadAsync<WeaponDefinitionSO>(primaryId);
+                if (!this || !_life || !_life.IsDead || !data)
+                {
+                    return;
+                }
+
+                _combat.TryGetAmmo(data, out int magazineAmmo, out int reserveAmmo);
+                dropped = await DroppedWeaponEntity.CreateFromResourceAsync(
+                    primaryId, magazineAmmo, reserveAmmo, position,
+                    transform.rotation, Vector3.zero);
+            }
+            catch (Exception exception)
+            {
+                Debug.LogWarning($"{name} 死亡掉落主武器失败：{exception.Message}", this);
+                return;
+            }
+            finally
+            {
+                if (data)
+                {
+                    resources.Release<WeaponDefinitionSO>(primaryId);
+                }
+            }
+        }
+
+        if (!this || !_life || !_life.IsDead)
+        {
+            if (dropped)
+            {
+                Destroy(dropped.gameObject);
+            }
+            return;
+        }
+
+        if (dropped && transferOwnership)
+        {
+            _inventory.ClearPrimaryOwnership();
         }
     }
 

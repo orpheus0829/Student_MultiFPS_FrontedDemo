@@ -355,6 +355,11 @@ public static class PlayerPresentationFacade
         {
             paths.Add(AnimationUtilityRuntime.CalculatePath(arms.transform, sourceRoot));
         }
+        Renderer sleeve = models ? models.GetCurrentSleeveRenderer() : null;
+        if (sleeve && sleeve.transform.IsChildOf(sourceRoot))
+        {
+            paths.Add(AnimationUtilityRuntime.CalculatePath(sleeve.transform, sourceRoot));
+        }
         GameObject weapon = weaponView ? weaponView.FirstPersonWeapon : null;
         if (weapon && weapon.transform.IsChildOf(sourceRoot))
         {

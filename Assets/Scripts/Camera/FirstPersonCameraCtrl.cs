@@ -203,6 +203,7 @@ public class FirstPersonCameraCtrl : MonoBehaviour
         {
             sensitivity *= _aimCtrl.LookSensitivityMultiplier;
         }
+        sensitivity *= Time.timeScale;
         float minPitch = _playerData ? _playerData.MinPitch : -85f;
         float maxPitch = _playerData ? _playerData.MaxPitch : 85f;
 

@@ -687,7 +687,7 @@ public sealed class CharacterToonPreviewWindow : EditorWindow
     private static bool IsExcludedRenderer(CharacterSource source, string rendererPath)
     {
         if (source.PrefabPath == "Assets/Prefabs/Characters/Player.prefab" &&
-            rendererPath.EndsWith("/安比第一人称手臂网格", StringComparison.Ordinal))
+            rendererPath.EndsWith("/FirstPersonSleeve", StringComparison.Ordinal))
         {
             return false;
         }

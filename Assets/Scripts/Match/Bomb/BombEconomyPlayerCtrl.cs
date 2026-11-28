@@ -643,13 +643,12 @@ public sealed class BombEconomyPlayerCtrl : MonoBehaviour
         }
     }
 
-    public void DropWeaponsOnDeath()
+    public void ClearEquipmentOnDeath()
     {
         if (_armor)
         {
             _armor.ClearEquipment();
         }
-        _ = DropPrimaryOnDeathAsync();
     }
 
     public void PrepareForRound()
@@ -658,51 +657,6 @@ public sealed class BombEconomyPlayerCtrl : MonoBehaviour
         {
             _ = _inventory.AddOrReplaceWeaponAsync(_pistolResourceId, true);
         }
-    }
-
-    private async Task DropPrimaryOnDeathAsync()
-    {
-        if (!_inventory || string.IsNullOrWhiteSpace(_inventory.PrimaryWeaponResourceId))
-            return;
-        string primaryId = _inventory.PrimaryWeaponResourceId;
-        Vector3 position = transform.position + Vector3.up * 0.8f;
-        if (_inventory.CurrentWeaponResourceId == primaryId && _view &&
-            _view.ThirdPersonWeapon)
-        {
-            DroppedWeaponEntity dropped = DroppedWeaponEntity.Create(
-                _view, primaryId,
-                _combat ? _combat.MagazineAmmo : 0,
-                _combat ? _combat.ReserveAmmo : 0,
-                position, transform.forward * 1.2f + Vector3.up * 0.5f);
-            if (dropped)
-            {
-                _inventory.ClearPrimaryOwnership();
-            }
-            return;
-        }
-
-        ResourceMgr resources = ResourceMgr.instance;
-        WeaponDefinitionSO data = await resources.LoadAsync<WeaponDefinitionSO>(primaryId);
-        if (!this || !data) return;
-        int magazineAmmo = data.Ammo.MagazineCapacity;
-        int reserveAmmo = data.Ammo.StartingReserveAmmo;
-        if (_combat)
-        {
-            _combat.TryGetAmmo(data, out magazineAmmo, out reserveAmmo);
-        }
-        DroppedWeaponEntity resourceDrop =
-            await DroppedWeaponEntity.CreateFromResourceAsync(
-                primaryId,
-                magazineAmmo,
-                reserveAmmo,
-                position,
-                transform.rotation,
-                transform.forward * 1.2f + Vector3.up * 0.5f);
-        if (this && resourceDrop)
-        {
-            _inventory.ClearPrimaryOwnership();
-        }
-        resources.Release<WeaponDefinitionSO>(primaryId);
     }
 
     private void HandleCatalogChanged()

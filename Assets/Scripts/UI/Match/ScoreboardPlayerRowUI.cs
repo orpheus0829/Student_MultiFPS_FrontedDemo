@@ -11,6 +11,7 @@ public sealed class ScoreboardPlayerRowUI : MonoBehaviour
     [SerializeField] private TMP_Text _nameText;
     [SerializeField] private LayoutElement _nameLayout;
     [SerializeField] private Image _deadIcon;
+    [SerializeField] private Image _deadOverlay;
     [SerializeField] private TMP_Text _killsText;
     [SerializeField] private TMP_Text _deathsText;
     [SerializeField] private TMP_Text _assistsText;
@@ -42,6 +43,10 @@ public sealed class ScoreboardPlayerRowUI : MonoBehaviour
         if (_deadIcon)
         {
             _deadIcon.gameObject.SetActive(!roomOnly && !alive);
+        }
+        if (_deadOverlay)
+        {
+            _deadOverlay.gameObject.SetActive(!roomOnly && !alive);
         }
         SetStatVisible(_killsText, !roomOnly, kills.ToString());
         SetStatVisible(_deathsText, !roomOnly, deaths.ToString());

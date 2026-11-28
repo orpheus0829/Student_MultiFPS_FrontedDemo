@@ -71,4 +71,33 @@ public sealed class AIPathNavigator
         destination.y = position.y;
         return Vector3.Distance(position, destination) <= stoppingDistance;
     }
+
+    public bool PassesNear(Vector3 position, float radius)
+    {
+        if (!HasPath || _path.status != NavMeshPathStatus.PathComplete)
+        {
+            return false;
+        }
+
+        position.y = 0f;
+        float radiusSquared = radius * radius;
+        for (int i = _cornerIndex; i < _path.corners.Length; i++)
+        {
+            Vector3 start = _path.corners[i - 1];
+            Vector3 end = _path.corners[i];
+            start.y = 0f;
+            end.y = 0f;
+            Vector3 segment = end - start;
+            float lengthSquared = segment.sqrMagnitude;
+            float fraction = lengthSquared > 0.001f
+                ? Mathf.Clamp01(Vector3.Dot(position - start, segment) / lengthSquared)
+                : 0f;
+            if ((position - (start + segment * fraction)).sqrMagnitude <= radiusSquared)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
 }

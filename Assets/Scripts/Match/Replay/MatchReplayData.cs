@@ -69,6 +69,7 @@ public sealed class MatchReplayActorFrame
     public float CameraFieldOfView;
     public float HealthNormalized;
     public float AimProgress;
+    public float CrosshairSpreadDegrees;
     public int MagazineAmmo;
     public int ReserveAmmo;
     public int AnimatorStateHash;
@@ -84,10 +85,23 @@ public sealed class MatchReplayActorFrame
     public float ArmorNormalized;
     public bool HasHelmet;
     public bool IsBombSelected;
+    public bool IsBombPlanting;
     public bool IsMeleeActive;
     public float MeleeProgress;
     public bool IsAlive;
     public bool IsThirdPerson;
+}
+
+[Serializable]
+public sealed class MatchReplayBombFrame
+{
+    public bool Exists;
+    public BombEntityState State;
+    public Vector3 Position;
+    public Quaternion Rotation;
+    public Vector3 Scale;
+    public int CarrierSlot = -1;
+    public int DefuserSlot = -1;
 }
 
 [Serializable]
@@ -102,6 +116,7 @@ public sealed class MatchReplayFrame
     public int CompletedRoundCount;
     public int TotalRoundCount;
     public float RoundTimeRemaining;
+    public MatchReplayBombFrame Bomb = new MatchReplayBombFrame();
     public List<MatchReplayActorFrame> Actors = new List<MatchReplayActorFrame>();
 }
 
@@ -109,7 +124,8 @@ public enum MatchReplayEventType
 {
     Damage = 0,
     Shot = 1,
-    Subtitle = 2
+    Subtitle = 2,
+    Respawn = 3
 }
 
 [Serializable]
@@ -139,7 +155,7 @@ public sealed class MatchReplayEvent
 [Serializable]
 public sealed class MatchReplayClip
 {
-    public const int CurrentVersion = 9;
+    public const int CurrentVersion = 11;
 
     public int Version = CurrentVersion;
     public string ModeId;
@@ -228,5 +244,16 @@ public static class MatchReplayPoseUtility
         float verticalSpeed = Mathf.Abs(delta.y) / seconds;
         return horizontalSpeed <= MaximumContinuousHorizontalSpeed &&
             verticalSpeed <= MaximumContinuousVerticalSpeed;
+    }
+}
+
+public static class MatchReplayLifeUtility
+{
+    public static bool IsRespawnTransition(
+        MatchReplayActorFrame previous,
+        MatchReplayActorFrame current)
+    {
+        return previous != null && current != null &&
+            previous.Slot == current.Slot && !previous.IsAlive && current.IsAlive;
     }
 }
