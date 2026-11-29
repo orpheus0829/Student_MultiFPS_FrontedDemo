@@ -1,4 +1,4 @@
-Shader "GunDemo/Characters/Character Toon Preview"
+Shader "GunDemo/Characters/Character Toon"
 {
     Properties
     {
