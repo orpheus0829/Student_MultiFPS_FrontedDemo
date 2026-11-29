@@ -23,8 +23,8 @@ MonoBehaviour:
     _allowedModes: 3
     _defaultMode: 0
     _canSwitchMode: 1
-    _semiAutomaticRpm: 700
-    _automaticRpm: 700
+    _semiAutomaticRpm: 480
+    _automaticRpm: 440
     _burstRpm: 700
     _burstCount: 3
     _burstCooldown: 0.12
@@ -32,8 +32,8 @@ MonoBehaviour:
     _fireDelay: 0
     _dryFireEnabled: 1
   _damage:
-    _closeDamage: 49
-    _farDamage: 34
+    _closeDamage: 46
+    _farDamage: 31
     _closeDamageRange: 38
     _farDamageRange: 95
     _maximumHitRange: 300

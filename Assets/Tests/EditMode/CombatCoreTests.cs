@@ -213,6 +213,32 @@ namespace GunDemo.Tests
         }
 
         [Test]
+        public void BodyHitboxAllowsWeaponDamageFactorWithoutStackingHitboxFactor()
+        {
+            GameObject victim = CreatePlayerObject("Victim", out Component victimHealth);
+            GameObject headObject = CreateObject("Head");
+            headObject.transform.SetParent(victim.transform);
+            Component hitbox = AddComponent(headObject, "BodyHitbox");
+            SerializedObject serializedHitbox = new SerializedObject(hitbox);
+            SerializedProperty bodyPart = serializedHitbox.FindProperty("_bodyPart");
+            bodyPart.enumValueIndex = FindEnumIndex(bodyPart, "Head");
+            serializedHitbox.FindProperty("_damageFactor").floatValue = 2f;
+            serializedHitbox.ApplyModifiedPropertiesWithoutUndo();
+            InvokeNonPublic(hitbox, "OnValidate");
+
+            object request = CreateDamageRequest(victimHealth, 20f);
+            object result = Invoke(
+                hitbox,
+                "ReceiveHit",
+                new[] { GetRuntimeType("DamageRequest"), typeof(float) },
+                request,
+                1.5f);
+
+            Assert.That(GetProperty<float>(result, "AppliedDamage"), Is.EqualTo(30f));
+            Assert.That(GetProperty<float>(victimHealth, "CurrentHealth"), Is.EqualTo(70f));
+        }
+
+        [Test]
         public void CombatScoreOnDisableRemovesSubscription()
         {
             int subscriberCountBefore = GetDamageResolvedSubscriberCount();

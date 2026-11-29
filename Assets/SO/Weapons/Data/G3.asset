@@ -23,9 +23,9 @@ MonoBehaviour:
     _allowedModes: 3
     _defaultMode: 1
     _canSwitchMode: 1
-    _semiAutomaticRpm: 600
-    _automaticRpm: 600
-    _burstRpm: 600
+    _semiAutomaticRpm: 550
+    _automaticRpm: 550
+    _burstRpm: 550
     _burstCount: 3
     _burstCooldown: 0.12
     _pelletsPerShot: 1
@@ -89,7 +89,7 @@ MonoBehaviour:
     _firstShotAccurate: 1
     _pelletSpread: 0
   _gameplayRecoil:
-    _verticalRecoil: {x: 1.35, y: 1.85}
+    _verticalRecoil: {x: 1.5, y: 2}
     _horizontalRecoil: {x: -0.58, y: 0.65}
     _randomness: 0.4
     _firstShotMultiplier: 1.15

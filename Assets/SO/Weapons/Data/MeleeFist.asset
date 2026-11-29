@@ -32,8 +32,8 @@ MonoBehaviour:
     _fireDelay: 0
     _dryFireEnabled: 0
   _damage:
-    _closeDamage: 40
-    _farDamage: 40
+    _closeDamage: 55
+    _farDamage: 55
     _closeDamageRange: 1.65
     _farDamageRange: 1.65
     _maximumHitRange: 1.65

@@ -31,6 +31,9 @@ public sealed class WeaponProjectileCtrl : MonoBehaviour
     private float _farDamage;
     private float _closeDamageRange;
     private float _farDamageRange;
+    private float _headMultiplier;
+    private float _upperBodyMultiplier;
+    private float _lowerBodyMultiplier;
     private float _baseHitScore;
     private float _damageScorePerHealth;
     private float _weaponScoreFactor;
@@ -142,6 +145,9 @@ public sealed class WeaponProjectileCtrl : MonoBehaviour
         _farDamage = damage.FarDamage;
         _closeDamageRange = damage.CloseDamageRange;
         _farDamageRange = damage.FarDamageRange;
+        _headMultiplier = damage.HeadMultiplier;
+        _upperBodyMultiplier = damage.UpperBodyMultiplier;
+        _lowerBodyMultiplier = damage.LowerBodyMultiplier;
         _baseHitScore = damage.BaseHitScore;
         _damageScorePerHealth = damage.DamageScorePerHealth;
         _weaponScoreFactor = damage.WeaponScoreFactor;
@@ -296,7 +302,7 @@ public sealed class WeaponProjectileCtrl : MonoBehaviour
         DamageRequest request = CreateDamageRequest(hitPoint);
         if (hitCollider.TryGetComponent(out BodyHitbox bodyHitbox))
         {
-            bodyHitbox.ReceiveHit(request);
+            bodyHitbox.ReceiveHit(request, GetBodyDamageMultiplier(bodyHitbox.BodyPart));
             return true;
         }
 
@@ -304,11 +310,26 @@ public sealed class WeaponProjectileCtrl : MonoBehaviour
         if (target)
         {
             request.Target = target;
+            request.BodyPart = BodyPart.UpperBody;
+            request.BodyDamageFactor = _upperBodyMultiplier;
             CombatDamage.Apply(request);
             return true;
         }
 
         return false;
+    }
+
+    private float GetBodyDamageMultiplier(BodyPart bodyPart)
+    {
+        switch (bodyPart)
+        {
+            case BodyPart.Head:
+                return _headMultiplier;
+            case BodyPart.LowerBody:
+                return _lowerBodyMultiplier;
+            default:
+                return _upperBodyMultiplier;
+        }
     }
 
     private DamageRequest CreateDamageRequest(Vector3 hitPoint)

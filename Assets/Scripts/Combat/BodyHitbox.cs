@@ -72,10 +72,15 @@ public sealed class BodyHitbox : MonoBehaviour
 
     public DamageResult ReceiveHit(DamageRequest request)
     {
+        return ReceiveHit(request, _damageFactor);
+    }
+
+    public DamageResult ReceiveHit(DamageRequest request, float damageFactor)
+    {
         DamageRequest bodyRequest = new DamageRequest(request);
         bodyRequest.Target = _characterHealth;
         bodyRequest.BodyPart = _bodyPart;
-        bodyRequest.BodyDamageFactor = _damageFactor;
+        bodyRequest.BodyDamageFactor = Mathf.Max(0f, damageFactor);
         bodyRequest.BodyScoreFactor = _scoreFactor;
         return CombatDamage.Apply(bodyRequest);
     }

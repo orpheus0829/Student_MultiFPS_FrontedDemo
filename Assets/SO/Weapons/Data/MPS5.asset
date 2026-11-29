@@ -76,13 +76,13 @@ MonoBehaviour:
     _autoReloadWhenEmpty: 1
     _originalAmmoResetTimeScale: 1
   _accuracy:
-    _hipSpread: 1.55
+    _hipSpread: 1.35
     _aimSpread: 0.1
     _maximumSpread: 5.6
     _spreadPerShot: 0.28
     _spreadRecoveryDelay: 0.08
     _spreadRecoverySpeed: 8
-    _movingSpreadMultiplier: 1.35
+    _movingSpreadMultiplier: 1.2
     _sprintingSpreadMultiplier: 2
     _airborneSpreadMultiplier: 2.4
     _crouchingSpreadMultiplier: 0.8

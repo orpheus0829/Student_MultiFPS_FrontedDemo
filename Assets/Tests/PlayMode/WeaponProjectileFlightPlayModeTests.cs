@@ -77,6 +77,61 @@ namespace GunDemo.Tests
             }
         }
 
+        [TestCase("Head", 1.7f, 34f)]
+        [TestCase("UpperBody", 0.95f, 19f)]
+        [TestCase("LowerBody", 0.7f, 14f)]
+        public void ProjectileUsesWeaponBodyMultiplierInsteadOfHitboxDefault(
+            string bodyPartName, float multiplier, float expectedDamage)
+        {
+            GameObject victim = new GameObject("WeaponBodyDamageVictim");
+            GameObject hitboxObject = new GameObject("WeaponBodyDamageHitbox");
+            GameObject projectileObject = new GameObject("WeaponBodyDamageProjectile");
+            UnityEngine.Object weapon = null;
+            try
+            {
+                victim.AddComponent(GetRuntimeType("PlayerInfo"));
+                Component health = victim.AddComponent(GetRuntimeType("CharacterHealth"));
+                hitboxObject.transform.SetParent(victim.transform);
+                SphereCollider collider = hitboxObject.AddComponent<SphereCollider>();
+                Component hitbox = hitboxObject.AddComponent(GetRuntimeType("BodyHitbox"));
+                SetField(hitbox, "_bodyPart", Enum.Parse(GetRuntimeType("BodyPart"), bodyPartName));
+                SetField(hitbox, "_damageFactor", 2f);
+
+                weapon = ScriptableObject.CreateInstance(GetRuntimeType("WeaponDefinitionSO"));
+                object damage = GetProperty(weapon, "Damage");
+                SetField(damage, "_closeDamage", 20f);
+                SetField(damage, "_farDamage", 20f);
+                SetField(damage, "_headMultiplier", 1.7f);
+                SetField(damage, "_upperBodyMultiplier", 0.95f);
+                SetField(damage, "_lowerBodyMultiplier", 0.7f);
+                Component projectile = projectileObject.AddComponent(GetRuntimeType("WeaponProjectileCtrl"));
+                Invoke(projectile, "Initialize",
+                    new[]
+                    {
+                        GetRuntimeType("WeaponDefinitionSO"), GetRuntimeType("PlayerInfo"),
+                        typeof(Transform), GetRuntimeType("BulletImpactCtrl"),
+                        typeof(LayerMask), typeof(Vector3)
+                    },
+                    weapon, null, null, null, (LayerMask)0, Vector3.forward);
+
+                MethodInfo resolve = projectile.GetType().GetMethod(
+                    "ResolveCharacterHit", BindingFlags.Instance | BindingFlags.NonPublic);
+                Assert.That(resolve, Is.Not.Null);
+                Assert.That((bool)resolve.Invoke(projectile, new object[] { collider, Vector3.zero }), Is.True);
+                Assert.That(GetProperty<float>(health, "CurrentHealth"),
+                    Is.EqualTo(100f - expectedDamage).Within(0.001f));
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(projectileObject);
+                UnityEngine.Object.DestroyImmediate(victim);
+                if (weapon)
+                {
+                    UnityEngine.Object.DestroyImmediate(weapon);
+                }
+            }
+        }
+
         [UnityTest]
         public IEnumerator ThirdPersonShoulderAimConvergesOnNearbyTarget()
         {

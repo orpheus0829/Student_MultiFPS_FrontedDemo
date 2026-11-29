@@ -23,16 +23,16 @@ MonoBehaviour:
     _allowedModes: 3
     _defaultMode: 1
     _canSwitchMode: 1
-    _semiAutomaticRpm: 900
-    _automaticRpm: 900
-    _burstRpm: 900
+    _semiAutomaticRpm: 850
+    _automaticRpm: 850
+    _burstRpm: 850
     _burstCount: 3
     _burstCooldown: 0.12
     _pelletsPerShot: 1
     _fireDelay: 0
     _dryFireEnabled: 1
   _damage:
-    _closeDamage: 27
+    _closeDamage: 29
     _farDamage: 18
     _closeDamageRange: 16
     _farDamageRange: 46
@@ -77,7 +77,7 @@ MonoBehaviour:
     _originalAmmoResetTimeScale: 1
   _accuracy:
     _hipSpread: 2.05
-    _aimSpread: 0.1
+    _aimSpread: 0.14
     _maximumSpread: 5.9
     _spreadPerShot: 0.29
     _spreadRecoveryDelay: 0.08
@@ -89,7 +89,7 @@ MonoBehaviour:
     _firstShotAccurate: 1
     _pelletSpread: 0
   _gameplayRecoil:
-    _verticalRecoil: {x: 0.72, y: 1.03}
+    _verticalRecoil: {x: 0.92, y: 1.25}
     _horizontalRecoil: {x: -0.38, y: 0.42}
     _randomness: 0.44
     _firstShotMultiplier: 1.15

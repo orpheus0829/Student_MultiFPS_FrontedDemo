@@ -23,9 +23,9 @@ MonoBehaviour:
     _allowedModes: 1
     _defaultMode: 0
     _canSwitchMode: 0
-    _semiAutomaticRpm: 400
-    _automaticRpm: 400
-    _burstRpm: 400
+    _semiAutomaticRpm: 360
+    _automaticRpm: 360
+    _burstRpm: 360
     _burstCount: 3
     _burstCooldown: 0.12
     _pelletsPerShot: 8

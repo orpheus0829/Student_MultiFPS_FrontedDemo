@@ -23,17 +23,17 @@ MonoBehaviour:
     _allowedModes: 1
     _defaultMode: 0
     _canSwitchMode: 0
-    _semiAutomaticRpm: 300
-    _automaticRpm: 300
-    _burstRpm: 300
+    _semiAutomaticRpm: 165
+    _automaticRpm: 165
+    _burstRpm: 165
     _burstCount: 3
     _burstCooldown: 0.12
     _pelletsPerShot: 1
     _fireDelay: 0
     _dryFireEnabled: 1
   _damage:
-    _closeDamage: 66
-    _farDamage: 44
+    _closeDamage: 74
+    _farDamage: 50
     _closeDamageRange: 27
     _farDamageRange: 72
     _maximumHitRange: 170
@@ -89,7 +89,7 @@ MonoBehaviour:
     _firstShotAccurate: 1
     _pelletSpread: 0
   _gameplayRecoil:
-    _verticalRecoil: {x: 2, y: 2.65}
+    _verticalRecoil: {x: 2.3, y: 2.9}
     _horizontalRecoil: {x: -0.75, y: 0.75}
     _randomness: 0.4
     _firstShotMultiplier: 1.15

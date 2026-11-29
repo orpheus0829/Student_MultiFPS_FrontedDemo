@@ -107,7 +107,7 @@ MonoBehaviour:
   _handling:
     _canAim: 1
     _aimFov: 60
-    _aimInDuration: 0.38
+    _aimInDuration: 0.3
     _aimOutDuration: 0.28
     _aimSensitivityMultiplier: 0.65
     _aimMovementSpeedMultiplier: 0.72

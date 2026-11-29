@@ -23,23 +23,23 @@ MonoBehaviour:
     _allowedModes: 1
     _defaultMode: 0
     _canSwitchMode: 0
-    _semiAutomaticRpm: 400
-    _automaticRpm: 400
-    _burstRpm: 400
+    _semiAutomaticRpm: 235
+    _automaticRpm: 235
+    _burstRpm: 235
     _burstCount: 3
     _burstCooldown: 0.12
     _pelletsPerShot: 1
     _fireDelay: 0
     _dryFireEnabled: 1
   _damage:
-    _closeDamage: 72
+    _closeDamage: 68
     _farDamage: 48
     _closeDamageRange: 48
     _farDamageRange: 120
     _maximumHitRange: 350
     _projectileSpeed: 320
     _projectileRadius: 0.015
-    _headMultiplier: 1.4
+    _headMultiplier: 1.5
     _upperBodyMultiplier: 1
     _lowerBodyMultiplier: 0.9
     _baseHitScore: 10
@@ -89,7 +89,7 @@ MonoBehaviour:
     _firstShotAccurate: 1
     _pelletSpread: 0
   _gameplayRecoil:
-    _verticalRecoil: {x: 2.1, y: 2.8}
+    _verticalRecoil: {x: 2.4, y: 3.1}
     _horizontalRecoil: {x: -0.7, y: 0.72}
     _randomness: 0.3
     _firstShotMultiplier: 1.15
