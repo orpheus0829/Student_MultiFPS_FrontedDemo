@@ -5,6 +5,8 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.UI;
 
+// 第三人称镜头的肩后偏移在执行顺序 +100 才落位，提示必须用最终镜头投影。
+[DefaultExecutionOrder(200)]
 [DisallowMultipleComponent]
 public sealed class PlayerInteractionCtrl : MonoBehaviour
 {
@@ -73,7 +75,7 @@ public sealed class PlayerInteractionCtrl : MonoBehaviour
         }
     }
 
-    private void Update()
+    private void LateUpdate()
     {
         if ((_controlAuthority && !_controlAuthority.IsLocallyControlled) ||
             IsPlayerDead() || !_camera || !_camera.gameObject.activeInHierarchy)
@@ -281,14 +283,11 @@ public sealed class PlayerInteractionCtrl : MonoBehaviour
 
         SetPromptVisible(true);
         Vector3 worldPosition = _promptTarget.GetPromptPosition(_camera.transform.position);
-        Vector3 screenPosition = _camera.WorldToScreenPoint(worldPosition);
+        Vector3 viewportPosition = _camera.WorldToViewportPoint(worldPosition);
         RectTransform canvasRect = (RectTransform)_promptCanvas.transform;
-        RectTransformUtility.ScreenPointToLocalPointInRectangle(
-            canvasRect,
-            screenPosition,
-            _camera,
-            out Vector2 localPosition);
-        _promptRoot.anchoredPosition = localPosition;
+        _promptRoot.anchoredPosition = new Vector2(
+            (viewportPosition.x - 0.5f) * canvasRect.rect.width,
+            (viewportPosition.y - 0.5f) * canvasRect.rect.height);
         _actionText.text = "[" + _promptTarget.InteractionName + "]";
 
         string bindingText = GetBindingText(_promptTarget.InputAction);

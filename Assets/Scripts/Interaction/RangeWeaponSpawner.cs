@@ -98,12 +98,22 @@ public sealed class RangeWeaponSpawner : MonoBehaviour
     public async void SpawnIfNeeded()
     {
         if (_spawned || _spawning || !isActiveAndEnabled) return;
+        if (_weaponType == RangeWeaponType.Kolibri)
+        {
+            return;
+        }
         _spawning = true;
         int version = _spawnVersion;
         RangeWeaponSpawnOption option = FindOption();
         string resourceId = option != null
             ? option.GetResourceId()
             : RangeWeaponSpawnOption.GetDefaultResourceId(_weaponType);
+        if (string.Equals(resourceId, "weapon.kolibri.data",
+            StringComparison.OrdinalIgnoreCase))
+        {
+            _spawning = false;
+            return;
+        }
         ResourceMgr resources = ResourceMgr.instance;
         WeaponDefinitionSO data = null;
         try

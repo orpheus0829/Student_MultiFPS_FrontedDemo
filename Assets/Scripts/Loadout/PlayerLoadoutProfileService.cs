@@ -56,6 +56,7 @@ public sealed class PlayerLoadoutProfileService
             ProfileDirectoryName,
             fileName);
         _profile = _account.Loadout ?? LoadProfile();
+        _profile.Normalize();
         if (_account.Loadout == null && _account.CanSave)
         {
             _account.SetLoadout(_profile);

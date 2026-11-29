@@ -36,6 +36,18 @@ public sealed class WeaponActionMarkerData
 }
 
 [Serializable]
+public struct WeaponCameraPoseFrame
+{
+    [SerializeField] private float _time;
+    [SerializeField] private Vector3 _position;
+    [SerializeField] private Vector3 _rotation;
+
+    public float Time { get { return _time; } }
+    public Vector3 Position { get { return _position; } }
+    public Vector3 Rotation { get { return _rotation; } }
+}
+
+[Serializable]
 public sealed class WeaponActionDefinition
 {
     [SerializeField] private WeaponActionType _actionType;
@@ -57,6 +69,10 @@ public sealed class WeaponActionDefinition
     [SerializeField] private string _thirdPersonAimStateOverride;
 
     [SerializeField] private List<WeaponActionMarkerData> _markers = new List<WeaponActionMarkerData>();
+    [SerializeField, HideInInspector] private float _firstPersonPlaybackSpeed = 1f;
+    [SerializeField, HideInInspector] private float _weaponPlaybackSpeed = 1f;
+    [SerializeField, HideInInspector] private List<WeaponCameraPoseFrame> _cameraFrames =
+        new List<WeaponCameraPoseFrame>();
 
     public WeaponActionDefinition()
     {
@@ -174,6 +190,79 @@ public sealed class WeaponActionDefinition
         {
             return _markers;
         }
+    }
+
+    public bool HasCameraFrames
+    {
+        get
+        {
+            return _cameraFrames != null && _cameraFrames.Count > 0;
+        }
+    }
+
+    public float FirstPersonPlaybackSpeed
+    {
+        get
+        {
+            return _firstPersonPlaybackSpeed > 0f
+                ? _firstPersonPlaybackSpeed : 1f;
+        }
+    }
+
+    public float WeaponPlaybackSpeed
+    {
+        get
+        {
+            return _weaponPlaybackSpeed > 0f
+                ? _weaponPlaybackSpeed : 1f;
+        }
+    }
+
+    public void EvaluateCameraPose(float time, out Vector3 position,
+        out Vector3 rotation)
+    {
+        position = Vector3.zero;
+        rotation = Vector3.zero;
+        if (!HasCameraFrames)
+        {
+            return;
+        }
+
+        if (time <= _cameraFrames[0].Time)
+        {
+            position = _cameraFrames[0].Position;
+            rotation = _cameraFrames[0].Rotation;
+            return;
+        }
+        if (_cameraFrames.Count == 1)
+        {
+            position = _cameraFrames[0].Position;
+            rotation = _cameraFrames[0].Rotation;
+            return;
+        }
+
+        int lower = 1;
+        int upper = _cameraFrames.Count - 1;
+        while (lower < upper)
+        {
+            int middle = lower + (upper - lower) / 2;
+            if (_cameraFrames[middle].Time < time)
+            {
+                lower = middle + 1;
+            }
+            else
+            {
+                upper = middle;
+            }
+        }
+        WeaponCameraPoseFrame next = _cameraFrames[lower];
+        WeaponCameraPoseFrame previous = _cameraFrames[lower - 1];
+        float span = Mathf.Max(0.0001f, next.Time - previous.Time);
+        float progress = Mathf.Clamp01((time - previous.Time) / span);
+        position = Vector3.LerpUnclamped(previous.Position, next.Position,
+            progress);
+        rotation = Vector3.LerpUnclamped(previous.Rotation, next.Rotation,
+            progress);
     }
 
     public string GetFirstPersonStateName(bool startedWhileAiming)

@@ -69,7 +69,7 @@ MonoBehaviour:
     _thirdPersonAnimationSpeed: 1
     _thirdPersonWeaponShowDelay: 0
   _ammo:
-    _magazineCapacity: 15
+    _magazineCapacity: 6
     _startingReserveAmmo: 45
     _maximumReserveAmmo: 90
     _reloadStyle: 1

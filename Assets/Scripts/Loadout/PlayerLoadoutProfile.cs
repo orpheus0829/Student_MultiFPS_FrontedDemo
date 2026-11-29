@@ -130,6 +130,7 @@ public sealed class PlayerLoadoutProfile
     public const int MaximumRegularPlanCount = 5;
     public const string DefaultSidearmResourceId = "weapon.m1911.data";
     public const string DefaultPrimaryResourceId = "weapon.ak.data";
+    private const string UnavailableWeaponResourceId = "weapon.kolibri.data";
 
     [SerializeField, InspectorName("版本")] private int _version = CurrentVersion;
     [SerializeField, InspectorName("爆破手枪白名单")] private List<string> _bombPistolResourceIds = new List<string>();
@@ -251,7 +252,8 @@ public sealed class PlayerLoadoutProfile
     internal bool SetRegularPlan(int planNumber, string sidearmResourceId, string primaryResourceId)
     {
         if (string.IsNullOrWhiteSpace(sidearmResourceId) ||
-            string.IsNullOrWhiteSpace(primaryResourceId))
+            string.IsNullOrWhiteSpace(primaryResourceId) ||
+            IsUnavailable(sidearmResourceId) || IsUnavailable(primaryResourceId))
         {
             return false;
         }
@@ -327,6 +329,10 @@ public sealed class PlayerLoadoutProfile
         NormalizeIds(_bombLightResourceIds, MaximumBombSelectionPerColumn);
         NormalizeIds(_bombMediumResourceIds, MaximumBombSelectionPerColumn);
         NormalizeIds(_bombHeavyResourceIds, MaximumBombSelectionPerColumn);
+        _bombPistolResourceIds.RemoveAll(IsUnavailable);
+        _bombLightResourceIds.RemoveAll(IsUnavailable);
+        _bombMediumResourceIds.RemoveAll(IsUnavailable);
+        _bombHeavyResourceIds.RemoveAll(IsUnavailable);
         if (_regularPlans == null)
         {
             _regularPlans = new List<RegularLoadoutPlan>();
@@ -346,6 +352,15 @@ public sealed class PlayerLoadoutProfile
                 continue;
             }
             usedNumbers[plan.PlanNumber] = true;
+            if (IsUnavailable(plan.SidearmResourceId) ||
+                IsUnavailable(plan.PrimaryResourceId))
+            {
+                plan.Configure(
+                    IsUnavailable(plan.SidearmResourceId)
+                        ? DefaultSidearmResourceId : plan.SidearmResourceId,
+                    IsUnavailable(plan.PrimaryResourceId)
+                        ? DefaultPrimaryResourceId : plan.PrimaryResourceId);
+            }
         }
         _regularPlans.Sort(ComparePlans);
         if (_regularPlans.Count == 0)
@@ -436,6 +451,12 @@ public sealed class PlayerLoadoutProfile
         List<string> source = new List<string>(ids);
         ids.Clear();
         AddUniqueTail(ids, source, maximumCount);
+    }
+
+    private static bool IsUnavailable(string resourceId)
+    {
+        return string.Equals(resourceId, UnavailableWeaponResourceId,
+            StringComparison.OrdinalIgnoreCase);
     }
 
     private static int FindResourceId(List<string> resourceIds, string resourceId)

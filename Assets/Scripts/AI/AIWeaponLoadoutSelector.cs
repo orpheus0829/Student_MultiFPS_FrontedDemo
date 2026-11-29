@@ -29,7 +29,7 @@ public static class AIWeaponLoadoutSelector
 
             await SortCatalogAsync(
                 resources,
-                catalog.WeaponResourceIds,
+                catalog,
                 primaryResourceIds,
                 sidearmResourceIds);
             if (!inventory || primaryResourceIds.Count == 0 ||
@@ -67,13 +67,18 @@ public static class AIWeaponLoadoutSelector
 
     private static async Task SortCatalogAsync(
         ResourceMgr resources,
-        IReadOnlyList<string> resourceIds,
+        WeaponCatalogSO catalog,
         List<string> primaryResourceIds,
         List<string> sidearmResourceIds)
     {
+        IReadOnlyList<string> resourceIds = catalog.WeaponResourceIds;
         for (int i = 0; i < resourceIds.Count; i++)
         {
             string resourceId = resourceIds[i];
+            if (!catalog.IsSelectableResourceId(resourceId))
+            {
+                continue;
+            }
             WeaponDefinitionSO weaponData = null;
             try
             {

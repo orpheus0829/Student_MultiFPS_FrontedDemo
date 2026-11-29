@@ -123,6 +123,10 @@ public sealed class FirstPersonCameraMotionCtrl : MonoBehaviour
     private Vector3 _pendingFirePosition;
     private Vector3 _pendingFireRotation;
     private bool _hasPendingFire;
+    private WeaponActionCtrl _weaponActionCtrl;
+    private WeaponActionDefinition _cameraAction;
+    private Vector3 _weaponActionPositionOffset;
+    private Vector3 _weaponActionRotationOffset;
 
     public Vector3 CurrentPositionOffset
     {
@@ -184,12 +188,15 @@ public sealed class FirstPersonCameraMotionCtrl : MonoBehaviour
         EvaluateMovementBob(deltaTime, out Vector3 bobPosition, out Vector3 bobRotation);
         EvaluatePendingFire(deltaTime);
         EvaluateImpulse(deltaTime);
+        EvaluateWeaponAction();
 
         float follow = 1f - Mathf.Exp(-_poseFollowSpeed * deltaTime);
         _bobPositionOffset = Vector3.Lerp(_bobPositionOffset, bobPosition, follow);
         _bobRotationOffset = Vector3.Lerp(_bobRotationOffset, bobRotation, follow);
-        _currentPositionOffset = _bobPositionOffset + _impulsePosition;
-        _currentRotationOffset = _bobRotationOffset + _impulseRotation;
+        _currentPositionOffset = _bobPositionOffset + _impulsePosition +
+            _weaponActionPositionOffset;
+        _currentRotationOffset = _bobRotationOffset + _impulseRotation +
+            _weaponActionRotationOffset;
 
         _motionRoot.localPosition = _baseLocalPosition + _viewOffset +
             _currentPositionOffset;
@@ -336,6 +343,28 @@ public sealed class FirstPersonCameraMotionCtrl : MonoBehaviour
         ClearImpulse();
     }
 
+    public void SetWeaponAction(WeaponActionCtrl actionCtrl,
+        WeaponActionDefinition action)
+    {
+        _weaponActionCtrl = actionCtrl;
+        _cameraAction = action != null && action.HasCameraFrames ? action : null;
+        _weaponActionPositionOffset = Vector3.zero;
+        _weaponActionRotationOffset = Vector3.zero;
+    }
+
+    public void ClearWeaponAction(WeaponActionType actionType)
+    {
+        if (_cameraAction == null || _cameraAction.ActionType != actionType)
+        {
+            return;
+        }
+
+        _weaponActionCtrl = null;
+        _cameraAction = null;
+        _weaponActionPositionOffset = Vector3.zero;
+        _weaponActionRotationOffset = Vector3.zero;
+    }
+
     public void AddImpulse(
         Vector3 positionKick,
         Vector3 rotationKick,
@@ -369,6 +398,10 @@ public sealed class FirstPersonCameraMotionCtrl : MonoBehaviour
 
     public void ClearMotion()
     {
+        _weaponActionCtrl = null;
+        _cameraAction = null;
+        _weaponActionPositionOffset = Vector3.zero;
+        _weaponActionRotationOffset = Vector3.zero;
         _moveInput = Vector2.zero;
         _isGrounded = false;
         _isSprinting = false;
@@ -385,6 +418,23 @@ public sealed class FirstPersonCameraMotionCtrl : MonoBehaviour
             _motionRoot.localPosition = _baseLocalPosition + _viewOffset;
             _motionRoot.localRotation = _baseLocalRotation;
         }
+    }
+
+    private void EvaluateWeaponAction()
+    {
+        _weaponActionPositionOffset = Vector3.zero;
+        _weaponActionRotationOffset = Vector3.zero;
+        if (_cameraAction == null || !_weaponActionCtrl ||
+            _weaponActionCtrl.CurrentAction != _cameraAction ||
+            (_cameraCtrl && _cameraCtrl.IsThirdPerson))
+        {
+            return;
+        }
+
+        float time = _weaponActionCtrl.Progress * _cameraAction.Duration;
+        _cameraAction.EvaluateCameraPose(time,
+            out _weaponActionPositionOffset,
+            out _weaponActionRotationOffset);
     }
 
     private void HandleViewChanged(bool isThirdPerson)

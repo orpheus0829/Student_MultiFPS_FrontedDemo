@@ -501,7 +501,10 @@ public class PlayerActionCtrl : MonoBehaviour
 
         if (_weaponActionCtrl.TryStartAction(WeaponActionType.Inspect))
         {
-            _cameraMotionCtrl?.PlayInspectFeedback();
+            if (!_weaponActionCtrl.CurrentAction.HasCameraFrames)
+            {
+                _cameraMotionCtrl?.PlayInspectFeedback();
+            }
         }
     }
 
@@ -587,6 +590,7 @@ public class PlayerActionCtrl : MonoBehaviour
         WeaponActionDefinition action,
         bool startedWhileAiming)
     {
+        _cameraMotionCtrl?.SetWeaponAction(_weaponActionCtrl, action);
         _weaponActionBlockedAim = !action.AllowsAim;
         if (_weaponActionBlockedAim)
         {
@@ -604,14 +608,22 @@ public class PlayerActionCtrl : MonoBehaviour
             actionType == WeaponActionType.EmptyReload) &&
             markerType == WeaponActionMarkerType.AmmoCommit)
         {
-            _cameraMotionCtrl?.PlayMagazineSeatFeedback();
+            if (_weaponActionCtrl.CurrentAction == null ||
+                !_weaponActionCtrl.CurrentAction.HasCameraFrames)
+            {
+                _cameraMotionCtrl?.PlayMagazineSeatFeedback();
+            }
             return;
         }
 
         if (actionType == WeaponActionType.PerRoundInsert &&
             markerType == WeaponActionMarkerType.InsertRound)
         {
-            _cameraMotionCtrl?.PlayRoundInsertFeedback();
+            if (_weaponActionCtrl.CurrentAction == null ||
+                !_weaponActionCtrl.CurrentAction.HasCameraFrames)
+            {
+                _cameraMotionCtrl?.PlayRoundInsertFeedback();
+            }
         }
     }
 
@@ -688,6 +700,7 @@ public class PlayerActionCtrl : MonoBehaviour
 
     private void HandleWeaponActionCompleted(WeaponActionType actionType)
     {
+        _cameraMotionCtrl?.ClearWeaponAction(actionType);
         FinishAimBlock();
         RefreshMovementSpeed();
 
@@ -697,6 +710,7 @@ public class PlayerActionCtrl : MonoBehaviour
         WeaponActionType actionType,
         WeaponActionCancelReason reason)
     {
+        _cameraMotionCtrl?.ClearWeaponAction(actionType);
         FinishAimBlock();
         RefreshMovementSpeed();
     }

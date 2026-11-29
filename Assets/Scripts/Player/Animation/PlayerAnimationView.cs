@@ -511,6 +511,17 @@ public sealed class PlayerAnimationView : MonoBehaviour
         _isInspectActionActive = action.ActionType == WeaponActionType.Inspect;
 
         EnsureAnimatorBindings();
+        if (_viewType == PlayerViewType.FirstPerson)
+        {
+            if (_characterAnimator)
+            {
+                _characterAnimator.speed = action.FirstPersonPlaybackSpeed;
+            }
+            if (_weaponAnimator)
+            {
+                _weaponAnimator.speed = action.WeaponPlaybackSpeed;
+            }
+        }
         int actionValue = (int)action.ActionType;
         if (_viewType == PlayerViewType.FirstPerson &&
             (action.ActionType == WeaponActionType.Equip ||
@@ -584,6 +595,7 @@ public sealed class PlayerAnimationView : MonoBehaviour
             _isInspectActionActive = false;
         }
         EnsureAnimatorBindings();
+        RestoreWeaponActionPlaybackSpeed();
         if (_viewType == PlayerViewType.ThirdPerson &&
             actionType == WeaponActionType.Fire)
         {
@@ -661,6 +673,7 @@ public sealed class PlayerAnimationView : MonoBehaviour
             _isInspectActionActive = false;
         }
         EnsureAnimatorBindings();
+        RestoreWeaponActionPlaybackSpeed();
         if (_viewType == PlayerViewType.ThirdPerson &&
             actionType == WeaponActionType.Fire)
         {
@@ -886,6 +899,22 @@ public sealed class PlayerAnimationView : MonoBehaviour
             PlayerAnimatorContract.WeaponAction,
             actionValue);
         ApplyTrigger(_weaponAnimator, _weaponParameters, triggerHash);
+    }
+
+    private void RestoreWeaponActionPlaybackSpeed()
+    {
+        if (_viewType != PlayerViewType.FirstPerson)
+        {
+            return;
+        }
+        if (_characterAnimator)
+        {
+            _characterAnimator.speed = 1f;
+        }
+        if (_weaponAnimator)
+        {
+            _weaponAnimator.speed = 1f;
+        }
     }
 
     private void EnsureAnimatorBindings()

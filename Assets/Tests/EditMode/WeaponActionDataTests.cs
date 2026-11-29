@@ -32,6 +32,62 @@ namespace GunDemo.Tests
         }
 
         [Test]
+        public void Kxg12MagazineHoldsSixRounds()
+        {
+            Object weapon = AssetDatabase.LoadMainAssetAtPath(
+                "Assets/SO/Weapons/Data/KXG12.asset");
+            Assert.That(weapon, Is.Not.Null);
+            SerializedObject data = new SerializedObject(weapon);
+            Assert.That(data.FindProperty("_ammo._magazineCapacity").intValue,
+                Is.EqualTo(6));
+        }
+
+        [Test]
+        public void NewShotOnlyKeepsItsOwnRecoverableRecoil()
+        {
+            GameObject gameObject = new GameObject("连射回正测试");
+            gameObject.SetActive(false);
+            try
+            {
+                System.Type type = System.Type.GetType(
+                    "WeaponCombatCtrl, Assembly-CSharp");
+                Assert.That(type, Is.Not.Null);
+                Component controller = gameObject.AddComponent(type);
+                Object weapon = AssetDatabase.LoadMainAssetAtPath(
+                    "Assets/SO/Weapons/Data/AK.asset");
+                Assert.That(weapon, Is.Not.Null);
+
+                const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
+                FieldInfo weaponField = type.GetField("_weaponData", flags);
+                FieldInfo targetField = type.GetField("_recoilTarget", flags);
+                FieldInfo appliedField = type.GetField("_recoilApplied", flags);
+                MethodInfo addShot = type.GetMethod("AddShotRecoil", flags);
+                Assert.That(weaponField, Is.Not.Null);
+                Assert.That(targetField, Is.Not.Null);
+                Assert.That(appliedField, Is.Not.Null);
+                Assert.That(addShot, Is.Not.Null);
+                weaponField.SetValue(controller, weapon);
+
+                for (int i = 0; i < 100; i++)
+                {
+                    targetField.SetValue(controller, new Vector2(1000f, 1000f));
+                    appliedField.SetValue(controller, new Vector2(400f, 400f));
+                    addShot.Invoke(controller, null);
+
+                    Vector2 target = (Vector2)targetField.GetValue(controller);
+                    Vector2 applied = (Vector2)appliedField.GetValue(controller);
+                    Assert.That(target.magnitude, Is.LessThan(100f),
+                        $"第 {i + 1} 发仍带着之前连射的回正量。");
+                    Assert.That(applied, Is.EqualTo(Vector2.zero));
+                }
+            }
+            finally
+            {
+                Object.DestroyImmediate(gameObject);
+            }
+        }
+
+        [Test]
         public void OnlyPdw90HasNativeInspectAction()
         {
             string[] weaponGuids = AssetDatabase.FindAssets(
@@ -205,7 +261,12 @@ namespace GunDemo.Tests
 
                 float progress = (float)controllerType.GetProperty("Progress")
                     .GetValue(controller);
-                Assert.That(progress, Is.EqualTo(0.79f).Within(0.001f));
+                SerializedObject serializedActions = new SerializedObject(actions);
+                SerializedProperty markers = serializedActions.FindProperty(
+                    "_reload._markers");
+                float lastCommit = markers.GetArrayElementAtIndex(
+                    markers.arraySize - 1).FindPropertyRelative("_progress").floatValue;
+                Assert.That(progress, Is.EqualTo(lastCommit).Within(0.001f));
 
                 bool[] triggeredMarkers = (bool[])controllerType.GetField(
                     "_triggeredMarkers",
@@ -216,6 +277,36 @@ namespace GunDemo.Tests
             {
                 Object.DestroyImmediate(gameObject);
             }
+        }
+
+        [Test]
+        public void ImportedCameraActionsHaveFramesAndTimelineCommitPoints()
+        {
+            Object actions = AssetDatabase.LoadMainAssetAtPath(
+                "Assets/SO/Weapons/Actions/ASVal.asset");
+            Assert.That(actions, Is.Not.Null);
+            SerializedObject serializedActions = new SerializedObject(actions);
+            SerializedProperty reload = serializedActions.FindProperty("_reload");
+            Assert.That(reload.FindPropertyRelative("_cameraFrames").arraySize,
+                Is.GreaterThan(100));
+            Assert.That(reload.FindPropertyRelative("_duration").floatValue,
+                Is.EqualTo(2.833333f).Within(0.01f));
+            Assert.That(reload.FindPropertyRelative("_markers")
+                .GetArrayElementAtIndex(0)
+                .FindPropertyRelative("_progress").floatValue,
+                Is.EqualTo(1.6666667f / 2.833333f).Within(0.001f));
+        }
+
+        [Test]
+        public void KolibriIsNotSelectableFromWeaponCatalog()
+        {
+            Object catalog = AssetDatabase.LoadMainAssetAtPath(
+                "Assets/SO/Weapons/Catalog/WeaponCatalog.asset");
+            Assert.That(catalog, Is.Not.Null);
+            bool selectable = (bool)catalog.GetType()
+                .GetMethod("IsSelectableResourceId")
+                .Invoke(catalog, new object[] { "weapon.kolibri.data" });
+            Assert.That(selectable, Is.False);
         }
 
         private static void AssertRequiredMarker(

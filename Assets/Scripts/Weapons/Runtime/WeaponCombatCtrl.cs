@@ -778,7 +778,10 @@ public sealed class WeaponCombatCtrl : MonoBehaviour
         {
             step *= Mathf.Lerp(1f, recoil.AimMultiplier, _aimCtrl.AimProgress);
         }
-        _recoilTarget += step;
+        // 新的一发到来时，前一发已经施加的角度成为当前瞄准方向；
+        // 回正窗口只保留最新一发，避免连射后补偿整段枪口上抬。
+        _recoilTarget = step;
+        _recoilApplied = Vector2.zero;
     }
 
     private void UpdateRecoil()

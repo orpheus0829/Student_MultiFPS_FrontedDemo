@@ -127,8 +127,7 @@ public sealed class RangeWeaponShopInteraction : MonoBehaviour, IWorldInteractio
         if (resourceId == "weapon.x18.data" ||
             resourceId == "weapon.m1911.data" ||
             resourceId == "weapon.dgl-50.data" ||
-            resourceId == "weapon.viper-357.data" ||
-            resourceId == "weapon.kolibri.data")
+            resourceId == "weapon.viper-357.data")
         {
             return BombShopColumn.Pistol;
         }
@@ -160,7 +159,6 @@ public sealed class RangeWeaponShopInteraction : MonoBehaviour, IWorldInteractio
             case "dgl-50": return "DGL50";
             case "drake-12": return "Drake-12";
             case "kar98k": return "Kar98k";
-            case "kolibri": return "Kolibri";
             case "kxg-12": return "KXG12";
             case "l96x": return "L96X";
             case "m1911": return "M1911";
@@ -405,7 +403,8 @@ public sealed class RangeWeaponShopInteraction : MonoBehaviour, IWorldInteractio
                 {
                     string resourceId = catalog.WeaponResourceIds[i];
                     if (string.IsNullOrWhiteSpace(resourceId) ||
-                        resourceId == "weapon.melee-fist.data")
+                        resourceId == "weapon.melee-fist.data" ||
+                        !catalog.IsSelectableResourceId(resourceId))
                     {
                         continue;
                     }

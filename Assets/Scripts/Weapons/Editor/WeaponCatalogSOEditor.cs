@@ -39,6 +39,12 @@ public sealed class WeaponCatalogSOEditor : Editor
         }
         EditorGUI.indentLevel--;
 
+        EditorGUILayout.Space(8f);
+        SerializedProperty unavailable = serializedObject.FindProperty(
+            "_unavailableForSelectionResourceIds");
+        EditorGUILayout.PropertyField(unavailable,
+            new GUIContent("不可进入选枪列表"), true);
+
         serializedObject.ApplyModifiedProperties();
     }
 }
