@@ -7,6 +7,14 @@ public enum KillFeedKind
     Assist = 2
 }
 
+public enum KillFeedNameRelation
+{
+    Neutral,
+    Self,
+    Friendly,
+    Hostile
+}
+
 [Serializable]
 public struct KillFeedMessage
 {
@@ -17,6 +25,8 @@ public struct KillFeedMessage
     private readonly string _weaponSpriteToken;
     private readonly bool _isHeadshot;
     private readonly KillFeedKind _kind;
+    private readonly KillFeedNameRelation _killerRelation;
+    private readonly KillFeedNameRelation _victimRelation;
 
     public PlayerInfo Killer { get { return _killer; } }
     public PlayerInfo Victim { get { return _victim; } }
@@ -54,6 +64,8 @@ public struct KillFeedMessage
     }
 
     public KillFeedKind Kind { get { return _kind; } }
+    public KillFeedNameRelation KillerRelation { get { return _killerRelation; } }
+    public KillFeedNameRelation VictimRelation { get { return _victimRelation; } }
     public KillFeedMessage(
         string killerName,
         string victimName,
@@ -67,6 +79,8 @@ public struct KillFeedMessage
         _weaponSpriteToken = weaponSpriteToken;
         _isHeadshot = isHeadshot;
         _kind = KillFeedKind.Neutral;
+        _killerRelation = KillFeedNameRelation.Neutral;
+        _victimRelation = KillFeedNameRelation.Neutral;
     }
 
     public KillFeedMessage(
@@ -83,6 +97,8 @@ public struct KillFeedMessage
         _weaponSpriteToken = weaponSpriteToken;
         _isHeadshot = isHeadshot;
         _kind = kind;
+        _killerRelation = KillFeedNameRelation.Neutral;
+        _victimRelation = KillFeedNameRelation.Neutral;
     }
 
     public KillFeedMessage(
@@ -99,5 +115,26 @@ public struct KillFeedMessage
         _weaponSpriteToken = weaponSpriteToken;
         _isHeadshot = isHeadshot;
         _kind = kind;
+        _killerRelation = KillFeedNameRelation.Neutral;
+        _victimRelation = KillFeedNameRelation.Neutral;
+    }
+
+    public KillFeedMessage(
+        string killerName,
+        string victimName,
+        string weaponSpriteToken,
+        bool isHeadshot,
+        KillFeedNameRelation killerRelation,
+        KillFeedNameRelation victimRelation)
+    {
+        _killer = null;
+        _victim = null;
+        _killerName = killerName;
+        _victimName = victimName;
+        _weaponSpriteToken = weaponSpriteToken;
+        _isHeadshot = isHeadshot;
+        _kind = KillFeedKind.Neutral;
+        _killerRelation = killerRelation;
+        _victimRelation = victimRelation;
     }
 }

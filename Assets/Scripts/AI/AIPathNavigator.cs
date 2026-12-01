@@ -1,10 +1,14 @@
+using System;
 using UnityEngine;
 using UnityEngine.AI;
 
 public sealed class AIPathNavigator
 {
     private const float CornerReachedDistance = 0.65f;
+    private const float DestinationSampleDistance = 1.75f;
+    private const float ArrivalHeightTolerance = 1.2f;
     private readonly NavMeshPath _path = new NavMeshPath();
+    private Vector3[] _corners = Array.Empty<Vector3>();
     private int _cornerIndex;
     private Vector3 _lastOrigin;
     private Vector3 _lastDestination;
@@ -14,8 +18,7 @@ public sealed class AIPathNavigator
     {
         get
         {
-            return _path.status != NavMeshPathStatus.PathInvalid &&
-                _path.corners != null && _path.corners.Length > 1;
+            return _path.status == NavMeshPathStatus.PathComplete && _corners.Length > 0;
         }
     }
 
@@ -23,7 +26,7 @@ public sealed class AIPathNavigator
     {
         if (Time.time < _nextCalculationTime &&
             Vector3.Distance(origin, _lastOrigin) < 1f &&
-            Vector3.Distance(destination, _lastDestination) < 1.5f)
+            Vector3.Distance(destination, _lastDestination) < 0.45f)
         {
             return HasPath;
         }
@@ -31,15 +34,29 @@ public sealed class AIPathNavigator
         _lastOrigin = origin;
         _lastDestination = destination;
         _path.ClearCorners();
-        _cornerIndex = 1;
+        _corners = Array.Empty<Vector3>();
+        _cornerIndex = 0;
         if (!NavMesh.SamplePosition(origin, out NavMeshHit start, 3f, NavMesh.AllAreas) ||
-            !NavMesh.SamplePosition(destination, out NavMeshHit end, 6f, NavMesh.AllAreas))
+            !NavMesh.SamplePosition(
+                destination,
+                out NavMeshHit end,
+                DestinationSampleDistance,
+                NavMesh.AllAreas))
         {
             return false;
         }
 
-        return NavMesh.CalculatePath(start.position, end.position, NavMesh.AllAreas, _path) &&
-            _path.status != NavMeshPathStatus.PathInvalid && _path.corners.Length > 1;
+        // SamplePosition 不检查隔墙；目标点只允许小幅贴地，且必须能走到终点。
+        if (Vector3.Distance(destination, end.position) > DestinationSampleDistance ||
+            !NavMesh.CalculatePath(start.position, end.position, NavMesh.AllAreas, _path) ||
+            _path.status != NavMeshPathStatus.PathComplete)
+        {
+            return false;
+        }
+
+        _corners = _path.corners;
+        _cornerIndex = _corners.Length > 1 ? 1 : 0;
+        return HasPath;
     }
 
     public Vector3 GetDirection(Vector3 position)
@@ -49,13 +66,13 @@ public sealed class AIPathNavigator
             return Vector3.zero;
         }
 
-        while (_cornerIndex < _path.corners.Length - 1 &&
-            Vector3.Distance(position, _path.corners[_cornerIndex]) <= CornerReachedDistance)
+        while (_cornerIndex < _corners.Length - 1 &&
+            Vector3.Distance(position, _corners[_cornerIndex]) <= CornerReachedDistance)
         {
             _cornerIndex++;
         }
 
-        Vector3 direction = _path.corners[_cornerIndex] - position;
+        Vector3 direction = _corners[_cornerIndex] - position;
         direction.y = 0f;
         return direction.sqrMagnitude > 0.001f ? direction.normalized : Vector3.zero;
     }
@@ -64,27 +81,38 @@ public sealed class AIPathNavigator
     {
         if (!HasPath)
         {
-            return true;
+            return false;
         }
 
-        Vector3 destination = _path.corners[_path.corners.Length - 1];
+        Vector3 destination = _corners[_corners.Length - 1];
+        return IsWithinArrivalTolerance(position, destination, stoppingDistance);
+    }
+
+    public static bool IsWithinArrivalTolerance(
+        Vector3 position, Vector3 destination, float stoppingDistance)
+    {
+        if (Mathf.Abs(position.y - destination.y) > ArrivalHeightTolerance)
+        {
+            return false;
+        }
+
         destination.y = position.y;
         return Vector3.Distance(position, destination) <= stoppingDistance;
     }
 
     public bool PassesNear(Vector3 position, float radius)
     {
-        if (!HasPath || _path.status != NavMeshPathStatus.PathComplete)
+        if (!HasPath || _corners.Length < 2)
         {
             return false;
         }
 
         position.y = 0f;
         float radiusSquared = radius * radius;
-        for (int i = _cornerIndex; i < _path.corners.Length; i++)
+        for (int i = Mathf.Max(1, _cornerIndex); i < _corners.Length; i++)
         {
-            Vector3 start = _path.corners[i - 1];
-            Vector3 end = _path.corners[i];
+            Vector3 start = _corners[i - 1];
+            Vector3 end = _corners[i];
             start.y = 0f;
             end.y = 0f;
             Vector3 segment = end - start;

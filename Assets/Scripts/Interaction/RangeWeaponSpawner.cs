@@ -124,13 +124,14 @@ public sealed class RangeWeaponSpawner : MonoBehaviour
             int magazineAmmo = option != null ? option.MagazineAmmo : data.Ammo.MagazineCapacity;
             int reserveAmmo = option != null ? option.ReserveAmmo : data.Ammo.StartingReserveAmmo;
             Vector3 position = transform.position + transform.up * _spawnHeight;
-            Quaternion rotation = transform.rotation * data.Ik.WeaponRotationOffset;
+            Quaternion rotation = transform.rotation;
 
             if (option != null && option.Prefab)
             {
+                // 自选 Prefab 不经过资源生成入口，模型轴偏移只在这里应用一次。
                 _spawned = DroppedWeaponEntity.CreateFromModel(
                     option.Prefab, resourceId, magazineAmmo, reserveAmmo,
-                    position, rotation, Vector3.zero);
+                    position, rotation * data.Ik.WeaponRotationOffset, Vector3.zero);
             }
             else
             {

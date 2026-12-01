@@ -56,7 +56,8 @@ public sealed class PlayerControlAuthorityApplier : MonoBehaviour
         bool dead = _life && _life.IsDead;
 
         if (_ai) _ai.enabled = ai;
-        if (_input) _input.enabled = local && !dead;
+        // 死亡只结束玩法控制，不撤销本地菜单、战绩和观战所需的输入采样。
+        if (_input) _input.enabled = local;
         if (local && !dead)
         {
             if (_action) _action.enabled = true;

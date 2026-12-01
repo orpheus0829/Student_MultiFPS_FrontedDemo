@@ -31,6 +31,8 @@ public sealed class AIWorldModel
 {
     private readonly Dictionary<CharacterHealth, AITrackedTarget> _tracks =
         new Dictionary<CharacterHealth, AITrackedTarget>();
+    private readonly List<CharacterHealth> _expiredActors =
+        new List<CharacterHealth>();
     private readonly RaycastHit[] _hits = new RaycastHit[32];
     private readonly CharacterHealth _self;
     private readonly Transform _transform;
@@ -90,6 +92,7 @@ public sealed class AIWorldModel
 
     public void Enable()
     {
+        ResetMemory();
         CombatDamage.DamageResolved += HandleDamageResolved;
         AINoiseBus.NoiseEmitted += HandleNoise;
     }
@@ -98,6 +101,19 @@ public sealed class AIWorldModel
     {
         CombatDamage.DamageResolved -= HandleDamageResolved;
         AINoiseBus.NoiseEmitted -= HandleNoise;
+        ResetMemory();
+    }
+
+    public void ResetMemory()
+    {
+        _tracks.Clear();
+        _expiredActors.Clear();
+        CurrentTarget = null;
+        _nextSenseTime = 0f;
+        _noisePosition = _transform.position;
+        _noiseTime = float.NegativeInfinity;
+        _damagePressure = 0f;
+        _lastDamageTime = float.NegativeInfinity;
     }
 
     public void Sense()
@@ -186,7 +202,20 @@ public sealed class AIWorldModel
 
         Vector3 delta = actor.transform.position - _transform.position;
         float distance = delta.magnitude;
-        if (distance > awarenessRange)
+        if (distance > Mathf.Min(awarenessRange, _profile.SightRange))
+        {
+            return false;
+        }
+
+        float angle = Vector3.Angle(_transform.forward, delta);
+        if (angle > _profile.FovDegrees * 0.5f &&
+            distance > GetCloseAwarenessRange())
+        {
+            return false;
+        }
+
+        AIBodyPointMask points = CheckVisiblePoints(actor);
+        if (points == AIBodyPointMask.None)
         {
             return false;
         }
@@ -198,9 +227,8 @@ public sealed class AIWorldModel
         }
 
         bool wasVisible = track.Visible;
-        AIBodyPointMask points = CheckVisiblePoints(actor);
         track.Distance = distance;
-        track.Visible = points != AIBodyPointMask.None;
+        track.Visible = true;
         track.VisiblePoints = points;
         if (track.Visible && !wasVisible)
         {
@@ -212,35 +240,39 @@ public sealed class AIWorldModel
         track.Confidence = 1f;
         track.ThreatScore = 1f;
         track.Vulnerability = 1f;
-        track.UncertaintyRadius = track.Visible ? 0f : 1.5f;
+        track.UncertaintyRadius = 0f;
         CurrentTarget = track;
-        return track.Visible;
+        return true;
     }
 
     private void UpdateTrack(CharacterHealth actor)
     {
-        if (!_tracks.TryGetValue(actor, out AITrackedTarget track))
+        _tracks.TryGetValue(actor, out AITrackedTarget track);
+        Vector3 delta = actor.transform.position - _transform.position;
+        float distance = delta.magnitude;
+        AIBodyPointMask points = CheckVisiblePointsWithinAwareness(actor, distance);
+        if (points == AIBodyPointMask.None)
+        {
+            if (track != null)
+            {
+                track.Distance = Vector3.Distance(
+                    _transform.position,
+                    track.LastKnownPosition);
+                track.Visible = false;
+                track.VisiblePoints = AIBodyPointMask.None;
+            }
+            return;
+        }
+
+        if (track == null)
         {
             track = new AITrackedTarget { Actor = actor };
             _tracks.Add(actor, track);
         }
-        Vector3 delta = actor.transform.position - _transform.position;
-        track.Distance = delta.magnitude;
-        bool inRange = track.Distance <= _profile.SightRange;
-        float angle = Vector3.Angle(_transform.forward, delta);
-        float closeAwareness = _profile.Difficulty == AIDifficulty.Hard
-            ? 12f
-            : _profile.Difficulty == AIDifficulty.Normal ? 8f : 4f;
-        bool inFov = angle <= _profile.FovDegrees * 0.5f ||
-            track.Distance <= closeAwareness;
-        AIBodyPointMask points = inRange && inFov ? CheckVisiblePoints(actor) : AIBodyPointMask.None;
+        track.Distance = distance;
         bool wasVisible = track.Visible;
-        track.Visible = points != AIBodyPointMask.None;
+        track.Visible = true;
         track.VisiblePoints = points;
-        if (!track.Visible)
-        {
-            return;
-        }
         float elapsed = Mathf.Max(0.02f, Time.time - track.LastSeenTime);
         if (!wasVisible)
         {
@@ -248,7 +280,8 @@ public sealed class AIWorldModel
         }
         Vector3 position = actor.transform.position;
         track.LastKnownVelocity = track.LastSeenTime > 0f
-            ? (position - track.LastKnownPosition) / elapsed
+            ? Vector3.ClampMagnitude(
+                (position - track.LastKnownPosition) / elapsed, 12f)
             : Vector3.zero;
         track.LastKnownPosition = position;
         track.LastSeenTime = Time.time;
@@ -284,6 +317,22 @@ public sealed class AIWorldModel
         if (CanSee(actor, 1.15f)) result |= AIBodyPointMask.Chest;
         if (CanSee(actor, 1.6f)) result |= AIBodyPointMask.Head;
         return result;
+    }
+
+    private AIBodyPointMask CheckVisiblePointsWithinAwareness(
+        CharacterHealth actor,
+        float distance)
+    {
+        if (distance > _profile.SightRange)
+        {
+            return AIBodyPointMask.None;
+        }
+        Vector3 direction = actor.transform.position - _transform.position;
+        float angle = Vector3.Angle(_transform.forward, direction);
+        return angle <= _profile.FovDegrees * 0.5f ||
+            distance <= GetCloseAwarenessRange()
+            ? CheckVisiblePoints(actor)
+            : AIBodyPointMask.None;
     }
 
     private bool CanSee(CharacterHealth actor, float height)
@@ -325,6 +374,9 @@ public sealed class AIWorldModel
     {
         AITrackedTarget best = null;
         float bestScore = float.NegativeInfinity;
+        AITrackedTarget bestCloseVisible = null;
+        float bestCloseVisibleScore = float.NegativeInfinity;
+        const float closeRange = 6f;
         foreach (AITrackedTarget track in _tracks.Values)
         {
             if (!CanConsiderAsTarget(track.Actor) || track.Confidence <= 0f)
@@ -339,13 +391,30 @@ public sealed class AIWorldModel
                 track.ThreatScore * _profile.ThreatWeight +
                 track.Vulnerability * _profile.VulnerabilityWeight +
                 (track == CurrentTarget ? _profile.StickyTargetWeight : 0f);
+            score *= Mathf.Lerp(0.2f, 1f, track.Confidence);
+            if (track.Visible)
+            {
+                score += 0.3f;
+            }
             if (score > bestScore)
             {
                 bestScore = score;
                 best = track;
             }
+            if (track.Visible && track.Distance <= closeRange &&
+                score > bestCloseVisibleScore)
+            {
+                bestCloseVisibleScore = score;
+                bestCloseVisible = track;
+            }
         }
-        CurrentTarget = best;
+        // 贴脸目标可抢占远处目标；相近距离仍按威胁、脆弱性与黏性选。
+        bool closeThreatTakesPriority = bestCloseVisible != null &&
+            (best == null || !best.Visible ||
+             best.Distance - bestCloseVisible.Distance >= 4f);
+        CurrentTarget = closeThreatTakesPriority
+            ? bestCloseVisible
+            : best;
     }
 
     private void DecayTracks()
@@ -354,18 +423,39 @@ public sealed class AIWorldModel
             _damagePressure,
             0f,
             Time.deltaTime * 0.22f);
+        _expiredActors.Clear();
         foreach (AITrackedTarget track in _tracks.Values)
         {
+            if (!CanConsiderAsTarget(track.Actor))
+            {
+                _expiredActors.Add(track.Actor);
+                continue;
+            }
             if (track.Visible)
             {
                 continue;
             }
             float age = Time.time - track.LastSeenTime;
-            track.Confidence = 1f - Mathf.Clamp01(age / Mathf.Max(0.1f, _profile.MemoryDuration));
+            track.Confidence = Mathf.Min(
+                track.Confidence,
+                1f - Mathf.Clamp01(age / Mathf.Max(0.1f, _profile.MemoryDuration)));
+            if (track.Confidence <= 0f)
+            {
+                _expiredActors.Add(track.Actor);
+                continue;
+            }
             track.UncertaintyRadius = Mathf.Lerp(0f, 7f, 1f - track.Confidence);
             track.ThreatScore = Mathf.MoveTowards(track.ThreatScore, 0f, Time.deltaTime * 0.12f);
         }
+        for (int i = 0; i < _expiredActors.Count; i++)
+        {
+            _tracks.Remove(_expiredActors[i]);
+        }
         if (CurrentTarget != null && CurrentTarget.Confidence <= 0f)
+        {
+            CurrentTarget = null;
+        }
+        if (CurrentTarget != null && !CanConsiderAsTarget(CurrentTarget.Actor))
         {
             CurrentTarget = null;
         }
@@ -390,9 +480,56 @@ public sealed class AIWorldModel
                 track = new AITrackedTarget { Actor = attacker };
                 _tracks.Add(attacker, track);
             }
-            track.LastKnownPosition = attacker.transform.position;
-            track.LastSeenTime = Time.time;
-            track.Confidence = 1f;
+            // 受伤可判断来袭方向，但未目视时不能凭伤害事件获知墙后的精确坐标。
+            float attackerDistance = Vector3.Distance(
+                _transform.position, attacker.transform.position);
+            AIBodyPointMask visiblePoints = CheckVisiblePointsWithinAwareness(
+                attacker, attackerDistance);
+            bool wasVisible = track.Visible;
+            track.Visible = visiblePoints != AIBodyPointMask.None;
+            track.VisiblePoints = visiblePoints;
+            if (track.Visible)
+            {
+                if (!wasVisible)
+                {
+                    track.VisibleSince = Time.time;
+                }
+                track.LastKnownPosition = attacker.transform.position;
+                track.Confidence = 1f;
+                track.UncertaintyRadius = 0f;
+            }
+            else
+            {
+                Vector3 incoming = result.HitDirection;
+                incoming.y = 0f;
+                if (incoming.sqrMagnitude > 0.01f)
+                {
+                    float estimatedDistance = result.HitDistance > 0f
+                        ? Mathf.Round(result.HitDistance / 10f) * 10f
+                        : 12f;
+                    Vector3 side = Vector3.Cross(Vector3.up, incoming.normalized);
+                    track.LastKnownPosition = _transform.position -
+                        incoming.normalized * Mathf.Clamp(
+                            estimatedDistance + UnityEngine.Random.Range(-4f, 4f),
+                            4f,
+                            _profile.SightRange) +
+                        side * UnityEngine.Random.Range(-3f, 3f);
+                }
+                else
+                {
+                    track.LastKnownPosition = _transform.position -
+                        _transform.forward * 8f;
+                }
+                track.Confidence = Mathf.Max(track.Confidence, 0.65f);
+                track.UncertaintyRadius = Mathf.Max(track.UncertaintyRadius, 3f);
+                track.LastKnownVelocity = Vector3.zero;
+            }
+            track.Distance = Vector3.Distance(
+                _transform.position, track.LastKnownPosition);
+            track.LastSeenTime = track.Visible
+                ? Time.time
+                : Time.time -
+                    (1f - track.Confidence) * _profile.MemoryDuration;
             track.ThreatScore = Mathf.Clamp01(
                 track.ThreatScore + result.AppliedDamage / Mathf.Max(1f, _self.MaxHealth));
             CurrentTarget = track;
@@ -431,7 +568,7 @@ public sealed class AIWorldModel
         _noisePosition = noise.Position + new Vector3(error.x, 0f, error.y);
         _noiseTime = Time.time;
 
-        if (_profile.Difficulty == AIDifficulty.Easy || !noise.Source)
+        if (!noise.Source)
         {
             return;
         }
@@ -447,12 +584,26 @@ public sealed class AIWorldModel
             _tracks.Add(sourceActor, track);
         }
 
-        float confidence = _profile.Difficulty == AIDifficulty.Hard ? 0.8f : 0.5f;
+        if (track.Visible)
+        {
+            return;
+        }
+
+        float confidence = _profile.Difficulty == AIDifficulty.Hard
+            ? 0.68f
+            : _profile.Difficulty == AIDifficulty.Normal ? 0.52f : 0.38f;
+        if (track.Confidence > confidence &&
+            Time.time - track.LastSeenTime < 1f)
+        {
+            return;
+        }
         track.Visible = false;
         track.VisiblePoints = AIBodyPointMask.None;
         track.LastKnownPosition = _noisePosition;
+        track.LastKnownVelocity = Vector3.zero;
         track.Distance = distance;
         track.Confidence = Mathf.Max(track.Confidence, confidence);
+        track.UncertaintyRadius = Mathf.Max(1f, noise.Uncertainty);
         track.LastSeenTime = Time.time - (1f - track.Confidence) * _profile.MemoryDuration;
     }
 
@@ -463,5 +614,12 @@ public sealed class AIWorldModel
             actionType == WeaponActionType.PerRoundStart ||
             actionType == WeaponActionType.PerRoundInsert ||
             actionType == WeaponActionType.PerRoundEnd;
+    }
+
+    private float GetCloseAwarenessRange()
+    {
+        return _profile.Difficulty == AIDifficulty.Hard
+            ? 12f
+            : _profile.Difficulty == AIDifficulty.Normal ? 10f : 8f;
     }
 }

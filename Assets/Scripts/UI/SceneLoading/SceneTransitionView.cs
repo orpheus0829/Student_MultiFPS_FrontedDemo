@@ -17,15 +17,16 @@ public sealed class SceneTransitionView : MonoBehaviour
     [SerializeField, Min(0.01f)] private float _leaveDuration = 1.2f;
     [SerializeField, Min(3f)] private float _minimumLoadingSeconds = 3f;
 
-    public Task PlayAsync(string sceneResourceId, Action<Scene> onLoaded)
+    public Task PlayAsync(string sceneResourceId, Action<Scene> onLoaded,
+        Action beforeActivation)
     {
         TaskCompletionSource<bool> completion = new TaskCompletionSource<bool>();
-        StartCoroutine(Play(sceneResourceId, onLoaded, completion));
+        StartCoroutine(Play(sceneResourceId, onLoaded, beforeActivation, completion));
         return completion.Task;
     }
 
     private IEnumerator Play(string sceneResourceId, Action<Scene> onLoaded,
-        TaskCompletionSource<bool> completion)
+        Action beforeActivation, TaskCompletionSource<bool> completion)
     {
         if (!_movingMask || !_blackCover || !_loadingText)
         {
@@ -66,6 +67,18 @@ public sealed class SceneTransitionView : MonoBehaviour
         }
 
         SceneInstance destination = loading.Result;
+        // 新场景已成功载入、旧场景尚未卸载：此时清理本局和重挂到赛后
+        // Canvas 的界面，避免销毁顺序把战绩板留成孤儿对象。
+        try
+        {
+            beforeActivation?.Invoke();
+        }
+        catch (Exception exception)
+        {
+            // 清理监听者异常不能让遮罩停在已载入但未激活的场景上；
+            // 场景激活事件仍会为比赛退出提供第二道清理机会。
+            Debug.LogException(exception);
+        }
         AsyncOperation activation = destination.ActivateAsync();
         while (!activation.isDone)
         {

@@ -109,7 +109,9 @@ public sealed class CombatFeedbackCtrl : MonoBehaviour
         string weaponToken,
         bool isHeadshot,
         bool wasKill,
-        bool isHighlightAttacker)
+        bool isHighlightAttacker,
+        KillFeedNameRelation killerRelation,
+        KillFeedNameRelation victimRelation)
     {
         if (wasKill && _killFeedUI)
         {
@@ -118,7 +120,8 @@ public sealed class CombatFeedbackCtrl : MonoBehaviour
                 victimName,
                 weaponToken,
                 isHeadshot,
-                isHighlightAttacker ? KillFeedKind.LocalKill : KillFeedKind.Neutral));
+                killerRelation,
+                victimRelation));
         }
         if (!isHighlightAttacker) return;
         ShowCrosshairFeedback(isHeadshot);

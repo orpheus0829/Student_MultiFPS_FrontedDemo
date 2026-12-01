@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using UnityEngine;
-using UnityEngine.AI;
 using UnityEngine.SceneManagement;
 
 public enum MatchState
@@ -57,6 +56,8 @@ public sealed class MatchManager : BaseMgr<MatchManager>
     private readonly MatchPossessionRegistry _possessionRegistry =
         new MatchPossessionRegistry();
     private readonly List<PlayerSpawnZone> _spawnZones = new List<PlayerSpawnZone>();
+    private readonly List<Behaviour> _postMatchSuspendedBehaviours =
+        new List<Behaviour>();
 
     private MatchConfig _config;
     private string _historyAccountId = MatchHistoryService.OfflineAccountId;
@@ -83,6 +84,8 @@ public sealed class MatchManager : BaseMgr<MatchManager>
     private MatchReplayClip _bestReplayClip;
     private double _matchTimelineTime;
     private int _matchSceneHandle = -1;
+    private bool _postMatchGameplaySuspended;
+    private bool _postMatchReplayPublished;
 
     public static MatchManager Instance
     {
@@ -239,6 +242,8 @@ public sealed class MatchManager : BaseMgr<MatchManager>
     {
         SceneManager.activeSceneChanged -= HandleActiveSceneChanged;
         SceneManager.activeSceneChanged += HandleActiveSceneChanged;
+        SceneTransitionService.SceneReplacementStarting -= HandleSceneReplacementStarting;
+        SceneTransitionService.SceneReplacementStarting += HandleSceneReplacementStarting;
         CombatDamage.DamageResolved -= HandleDamageResolved;
         CombatDamage.DamageResolved += HandleDamageResolved;
         SubscribeBoundRespawns();
@@ -285,18 +290,28 @@ public sealed class MatchManager : BaseMgr<MatchManager>
     private void OnDisable()
     {
         SceneManager.activeSceneChanged -= HandleActiveSceneChanged;
+        SceneTransitionService.SceneReplacementStarting -= HandleSceneReplacementStarting;
         CombatDamage.DamageResolved -= HandleDamageResolved;
         DetachRespawnSubscriptions();
     }
 
     private void HandleActiveSceneChanged(Scene previous, Scene next)
     {
-        // MatchManager 跨场景存活；离开承载本局比赛的地图时，所有返回入口
-        // 共用同一处清理，避免大厅继续读取上一局的名单、比分和回放状态。
-        if (_matchSceneHandle != -1 && previous.handle == _matchSceneHandle &&
-            next.handle != _matchSceneHandle)
+        // 兼容未通过统一加载界面的场景切换；以前只比对 previous 会在
+        // 中间场景先被激活时漏掉退出。
+        if (_matchSceneHandle != -1 && next.handle != _matchSceneHandle)
         {
-            StopMatch();
+            StopMatch(true);
+        }
+    }
+
+    private void HandleSceneReplacementStarting()
+    {
+        // 目标场景载入成功且旧场景尚在，先让战绩板恢复原父节点，
+        // 再由 Unity 卸载比赛场景。包括战斗、回放和最终结算三个阶段。
+        if (_matchSceneHandle != -1)
+        {
+            StopMatch(true);
         }
     }
 
@@ -342,12 +357,26 @@ public sealed class MatchManager : BaseMgr<MatchManager>
 
     public void StopMatch()
     {
-        SetMovementLocked(false);
-        ResetRuntimeData();
+        StopMatch(false);
+    }
+
+    private void StopMatch(bool leavingScene)
+    {
+        if (leavingScene)
+        {
+            SuspendLiveGameplay();
+            SuspendSceneExitInput();
+        }
+
+        ResetRuntimeData(!leavingScene);
         _config = null;
         _rules = null;
         SetState(MatchState.Idle);
         RosterChanged?.Invoke();
+        if (leavingScene)
+        {
+            KeepSceneExitGameplaySuspended();
+        }
     }
 
     public bool BeginRound()
@@ -455,10 +484,6 @@ public sealed class MatchManager : BaseMgr<MatchManager>
         }
 
         _bestReplayClip = _replayRecorder?.BuildClip(_config, _roster);
-        if (_bestReplayClip != null)
-        {
-            _replayTransport?.Publish(_bestReplayClip);
-        }
         _bombRuntime?.OnMatchEnd();
         DroppedWeaponEntity.ClearAll();
         SetState(MatchState.MatchOver);
@@ -476,6 +501,108 @@ public sealed class MatchManager : BaseMgr<MatchManager>
         }
 
         SetMovementLocked(!enabled);
+    }
+
+    public void SuspendLiveGameplayForPostMatch()
+    {
+        if (_state != MatchState.MatchOver)
+        {
+            return;
+        }
+
+        SuspendLiveGameplay();
+    }
+
+    private void SuspendLiveGameplay()
+    {
+        if (_postMatchGameplaySuspended)
+        {
+            return;
+        }
+
+        _postMatchGameplaySuspended = true;
+        SetMovementLocked(true);
+        for (int i = 0; i < _roster.Count; i++)
+        {
+            PlayerInfo actor = _roster[i].Info;
+            if (!actor) continue;
+            SuspendPostMatchComponent(actor.GetComponent<AIPlayerCtrl>());
+            SuspendPostMatchComponent(actor.GetComponent<PlayerActionCtrl>());
+            SuspendPostMatchComponent(actor.GetComponent<PlayerMoveCtrl>());
+            SuspendPostMatchComponent(actor.GetComponent<PlayerAimCtrl>());
+            SuspendPostMatchComponent(actor.GetComponent<WeaponCombatCtrl>());
+            SuspendPostMatchComponent(actor.GetComponent<WeaponActionCtrl>());
+            SuspendPostMatchComponent(actor.GetComponent<PlayerMeleeCombatCtrl>());
+            SuspendPostMatchComponent(actor.GetComponent<BombInteractCtrl>());
+            SuspendPostMatchComponent(actor.GetComponent<PlayerAnimationCtrl>());
+            WeaponFeedbackCtrl feedback = actor.GetComponent<WeaponFeedbackCtrl>();
+            if (feedback) feedback.StopActivePresentation();
+            SuspendPostMatchComponent(feedback);
+        }
+
+        // 真人表现会在赛后舞台被隐藏；已有弹丸不能继续飞行、命中或留下曳光。
+        WeaponProjectileCtrl[] projectiles = FindObjectsByType<WeaponProjectileCtrl>(
+            FindObjectsSortMode.None);
+        for (int i = 0; i < projectiles.Length; i++)
+        {
+            if (projectiles[i]) projectiles[i].gameObject.SetActive(false);
+        }
+    }
+
+    private void SuspendSceneExitInput()
+    {
+        // 加载遮罩已经盖住屏幕；此后旧玩家无需再采样开火/交互命令。
+        // 不放入赛后暂停入口，回放和 Pose 阶段仍须允许打开设置。
+        for (int i = 0; i < _roster.Count; i++)
+        {
+            PlayerInfo actor = _roster[i].Info;
+            if (actor) SuspendPostMatchComponent(actor.GetComponent<PlayerInputCtrl>());
+        }
+    }
+
+    public void PublishPostMatchReplay()
+    {
+        if (_state != MatchState.MatchOver || !_postMatchGameplaySuspended ||
+            _postMatchReplayPublished || _bestReplayClip == null)
+        {
+            return;
+        }
+
+        // 停用残余弹丸后才冻结并发布，真实网络传输不会漏掉最后的飞行终点。
+        _postMatchReplayPublished = true;
+        _replayTransport?.Publish(_bestReplayClip);
+    }
+
+    private void SuspendPostMatchComponent(Behaviour component)
+    {
+        if (!component || !component.enabled) return;
+        component.enabled = false;
+        _postMatchSuspendedBehaviours.Add(component);
+    }
+
+    private void RestorePostMatchGameplay()
+    {
+        if (!_postMatchGameplaySuspended) return;
+        _postMatchGameplaySuspended = false;
+        for (int i = 0; i < _postMatchSuspendedBehaviours.Count; i++)
+        {
+            Behaviour component = _postMatchSuspendedBehaviours[i];
+            if (component) component.enabled = true;
+        }
+        _postMatchSuspendedBehaviours.Clear();
+    }
+
+    private void KeepSceneExitGameplaySuspended()
+    {
+        // Idle/名单通知可能归还 AI 附身控制权并重新启用角色组件。
+        // 旧场景即将卸载，通知后再确认一次它们没有重新开火或移动。
+        for (int i = 0; i < _postMatchSuspendedBehaviours.Count; i++)
+        {
+            Behaviour component = _postMatchSuspendedBehaviours[i];
+            if (component) component.enabled = false;
+        }
+        _postMatchSuspendedBehaviours.Clear();
+        _postMatchGameplaySuspended = false;
     }
 
     private void SaveLocalMatchHistory(int winningTeam)
@@ -1215,8 +1342,15 @@ public sealed class MatchManager : BaseMgr<MatchManager>
         RoundStateChanged?.Invoke(_state);
     }
 
-    private void ResetRuntimeData()
+    private void ResetRuntimeData(bool restoreExistingActors = true)
     {
+        AITacticalCoordinator.ClearMatchPlans();
+        if (restoreExistingActors)
+        {
+            RestorePostMatchGameplay();
+        }
+        // 离场时旧角色即将卸载；暂停组件名单留给 Idle 通知后的最终禁用。
+        _postMatchReplayPublished = false;
         _matchSceneHandle = -1;
         if (_highlightTracker != null)
         {
@@ -1229,10 +1363,13 @@ public sealed class MatchManager : BaseMgr<MatchManager>
         _replayTransport = null;
         _bestReplayClip = null;
         _matchTimelineTime = 0d;
-        SetMovementLocked(false);
-        RevokeAllSpawnProtection();
-        ResetParticipantsForRound();
-        SetRoundRespawnPolicy(true);
+        if (restoreExistingActors)
+        {
+            SetMovementLocked(false);
+            RevokeAllSpawnProtection();
+            ResetParticipantsForRound();
+            SetRoundRespawnPolicy(true);
+        }
         UnbindSpawnZones();
         TeardownModeRuntime();
         for (int i = 0; i < _roster.Count; i++)
@@ -2126,24 +2263,13 @@ public sealed class MatchManager : BaseMgr<MatchManager>
             return null;
         }
 
-        int searchStep = Mathf.FloorToInt(Time.time / 8f);
-        float angle = Mathf.Repeat(
-            participant.Slot * 137f + searchStep * 67f,
-            360f);
-        float radius = 5f + Mathf.Abs(participant.Slot % 3) * 2.5f;
-        Vector3 rawPoint = enemyZone.transform.position +
-            Quaternion.Euler(0f, angle, 0f) * Vector3.forward * radius;
-        Vector3 searchPoint = NavMesh.SamplePosition(
-            rawPoint,
-            out NavMeshHit sampled,
-            7f,
-            NavMesh.AllAreas)
-            ? sampled.position
-            : enemyZone.transform.position;
+        // 此处只给出地图上的敌方活动方向。侧路、推进节点与局部搜索
+        // 由各 AI 的 TeamTacticalSession 独立规划，避免出生区外的大半径
+        // SamplePosition 隔墙或跨层吸附成不可达的共同目的地。
         return new AIObjective(
-            searchPoint,
+            enemyZone.transform.position,
             AIObjectiveKind.Search,
-            2.5f,
+            2f,
             true);
     }
 

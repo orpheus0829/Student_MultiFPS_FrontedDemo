@@ -259,7 +259,7 @@ namespace GunDemo.Tests
         {
             Type clipType = GetRuntimeType("MatchReplayClip");
             Assert.That((int)clipType.GetField("CurrentVersion").GetRawConstantValue(),
-                Is.EqualTo(11));
+                Is.EqualTo(12));
             Assert.That(GetRuntimeType("MatchReplayFrame").GetField("Bomb"), Is.Not.Null);
             Assert.That(GetRuntimeType("MatchReplayBombFrame").GetField("CarrierSlot"), Is.Not.Null);
             Assert.That(GetRuntimeType("MatchReplayBombFrame").GetField("DefuserSlot"), Is.Not.Null);
@@ -274,6 +274,9 @@ namespace GunDemo.Tests
             Type eventKind = GetRuntimeType("MatchReplayEventType");
             Assert.That(Enum.IsDefined(eventKind, "Subtitle"), Is.True);
             Assert.That(Enum.IsDefined(eventKind, "Respawn"), Is.True);
+            Assert.That(Enum.IsDefined(eventKind, "Projectile"), Is.True);
+            Assert.That(eventType.GetField("ProjectileSpeed"), Is.Not.Null);
+            Assert.That(eventType.GetField("ProjectileTravelDistance"), Is.Not.Null);
             Assert.That(GetRuntimeType("MatchReplayActorFrame").GetField(
                 "CrosshairSpreadDegrees"), Is.Not.Null);
             Assert.That(eventType.GetField("SpeakerName"), Is.Not.Null);
@@ -384,6 +387,78 @@ namespace GunDemo.Tests
             finally
             {
                 recorderType.GetMethod("Reset").Invoke(recorder, null);
+            }
+        }
+
+        [Test]
+        public void ReplayRecorder_RecordsEveryPelletAndItsActualFlightDistance()
+        {
+            Type recorderType = GetRuntimeType("MatchReplayRecorder");
+            Type combatType = GetRuntimeType("WeaponCombatCtrl");
+            Type projectileType = GetRuntimeType("WeaponProjectileCtrl");
+            Type weaponType = GetRuntimeType("WeaponDefinitionSO");
+            object config = Activator.CreateInstance(
+                GetRuntimeType("MatchHighlightConfig"), new object[] { null });
+            object recorder = Activator.CreateInstance(recorderType, config);
+            GameObject shooter = new GameObject("ReplayPelletTestShooter");
+            GameObject firstObject = new GameObject("ReplayPelletTestFirst");
+            GameObject secondObject = new GameObject("ReplayPelletTestSecond");
+            shooter.SetActive(false);
+            firstObject.SetActive(false);
+            secondObject.SetActive(false);
+            UnityEngine.Object weapon = null;
+            try
+            {
+                Component combat = shooter.AddComponent(combatType);
+                Component first = firstObject.AddComponent(projectileType);
+                Component second = secondObject.AddComponent(projectileType);
+                weapon = ScriptableObject.CreateInstance(weaponType);
+                object damage = GetProperty(weapon, "Damage");
+                damage.GetType().GetField("_projectileSpeed",
+                    BindingFlags.Instance | BindingFlags.NonPublic).SetValue(damage, 320f);
+                damage.GetType().GetField("_maximumHitRange",
+                    BindingFlags.Instance | BindingFlags.NonPublic).SetValue(damage, 220f);
+                recorderType.GetField("_currentMatchTime",
+                    BindingFlags.Instance | BindingFlags.NonPublic).SetValue(recorder, 2d);
+
+                MethodInfo record = recorderType.GetMethod(
+                    "RecordProjectile", BindingFlags.Instance | BindingFlags.NonPublic);
+                record.Invoke(recorder, new object[]
+                {
+                    0, combat, weapon, first, new Ray(Vector3.zero, Vector3.forward)
+                });
+                record.Invoke(recorder, new object[]
+                {
+                    0, combat, weapon, second, new Ray(Vector3.zero, Vector3.right)
+                });
+                IList events = (IList)recorderType.GetField(
+                    "_eventBuffer", BindingFlags.Instance | BindingFlags.NonPublic)
+                    .GetValue(recorder);
+                Assert.That(events.Count, Is.EqualTo(2), "一枪多颗弹不能合并为一条弹道。");
+                Assert.That(events[0].GetType().GetField("Type").GetValue(events[0]).ToString(),
+                    Is.EqualTo("Projectile"));
+                Assert.That(events[1].GetType().GetField("Direction").GetValue(events[1]),
+                    Is.EqualTo(Vector3.right));
+
+                firstObject.transform.position = Vector3.forward * 7f;
+                projectileType.GetField("_isFlying",
+                    BindingFlags.Instance | BindingFlags.NonPublic).SetValue(first, true);
+                projectileType.GetMethod("NotifyFlightFinished",
+                    BindingFlags.Instance | BindingFlags.NonPublic).Invoke(first, null);
+                Assert.That((float)events[0].GetType().GetField(
+                    "ProjectileTravelDistance").GetValue(events[0]),
+                    Is.EqualTo(7f).Within(0.001f));
+                Assert.That((float)events[1].GetType().GetField(
+                    "ProjectileTravelDistance").GetValue(events[1]),
+                    Is.EqualTo(220f).Within(0.001f));
+            }
+            finally
+            {
+                recorderType.GetMethod("Reset").Invoke(recorder, null);
+                UnityEngine.Object.DestroyImmediate(shooter);
+                UnityEngine.Object.DestroyImmediate(firstObject);
+                UnityEngine.Object.DestroyImmediate(secondObject);
+                if (weapon) UnityEngine.Object.DestroyImmediate(weapon);
             }
         }
 

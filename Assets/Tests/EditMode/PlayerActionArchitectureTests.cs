@@ -281,7 +281,7 @@ public sealed class PlayerActionArchitectureTests
     }
 
     [Test]
-    public void InputCatalogUsesTabForViewLeftAltForScoreboardAndEForInteract()
+    public void InputCatalogUsesTabForScoreboardLeftAltForViewAndEForInteract()
     {
         Object catalog = AssetDatabase.LoadMainAssetAtPath(
             "Assets/SO/Input/InputActionCatalog.asset");
@@ -316,8 +316,8 @@ public sealed class PlayerActionArchitectureTests
             }
         }
 
-        Assert.That(viewBinding, Is.EqualTo("<Keyboard>/tab"));
-        Assert.That(scoreboardBinding, Is.EqualTo("<Keyboard>/leftAlt"));
+        Assert.That(viewBinding, Is.EqualTo("<Keyboard>/leftAlt"));
+        Assert.That(scoreboardBinding, Is.EqualTo("<Keyboard>/tab"));
         Assert.That(interactBinding, Is.EqualTo("<Keyboard>/e"));
     }
 

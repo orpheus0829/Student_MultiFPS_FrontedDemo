@@ -45,6 +45,7 @@ public sealed class WeaponCombatCtrl : MonoBehaviour
 
     public event Action<int, int> AmmoChanged;
     public event Action<WeaponDefinitionSO> ShotFired;
+    public event Action<WeaponDefinitionSO, WeaponProjectileCtrl, Ray> ProjectileLaunched;
 
     public int MagazineAmmo
     {
@@ -118,6 +119,22 @@ public sealed class WeaponCombatCtrl : MonoBehaviour
         get
         {
             return _isFireHeld;
+        }
+    }
+
+    public float NextShotTime
+    {
+        get
+        {
+            return _nextShotTime;
+        }
+    }
+
+    public bool IsBurstInProgress
+    {
+        get
+        {
+            return _fireMode == WeaponFireMode.Burst && _burstShotsRemaining > 0;
         }
     }
 
@@ -528,6 +545,7 @@ public sealed class WeaponCombatCtrl : MonoBehaviour
             _impactCtrl,
             _hitMask,
             shotRay.direction);
+        ProjectileLaunched?.Invoke(_weaponData, projectile, shotRay);
     }
 
     private Transform GetMuzzlePoint()

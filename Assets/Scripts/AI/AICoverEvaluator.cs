@@ -4,8 +4,11 @@ using UnityEngine.AI;
 public sealed class AICoverEvaluator
 {
     private const int CandidateCount = 24;
+    private const float CandidateSampleDistance = 1.25f;
+    private const float PeekSampleDistance = 0.75f;
     private readonly RaycastHit[] _hits = new RaycastHit[16];
     private readonly NavMeshPath _path = new NavMeshPath();
+    private readonly NavMeshPath _peekPath = new NavMeshPath();
 
     public bool TryFind(
         Vector3 origin,
@@ -19,36 +22,59 @@ public sealed class AICoverEvaluator
     {
         bestPosition = origin;
         bestPeekPosition = origin;
+        if (!NavMesh.SamplePosition(origin, out NavMeshHit start, 1.5f, NavMesh.AllAreas))
+        {
+            return false;
+        }
+
         float bestScore = float.NegativeInfinity;
         for (int i = 0; i < CandidateCount; i++)
         {
             float angle = i * 360f / CandidateCount;
             float distance = Mathf.Lerp(radius * 0.35f, radius, (i % 4) / 3f);
             Vector3 raw = origin + Quaternion.Euler(0f, angle, 0f) * Vector3.forward * distance;
-            if (!NavMesh.SamplePosition(raw, out NavMeshHit sample, 2.5f, NavMesh.AllAreas) ||
-                !NavMesh.CalculatePath(origin, sample.position, NavMesh.AllAreas, _path) ||
+            if (!NavMesh.SamplePosition(
+                    raw,
+                    out NavMeshHit sample,
+                    CandidateSampleDistance,
+                    NavMesh.AllAreas) ||
+                !NavMesh.CalculatePath(
+                    start.position,
+                    sample.position,
+                    NavMesh.AllAreas,
+                    _path) ||
                 _path.status != NavMeshPathStatus.PathComplete)
             {
                 continue;
             }
-            Vector3 eye = sample.position + Vector3.up * 1.15f;
-            Vector3 toThreat = threat + Vector3.up * 1.15f - eye;
-            bool blocked = HasBlockingHit(eye, toThreat, mask, threatActor);
-            if (!blocked)
+
+            float pathLength = CalculatePathLength(_path);
+            if (pathLength > radius * 1.8f ||
+                Vector3.Distance(sample.position, threat) <
+                Mathf.Max(2.5f, preferredRange * 0.25f))
             {
                 continue;
             }
+
+            Vector3 eye = sample.position + Vector3.up * 1.15f;
+            Vector3 toThreat = threat + Vector3.up * 1.15f - eye;
+            if (!HasBlockingHit(eye, toThreat, mask, threatActor))
+            {
+                continue;
+            }
+
             Vector3 peekPosition = FindPeekPosition(sample.position, threat, mask, threatActor);
-            float peek = Vector3.SqrMagnitude(peekPosition - sample.position) > 0.05f
-                ? 1f
-                : 0f;
-            float protect = blocked ? 1f : 0f;
+            if (Vector3.SqrMagnitude(peekPosition - sample.position) <= 0.05f)
+            {
+                // 没有可达且能看见目标的探头位，会让 AI 一直躲着却无法交战。
+                continue;
+            }
+
             float range = 1f - Mathf.Clamp01(
                 Mathf.Abs(Vector3.Distance(sample.position, threat) - preferredRange) /
                 Mathf.Max(1f, preferredRange));
-            float pathLength = CalculatePathLength(_path);
             float travel = 1f - Mathf.Clamp01(pathLength / Mathf.Max(1f, radius * 1.6f));
-            float score = protect * 1.3f + peek * 0.35f + range * 0.45f + travel * 0.35f;
+            float score = range * 0.55f + travel * 0.45f;
             if (score > bestScore)
             {
                 bestScore = score;
@@ -56,7 +82,7 @@ public sealed class AICoverEvaluator
                 bestPeekPosition = peekPosition;
             }
         }
-        return bestScore > 0.9f;
+        return bestScore > float.NegativeInfinity;
     }
 
     private Vector3 FindPeekPosition(
@@ -73,19 +99,34 @@ public sealed class AICoverEvaluator
         }
 
         Vector3 side = Vector3.Cross(Vector3.up, away.normalized);
-        for (int direction = -1; direction <= 1; direction += 2)
+        for (int step = 0; step < 2; step++)
         {
-            Vector3 raw = coverPosition + side * direction * 0.85f;
-            if (!NavMesh.SamplePosition(raw, out NavMeshHit sample, 0.8f, NavMesh.AllAreas))
+            float offset = step == 0 ? 0.9f : 1.5f;
+            for (int direction = -1; direction <= 1; direction += 2)
             {
-                continue;
-            }
+                Vector3 raw = coverPosition + side * direction * offset;
+                if (!NavMesh.SamplePosition(
+                        raw,
+                        out NavMeshHit sample,
+                        PeekSampleDistance,
+                        NavMesh.AllAreas) ||
+                    !NavMesh.CalculatePath(
+                        coverPosition,
+                        sample.position,
+                        NavMesh.AllAreas,
+                        _peekPath) ||
+                    _peekPath.status != NavMeshPathStatus.PathComplete ||
+                    CalculatePathLength(_peekPath) > 3.2f)
+                {
+                    continue;
+                }
 
-            Vector3 eye = sample.position + Vector3.up * 1.35f;
-            Vector3 toThreat = threat + Vector3.up * 1.15f - eye;
-            if (!HasBlockingHit(eye, toThreat, mask, threatActor))
-            {
-                return sample.position;
+                Vector3 eye = sample.position + Vector3.up * 1.35f;
+                Vector3 toThreat = threat + Vector3.up * 1.15f - eye;
+                if (!HasBlockingHit(eye, toThreat, mask, threatActor))
+                {
+                    return sample.position;
+                }
             }
         }
 
@@ -111,6 +152,17 @@ public sealed class AICoverEvaluator
         {
             RaycastHit hit = _hits[i];
             if (!hit.transform || hit.distance >= nearestDistance)
+            {
+                continue;
+            }
+
+            if (threatActor && hit.transform.IsChildOf(threatActor.transform))
+            {
+                continue;
+            }
+
+            if (hit.transform.GetComponentInParent<CharacterHealth>() ||
+                hit.transform.GetComponentInParent<DoorRotationInteraction>())
             {
                 continue;
             }

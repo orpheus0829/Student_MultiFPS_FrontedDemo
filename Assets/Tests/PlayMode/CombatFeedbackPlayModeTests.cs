@@ -12,6 +12,70 @@ namespace GunDemo.Tests
     public sealed class CombatFeedbackPlayModeTests
     {
         [UnityTest]
+        public IEnumerator DeadLocalPlayer_StillOpensAndClosesScoreboardFromInput()
+        {
+            yield return LoadExampleScene();
+
+            Type inputType = GetRuntimeType("PlayerInputCtrl");
+            Type healthType = GetRuntimeType("CharacterHealth");
+            Type infoType = GetRuntimeType("PlayerInfo");
+            Type scoreboardType = GetRuntimeType("ScoreboardUI");
+            Component scoreboard = UnityEngine.Object.FindFirstObjectByType(
+                scoreboardType) as Component;
+            Assert.That(scoreboard, Is.Not.Null);
+
+            Component input = null;
+            UnityEngine.Object[] candidates = UnityEngine.Object.FindObjectsByType(
+                inputType, FindObjectsInactive.Include, FindObjectsSortMode.None);
+            for (int i = 0; i < candidates.Length; i++)
+            {
+                Component candidate = candidates[i] as Component;
+                if (candidate && candidate.GetComponent(healthType) &&
+                    ((Behaviour)candidate).enabled)
+                {
+                    input = candidate;
+                    break;
+                }
+            }
+            Assert.That(input, Is.Not.Null, "验收场景缺少本地玩家输入");
+
+            Component life = input.GetComponent(GetRuntimeType("PlayerLifeCtrl"));
+            Assert.That(life, Is.Not.Null);
+            life.GetType().GetField("_autoRespawn",
+                BindingFlags.Instance | BindingFlags.NonPublic).SetValue(life, false);
+            Type damageType = GetRuntimeType("CombatDamage");
+            damageType.GetMethod("Kill", new[] { healthType, infoType })
+                .Invoke(null, new object[] { input.GetComponent(healthType), null });
+            Component authorityApplier = input.GetComponent(
+                GetRuntimeType("PlayerControlAuthorityApplier"));
+            Assert.That(authorityApplier, Is.Not.Null);
+            authorityApplier.GetType().GetMethod("ApplyAuthority")
+                .Invoke(authorityApplier, null);
+            yield return null;
+
+            Assert.That(((Behaviour)input).enabled, Is.True,
+                "死亡后的本地输入必须继续接收战绩命令");
+            Type commandType = GetRuntimeType("PlayerInputCommand");
+            Type actionType = GetRuntimeType("GJInputAction");
+            Type phaseType = GetRuntimeType("PlayerInputPhase");
+            FieldInfo issued = inputType.GetField("CommandIssued",
+                BindingFlags.Instance | BindingFlags.NonPublic);
+            Assert.That(issued, Is.Not.Null);
+            Delegate listeners = issued.GetValue(input) as Delegate;
+            Assert.That(listeners, Is.Not.Null);
+            object scoreboardAction = Enum.Parse(actionType, "Scoreboard");
+            object started = Activator.CreateInstance(commandType, scoreboardAction,
+                Enum.Parse(phaseType, "Started"), Vector2.zero);
+            object canceled = Activator.CreateInstance(commandType, scoreboardAction,
+                Enum.Parse(phaseType, "Canceled"), Vector2.zero);
+            PropertyInfo visible = scoreboardType.GetProperty("IsVisible");
+            listeners.DynamicInvoke(started);
+            Assert.That((bool)visible.GetValue(scoreboard), Is.True);
+            listeners.DynamicInvoke(canceled);
+            Assert.That((bool)visible.GetValue(scoreboard), Is.False);
+        }
+
+        [UnityTest]
         public IEnumerator LobbyCombatEnvironmentOwnsOnlyOneFeedbackCanvas()
         {
             AsyncOperation load = SceneManager.LoadSceneAsync("Lobby", LoadSceneMode.Single);

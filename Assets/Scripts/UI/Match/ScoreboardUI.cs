@@ -28,6 +28,7 @@ public sealed class ScoreboardUI : MonoBehaviour
     private readonly List<MatchParticipant> _sorted = new List<MatchParticipant>();
     private PlayerInputCtrl _input;
     private LobbyPlayerInputCtrl _lobbyInput;
+    private GameObject _boundPlayer;
     private PlayerCrosshairUI _crosshair;
     private MatchManager _manager;
     private bool _crosshairWasActive;
@@ -111,7 +112,8 @@ public sealed class ScoreboardUI : MonoBehaviour
 
     private void Update()
     {
-        if (!_input && !_lobbyInput) TryBindLocalPlayer();
+        // 附身和归还会换掉本地输入所有者；旧组件即使存在也不再发命令。
+        TryBindLocalPlayer();
         if (Time.unscaledTime < _nextTopRefreshTime) return;
         _nextTopRefreshTime = Time.unscaledTime + 0.1f;
         RefreshTopScore();
@@ -131,23 +133,34 @@ public sealed class ScoreboardUI : MonoBehaviour
         if (_lobbyInput) _lobbyInput.CommandIssued -= HandleCommand;
         _input = null;
         _lobbyInput = null;
+        _boundPlayer = null;
         SetPostMatchVisible(false);
     }
 
     private void TryBindLocalPlayer()
     {
         GameObject player = null;
-        if (!LocalPlayerLocator.TryGet(out player) &&
-            RoomPlayerIdentity.TryGetLocal(out RoomPlayerIdentity roomPlayer))
-            player = roomPlayer.gameObject;
-        if (!player) return;
-        player.TryGetComponent(out PlayerInputCtrl input);
-        player.TryGetComponent(out LobbyPlayerInputCtrl lobbyInput);
-        if (_input == input && _lobbyInput == lobbyInput) return;
+        if (!LocalPlayerLocator.TryGet(out player))
+        {
+            MatchParticipant local = _manager ? _manager.LocalParticipant : null;
+            if (local != null && local.Info)
+            {
+                player = local.Info.gameObject;
+            }
+            else if (RoomPlayerIdentity.TryGetLocal(out RoomPlayerIdentity roomPlayer))
+            {
+                player = roomPlayer.gameObject;
+            }
+        }
+        if (player == _boundPlayer) return;
         if (_input) _input.CommandIssued -= HandleCommand;
         if (_lobbyInput) _lobbyInput.CommandIssued -= HandleCommand;
-        _input = input;
-        _lobbyInput = lobbyInput;
+        _boundPlayer = player;
+        _input = null;
+        _lobbyInput = null;
+        if (!player) return;
+        player.TryGetComponent(out _input);
+        player.TryGetComponent(out _lobbyInput);
         if (_input) _input.CommandIssued += HandleCommand;
         if (_lobbyInput) _lobbyInput.CommandIssued += HandleCommand;
         BindCrosshair(GetComponentInChildren<PlayerCrosshairUI>(true));
@@ -190,15 +203,16 @@ public sealed class ScoreboardUI : MonoBehaviour
     public void SetPostMatchCinematic(bool cinematic)
     {
         _postMatchCinematic = cinematic;
-        if (_topScorePanel)
+        if (cinematic)
         {
-            _topScorePanel.SetActive(!cinematic);
+            if (_topScorePanel) _topScorePanel.SetActive(false);
+            if (_soloTopScore) _soloTopScore.gameObject.SetActive(false);
+            if (!_postMatchForcedVisible) SetVisible(false);
+            return;
         }
-        if (_soloTopScore && cinematic) _soloTopScore.gameObject.SetActive(false);
-        if (cinematic && !_postMatchForcedVisible)
-        {
-            SetVisible(false);
-        }
+
+        // 卸载赛后舞台时比赛可能已清为 Idle，不能直接重开旧顶部比分。
+        if (!_replayOverride) RefreshTopScore();
     }
 
     private void SetVisible(bool visible)

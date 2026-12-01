@@ -5,6 +5,7 @@ using UnityEngine.AI;
 public sealed class AIMotionActuator
 {
     private const float SlideClearanceDistance = 2.8f;
+    private const float DestinationChangeDistance = 0.6f;
 
     private readonly Action<GJInputAction, PlayerInputPhase, Vector2> _send;
     private readonly Transform _owner;
@@ -15,10 +16,12 @@ public sealed class AIMotionActuator
     private readonly CharacterController _characterController;
     private Vector3 _destination;
     private Vector3 _lastSamplePosition;
+    private float _nextPathRetryTime;
     private float _nextStuckSample;
     private float _nextMobilityTime;
     private int _stuckSamples;
     private bool _hasDestination;
+    private bool _hasRequestedDestination;
     private bool _sprintHeld;
 
     public int StuckRecoveryCount { get; private set; }
@@ -27,6 +30,12 @@ public sealed class AIMotionActuator
     public bool IsOnCurrentPath(Vector3 position, float radius)
     {
         return _hasDestination && _navigator.PassesNear(position, radius);
+    }
+
+    public bool IsPathUnavailableFor(Vector3 destination)
+    {
+        return _hasRequestedDestination && !_hasDestination &&
+            Vector3.Distance(_destination, destination) <= DestinationChangeDistance;
     }
 
     public AIMotionActuator(
@@ -41,6 +50,7 @@ public sealed class AIMotionActuator
         _move = move;
         _characterController = owner.GetComponent<CharacterController>();
         _lastSamplePosition = owner.position;
+        _nextStuckSample = Time.time + 0.5f;
     }
 
     public void Tick(AIIntent intent, AIDifficultyProfile profile)
@@ -50,15 +60,26 @@ public sealed class AIMotionActuator
             Stop();
             return;
         }
-        if (!_hasDestination || Vector3.Distance(_destination, intent.MoveDestination) > 1.5f)
+        bool destinationChanged = !_hasRequestedDestination ||
+            Vector3.Distance(_destination, intent.MoveDestination) > DestinationChangeDistance;
+        if (destinationChanged)
         {
             _destination = intent.MoveDestination;
-            _hasDestination = _navigator.Calculate(_owner.position, _destination);
-            if (!_hasDestination) PathFailureCount++;
+            _hasRequestedDestination = true;
+            CalculatePath();
         }
-        if (!_hasDestination || _navigator.HasArrived(_owner.position, 0.8f))
+        else if (!_hasDestination && Time.time >= _nextPathRetryTime)
         {
-            Stop();
+            CalculatePath();
+        }
+        float stoppingDistance = intent.CombatTactic == AICombatTactic.CoverHidden ||
+            intent.CombatTactic == AICombatTactic.CoverPeek
+            ? 0.28f
+            : 0.8f;
+        if (!_hasDestination ||
+            _navigator.HasArrived(_owner.position, stoppingDistance))
+        {
+            HoldPosition();
             return;
         }
         Vector3 world = _navigator.GetDirection(_owner.position);
@@ -68,32 +89,52 @@ public sealed class AIMotionActuator
         _send(GJInputAction.Move, PlayerInputPhase.Performed, Vector2.ClampMagnitude(input, 1f));
         SetSprinting(intent.Sprint && !intent.Aim && !intent.Fire);
         TryMobility(intent, profile, world);
-        TickStuckRecovery(profile);
+        TickStuckRecovery();
     }
 
     public void Stop()
     {
-        _send(GJInputAction.Move, PlayerInputPhase.Performed, Vector2.zero);
-        SetSprinting(false);
+        HoldPosition();
+        _hasRequestedDestination = false;
         _hasDestination = false;
+        _nextPathRetryTime = 0f;
     }
 
-    private void TickStuckRecovery(AIDifficultyProfile profile)
+    private void HoldPosition()
+    {
+        _send(GJInputAction.Move, PlayerInputPhase.Performed, Vector2.zero);
+        SetSprinting(false);
+        _stuckSamples = 0;
+        _lastSamplePosition = _owner.position;
+        _nextStuckSample = Time.time + 0.5f;
+    }
+
+    private void CalculatePath()
+    {
+        _hasDestination = _navigator.Calculate(_owner.position, _destination);
+        if (_hasDestination)
+        {
+            return;
+        }
+
+        PathFailureCount++;
+        _nextPathRetryTime = Time.time + 0.5f;
+    }
+
+    private void TickStuckRecovery()
     {
         if (Time.time < _nextStuckSample) return;
         _nextStuckSample = Time.time + 0.5f;
-        float moved = Vector3.Distance(_owner.position, _lastSamplePosition);
+        Vector3 movement = _owner.position - _lastSamplePosition;
+        movement.y = 0f;
+        float moved = movement.magnitude;
         _lastSamplePosition = _owner.position;
         _stuckSamples = moved < 0.1f ? _stuckSamples + 1 : 0;
         if (_stuckSamples < 2) return;
         _stuckSamples = 0;
         StuckRecoveryCount++;
-        _hasDestination = _navigator.Calculate(_owner.position, _destination);
-        if (!_hasDestination && Time.time >= _nextMobilityTime)
-        {
-            _nextMobilityTime = Time.time + 2f;
-            _send(GJInputAction.JumpVault, PlayerInputPhase.Started, Vector2.zero);
-        }
+        // 卡住时重新规划；路径失败时盲目跳跃只会让 AI 在门和墙前反复蹦跳。
+        CalculatePath();
     }
 
     private void TryMobility(

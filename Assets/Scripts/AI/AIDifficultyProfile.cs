@@ -70,11 +70,7 @@ public sealed class AIDifficultyProfile
     public float LeadFactor { get; private set; }
     public float HeadshotChance { get; private set; }
     public float RecoilCompensation { get; private set; }
-    public float AimChance { get; private set; }
     public float FireSpreadGate { get; private set; }
-    public float FireDuration { get; private set; }
-    public float FirePause { get; private set; }
-    public float CombatSettleTime { get; private set; }
     public float CombatHoldMin { get; private set; }
     public float CombatHoldMax { get; private set; }
     public float ShortStrafeDuration { get; private set; }
@@ -110,6 +106,19 @@ public sealed class AIDifficultyProfile
     public float IntelShareConfidence { get; private set; }
     public AIUtilityWeights Utility { get; private set; }
 
+    public float GetReactionTime(float distance)
+    {
+        if (distance > 8f)
+        {
+            return ReactionTime;
+        }
+
+        float closeReaction = Difficulty == AIDifficulty.Hard
+            ? 0.06f
+            : Difficulty == AIDifficulty.Normal ? 0.09f : 0.12f;
+        return Math.Min(ReactionTime, closeReaction);
+    }
+
     public static AIDifficultyProfile Create(AIDifficulty difficulty)
     {
         AIDifficultyProfile p = new AIDifficultyProfile();
@@ -121,19 +130,24 @@ public sealed class AIDifficultyProfile
         p.StickyTargetWeight = 0.2f;
         if (difficulty == AIDifficulty.Easy)
         {
-            p.SightRange = 28f; p.FovDegrees = 110f; p.HearingRadius = 10f;
-            p.SenseInterval = 0.2f; p.ReactionTime = 0.55f; p.MemoryDuration = 3.5f;
-            p.DecisionInterval = 0.42f; p.MinimumCommitTime = 1.4f; p.TurnRate = 165f;
-            p.AimErrorInitial = 7.5f; p.AimErrorSettled = 5.2f; p.AimSettleTime = 1.35f;
-            p.AimChance = 0.42f; p.FireSpreadGate = 6.8f; p.FireDuration = 0.34f;
-            p.FirePause = 0.72f; p.CombatSettleTime = 0.34f;
+            p.SightRange = 50f; p.FovDegrees = 150f; p.HearingRadius = 26f;
+            p.SenseInterval = 0.16f; p.ReactionTime = 0.4f; p.MemoryDuration = 4.5f;
+            p.DecisionInterval = 0.3f; p.MinimumCommitTime = 1.1f; p.TurnRate = 240f;
+            p.AimErrorInitial = 3.5f; p.AimErrorSettled = 1.8f; p.AimSettleTime = 0.9f;
+            p.LeadFactor = 0.35f; p.HeadshotChance = 0.08f;
+            p.RecoilCompensation = 0.25f;
+            p.FireSpreadGate = 8f;
+            p.TacticalReloadRatio = 0.25f;
             p.PreferredRange = 11f; p.RangeBand = 4f;
             p.CombatHoldMin = 2.4f; p.CombatHoldMax = 4.2f;
             p.ShortStrafeDuration = 0.75f; p.FlankMoveDuration = 1.6f;
             p.CoverHideDuration = 1.45f; p.CoverPeekDuration = 1.15f;
-            p.SuppressionMemory = 0f;
+            p.SuppressionMemory = 0.3f;
             p.StrafeScale = 0.6f; p.CoverPreference = 0.35f;
             p.RetreatHealthRatio = 0.2f; p.ReturnHealthRatio = 0.6f;
+            p.FlankChance = 0.15f; p.CanSwitchWeapon = true;
+            p.CanMelee = true; p.CanCombatJump = true; p.CanTacticalSlide = true;
+            p.ThreatWeight = 0.35f; p.VulnerabilityWeight = 0.15f;
             p.Aggression = 1f; p.RetreatPreference = 0.15f;
             p.TeamRegroupDistance = 30f; p.TeamArrivalRadius = 9f;
             p.SquadSeparationRadius = 2.5f; p.SquadSeparationWeight = 1.5f;
@@ -144,13 +158,12 @@ public sealed class AIDifficultyProfile
         }
         if (difficulty == AIDifficulty.Hard)
         {
-            p.SightRange = 65f; p.FovDegrees = 175f; p.HearingRadius = 30f;
+            p.SightRange = 65f; p.FovDegrees = 170f; p.HearingRadius = 34f;
             p.SenseInterval = 0.07f; p.ReactionTime = 0.12f; p.MemoryDuration = 10f;
             p.DecisionInterval = 0.1f; p.MinimumCommitTime = 0.35f; p.Hysteresis = 0.08f;
-            p.TurnRate = 520f; p.AimErrorInitial = 1.2f; p.AimErrorSettled = 0.9f;
-            p.AimSettleTime = 0.15f; p.LeadFactor = 1f; p.HeadshotChance = 0.4f;
-            p.RecoilCompensation = 0.85f; p.AimChance = 1f; p.FireSpreadGate = 2f;
-            p.FireDuration = 1.1f; p.FirePause = 0.25f; p.CombatSettleTime = 0.14f;
+            p.TurnRate = 470f; p.AimErrorInitial = 1.7f; p.AimErrorSettled = 0.55f;
+            p.AimSettleTime = 0.25f; p.LeadFactor = 0.9f; p.HeadshotChance = 0.25f;
+            p.RecoilCompensation = 0.85f; p.FireSpreadGate = 4.5f;
             p.TacticalReloadRatio = 0.65f;
             p.CombatHoldMin = 1.1f; p.CombatHoldMax = 2f;
             p.ShortStrafeDuration = 0.62f; p.FlankMoveDuration = 1.25f;
@@ -170,13 +183,12 @@ public sealed class AIDifficultyProfile
             p.Utility = new AIUtilityWeights(1.15f, 0.9f, 1.2f); return p;
         }
         p.Difficulty = AIDifficulty.Normal;
-        p.SightRange = 45f; p.FovDegrees = 140f; p.HearingRadius = 18f;
+        p.SightRange = 56f; p.FovDegrees = 160f; p.HearingRadius = 30f;
         p.SenseInterval = 0.12f; p.ReactionTime = 0.28f; p.MemoryDuration = 6f;
         p.DecisionInterval = 0.2f; p.MinimumCommitTime = 0.7f; p.TurnRate = 340f;
-        p.AimErrorInitial = 3.7f; p.AimErrorSettled = 2.1f; p.AimSettleTime = 0.55f;
-        p.LeadFactor = 0.6f; p.HeadshotChance = 0.2f; p.RecoilCompensation = 0.5f;
-        p.AimChance = 0.85f; p.FireSpreadGate = 3.5f; p.FireDuration = 0.72f;
-        p.FirePause = 0.38f; p.CombatSettleTime = 0.24f;
+        p.AimErrorInitial = 2.8f; p.AimErrorSettled = 1.2f; p.AimSettleTime = 0.55f;
+        p.LeadFactor = 0.65f; p.HeadshotChance = 0.16f; p.RecoilCompensation = 0.5f;
+        p.FireSpreadGate = 6f;
         p.TacticalReloadRatio = 0.4f; p.PreferredRange = 17f;
         p.CombatHoldMin = 1.55f; p.CombatHoldMax = 2.8f;
         p.ShortStrafeDuration = 0.72f; p.FlankMoveDuration = 1.45f;
@@ -185,7 +197,8 @@ public sealed class AIDifficultyProfile
         p.RangeBand = 3f; p.StrafeScale = 0.85f; p.CoverPreference = 0.6f;
         p.RetreatHealthRatio = 0.38f; p.ReturnHealthRatio = 0.75f;
         p.FlankChance = 0.25f; p.CanSwitchWeapon = true; p.CanMelee = true;
-        p.CanCombatJump = true; p.ThreatWeight = 0.55f; p.Aggression = 0.9f;
+        p.CanCombatJump = true; p.CanTacticalSlide = true;
+        p.ThreatWeight = 0.55f; p.Aggression = 0.9f;
         p.VulnerabilityWeight = 0.25f;
         p.RetreatPreference = 0.62f;
         p.TeamRegroupDistance = 26f; p.TeamArrivalRadius = 8f;

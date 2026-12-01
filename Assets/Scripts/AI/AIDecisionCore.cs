@@ -10,6 +10,14 @@ public sealed class AIDecisionCore
     public AIBehaviorId Current { get { return _current; } }
     public float CurrentScore { get { return _currentScore; } }
 
+    public void Reset()
+    {
+        _current = AIBehaviorId.Patrol;
+        _currentScore = 0f;
+        _lastSwitchTime = float.NegativeInfinity;
+        _nextDecisionTime = 0f;
+    }
+
     public bool TrySelect(
         AIWorldModel world,
         CharacterHealth health,
@@ -20,20 +28,35 @@ public sealed class AIDecisionCore
         out AIBehaviorId selected)
     {
         selected = _current;
+        AITrackedTarget target = world.CurrentTarget;
+        bool visibleThreat = target != null && target.Visible;
+        bool criticalThreat = visibleThreat && target.Distance <= 6f;
+        bool mustDefend = visibleThreat &&
+            (_current == AIBehaviorId.Patrol ||
+             _current == AIBehaviorId.Investigate) ||
+            criticalThreat &&
+            (_current == AIBehaviorId.TakeCover ||
+             _current == AIBehaviorId.Retreat);
+        if (mustDefend)
+        {
+            _current = AIBehaviorId.Engage;
+            _currentScore = 1f;
+            _lastSwitchTime = Time.time;
+            _nextDecisionTime = Time.time + profile.DecisionInterval;
+            selected = _current;
+            return true;
+        }
+        if (criticalThreat && _current == AIBehaviorId.Engage)
+        {
+            return false;
+        }
         if (Time.time < _nextDecisionTime)
         {
             return false;
         }
         _nextDecisionTime = Time.time + profile.DecisionInterval;
-        AITrackedTarget target = world.CurrentTarget;
         float healthRatio = Mathf.Clamp01(
             health.CurrentHealth / Mathf.Max(1f, health.MaxHealth));
-        if (_current == AIBehaviorId.Retreat && health.RecoveryEnabled &&
-            (healthRatio < profile.ReturnHealthRatio || (target != null && target.Visible)))
-        {
-            _currentScore = 1f;
-            return false;
-        }
         AIUtilityWeights w = profile.Utility;
         float visible = target != null && target.Visible ? 1f : 0f;
         float confidence = target != null && !target.Visible ? target.Confidence : 0f;
@@ -73,8 +96,9 @@ public sealed class AIDecisionCore
             profile.ReturnHealthRatio - profile.RetreatHealthRatio);
         float healthDanger = Mathf.Clamp01(
             (profile.ReturnHealthRatio - healthRatio) / retreatWindow);
-        float retreat = target != null && hasCover &&
-            (health.RecoveryEnabled || healthRatio <= profile.RetreatHealthRatio) ?
+        // 无回血对局里的低血量不会自行恢复；长期 Retreat 会把 AI 锁死在掩体后。
+        // 这类对局交给 TakeCover 的探头/回击循环处理，Retreat 只服务于回血等待。
+        float retreat = target != null && hasCover && health.RecoveryEnabled ?
             healthDanger * w.RetreatDanger +
             damagePressure * 0.45f +
             w.RetreatCover * healthDanger +

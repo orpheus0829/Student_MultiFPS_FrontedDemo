@@ -39,6 +39,7 @@ public sealed class PauseSettingsMenuUI : MonoBehaviour
     private static readonly Color TabIdle = new Color32(48, 48, 50, 255);
     private GameplayModalSession _modal;
     private InputBindingService _bindings;
+    private MatchPostGameUI _postGameUi;
     private bool _open;
     private bool _showSettings;
     private int _tab;
@@ -66,6 +67,14 @@ public sealed class PauseSettingsMenuUI : MonoBehaviour
 
     private void Update()
     {
+        // 赛后展示不会暂停时间；如果设置仍开着时演出进入最终结算，
+        // 先交还鼠标和输入给结算页，避免两个界面同时持有模态会话。
+        if (_open && IsFinalResultVisible())
+        {
+            Close();
+            return;
+        }
+
         if (!InputMgr.instance || !InputMgr.instance.WasPressedThisFrame(GJInputAction.Settings) ||
             InputMgr.instance.BindingService?.IsRebinding == true || Time.frameCount == _openedFrame)
             return;
@@ -89,18 +98,46 @@ public sealed class PauseSettingsMenuUI : MonoBehaviour
         if (SceneTransitionService.IsLoading || GameplayModalSession.IsAnyActiveOrReleasedThisFrame ||
             Cursor.lockState != CursorLockMode.Locked || Cursor.visible)
             return false;
-        MatchManager match = FindFirstObjectByType<MatchManager>();
-        if (match && match.State == MatchState.MatchOver) return false;
+        if (IsFinalResultVisible()) return false;
         CharacterSelectionManager selection = FindFirstObjectByType<CharacterSelectionManager>();
         if (selection && selection.IsOpen) return false;
         ScoreboardUI scoreboard = FindFirstObjectByType<ScoreboardUI>();
         if (scoreboard && scoreboard.IsVisible) return false;
-        return LocalPlayerLocator.TryGet(out _);
+        return TryGetMenuPlayer(out _);
+    }
+
+    private bool IsFinalResultVisible()
+    {
+        if (!_postGameUi)
+        {
+            MatchManager match = MatchManager.Current;
+            if (!match || match.State != MatchState.MatchOver)
+            {
+                return false;
+            }
+            _postGameUi = FindFirstObjectByType<MatchPostGameUI>(FindObjectsInactive.Include);
+        }
+
+        Transform resultRoot = _postGameUi ? _postGameUi.ResultRoot : null;
+        return resultRoot && resultRoot.gameObject.activeInHierarchy;
+    }
+
+    private static bool TryGetMenuPlayer(out GameObject player)
+    {
+        if (LocalPlayerLocator.TryGet(out player))
+        {
+            return true;
+        }
+
+        MatchManager match = MatchManager.Current;
+        MatchParticipant local = match ? match.LocalParticipant : null;
+        player = local != null && local.Info ? local.Info.gameObject : null;
+        return player;
     }
 
     private void Open()
     {
-        if (!LocalPlayerLocator.TryGet(out GameObject player)) return;
+        if (!TryGetMenuPlayer(out GameObject player)) return;
         GameplayEventSystemUtility.Ensure();
         _modal = new GameplayModalSession(this, player);
         _modal.Acquire();

@@ -11,6 +11,13 @@ public sealed class MatchReplayRecorder
     private readonly List<MatchReplayEvent> _candidateEvents = new List<MatchReplayEvent>();
     private readonly Dictionary<WeaponCombatCtrl, Action<WeaponDefinitionSO>> _shotHandlers =
         new Dictionary<WeaponCombatCtrl, Action<WeaponDefinitionSO>>();
+    private readonly Dictionary<WeaponCombatCtrl,
+        Action<WeaponDefinitionSO, WeaponProjectileCtrl, Ray>> _projectileHandlers =
+        new Dictionary<WeaponCombatCtrl,
+            Action<WeaponDefinitionSO, WeaponProjectileCtrl, Ray>>();
+    private readonly Dictionary<WeaponProjectileCtrl,
+        Action<WeaponProjectileCtrl, Vector3>> _projectileFinishHandlers =
+        new Dictionary<WeaponProjectileCtrl, Action<WeaponProjectileCtrl, Vector3>>();
     private MatchHighlightPeak _candidatePeak;
     private double _candidateStart;
     private double _candidateEnd;
@@ -156,6 +163,18 @@ public sealed class MatchReplayRecorder
             if (pair.Key) pair.Key.ShotFired -= pair.Value;
         }
         _shotHandlers.Clear();
+        foreach (KeyValuePair<WeaponCombatCtrl,
+            Action<WeaponDefinitionSO, WeaponProjectileCtrl, Ray>> pair in _projectileHandlers)
+        {
+            if (pair.Key) pair.Key.ProjectileLaunched -= pair.Value;
+        }
+        _projectileHandlers.Clear();
+        foreach (KeyValuePair<WeaponProjectileCtrl,
+            Action<WeaponProjectileCtrl, Vector3>> pair in _projectileFinishHandlers)
+        {
+            if (pair.Key) pair.Key.FlightFinished -= pair.Value;
+        }
+        _projectileFinishHandlers.Clear();
         _frameBuffer.Clear();
         _eventBuffer.Clear();
         _candidateFrames.Clear();
@@ -438,7 +457,57 @@ public sealed class MatchReplayRecorder
             Action<WeaponDefinitionSO> handler = weapon => RecordShot(slot, combat);
             _shotHandlers.Add(combat, handler);
             combat.ShotFired += handler;
+            Action<WeaponDefinitionSO, WeaponProjectileCtrl, Ray> projectileHandler =
+                (weapon, projectile, shotRay) =>
+                    RecordProjectile(slot, combat, weapon, projectile, shotRay);
+            _projectileHandlers.Add(combat, projectileHandler);
+            combat.ProjectileLaunched += projectileHandler;
         }
+    }
+
+    private void RecordProjectile(
+        int slot,
+        WeaponCombatCtrl combat,
+        WeaponDefinitionSO weapon,
+        WeaponProjectileCtrl projectile,
+        Ray shotRay)
+    {
+        if (!_config.Enabled || !combat || !weapon || !projectile)
+        {
+            return;
+        }
+
+        PlayerWeaponInventoryCtrl inventory = combat.GetComponent<PlayerWeaponInventoryCtrl>();
+        MatchReplayEvent replayEvent = new MatchReplayEvent
+        {
+            Type = MatchReplayEventType.Projectile,
+            Time = _currentMatchTime,
+            AttackerSlot = slot,
+            WeaponResourceId = inventory ? inventory.CurrentWeaponResourceId : string.Empty,
+            Origin = shotRay.origin,
+            Direction = shotRay.direction,
+            ProjectileSpeed = Mathf.Max(0.01f, weapon.Damage.ProjectileSpeed),
+            ProjectileTravelDistance = Mathf.Max(0f, weapon.Damage.MaximumHitRange)
+        };
+        _eventBuffer.Add(replayEvent);
+        if (_candidatePeak != null && _currentMatchTime >= _candidateStart &&
+            _currentMatchTime <= _candidateEnd)
+        {
+            _candidateEvents.Add(replayEvent);
+        }
+
+        // 终点由真正弹丸的碰撞/射程结果回填；同一事件引用已在两个缓冲中共享。
+        void ReceiveFlightFinished(WeaponProjectileCtrl finished, Vector3 endPoint)
+        {
+            float travelled = Vector3.Dot(endPoint - shotRay.origin, shotRay.direction);
+            replayEvent.ProjectileTravelDistance = Mathf.Clamp(
+                travelled, 0f, replayEvent.ProjectileTravelDistance);
+            finished.FlightFinished -= ReceiveFlightFinished;
+            _projectileFinishHandlers.Remove(finished);
+        }
+
+        projectile.FlightFinished += ReceiveFlightFinished;
+        _projectileFinishHandlers.Add(projectile, ReceiveFlightFinished);
     }
 
     private void RecordShot(int slot, WeaponCombatCtrl combat)

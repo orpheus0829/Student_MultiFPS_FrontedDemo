@@ -307,13 +307,15 @@ public sealed class DroppedWeaponEntity : MonoBehaviour, IWorldInteraction
                 return null;
             }
 
+            // 掉落源传角色的水平朝向；模型导入轴由武器数据统一校正。
+            Quaternion modelRotation = rotation * weaponData.Ik.WeaponRotationOffset;
             return CreateFromModel(
                 modelPrefab,
                 weaponResourceId,
                 magazineAmmo,
                 reserveAmmo,
                 position,
-                rotation,
+                modelRotation,
                 impulse);
         }
         finally

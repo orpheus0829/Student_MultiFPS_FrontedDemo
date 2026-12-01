@@ -5979,6 +5979,10 @@ PrefabInstance:
       value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 3191003173783237947, guid: e4a6d97f48ff2244fbb8eb691b7bb308, type: 3}
+      propertyPath: _siteId
+      value: site.b
+      objectReference: {fileID: 0}
+    - target: {fileID: 3191003173783237947, guid: e4a6d97f48ff2244fbb8eb691b7bb308, type: 3}
       propertyPath: _displayName
       value: B
       objectReference: {fileID: 0}

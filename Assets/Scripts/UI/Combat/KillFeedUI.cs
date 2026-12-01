@@ -125,7 +125,8 @@ public sealed class KillFeedUI : MonoBehaviour
     private string BuildContent(KillFeedMessage message)
     {
         StringBuilder builder = new StringBuilder(96);
-        AppendName(builder, EscapeName(message.KillerName), ResolveRelation(message.Killer));
+        AppendName(builder, EscapeName(message.KillerName),
+            ResolveRelation(message.Killer, message.KillerRelation));
         bool hasWeaponIcon = IsSafeSpriteToken(message.WeaponSpriteToken);
         AppendSprite(builder, hasWeaponIcon
             ? message.WeaponSpriteToken
@@ -134,7 +135,8 @@ public sealed class KillFeedUI : MonoBehaviour
         {
             AppendSprite(builder, _headshotSpriteToken, _headshotSpriteScale);
         }
-        AppendName(builder, EscapeName(message.VictimName), ResolveRelation(message.Victim));
+        AppendName(builder, EscapeName(message.VictimName),
+            ResolveRelation(message.Victim, message.VictimRelation));
         return builder.ToString();
     }
 
@@ -174,8 +176,22 @@ public sealed class KillFeedUI : MonoBehaviour
         builder.Append("</color>");
     }
 
-    private static NameRelation ResolveRelation(PlayerInfo player)
+    private static NameRelation ResolveRelation(
+        PlayerInfo player,
+        KillFeedNameRelation recordedRelation)
     {
+        if (recordedRelation != KillFeedNameRelation.Neutral)
+        {
+            switch (recordedRelation)
+            {
+                case KillFeedNameRelation.Self:
+                    return NameRelation.Self;
+                case KillFeedNameRelation.Friendly:
+                    return NameRelation.Friendly;
+                case KillFeedNameRelation.Hostile:
+                    return NameRelation.Hostile;
+            }
+        }
         if (!player) return NameRelation.Neutral;
         MatchManager match = MatchManager.Current;
         if (match && match.State != MatchState.Idle)
@@ -188,7 +204,7 @@ public sealed class KillFeedUI : MonoBehaviour
                 {
                     return NameRelation.Self;
                 }
-                return playerParticipant.Team == localParticipant.Team
+                return match.AreFriendlyParticipants(localParticipant, playerParticipant)
                     ? NameRelation.Friendly
                     : NameRelation.Hostile;
             }

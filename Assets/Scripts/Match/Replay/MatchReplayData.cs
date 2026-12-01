@@ -125,7 +125,8 @@ public enum MatchReplayEventType
     Damage = 0,
     Shot = 1,
     Subtitle = 2,
-    Respawn = 3
+    Respawn = 3,
+    Projectile = 4
 }
 
 [Serializable]
@@ -143,6 +144,8 @@ public sealed class MatchReplayEvent
     public Vector3 HitDirection;
     public Vector3 Origin;
     public Vector3 Direction;
+    public float ProjectileSpeed;
+    public float ProjectileTravelDistance;
     public float Damage;
     public bool WasHeadshot;
     public bool WasKill;
@@ -155,7 +158,7 @@ public sealed class MatchReplayEvent
 [Serializable]
 public sealed class MatchReplayClip
 {
-    public const int CurrentVersion = 11;
+    public const int CurrentVersion = 12;
 
     public int Version = CurrentVersion;
     public string ModeId;

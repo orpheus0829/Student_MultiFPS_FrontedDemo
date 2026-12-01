@@ -80,6 +80,7 @@ public sealed class WeaponFeedbackCtrl : MonoBehaviour
 
     private void OnDisable()
     {
+        StopActivePresentation();
         if (_actionCtrl)
         {
             _actionCtrl.WeaponChanged -= ReceiveWeaponChanged;
@@ -104,6 +105,24 @@ public sealed class WeaponFeedbackCtrl : MonoBehaviour
             if (AudioMgr.Existing) AudioMgr.Existing.UnregisterSource(_audioSource);
         }
         ReleaseFeedbackResources();
+    }
+
+    public void StopActivePresentation()
+    {
+        if (_audioSource) _audioSource.Stop();
+        StopMuzzleFlash(_firstPersonMuzzleFlash);
+        StopMuzzleFlash(_thirdPersonMuzzleFlash);
+    }
+
+    private static void StopMuzzleFlash(GameObject flash)
+    {
+        if (!flash) return;
+        ParticleSystem[] particles = flash.GetComponentsInChildren<ParticleSystem>(true);
+        for (int i = 0; i < particles.Length; i++)
+        {
+            particles[i].Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+        }
+        flash.SetActive(false);
     }
 
     private void ReceiveWeaponChanged(WeaponDefinitionSO weaponData)
@@ -282,7 +301,7 @@ public sealed class WeaponFeedbackCtrl : MonoBehaviour
 
     private void PlayFireSound(WeaponAudioData audioData)
     {
-        if (!_audioSource || _fireClips.Count == 0)
+        if (!isActiveAndEnabled || !_audioSource || _fireClips.Count == 0)
         {
             return;
         }
@@ -400,7 +419,8 @@ public sealed class WeaponFeedbackCtrl : MonoBehaviour
 
     private void PlayOneShot(AudioClip clip)
     {
-        if (_audioSource && clip)
+        // 动画事件可在脚本停用后继续调用此入口；赛后停用时不能再发出枪声。
+        if (isActiveAndEnabled && _audioSource && clip)
         {
             AudioMgr.instance.PlayOneShot(
                 _audioSource, clip, GJAudioBus.CombatSfx);

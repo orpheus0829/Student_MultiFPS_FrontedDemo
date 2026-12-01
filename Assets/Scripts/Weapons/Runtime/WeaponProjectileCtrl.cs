@@ -1,3 +1,4 @@
+using System;
 using UnityEngine;
 
 [DisallowMultipleComponent]
@@ -45,6 +46,16 @@ public sealed class WeaponProjectileCtrl : MonoBehaviour
     private string _sourceIconId;
     private WeaponCategory _sourceWeaponCategory;
     private bool _isFlying;
+
+    public event Action<WeaponProjectileCtrl, Vector3> FlightFinished;
+
+    public float ReplayTracerFadeDuration
+    {
+        get
+        {
+            return _tracerFadeDuration;
+        }
+    }
 
     private void Awake()
     {
@@ -108,7 +119,7 @@ public sealed class WeaponProjectileCtrl : MonoBehaviour
 
     private void OnDisable()
     {
-        _isFlying = false;
+        NotifyFlightFinished();
         _tracerFadeRemaining = 0f;
         if (_tracer)
         {
@@ -164,6 +175,38 @@ public sealed class WeaponProjectileCtrl : MonoBehaviour
         if (!_isFlying)
         {
             FinishFlight();
+        }
+    }
+
+    // 回放实例不调用 Initialize，也不进入 Update 中的命中和伤害分支。
+    public void ShowReplayTravel(float travelledDistance)
+    {
+        if (_isFlying)
+        {
+            return;
+        }
+
+        _travelledDistance = Mathf.Max(0f, travelledDistance);
+        RefreshTracer();
+    }
+
+    public void FinishReplayTravel()
+    {
+        if (_isFlying)
+        {
+            return;
+        }
+
+        if (_particleSystems != null)
+        {
+            for (int i = 0; i < _particleSystems.Length; i++)
+            {
+                _particleSystems[i].Stop(true, ParticleSystemStopBehavior.StopEmitting);
+            }
+        }
+        if (_tracer && _tracer.enabled && _tracerFadeDuration > 0f)
+        {
+            _tracerFadeRemaining = _tracerFadeDuration;
         }
     }
 
@@ -407,7 +450,7 @@ public sealed class WeaponProjectileCtrl : MonoBehaviour
 
     private void FinishFlight()
     {
-        _isFlying = false;
+        NotifyFlightFinished();
         // 伤害在命中帧结算，已飞过的短光段稍后淡出，近距离射击也能看见轨迹。
         if (_tracer && _tracer.enabled && _tracerFadeDuration > 0f)
         {
@@ -420,6 +463,17 @@ public sealed class WeaponProjectileCtrl : MonoBehaviour
         }
 
         gameObject.SetActive(false);
+    }
+
+    private void NotifyFlightFinished()
+    {
+        if (!_isFlying)
+        {
+            return;
+        }
+
+        _isFlying = false;
+        FlightFinished?.Invoke(this, transform.position);
     }
 
     private void PrepareTracer()

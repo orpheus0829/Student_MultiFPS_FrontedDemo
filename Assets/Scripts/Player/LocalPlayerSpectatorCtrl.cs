@@ -158,6 +158,7 @@ public sealed class LocalPlayerSpectatorCtrl : MonoBehaviour
             }
 
             if (_state == SpectatorState.Spectating && CanPossessViewedPlayer() &&
+                !GameplayModalSession.IsAnyActive &&
                 InputMgr.instance && InputMgr.instance.WasPressedThisFrame(GJInputAction.Interact))
             {
                 TryPossessViewedPlayer();
@@ -327,6 +328,14 @@ public sealed class LocalPlayerSpectatorCtrl : MonoBehaviour
 
     private void HandleSpectatorSwitchInput()
     {
+        // 设置等模态界面只阻断玩家控制脚本，不会停掉观战倒计时。
+        // 观战直接读取全局输入，因此需要在消费切换键前单独关住它。
+        if (GameplayModalSession.IsAnyActive)
+        {
+            _moveHeld = false;
+            return;
+        }
+
         if (!InputMgr.instance)
         {
             return;

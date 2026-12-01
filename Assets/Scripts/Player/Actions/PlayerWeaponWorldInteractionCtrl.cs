@@ -181,7 +181,7 @@ public sealed class PlayerWeaponWorldInteractionCtrl : MonoBehaviour
             _combat.TryGetAmmo(data, out int magazineAmmo, out int reserveAmmo);
             dropped = await DroppedWeaponEntity.CreateFromResourceAsync(
                 primaryId, magazineAmmo, reserveAmmo, position,
-                transform.rotation, Vector3.zero);
+                transform.rotation * Quaternion.Euler(-45f, 0f, 0f), Vector3.zero);
         }
         catch (Exception exception)
         {
@@ -237,7 +237,7 @@ public sealed class PlayerWeaponWorldInteractionCtrl : MonoBehaviour
         {
             dropped = await DroppedWeaponEntity.CreateFromResourceAsync(
                 resourceId, magazineAmmo, reserveAmmo,
-                position, transform.rotation, GetDropImpulse());
+                position, transform.rotation * Quaternion.Euler(-45f, 0f, 0f), GetDropImpulse());
         }
         catch (Exception exception)
         {
@@ -283,7 +283,7 @@ public sealed class PlayerWeaponWorldInteractionCtrl : MonoBehaviour
                 magazineAmmo,
                 reserveAmmo,
                 GetDropPosition(),
-                transform.rotation,
+                transform.rotation * Quaternion.Euler(-45f, 0f, 0f),
                 GetDropImpulse());
         }
         finally

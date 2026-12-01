@@ -9,6 +9,9 @@ public sealed class AIPlayerCtrl : MonoBehaviour, IAIDifficultyControl
     private const float ModeInteractionRadius = 3.5f;
     private const float ModeInteractionRetryInterval = 0.25f;
     private const float WorldInteractionRetryInterval = 0.35f;
+    private const float WorldInteractionProgressTimeout = 2.5f;
+    private const float WorldInteractionRetryCooldown = 4f;
+    private const float WorldInteractionProgressDistance = 0.35f;
     private static readonly System.Collections.Generic.List<AIPlayerCtrl> ActiveAI =
         new System.Collections.Generic.List<AIPlayerCtrl>();
     [Header("AI 身份")]
@@ -26,12 +29,19 @@ public sealed class AIPlayerCtrl : MonoBehaviour, IAIDifficultyControl
 
     private readonly AIDecisionCore _decision = new AIDecisionCore();
     private readonly AIBehaviors _behaviors = new AIBehaviors();
+    private readonly System.Collections.Generic.Dictionary<int, float> _ignoredWorldInteractions =
+        new System.Collections.Generic.Dictionary<int, float>();
+    private readonly System.Collections.Generic.Dictionary<int, int> _worldInteractionFailureCounts =
+        new System.Collections.Generic.Dictionary<int, int>();
     private AICoverEvaluator _coverEvaluator;
     private NavMeshPath _patrolPath;
+    private NavMeshPath _interactionPath;
     private PlayerActionCtrl _actionCtrl;
+    private PlayerLifeCtrl _lifeCtrl;
     private PlayerMoveCtrl _moveCtrl;
     private PlayerAimCtrl _aimCtrl;
     private WeaponCombatCtrl _combatCtrl;
+    private PlayerMeleeCombatCtrl _meleeCombatCtrl;
     private WeaponActionCtrl _weaponActionCtrl;
     private PlayerWeaponInventoryCtrl _inventory;
     private FirstPersonCameraCtrl _cameraCtrl;
@@ -47,23 +57,29 @@ public sealed class AIPlayerCtrl : MonoBehaviour, IAIDifficultyControl
     private Vector3 _patrolPoint;
     private Vector3 _coverPoint;
     private Vector3 _coverPeekPoint;
+    private Vector3 _coverThreatPosition;
     private CharacterHealth _coverThreat;
     private float _nextCoverEvaluation;
+    private float _lastCoverEvaluation = float.NegativeInfinity;
     private float _lastObservedDamageTime = float.NegativeInfinity;
-    private float _lastCombatMovementTime = float.NegativeInfinity;
     private float _nextModeInteractionAttempt;
     private float _modeInteractionRecoveryUntil;
     private float _nextWorldInteractionScan;
     private float _nextWorldInteractionAttempt;
+    private float _nextWorldInteractionPathCheck;
+    private float _worldInteractionLastProgressTime;
+    private float _worldInteractionBestDistance;
     private bool _hasCover;
     private bool _isHoldingInteract;
     private int _modeInteractionFailures;
     private Vector3 _modeInteractionRecoveryPoint;
+    private Vector3 _worldInteractionApproachPoint;
     private WorldInteractable _worldInteractionTarget;
     private IAIModePatchSession _modePatchSession;
 
     public AIDifficulty Difficulty { get { return _difficulty; } }
     public AIDifficultyProfile Profile { get { return _profile; } }
+    public bool IsAlive { get { return _health && !_health.IsDead; } }
     public PlayerInfo Info { get { return _health ? _health.PlayerInfo : null; } }
     public AIBehaviorId CurrentBehavior { get { return _decision.Current; } }
     public AITrackedTarget Target { get { return _world != null ? _world.CurrentTarget : null; } }
@@ -99,10 +115,13 @@ public sealed class AIPlayerCtrl : MonoBehaviour, IAIDifficultyControl
         // AICoverEvaluator 会创建 NavMeshPath；Unity 禁止在 MonoBehaviour 字段初始化期调用。
         _coverEvaluator = new AICoverEvaluator();
         _patrolPath = new NavMeshPath();
+        _interactionPath = new NavMeshPath();
         TryGetComponent(out _actionCtrl);
+        TryGetComponent(out _lifeCtrl);
         TryGetComponent(out _moveCtrl);
         TryGetComponent(out _aimCtrl);
         TryGetComponent(out _combatCtrl);
+        TryGetComponent(out _meleeCombatCtrl);
         TryGetComponent(out _weaponActionCtrl);
         TryGetComponent(out _inventory);
         TryGetComponent(out _health);
@@ -124,7 +143,6 @@ public sealed class AIPlayerCtrl : MonoBehaviour, IAIDifficultyControl
         _fireActuator = new AIFireActuator(
             Send, _combatCtrl, _weaponActionCtrl, _inventory, _moveCtrl, _profile);
         _motionActuator = new AIMotionActuator(Send, transform, _cameraCtrl, _moveCtrl);
-        ChoosePatrolPoint();
         if (!TryGetComponent<AIDebugHud>(out _))
         {
             gameObject.AddComponent<AIDebugHud>();
@@ -134,8 +152,10 @@ public sealed class AIPlayerCtrl : MonoBehaviour, IAIDifficultyControl
     private void OnEnable()
     {
         if (!ActiveAI.Contains(this)) ActiveAI.Add(this);
+        ResetLifeState();
         _world?.Enable();
         _fireActuator?.Enable();
+        if (_lifeCtrl) _lifeCtrl.Respawned += HandleRespawned;
     }
 
     private void Start()
@@ -177,7 +197,8 @@ public sealed class AIPlayerCtrl : MonoBehaviour, IAIDifficultyControl
             : 0;
         _intent = _behaviors.Build(
             _decision.Current, _world, transform, _profile,
-            _patrolPoint, _coverPoint, _coverPeekPoint, _hasCover, targetSlot);
+            _patrolPoint, _coverPoint, _coverPeekPoint, _hasCover, targetSlot,
+            _weaponActionCtrl.CurrentWeaponData);
         ApplyModeObjective(ref _intent);
         _modePatchSession?.ModifyIntent(ref _intent);
         EnrichCombatIntent(ref _intent);
@@ -188,12 +209,14 @@ public sealed class AIPlayerCtrl : MonoBehaviour, IAIDifficultyControl
             _intent,
             _aimActuator.AngularError,
             _intent.ProtectedByCover);
+        ApplyEmptyWeaponApproach(ref _intent);
         _motionActuator.Tick(_intent, _profile);
     }
 
     private void OnDisable()
     {
         ActiveAI.Remove(this);
+        if (_lifeCtrl) _lifeCtrl.Respawned -= HandleRespawned;
         _world?.Disable();
         _fireActuator?.Disable();
         StopAllCommands();
@@ -240,11 +263,41 @@ public sealed class AIPlayerCtrl : MonoBehaviour, IAIDifficultyControl
 
     public void NotifyRoundStart(int roundIndex)
     {
-        CancelModeInteraction();
-        _modeInteractionFailures = 0;
-        _modeInteractionRecoveryUntil = 0f;
-        TryGetComponent(out _bombInteractCtrl);
+        ResetLifeState();
         _modePatchSession?.OnRoundStart(roundIndex);
+    }
+
+    private void HandleRespawned()
+    {
+        ResetLifeState();
+    }
+
+    private void ResetLifeState()
+    {
+        StopAllCommands();
+        _world?.ResetMemory();
+        _decision.Reset();
+        _behaviors.Reset();
+        _aimActuator?.Reset();
+        _fireActuator?.Reset();
+        _hasCover = false;
+        _coverThreat = null;
+        _coverThreatPosition = Vector3.zero;
+        _nextCoverEvaluation = 0f;
+        _lastCoverEvaluation = float.NegativeInfinity;
+        _lastObservedDamageTime = float.NegativeInfinity;
+        _modeInteractionFailures = 0;
+        _nextModeInteractionAttempt = 0f;
+        _modeInteractionRecoveryUntil = 0f;
+        _modeInteractionRecoveryPoint = Vector3.zero;
+        _nextWorldInteractionScan = 0f;
+        _nextWorldInteractionAttempt = 0f;
+        _nextWorldInteractionPathCheck = 0f;
+        _ignoredWorldInteractions.Clear();
+        _worldInteractionFailureCounts.Clear();
+        _intent = default;
+        TryGetComponent(out _bombInteractCtrl);
+        ChoosePatrolPoint();
     }
 
     public void NotifyRoundEnd(bool won)
@@ -286,8 +339,8 @@ public sealed class AIPlayerCtrl : MonoBehaviour, IAIDifficultyControl
         }
 
         Vector3 offset = objectivePosition - transform.position;
-        offset.y = 0f;
-        if (offset.sqrMagnitude <= objective.ArrivalRadius * objective.ArrivalRadius)
+        if (AIPathNavigator.IsWithinArrivalTolerance(
+                transform.position, objectivePosition, objective.ArrivalRadius))
         {
             // 模式目标到达后应就地执行职责，不能继续消费基础巡逻目的地而离岗。
             intent.HasMoveDestination = false;
@@ -300,6 +353,7 @@ public sealed class AIPlayerCtrl : MonoBehaviour, IAIDifficultyControl
 
         intent.HasMoveDestination = true;
         intent.MoveDestination = objectivePosition;
+        offset.y = 0f;
         intent.Sprint = objective.Sprint &&
             offset.magnitude > objective.ArrivalRadius + 2f;
         intent.Aim = false;
@@ -324,8 +378,10 @@ public sealed class AIPlayerCtrl : MonoBehaviour, IAIDifficultyControl
         }
 
         bool hasVisibleTarget = intent.Target != null && intent.Target.Visible;
-        if (_modePatchSession != null &&
-            _modePatchSession.TryGetObjective(out AIObjective objective) &&
+        AIObjective objective = default;
+        bool hasObjective = _modePatchSession != null &&
+            _modePatchSession.TryGetObjective(out objective);
+        if (hasObjective &&
             (!hasVisibleTarget || objective.ForceCommit) &&
             CanInteractWithObjective(objective))
         {
@@ -334,7 +390,19 @@ public sealed class AIPlayerCtrl : MonoBehaviour, IAIDifficultyControl
         }
 
         CancelModeInteraction();
-        TryApplyWorldInteraction(ref intent);
+        TryApplyWorldInteraction(
+            ref intent,
+            CanLootDuringObjective(hasObjective, objective));
+    }
+
+    private static bool CanLootDuringObjective(
+        bool hasObjective,
+        AIObjective objective)
+    {
+        return !hasObjective ||
+            !objective.ForceCommit && !objective.AllowInteraction &&
+            objective.Kind != AIObjectiveKind.Bomb &&
+            objective.Kind != AIObjectiveKind.RecoverBomb;
     }
 
     private void TryBeginModeInteraction(ref AIIntent intent, AIObjective objective)
@@ -408,7 +476,7 @@ public sealed class AIPlayerCtrl : MonoBehaviour, IAIDifficultyControl
         intent.Fire = false;
     }
 
-    private void TryApplyWorldInteraction(ref AIIntent intent)
+    private void TryApplyWorldInteraction(ref AIIntent intent, bool allowLoot)
     {
         if (!_interactionCtrl || intent.Target != null && intent.Target.Visible ||
             intent.Behavior == AIBehaviorId.Retreat)
@@ -417,7 +485,7 @@ public sealed class AIPlayerCtrl : MonoBehaviour, IAIDifficultyControl
             return;
         }
 
-        if (!IsWorldInteractionTargetUseful(_worldInteractionTarget, intent))
+        if (!IsWorldInteractionTargetUseful(_worldInteractionTarget, intent, allowLoot))
         {
             ClearWorldInteractionTarget();
         }
@@ -425,7 +493,13 @@ public sealed class AIPlayerCtrl : MonoBehaviour, IAIDifficultyControl
         if (!_worldInteractionTarget && Time.time >= _nextWorldInteractionScan)
         {
             _nextWorldInteractionScan = Time.time + GetWorldInteractionScanInterval();
-            _worldInteractionTarget = FindWorldInteractionTarget(intent);
+            _worldInteractionTarget = FindWorldInteractionTarget(intent, allowLoot);
+            if (_worldInteractionTarget)
+            {
+                _worldInteractionBestDistance = _worldInteractionTarget.GetDistance(
+                    transform.position);
+                _worldInteractionLastProgressTime = Time.time;
+            }
         }
 
         if (!_worldInteractionTarget)
@@ -434,11 +508,32 @@ public sealed class AIPlayerCtrl : MonoBehaviour, IAIDifficultyControl
         }
 
         float distance = _worldInteractionTarget.GetDistance(transform.position);
+        bool isLootTarget = _worldInteractionTarget.TryGetInteraction(
+            out DroppedWeaponEntity _);
         if (distance > _worldInteractionTarget.InteractionRadius)
         {
+            if (isLootTarget && _worldInteractionBestDistance - distance >=
+                WorldInteractionProgressDistance)
+            {
+                _worldInteractionBestDistance = distance;
+                _worldInteractionLastProgressTime = Time.time;
+            }
+            else if (isLootTarget &&
+                Time.time - _worldInteractionLastProgressTime >=
+                WorldInteractionProgressTimeout)
+            {
+                IgnoreWorldInteraction(_worldInteractionTarget);
+                ClearWorldInteractionTarget();
+                return;
+            }
+
             intent.HasMoveDestination = true;
-            intent.MoveDestination = _worldInteractionTarget.GetPromptPosition(transform.position);
-            intent.Sprint = distance > 5f && _profile.Difficulty != AIDifficulty.Easy;
+            intent.MoveDestination = isLootTarget
+                ? _worldInteractionApproachPoint
+                : _worldInteractionTarget.GetPromptPosition(transform.position);
+            intent.Sprint = distance >
+                (_profile.Difficulty == AIDifficulty.Hard ? 5f :
+                    _profile.Difficulty == AIDifficulty.Normal ? 7f : 9f);
             intent.Aim = false;
             intent.Fire = false;
             return;
@@ -456,15 +551,22 @@ public sealed class AIPlayerCtrl : MonoBehaviour, IAIDifficultyControl
         Send(GJInputAction.Interact, PlayerInputPhase.Started, Vector2.zero);
         Send(GJInputAction.Interact, PlayerInputPhase.Canceled, Vector2.zero);
         _interactionCtrl.ClearCommandTarget(target);
+        if (target && isLootTarget && target.CanInteract(gameObject))
+        {
+            IgnoreWorldInteraction(target);
+        }
         ClearWorldInteractionTarget();
     }
 
-    private WorldInteractable FindWorldInteractionTarget(AIIntent intent)
+    private WorldInteractable FindWorldInteractionTarget(
+        AIIntent intent,
+        bool allowLoot)
     {
         System.Collections.Generic.IReadOnlyList<WorldInteractable> items =
             WorldInteractable.Items;
         WorldInteractable bestLoot = null;
         WorldInteractable bestDoor = null;
+        Vector3 bestLootApproachPoint = Vector3.zero;
         float bestLootDistance = float.PositiveInfinity;
         float bestDoorDistance = float.PositiveInfinity;
         for (int i = 0; i < items.Count; i++)
@@ -472,25 +574,29 @@ public sealed class AIPlayerCtrl : MonoBehaviour, IAIDifficultyControl
             WorldInteractable item = items[i];
             if (!item || !item.isActiveAndEnabled ||
                 item.InputAction != GJInputAction.Interact ||
+                IsWorldInteractionIgnored(item) ||
                 !item.CanInteract(gameObject))
             {
                 continue;
             }
 
             float distance = item.GetDistance(transform.position);
-            if (item.TryGetInteraction(out DroppedWeaponEntity droppedWeapon) &&
+            if (allowLoot &&
+                item.TryGetInteraction(out DroppedWeaponEntity droppedWeapon) &&
                 distance <= GetLootSearchRadius() &&
                 ShouldLoot(droppedWeapon) &&
+                TryGetReachableLootDestination(item, out Vector3 approachPoint) &&
                 !HasCloserAiClaim(item, droppedWeapon) &&
                 distance < bestLootDistance)
             {
                 bestLoot = item;
                 bestLootDistance = distance;
+                bestLootApproachPoint = approachPoint;
                 continue;
             }
 
             if (item.TryGetInteraction(out DoorRotationInteraction door) &&
-                ShouldOpenDoor(door, intent, distance) &&
+                ShouldOpenDoor(item, door, intent, distance) &&
                 distance < bestDoorDistance)
             {
                 bestDoor = item;
@@ -503,12 +609,14 @@ public sealed class AIPlayerCtrl : MonoBehaviour, IAIDifficultyControl
             return bestDoor;
         }
 
+        _worldInteractionApproachPoint = bestLootApproachPoint;
         return bestLoot;
     }
 
     private bool IsWorldInteractionTargetUseful(
         WorldInteractable target,
-        AIIntent intent)
+        AIIntent intent,
+        bool allowLoot)
     {
         if (!target || !target.isActiveAndEnabled ||
             target.InputAction != GJInputAction.Interact ||
@@ -519,14 +627,32 @@ public sealed class AIPlayerCtrl : MonoBehaviour, IAIDifficultyControl
 
         if (target.TryGetInteraction(out DroppedWeaponEntity droppedWeapon))
         {
-            return target.GetDistance(transform.position) <= GetLootSearchRadius() &&
-                ShouldLoot(droppedWeapon) &&
-                !HasCloserAiClaim(target, droppedWeapon);
+            if (!allowLoot ||
+                target.GetDistance(transform.position) > GetLootSearchRadius() ||
+                !ShouldLoot(droppedWeapon))
+            {
+                return false;
+            }
+
+            if (Time.time >= _nextWorldInteractionPathCheck)
+            {
+                _nextWorldInteractionPathCheck = Time.time +
+                    WorldInteractionRetryInterval;
+                if (!TryGetReachableLootDestination(
+                    target, out _worldInteractionApproachPoint))
+                {
+                    IgnoreWorldInteraction(target);
+                    return false;
+                }
+            }
+
+            return true;
         }
 
         if (target.TryGetInteraction(out DoorRotationInteraction door))
         {
             return ShouldOpenDoor(
+                target,
                 door,
                 intent,
                 target.GetDistance(transform.position));
@@ -579,9 +705,15 @@ public sealed class AIPlayerCtrl : MonoBehaviour, IAIDifficultyControl
 
             float otherDistance = Vector3.SqrMagnitude(
                 other.transform.position - item.transform.position);
-            if (otherDistance + 0.01f < ownDistance)
+            if (otherDistance < ownDistance - 0.01f ||
+                Mathf.Abs(otherDistance - ownDistance) <= 0.01f &&
+                other.GetInstanceID() < GetInstanceID())
             {
-                return true;
+                if (!other.IsWorldInteractionIgnored(item) &&
+                    other.TryGetReachableLootDestination(item, out _))
+                {
+                    return true;
+                }
             }
         }
 
@@ -589,11 +721,12 @@ public sealed class AIPlayerCtrl : MonoBehaviour, IAIDifficultyControl
     }
 
     private bool ShouldOpenDoor(
+        WorldInteractable item,
         DoorRotationInteraction door,
         AIIntent intent,
         float distance)
     {
-        if (!door || door.IsOpen || door.IsRotating ||
+        if (!item || !door || door.IsOpen || door.IsRotating ||
             !intent.HasMoveDestination || distance > 4.5f)
         {
             return false;
@@ -604,8 +737,120 @@ public sealed class AIPlayerCtrl : MonoBehaviour, IAIDifficultyControl
             return false;
         }
 
-        return _motionActuator != null &&
-            _motionActuator.IsOnCurrentPath(center, radius + 0.65f);
+        if (_motionActuator == null)
+        {
+            return false;
+        }
+
+        if (_motionActuator.IsOnCurrentPath(center, radius + 0.65f))
+        {
+            return true;
+        }
+
+        if (!_motionActuator.IsPathUnavailableFor(intent.MoveDestination))
+        {
+            return false;
+        }
+
+        Vector3 toGoal = intent.MoveDestination - transform.position;
+        Vector3 toDoor = center - transform.position;
+        toGoal.y = 0f;
+        toDoor.y = 0f;
+        float goalDistance = toGoal.magnitude;
+        if (goalDistance <= radius + 1f)
+        {
+            return false;
+        }
+
+        Vector3 direction = toGoal / goalDistance;
+        float doorProgress = Vector3.Dot(toDoor, direction);
+        Vector3 lateral = toDoor - direction * doorProgress;
+        if (doorProgress < 0.3f ||
+            doorProgress > Mathf.Min(5f, goalDistance - radius * 0.5f) ||
+            lateral.magnitude > radius + 0.65f)
+        {
+            return false;
+        }
+
+        float sideOffset = Mathf.Min(
+            radius + 0.35f,
+            Mathf.Max(0.6f, item.InteractionRadius * 0.75f));
+        Vector3 nearSide = center - direction * sideOffset;
+        Vector3 farSide = center + direction * sideOffset;
+        return HasCompleteInteractionPath(transform.position, nearSide) &&
+            HasCompleteInteractionPath(farSide, intent.MoveDestination);
+    }
+
+    private bool HasCompleteInteractionPath(Vector3 from, Vector3 to)
+    {
+        if (!NavMesh.SamplePosition(
+                from, out NavMeshHit start, 1.5f, NavMesh.AllAreas) ||
+            !NavMesh.SamplePosition(
+                to, out NavMeshHit end, 1.5f, NavMesh.AllAreas))
+        {
+            return false;
+        }
+
+        return NavMesh.CalculatePath(
+                start.position,
+                end.position,
+                NavMesh.AllAreas,
+                _interactionPath) &&
+            _interactionPath.status == NavMeshPathStatus.PathComplete;
+    }
+
+    private bool TryGetReachableLootDestination(
+        WorldInteractable item,
+        out Vector3 destination)
+    {
+        destination = Vector3.zero;
+        Vector3 prompt = item.GetPromptPosition(transform.position);
+        if (!NavMesh.SamplePosition(
+                prompt, out NavMeshHit endpoint, 1.5f, NavMesh.AllAreas) ||
+            item.GetDistance(endpoint.position) >
+                item.InteractionRadius - 1f ||
+            !HasCompleteInteractionPath(transform.position, endpoint.position))
+        {
+            return false;
+        }
+
+        destination = endpoint.position;
+        return true;
+    }
+
+    private bool IsWorldInteractionIgnored(WorldInteractable item)
+    {
+        int id = item.GetInstanceID();
+        if (!_ignoredWorldInteractions.TryGetValue(id, out float until))
+        {
+            return false;
+        }
+
+        if (Time.time < until)
+        {
+            return true;
+        }
+
+        _ignoredWorldInteractions.Remove(id);
+        return false;
+    }
+
+    private void IgnoreWorldInteraction(WorldInteractable item)
+    {
+        if (!item)
+        {
+            return;
+        }
+
+        int id = item.GetInstanceID();
+        _worldInteractionFailureCounts.TryGetValue(id, out int previousFailures);
+        int failures = Mathf.Min(previousFailures + 1, 4);
+        _worldInteractionFailureCounts[id] = failures;
+        // 无法抵达或触发的物品不应周期性夺回导航，成功前逐次延长退避。
+        float cooldown = Mathf.Min(
+            30f,
+            WorldInteractionRetryCooldown * (1 << (failures - 1)));
+        _ignoredWorldInteractions[id] = Time.time + cooldown;
     }
 
     private float GetLootSearchRadius()
@@ -636,6 +881,10 @@ public sealed class AIPlayerCtrl : MonoBehaviour, IAIDifficultyControl
         }
 
         _worldInteractionTarget = null;
+        _worldInteractionApproachPoint = Vector3.zero;
+        _worldInteractionBestDistance = float.PositiveInfinity;
+        _worldInteractionLastProgressTime = 0f;
+        _nextWorldInteractionPathCheck = 0f;
     }
 
     private bool CanInteractWithObjective(AIObjective objective)
@@ -671,22 +920,61 @@ public sealed class AIPlayerCtrl : MonoBehaviour, IAIDifficultyControl
             return;
         }
         float distance = intent.Target.Distance;
-        WeaponDefinitionSO weapon = _weaponActionCtrl.CurrentWeaponData;
-        float meleeRange = weapon && weapon.Melee.Enabled ? weapon.Melee.Range + 0.4f : 2.05f;
+        WeaponDefinitionSO meleeWeapon = _meleeCombatCtrl
+            ? _meleeCombatCtrl.WeaponData : null;
+        float meleeRange = meleeWeapon && meleeWeapon.Melee.Enabled
+            ? Mathf.Max(0f, meleeWeapon.Melee.Range - 0.1f) : 0f;
         intent.Melee = _profile.CanMelee && intent.Target.Visible &&
-            distance <= meleeRange &&
-            (_combatCtrl.MagazineAmmo <= 0 || _weaponActionCtrl.IsBusy ||
-             intent.Target.Actor.CurrentHealth <= 25f);
+            distance <= meleeRange && _combatCtrl.MagazineAmmo <= 0;
         intent.Reload = NeedsReload();
         intent.SwitchWeapon = _profile.CanSwitchWeapon &&
             _combatCtrl.MagazineAmmo <= 0 && _combatCtrl.ReserveAmmo <= 0;
     }
 
+    private void ApplyEmptyWeaponApproach(ref AIIntent intent)
+    {
+        if (intent.Melee && intent.Target != null && intent.Target.Visible)
+        {
+            // 已贴身出拳时不让掩体/绕位目的地把角色再次拉开。
+            intent.HasMoveDestination = false;
+            intent.Sprint = false;
+            intent.Mobility = AIMobilityIntent.None;
+            return;
+        }
+
+        if (!_fireActuator.NeedsMeleeApproach ||
+            intent.Target == null || !intent.Target.Visible || _isHoldingInteract ||
+            _bombInteractCtrl && _bombInteractCtrl.IsInteracting)
+        {
+            return;
+        }
+        if (_modePatchSession != null &&
+            _modePatchSession.TryGetObjective(out AIObjective objective) &&
+            (objective.ForceCommit || objective.AllowInteraction ||
+             objective.Kind == AIObjectiveKind.Bomb ||
+             objective.Kind == AIObjectiveKind.RecoverBomb))
+        {
+            return;
+        }
+
+        // 两枪都空时以接敌为当前战术，覆盖已锁定的掩体/绕位目的地。
+        intent.CombatTactic = AICombatTactic.Advance;
+        intent.ProtectedByCover = false;
+        intent.HasMoveDestination = true;
+        intent.MoveDestination = intent.Target.LastKnownPosition;
+        intent.Aim = false;
+        intent.Fire = false;
+        intent.AllowMovingFire = false;
+        intent.Mobility = AIMobilityIntent.None;
+        intent.Sprint = intent.Target.Distance > 6f;
+    }
+
     private void StabilizeCombatIntent(ref AIIntent intent)
     {
         bool canSlideFire = _moveCtrl.IsSliding && intent.Target != null &&
-            intent.Target.Visible && _profile.Difficulty != AIDifficulty.Easy &&
-            Time.time - intent.Target.VisibleSince >= _profile.ReactionTime;
+            intent.Target.Visible &&
+            Time.time - intent.Target.VisibleSince >=
+                _profile.GetReactionTime(intent.Target.Distance);
         if (canSlideFire)
         {
             intent.Aim = false;
@@ -695,28 +983,28 @@ public sealed class AIPlayerCtrl : MonoBehaviour, IAIDifficultyControl
             return;
         }
 
-        bool movingByPlan = intent.HasMoveDestination ||
+        if (!intent.Fire)
+        {
+            return;
+        }
+
+        bool moving = intent.HasMoveDestination || _moveCtrl.IsMoving ||
             intent.Mobility != AIMobilityIntent.None;
-        if ((movingByPlan || _moveCtrl.IsMoving) && !intent.AllowMovingFire)
+        if (!moving)
         {
-            _lastCombatMovementTime = Time.time;
+            return;
+        }
+
+        if (intent.Sprint || intent.Mobility == AIMobilityIntent.JumpVault)
+        {
             intent.Fire = false;
             return;
         }
 
-        if (intent.AllowMovingFire)
+        if (intent.Target != null && intent.Target.Visible)
         {
-            _lastCombatMovementTime = Time.time;
-            return;
-        }
-
-        bool firingPosture = intent.CombatTactic == AICombatTactic.HoldAngle ||
-            intent.CombatTactic == AICombatTactic.CoverPeek ||
-            intent.CombatTactic == AICombatTactic.Suppress;
-        if (!firingPosture ||
-            Time.time - _lastCombatMovementTime < _profile.CombatSettleTime)
-        {
-            intent.Fire = false;
+            intent.AllowMovingFire = true;
+            intent.Aim = true;
         }
     }
 
@@ -752,14 +1040,24 @@ public sealed class AIPlayerCtrl : MonoBehaviour, IAIDifficultyControl
         bool wasJustDamaged = !float.IsInfinity(damageTime) &&
             damageTime > _lastObservedDamageTime + 0.001f;
         bool targetChanged = _coverThreat != target.Actor;
-        if (!wasJustDamaged && !targetChanged && Time.time < _nextCoverEvaluation)
+        bool targetMoved = _hasCover &&
+            Vector3.SqrMagnitude(
+                _coverThreatPosition - target.LastKnownPosition) > 16f;
+        if (!wasJustDamaged && !targetChanged && !targetMoved &&
+            Time.time < _nextCoverEvaluation)
+        {
+            return;
+        }
+        if (!targetChanged &&
+            Time.time - _lastCoverEvaluation < GetCoverEvaluationInterval())
         {
             return;
         }
 
         _lastObservedDamageTime = Mathf.Max(_lastObservedDamageTime, damageTime);
         _coverThreat = target.Actor;
-        _nextCoverEvaluation = Time.time + GetCoverEvaluationInterval();
+        _coverThreatPosition = target.LastKnownPosition;
+        _lastCoverEvaluation = Time.time;
         _hasCover = _coverEvaluator.TryFind(
             transform.position,
             target.LastKnownPosition,
@@ -769,6 +1067,9 @@ public sealed class AIPlayerCtrl : MonoBehaviour, IAIDifficultyControl
             target.Actor,
             out _coverPoint,
             out _coverPeekPoint);
+        // 已选好掩体后短时间内保持位置稳定；失效时仍按难度快速重试。
+        _nextCoverEvaluation = Time.time +
+            (_hasCover ? 8f : GetCoverEvaluationInterval());
     }
 
     private float GetCoverEvaluationInterval()

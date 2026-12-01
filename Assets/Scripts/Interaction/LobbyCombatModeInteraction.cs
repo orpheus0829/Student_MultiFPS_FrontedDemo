@@ -1,5 +1,6 @@
 using UnityEngine;
 using System.Collections;
+using UnityEngine.SceneManagement;
 
 public enum LobbyCombatMode
 {
@@ -26,13 +27,30 @@ public sealed class LobbyCombatModeInteraction : MonoBehaviour, IWorldInteractio
     private static LobbyCombatMode _activeMode = LobbyCombatMode.Lobby;
     private static bool _switching;
     private static GameObject _modeUiInstance;
+    private static int _modeSceneHandle = -1;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     private static void ResetRuntimeState()
     {
+        SceneManager.sceneUnloaded -= HandleSceneUnloaded;
+        SceneManager.sceneUnloaded += HandleSceneUnloaded;
+        ClearModeState();
+    }
+
+    private static void ClearModeState()
+    {
         _activeMode = LobbyCombatMode.Lobby;
         _switching = false;
         _modeUiInstance = null;
+        _modeSceneHandle = -1;
+    }
+
+    private static void HandleSceneUnloaded(Scene scene)
+    {
+        if (scene.handle == _modeSceneHandle)
+        {
+            ClearModeState();
+        }
     }
 
     public LobbyCombatMode TargetMode { get { return _targetMode; } }
@@ -41,6 +59,12 @@ public sealed class LobbyCombatModeInteraction : MonoBehaviour, IWorldInteractio
 
     private void Start()
     {
+        // 大厅重新加载会产生新的 Scene handle，不能沿用上一份大厅的靶场模式。
+        if (_modeSceneHandle != gameObject.scene.handle)
+        {
+            ClearModeState();
+            _modeSceneHandle = gameObject.scene.handle;
+        }
         if (_activeMode == LobbyCombatMode.Lobby && !_modeUiInstance && _crosshairHudPrefab)
             RebuildModeUi(LobbyCombatMode.Lobby);
     }

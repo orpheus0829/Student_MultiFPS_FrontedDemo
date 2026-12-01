@@ -1,8 +1,11 @@
+using System;
 using System.Linq;
+using System.Reflection;
 using NUnit.Framework;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.UI;
+using Object = UnityEngine.Object;
 
 namespace GunDemo.Tests
 {
@@ -10,6 +13,105 @@ namespace GunDemo.Tests
     {
         private const string StagePath =
             "Assets/Prefabs/Match/PostGame/赛后展示点.prefab";
+        private const string ReplayTracerPath =
+            "Assets/Prefabs/Effects/Weapons/HovlBulletTracer.prefab";
+
+        [Test]
+        public void ReplayTracer_VisualTravelDrawsTheAuthoredBulletTrail()
+        {
+            GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(ReplayTracerPath);
+            Assert.That(prefab, Is.Not.Null);
+            GameObject instance = Object.Instantiate(prefab);
+            try
+            {
+                Type projectileType = Type.GetType("WeaponProjectileCtrl, Assembly-CSharp");
+                Assert.That(projectileType, Is.Not.Null);
+                Component projectile = instance.GetComponent(projectileType);
+                Assert.That(projectile, Is.Not.Null);
+                if (!instance.GetComponent<LineRenderer>())
+                {
+                    projectileType.GetMethod("Awake",
+                        BindingFlags.Instance | BindingFlags.NonPublic).Invoke(projectile, null);
+                }
+
+                projectileType.GetMethod("ShowReplayTravel").Invoke(projectile,
+                    new object[] { 2f });
+                LineRenderer tracer = instance.GetComponent<LineRenderer>();
+                Assert.That(tracer, Is.Not.Null);
+                Assert.That(tracer.enabled, Is.True);
+                Assert.That(tracer.GetPosition(0), Is.Not.EqualTo(tracer.GetPosition(2)));
+                Assert.That((bool)projectileType.GetField("_isFlying",
+                    BindingFlags.Instance | BindingFlags.NonPublic).GetValue(projectile),
+                    Is.False, "回放曳光不得进入实时命中与伤害路径。");
+            }
+            finally
+            {
+                Object.DestroyImmediate(instance);
+            }
+        }
+
+        [Test]
+        public void ReplayKillFeed_ColorsRecordedSelfAndEnemyNames()
+        {
+            Type feedType = Type.GetType("KillFeedUI, Assembly-CSharp");
+            Type messageType = Type.GetType("KillFeedMessage, Assembly-CSharp");
+            Type relationType = Type.GetType("KillFeedNameRelation, Assembly-CSharp");
+            Assert.That(feedType, Is.Not.Null);
+            Assert.That(messageType, Is.Not.Null);
+            Assert.That(relationType, Is.Not.Null);
+
+            GameObject host = new GameObject("ReplayKillFeedTest");
+            try
+            {
+                Component feed = host.AddComponent(feedType);
+                object message = Activator.CreateInstance(messageType, new object[]
+                {
+                    "本地玩家", "敌人", "ak", false,
+                    Enum.Parse(relationType, "Self"),
+                    Enum.Parse(relationType, "Hostile")
+                });
+                MethodInfo build = feedType.GetMethod("BuildContent",
+                    BindingFlags.Instance | BindingFlags.NonPublic);
+                Assert.That(build, Is.Not.Null);
+                string content = (string)build.Invoke(feed, new[] { message });
+                Assert.That(content, Does.Contain("[</color>"));
+                Assert.That(content, Does.Contain("本地玩家</color>"));
+                Assert.That(content, Does.Contain("敌人</color>"));
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(host);
+            }
+        }
+
+        [Test]
+        public void PostMatchGameplaySuspension_StopsInFlightProjectiles()
+        {
+            Type managerType = Type.GetType("MatchManager, Assembly-CSharp");
+            Type projectileType = Type.GetType("WeaponProjectileCtrl, Assembly-CSharp");
+            Type stateType = Type.GetType("MatchState, Assembly-CSharp");
+            Assert.That(managerType, Is.Not.Null);
+            Assert.That(projectileType, Is.Not.Null);
+            Assert.That(stateType, Is.Not.Null);
+
+            GameObject managerObject = new GameObject("PostMatchSuspensionTest_Manager");
+            GameObject projectileObject = new GameObject("PostMatchSuspensionTest_Projectile");
+            try
+            {
+                Component manager = managerObject.AddComponent(managerType);
+                projectileObject.AddComponent(projectileType);
+                managerType.GetField("_state", BindingFlags.Instance | BindingFlags.NonPublic)
+                    .SetValue(manager, Enum.Parse(stateType, "MatchOver"));
+                managerType.GetMethod("SuspendLiveGameplayForPostMatch")
+                    .Invoke(manager, null);
+                Assert.That(projectileObject.activeSelf, Is.False);
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(projectileObject);
+                UnityEngine.Object.DestroyImmediate(managerObject);
+            }
+        }
 
         [Test]
         public void StagePrefab_KeepsAuthoredHierarchyAndRequiredReferences()

@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.AI;
 
 public enum AIBehaviorId
 {
@@ -62,6 +63,26 @@ public sealed class AIBehaviors
     private float _tacticEndTime;
     private int _tacticSequence;
     private int _strafeSign = 1;
+    private NavMeshPath _lateralPath;
+    private AITrackedTarget _searchTarget;
+    private int _searchStep = int.MinValue;
+    private Vector3 _searchBasePosition;
+    private Vector3 _searchPoint;
+
+    public void Reset()
+    {
+        _behavior = AIBehaviorId.Patrol;
+        _tactic = AICombatTactic.None;
+        _target = null;
+        _lockedDestination = Vector3.zero;
+        _tacticEndTime = 0f;
+        _tacticSequence = 0;
+        _strafeSign = 1;
+        _searchTarget = null;
+        _searchStep = int.MinValue;
+        _searchBasePosition = Vector3.zero;
+        _searchPoint = Vector3.zero;
+    }
 
     public AIIntent Build(
         AIBehaviorId behavior,
@@ -72,7 +93,8 @@ public sealed class AIBehaviors
         Vector3 coverPoint,
         Vector3 coverPeekPoint,
         bool hasCover,
-        int targetSlot)
+        int targetSlot,
+        WeaponDefinitionSO weapon)
     {
         AITrackedTarget target = world.CurrentTarget;
         if (behavior != _behavior || target != _target)
@@ -97,7 +119,7 @@ public sealed class AIBehaviors
             case AIBehaviorId.Investigate:
                 return BuildInvestigate(intent, world, owner, profile);
             case AIBehaviorId.Engage:
-                return BuildEngage(intent, owner, profile, targetSlot);
+                return BuildEngage(intent, owner, profile, targetSlot, weapon);
             case AIBehaviorId.TakeCover:
                 return BuildTakeCover(
                     intent,
@@ -107,7 +129,7 @@ public sealed class AIBehaviors
                     coverPeekPoint,
                     hasCover);
             case AIBehaviorId.Reposition:
-                return BuildReposition(intent, owner, profile, targetSlot);
+                return BuildReposition(intent, owner, profile, targetSlot, weapon);
             case AIBehaviorId.Retreat:
                 return BuildRetreat(intent, owner, profile, coverPoint, hasCover);
             default:
@@ -123,7 +145,7 @@ public sealed class AIBehaviors
     {
         AITrackedTarget target = intent.Target;
         bool canSuppress = target != null && !target.Visible &&
-            target.Confidence >= 0.72f &&
+            target.Confidence >= 0.55f &&
             Time.time - target.LastSeenTime <= profile.SuppressionMemory;
         if (canSuppress)
         {
@@ -134,10 +156,8 @@ public sealed class AIBehaviors
             if (Time.time < _tacticEndTime)
             {
                 intent.CombatTactic = _tactic;
-                intent.Aim = profile.Difficulty != AIDifficulty.Easy;
-                intent.Fire = profile.Difficulty == AIDifficulty.Hard ||
-                    profile.Difficulty == AIDifficulty.Normal &&
-                    target.Confidence >= 0.86f;
+                intent.Aim = true;
+                intent.Fire = target.Confidence >= 0.7f;
                 return intent;
             }
         }
@@ -149,8 +169,8 @@ public sealed class AIBehaviors
         Vector3 destination = target != null
             ? target.LastKnownPosition
             : world.SuspiciousPosition;
-        if (target != null && profile.Difficulty == AIDifficulty.Hard &&
-            !target.Visible && target.UncertaintyRadius > 0.5f)
+        if (target != null && !target.Visible &&
+            target.UncertaintyRadius > 0.5f)
         {
             destination = BuildSearchPoint(owner, target);
         }
@@ -158,9 +178,8 @@ public sealed class AIBehaviors
         intent.HasMoveDestination = true;
         intent.MoveDestination = destination;
         float distance = Vector3.Distance(owner.position, destination);
-        intent.Sprint = profile.Difficulty == AIDifficulty.Hard
-            ? distance > 4f
-            : profile.Difficulty == AIDifficulty.Normal && distance > 10f;
+        intent.Sprint = distance > 8f &&
+            (target == null || target.Confidence < 0.7f);
         return intent;
     }
 
@@ -168,7 +187,8 @@ public sealed class AIBehaviors
         AIIntent intent,
         Transform owner,
         AIDifficultyProfile profile,
-        int targetSlot)
+        int targetSlot,
+        WeaponDefinitionSO weapon)
     {
         AITrackedTarget target = intent.Target;
         if (target == null)
@@ -183,7 +203,10 @@ public sealed class AIBehaviors
             intent.CombatTactic = AICombatTactic.Advance;
             intent.HasMoveDestination = true;
             intent.MoveDestination = _lockedDestination;
-            intent.Sprint = target.Distance > profile.PreferredRange + profile.RangeBand * 2f;
+            bool canShoot = target.Visible && weapon &&
+                target.Distance <= weapon.Damage.MaximumHitRange;
+            intent.Sprint = !canShoot && target.Distance >
+                profile.PreferredRange + profile.RangeBand * 3f;
             ApplyMovingFire(ref intent, profile, target, !intent.Sprint);
             return intent;
         }
@@ -204,14 +227,14 @@ public sealed class AIBehaviors
         {
             intent.HasMoveDestination = true;
             intent.MoveDestination = _lockedDestination;
-            intent.Aim = profile.Difficulty != AIDifficulty.Easy;
+            intent.Aim = target.Visible;
             ApplyMovingFire(ref intent, profile, target, true);
             return intent;
         }
 
-        intent.Aim = target.Visible && profile.Difficulty != AIDifficulty.Easy;
+        intent.Aim = target.Visible;
         intent.Fire = target.Visible &&
-            Time.time - target.VisibleSince >= profile.ReactionTime;
+            Time.time - target.VisibleSince >= profile.GetReactionTime(target.Distance);
         return intent;
     }
 
@@ -234,13 +257,12 @@ public sealed class AIBehaviors
             intent.CombatTactic = AICombatTactic.Withdraw;
             intent.HasMoveDestination = true;
             intent.MoveDestination = coverPoint;
-            intent.Sprint = true;
             float coverDistance = Vector3.Distance(owner.position, coverPoint);
-            bool controlledWithdrawal = profile.Difficulty != AIDifficulty.Easy &&
-                coverDistance <= 10f && intent.CombatPressure < 0.72f;
+            bool controlledWithdrawal = coverDistance <= 12f &&
+                intent.Target != null && intent.Target.Visible;
+            intent.Sprint = !controlledWithdrawal;
             if (controlledWithdrawal)
             {
-                intent.Sprint = false;
                 ApplyMovingFire(ref intent, profile, intent.Target, true);
             }
             return intent;
@@ -267,14 +289,17 @@ public sealed class AIBehaviors
         {
             intent.HasMoveDestination = true;
             intent.MoveDestination = stancePoint;
+            if (peeking)
+            {
+                ApplyMovingFire(ref intent, profile, intent.Target, true);
+            }
             return intent;
         }
 
         AITrackedTarget target = intent.Target;
-        intent.Aim = peeking && target != null && target.Visible &&
-            profile.Difficulty != AIDifficulty.Easy;
+        intent.Aim = peeking && target != null && target.Visible;
         intent.Fire = peeking && target != null && target.Visible &&
-            Time.time - target.VisibleSince >= profile.ReactionTime;
+            Time.time - target.VisibleSince >= profile.GetReactionTime(target.Distance);
         return intent;
     }
 
@@ -282,7 +307,8 @@ public sealed class AIBehaviors
         AIIntent intent,
         Transform owner,
         AIDifficultyProfile profile,
-        int targetSlot)
+        int targetSlot,
+        WeaponDefinitionSO weapon)
     {
         AITrackedTarget target = intent.Target;
         if (target == null)
@@ -312,20 +338,21 @@ public sealed class AIBehaviors
         {
             intent.HasMoveDestination = true;
             intent.MoveDestination = _lockedDestination;
-            intent.Sprint = profile.Difficulty != AIDifficulty.Easy;
-            bool pressuredFlank = intent.CombatPressure >= 0.35f &&
-                profile.Difficulty != AIDifficulty.Easy;
-            if (pressuredFlank)
+            bool canShoot = target.Visible && weapon &&
+                target.Distance <= weapon.Damage.MaximumHitRange;
+            intent.Sprint = !canShoot && target.Distance >
+                profile.PreferredRange + profile.RangeBand * 2f &&
+                intent.CombatPressure < 0.15f;
+            if (!intent.Sprint)
             {
-                intent.Sprint = false;
                 ApplyMovingFire(ref intent, profile, target, true);
             }
             return intent;
         }
 
-        intent.Aim = target.Visible && profile.Difficulty != AIDifficulty.Easy;
+        intent.Aim = target.Visible;
         intent.Fire = target.Visible &&
-            Time.time - target.VisibleSince >= profile.ReactionTime;
+            Time.time - target.VisibleSince >= profile.GetReactionTime(target.Distance);
         return intent;
     }
 
@@ -341,20 +368,23 @@ public sealed class AIBehaviors
         {
             intent.HasMoveDestination = true;
             intent.MoveDestination = coverPoint;
-            intent.Sprint = true;
             float coverDistance = Vector3.Distance(owner.position, coverPoint);
-            bool canFightBack = profile.Difficulty != AIDifficulty.Easy &&
-                intent.Target != null && intent.Target.Visible && coverDistance <= 12f &&
-                intent.CombatPressure < 0.55f;
+            bool canFightBack = intent.Target != null &&
+                intent.Target.Visible && coverDistance <= 12f;
+            intent.Sprint = !canFightBack;
             if (canFightBack)
             {
-                intent.Sprint = false;
                 ApplyMovingFire(ref intent, profile, intent.Target, true);
             }
         }
         else
         {
-            intent.ProtectedByCover = hasCover;
+            AITrackedTarget target = intent.Target;
+            intent.ProtectedByCover = hasCover &&
+                (target == null || !target.Visible);
+            intent.Aim = target != null && target.Visible;
+            intent.Fire = intent.Aim &&
+                Time.time - target.VisibleSince >= profile.GetReactionTime(target.Distance);
         }
         return intent;
     }
@@ -366,13 +396,13 @@ public sealed class AIBehaviors
         bool allowed)
     {
         if (!allowed || target == null || !target.Visible ||
-            Time.time - target.VisibleSince < profile.ReactionTime)
+            Time.time - target.VisibleSince < profile.GetReactionTime(target.Distance))
         {
             return;
         }
 
         intent.AllowMovingFire = true;
-        intent.Aim = profile.Difficulty == AIDifficulty.Hard;
+        intent.Aim = true;
         intent.Fire = true;
     }
 
@@ -432,7 +462,10 @@ public sealed class AIBehaviors
         }
 
         EnterTactic(AICombatTactic.ShortStrafe, owner, profile);
-        BuildLateralDestination(owner, target, profile, targetSlot, 2.2f);
+        if (!BuildLateralDestination(owner, target, profile, targetSlot, 2.2f))
+        {
+            EnterTactic(AICombatTactic.HoldAngle, owner, profile);
+        }
     }
 
     private void EnterFlank(
@@ -445,32 +478,65 @@ public sealed class AIBehaviors
         float distance = profile.Difficulty == AIDifficulty.Hard
             ? 7f
             : profile.Difficulty == AIDifficulty.Normal ? 4.5f : 2.5f;
-        BuildLateralDestination(owner, target, profile, targetSlot, distance);
+        if (!BuildLateralDestination(owner, target, profile, targetSlot, distance))
+        {
+            EnterTactic(AICombatTactic.HoldAngle, owner, profile);
+        }
     }
 
-    private void BuildLateralDestination(
+    private bool BuildLateralDestination(
         Transform owner,
         AITrackedTarget target,
         AIDifficultyProfile profile,
         int targetSlot,
         float lateralDistance)
     {
+        if (!NavMesh.SamplePosition(
+            owner.position, out NavMeshHit origin, 1.2f, NavMesh.AllAreas))
+        {
+            return false;
+        }
+        if (_lateralPath == null)
+        {
+            _lateralPath = new NavMeshPath();
+        }
         Vector3 away = owner.position - target.LastKnownPosition;
         away.y = 0f;
         away = away.sqrMagnitude > 0.01f ? away.normalized : -owner.forward;
         Vector3 side = Vector3.Cross(Vector3.up, away);
-        _strafeSign = -_strafeSign;
         float slotOffset = (targetSlot % 3 - 1) * 1.4f;
         float rangeError = target.Distance - profile.PreferredRange;
-        _lockedDestination = owner.position +
-            side * (_strafeSign * lateralDistance * profile.StrafeScale + slotOffset) -
-            away * Mathf.Clamp(rangeError, -4f, 4f);
-        if (profile.Difficulty == AIDifficulty.Hard)
+        int preferredSign = -_strafeSign;
+        for (int choice = 0; choice < 2; choice++)
         {
-            _lockedDestination += Vector3.ProjectOnPlane(
-                target.LastKnownVelocity,
-                Vector3.up) * 0.25f;
+            int sign = choice == 0 ? preferredSign : -preferredSign;
+            Vector3 raw = owner.position +
+                side * (sign * lateralDistance * profile.StrafeScale + slotOffset) -
+                away * Mathf.Clamp(rangeError, -4f, 4f);
+            if (profile.Difficulty == AIDifficulty.Hard)
+            {
+                raw += Vector3.ProjectOnPlane(
+                    target.LastKnownVelocity, Vector3.up) * 0.25f;
+            }
+            if (!NavMesh.SamplePosition(
+                raw, out NavMeshHit destination, 1.5f, NavMesh.AllAreas) ||
+                Vector3.SqrMagnitude(destination.position - origin.position) < 1f ||
+                !NavMesh.CalculatePath(
+                    origin.position,
+                    destination.position,
+                    NavMesh.AllAreas,
+                    _lateralPath) ||
+                _lateralPath.status != NavMeshPathStatus.PathComplete)
+            {
+                continue;
+            }
+
+            _strafeSign = sign;
+            _lockedDestination = destination.position;
+            return true;
         }
+
+        return false;
     }
 
     private void EnterTactic(
@@ -514,22 +580,89 @@ public sealed class AIBehaviors
         _tacticEndTime = Time.time + duration;
     }
 
-    private static Vector3 BuildSearchPoint(Transform owner, AITrackedTarget target)
+    private Vector3 BuildSearchPoint(Transform owner, AITrackedTarget target)
     {
-        float searchStep = Mathf.Floor(Time.time / 1.6f);
-        float hash = Hash01(owner.GetInstanceID(), Mathf.RoundToInt(searchStep) + 73);
-        float angle = Mathf.Lerp(-80f, 80f, hash);
+        int searchStep = Mathf.FloorToInt(Time.time / 1.6f);
+        if (_searchTarget == target && _searchStep == searchStep &&
+            Vector3.SqrMagnitude(_searchBasePosition - target.LastKnownPosition) < 0.25f)
+        {
+            return _searchPoint;
+        }
+
+        _searchTarget = target;
+        _searchStep = searchStep;
+        _searchBasePosition = target.LastKnownPosition;
+        _searchPoint = owner.position;
+        if (!NavMesh.SamplePosition(
+            owner.position, out NavMeshHit start, 1.5f, NavMesh.AllAreas))
+        {
+            return _searchPoint;
+        }
+        if (_lateralPath == null)
+        {
+            _lateralPath = new NavMeshPath();
+        }
+
         Vector3 approach = target.LastKnownPosition - owner.position;
         approach.y = 0f;
         if (approach.sqrMagnitude < 0.01f)
         {
             approach = owner.forward;
         }
-        Vector3 direction = Quaternion.Euler(0f, angle, 0f) * approach.normalized;
-        float radius = target.UncertaintyRadius * Mathf.Lerp(0.45f, 1f, Hash01(
-            owner.GetInstanceID(),
-            Mathf.RoundToInt(searchStep) + 137));
-        return target.LastKnownPosition + direction * radius;
+
+        for (int attempt = 0; attempt < 6; attempt++)
+        {
+            int salt = searchStep * 23 + attempt * 37;
+            float angle = Mathf.Lerp(
+                -110f, 110f, Hash01(owner.GetInstanceID(), salt + 73));
+            float radius = target.UncertaintyRadius * Mathf.Lerp(
+                0.35f, 1f, Hash01(owner.GetInstanceID(), salt + 137));
+            Vector3 direction = Quaternion.Euler(0f, angle, 0f) * approach.normalized;
+            Vector3 raw = target.LastKnownPosition + direction * radius;
+            if (TryGetSearchDestination(start.position, raw, out _searchPoint))
+            {
+                return _searchPoint;
+            }
+        }
+
+        if (TryGetSearchDestination(
+            start.position, target.LastKnownPosition, out _searchPoint))
+        {
+            return _searchPoint;
+        }
+
+        // 声源可能在墙后；至少朝可达的路径中点搜索，不反复向不可达点发起导航。
+        for (int step = 3; step >= 1; step--)
+        {
+            Vector3 raw = Vector3.Lerp(
+                owner.position, target.LastKnownPosition, step * 0.25f);
+            if (TryGetSearchDestination(start.position, raw, out _searchPoint))
+            {
+                return _searchPoint;
+            }
+        }
+
+        _searchPoint = owner.position;
+        return _searchPoint;
+    }
+
+    private bool TryGetSearchDestination(
+        Vector3 start,
+        Vector3 raw,
+        out Vector3 destination)
+    {
+        destination = Vector3.zero;
+        if (!NavMesh.SamplePosition(
+            raw, out NavMeshHit sample, 1.25f, NavMesh.AllAreas) ||
+            !NavMesh.CalculatePath(
+                start, sample.position, NavMesh.AllAreas, _lateralPath) ||
+            _lateralPath.status != NavMeshPathStatus.PathComplete)
+        {
+            return false;
+        }
+
+        destination = sample.position;
+        return true;
     }
 
     private static float StableRange(

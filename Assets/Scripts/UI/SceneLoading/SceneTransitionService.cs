@@ -12,6 +12,7 @@ public static class SceneTransitionService
     private static bool _isLoading;
 
     public static bool IsLoading { get { return _isLoading; } }
+    public static event Action SceneReplacementStarting;
 
     public static bool LoadScene(string sceneResourceId, Action<Scene> onLoaded = null)
     {
@@ -38,7 +39,7 @@ public static class SceneTransitionService
             }
 
             UnityEngine.Object.DontDestroyOnLoad(instance);
-            await view.PlayAsync(sceneResourceId, onLoaded);
+            await view.PlayAsync(sceneResourceId, onLoaded, NotifySceneReplacementStarting);
         }
         catch (Exception exception)
         {
@@ -52,5 +53,10 @@ public static class SceneTransitionService
             }
             _isLoading = false;
         }
+    }
+
+    private static void NotifySceneReplacementStarting()
+    {
+        SceneReplacementStarting?.Invoke();
     }
 }

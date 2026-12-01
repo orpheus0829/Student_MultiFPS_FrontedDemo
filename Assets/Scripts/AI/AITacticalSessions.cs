@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.AI;
@@ -61,6 +62,11 @@ public static class AITacticalCoordinator
             : AIBombRoundPlan.Default;
     }
 
+    public static void ClearMatchPlans()
+    {
+        BombPlans.Clear();
+    }
+
     private static AIBombRoundPlan ChooseBombPlan(
         int team,
         int round,
@@ -88,7 +94,7 @@ public static class AITacticalCoordinator
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     private static void ResetStaticState()
     {
-        BombPlans.Clear();
+        ClearMatchPlans();
     }
 }
 
@@ -127,7 +133,7 @@ public abstract class AITacticalSessionBase : IAIModePatchSession
 
     protected bool IsAlly(AIPlayerCtrl other)
     {
-        return other && other != Ai && Context != null &&
+        return other && other != Ai && other.IsAlive && Context != null &&
             Context.AllyFilter != null && Context.AllyFilter(other);
     }
 
@@ -162,6 +168,7 @@ public abstract class AITacticalSessionBase : IAIModePatchSession
     {
         if (Context == null || Context.AllyFilter == null ||
             Ai.Profile.IntelShareConfidence <= 0f ||
+            Ai.Profile.IntelShareRange <= 0f ||
             Time.time < _nextIntelShareTime)
         {
             return;
@@ -182,19 +189,43 @@ public abstract class AITacticalSessionBase : IAIModePatchSession
             float distance = Vector3.Distance(
                 ally.transform.position,
                 Ai.transform.position);
+            float radioRange = Mathf.Min(
+                Ai.Profile.IntelShareRange,
+                ally.Profile.IntelShareRange);
+            if (radioRange <= 0f || distance > radioRange)
+            {
+                continue;
+            }
+
             float radioConfidence = Ai.Profile.IntelShareConfidence * Mathf.Lerp(
                 1f,
                 0.72f,
-                Mathf.Clamp01(distance / Mathf.Max(20f, Ai.Profile.IntelShareRange)));
-            if (Ai.Target != null)
+                Mathf.Clamp01(distance / radioRange));
+            if (HasRecentTeamIntel(Ai, Ai.Target))
             {
                 ally.ReceiveSharedTarget(Ai.Target, radioConfidence);
             }
-            if (ally.Target != null)
+            if (HasRecentTeamIntel(ally, ally.Target))
             {
                 Ai.ReceiveSharedTarget(ally.Target, radioConfidence);
             }
         }
+    }
+
+    private static bool HasRecentTeamIntel(
+        AIPlayerCtrl source,
+        AITrackedTarget target)
+    {
+        if (!source || !source.IsAlive ||
+            target == null || target.Confidence < 0.2f)
+        {
+            return false;
+        }
+
+        float memory = source.Profile.Difficulty == AIDifficulty.Hard
+            ? 3f
+            : source.Profile.Difficulty == AIDifficulty.Normal ? 1.8f : 0.8f;
+        return Time.time - target.LastSeenTime <= memory;
     }
 
     private void ApplySquadSeparation(ref AIIntent intent)
@@ -228,6 +259,12 @@ public abstract class AITacticalSessionBase : IAIModePatchSession
             {
                 continue;
             }
+            if (ally.Info &&
+                ally.Info.TryGetComponent(out CharacterHealth health) &&
+                health.IsDead)
+            {
+                continue;
+            }
             separation += away.normalized * (1f - distance / radius);
         }
 
@@ -241,38 +278,49 @@ public abstract class AITacticalSessionBase : IAIModePatchSession
 
 public sealed class SoloTacticalSession : AITacticalSessionBase
 {
+    private readonly CharacterHealth _health;
+
     public SoloTacticalSession(AIPlayerCtrl ai, AIModeContext context)
         : base(ai, context)
     {
+        if (ai.Info)
+        {
+            ai.Info.TryGetComponent(out _health);
+        }
     }
 
     public override AIUtilityBias GetUtilityBias()
     {
         AICombatStanding standing = GetStanding();
         float kd = standing.Kills / Mathf.Max(1f, standing.Deaths);
-        int lead = standing.Kills - standing.LeaderKills;
-        float healthRatio = Ai.Info && Ai.Info.TryGetComponent(out CharacterHealth health)
-            ? health.CurrentHealth / Mathf.Max(1f, health.MaxHealth)
+        int deficit = standing.LeaderKills - standing.Kills;
+        float healthRatio = _health
+            ? _health.CurrentHealth / Mathf.Max(1f, _health.MaxHealth)
             : 1f;
+        AIDifficulty difficulty = Ai.Profile.Difficulty;
 
         AIUtilityBias bias = new AIUtilityBias
         {
-            TakeCover = 0.16f,
-            Reposition = 0.12f,
-            Retreat = healthRatio < 0.45f ? 0.42f : 0.08f
+            Engage = 0.08f,
+            TakeCover = difficulty == AIDifficulty.Hard ? 0.18f : 0.12f,
+            Reposition = difficulty == AIDifficulty.Easy ? 0.08f : 0.16f,
+            Retreat = healthRatio < 0.45f
+                ? difficulty == AIDifficulty.Hard ? 0.48f
+                : difficulty == AIDifficulty.Normal ? 0.38f : 0.28f
+                : 0.08f
         };
-        if (kd >= 1.8f && lead >= -1)
+        if (standing.Kills + standing.Deaths >= 3 &&
+            kd >= 1.8f && deficit <= 1)
         {
-            bias.Engage = -0.12f;
-            bias.TakeCover += 0.2f;
-            bias.Reposition += 0.18f;
+            bias.Engage -= difficulty == AIDifficulty.Easy ? 0.08f : 0.16f;
+            bias.TakeCover += difficulty == AIDifficulty.Hard ? 0.17f : 0.1f;
+            bias.Reposition += difficulty == AIDifficulty.Hard ? 0.2f : 0.12f;
         }
-        else if (kd <= 0.65f || lead <= -5)
+        else if (deficit >= 3 || standing.Deaths >= 3 && kd <= 0.65f)
         {
-            bias.Engage = 0.24f;
-            bias.Investigate = 0.16f;
-            bias.Reposition += 0.12f;
-            bias.Retreat -= 0.08f;
+            bias.Engage += difficulty == AIDifficulty.Easy ? 0.18f : 0.12f;
+            bias.Investigate = difficulty == AIDifficulty.Hard ? 0.2f : 0.12f;
+            bias.Reposition += difficulty == AIDifficulty.Hard ? 0.16f : 0.08f;
         }
         return bias;
     }
@@ -286,9 +334,41 @@ public sealed class SoloTacticalSession : AITacticalSessionBase
 
 public sealed class TeamTacticalSession : AITacticalSessionBase
 {
+    private const float SearchArrivalRadius = 2f;
+    private const float SearchPlanDuration = 10f;
+    private const float SearchAnchorRefreshInterval = 0.75f;
+    private const float SearchRetryInterval = 1.5f;
+    private const float MaximumSearchFloorDifference = 1.8f;
+
+    private readonly NavMeshPath _routePath;
+    private readonly NavMeshPath _candidatePath;
+    private AIObjective? _searchAnchor;
+    private Vector3 _searchDestination;
+    private Vector3 _supportDestination;
+    private float _nextAnchorRefresh;
+    private float _nextSearchAttempt;
+    private float _searchPlanExpiresAt;
+    private float _supportPlanExpiresAt;
+    private float _supportCooldownUntil;
+    private int _searchStep;
+    private bool _hasSearchDestination;
+    private bool _hasSupportDestination;
+
     public TeamTacticalSession(AIPlayerCtrl ai, AIModeContext context)
         : base(ai, context)
     {
+        _routePath = new NavMeshPath();
+        _candidatePath = new NavMeshPath();
+    }
+
+    public override void OnMatchStart()
+    {
+        ResetSearchPlan();
+    }
+
+    public override void OnRoundStart(int roundIndex)
+    {
+        ResetSearchPlan();
     }
 
     public override AIUtilityBias GetUtilityBias()
@@ -311,6 +391,16 @@ public sealed class TeamTacticalSession : AITacticalSessionBase
         }
     }
 
+    public override void ModifyIntent(ref AIIntent intent)
+    {
+        // 团队搜索和支援点已验证可达；再作队形分离可能把目标推到墙外。
+        // 基础巡逻仍保留分离，交战中的动作仍由自身战术负责。
+        if (!IsVerifiedRouteDestination(intent))
+        {
+            base.ModifyIntent(ref intent);
+        }
+    }
+
     public override bool TryGetObjective(out AIObjective objective)
     {
         if (Ai.Target != null)
@@ -319,67 +409,357 @@ public sealed class TeamTacticalSession : AITacticalSessionBase
             return false;
         }
 
-        int slot = Context != null ? Context.Slot : 0;
-        float independentDuration = Ai.Profile.Difficulty == AIDifficulty.Easy
-            ? 7f
-            : Ai.Profile.Difficulty == AIDifficulty.Normal ? 4f : 2f;
-        if (Role == AITacticalRole.Lurker)
+        if (TryGetSupportObjective(out objective))
         {
-            independentDuration += 5f;
-        }
-        else if (Role == AITacticalRole.Entry)
-        {
-            independentDuration += 2f;
-        }
-        bool independentWindow = Mathf.Repeat(
-            Time.time + slot * 2.73f,
-            18f) < independentDuration;
-        AIPlayerCtrl fightingAlly = independentWindow ? null : FindFightingAlly();
-        if (fightingAlly)
-        {
-            Vector3 offset = GetRoleOffset(fightingAlly.transform.forward, 6f);
-            objective = new AIObjective(
-                SampleNavMesh(fightingAlly.transform.position + offset),
-                AIObjectiveKind.Regroup,
-                3.5f,
-                true);
             return true;
         }
 
-        AIObjective? search = Context != null && Context.SearchObjectiveProvider != null
-            ? Context.SearchObjectiveProvider(Ai)
-            : null;
-        if (!search.HasValue)
+        return TryGetIndependentSearchObjective(out objective);
+    }
+
+    private bool TryGetSupportObjective(out AIObjective objective)
+    {
+        objective = default;
+        AIDifficulty difficulty = Ai.Profile.Difficulty;
+        if (Role != AITacticalRole.Support &&
+            (Role != AITacticalRole.Anchor || difficulty != AIDifficulty.Hard) ||
+            Time.time < _supportCooldownUntil)
         {
-            objective = default;
             return false;
         }
 
-        AIObjective value = search.Value;
+        AIPlayerCtrl fightingAlly = FindFightingAlly();
+        if (!fightingAlly || Vector3.Distance(
+                Ai.transform.position, fightingAlly.transform.position) < 8f)
+        {
+            _hasSupportDestination = false;
+            return false;
+        }
+
+        if (Time.time >= _supportPlanExpiresAt)
+        {
+            _supportPlanExpiresAt = Time.time + 1.5f;
+            _hasSupportDestination = false;
+            Vector3 approach = fightingAlly.Target.LastKnownPosition -
+                fightingAlly.transform.position;
+            approach.y = 0f;
+            if (approach.sqrMagnitude < 0.25f)
+            {
+                approach = fightingAlly.transform.forward;
+            }
+
+            Vector3 side = Vector3.Cross(Vector3.up, approach.normalized);
+            int sign = Role == AITacticalRole.Anchor ? 1 : -1;
+            Vector3 desired = fightingAlly.transform.position +
+                approach.normalized * 4f + side * sign * 5f;
+            if (!TryFindReachableDestination(
+                    Ai.transform.position, desired, 3f, out _supportDestination))
+            {
+                return false;
+            }
+            _hasSupportDestination = true;
+        }
+
+        if (!_hasSupportDestination ||
+            AIPathNavigator.IsWithinArrivalTolerance(
+                Ai.transform.position, _supportDestination, 3f))
+        {
+            if (_hasSupportDestination)
+            {
+                _hasSupportDestination = false;
+                _supportCooldownUntil = Time.time + 4f;
+            }
+            return false;
+        }
+
         objective = new AIObjective(
-            SampleNavMesh(value.Position + GetRoleOffset(Vector3.forward, 7f)),
-            AIObjectiveKind.Search,
-            2.5f,
+            _supportDestination,
+            AIObjectiveKind.Regroup,
+            3f,
             true);
         return true;
+    }
+
+    private bool TryGetIndependentSearchObjective(out AIObjective objective)
+    {
+        objective = default;
+        if (Context == null || Context.SearchObjectiveProvider == null)
+        {
+            return false;
+        }
+
+        if (Time.time >= _nextAnchorRefresh)
+        {
+            _searchAnchor = Context.SearchObjectiveProvider(Ai);
+            _nextAnchorRefresh = Time.time + SearchAnchorRefreshInterval;
+        }
+        if (!_searchAnchor.HasValue)
+        {
+            return false;
+        }
+
+        Vector3 origin = Ai.transform.position;
+        bool arrived = _hasSearchDestination &&
+            AIPathNavigator.IsWithinArrivalTolerance(
+                origin, _searchDestination, SearchArrivalRadius);
+        if (arrived)
+        {
+            // 抵达一个点就立即向下一段推进，不等外部目标重新派发。
+            _hasSearchDestination = false;
+            _searchStep++;
+        }
+
+        if (_hasSearchDestination && Time.time < _searchPlanExpiresAt &&
+            Vector3.Distance(_searchDestination, origin) < 45f)
+        {
+            objective = BuildSearchObjective(_searchDestination);
+            return true;
+        }
+
+        if (Time.time < _nextSearchAttempt)
+        {
+            return false;
+        }
+
+        if (!TryPlanSearchDestination(
+                origin, _searchAnchor.Value.Position, out _searchDestination))
+        {
+            // 路线不通时交回基础可达巡逻，避免每帧把 AI 钉在坏目标上。
+            _hasSearchDestination = false;
+            _nextSearchAttempt = Time.time + SearchRetryInterval;
+            return false;
+        }
+
+        _hasSearchDestination = true;
+        _searchPlanExpiresAt = Time.time + SearchPlanDuration;
+        objective = BuildSearchObjective(_searchDestination);
+        return true;
+    }
+
+    private static AIObjective BuildSearchObjective(Vector3 destination)
+    {
+        return new AIObjective(
+            destination, AIObjectiveKind.Search, SearchArrivalRadius, true);
+    }
+
+    private bool IsVerifiedRouteDestination(AIIntent intent)
+    {
+        if (!intent.HasMoveDestination || intent.Target != null)
+        {
+            return false;
+        }
+
+        return _hasSearchDestination &&
+                Vector3.SqrMagnitude(intent.MoveDestination - _searchDestination) < 0.01f ||
+            _hasSupportDestination &&
+                Vector3.SqrMagnitude(intent.MoveDestination - _supportDestination) < 0.01f;
+    }
+
+    private bool TryPlanSearchDestination(
+        Vector3 origin, Vector3 anchorPosition, out Vector3 destination)
+    {
+        destination = Vector3.zero;
+        if (!NavMesh.SamplePosition(
+                origin, out NavMeshHit start, 3f, NavMesh.AllAreas) ||
+            !NavMesh.SamplePosition(
+                anchorPosition, out NavMeshHit anchor, 2.5f, NavMesh.AllAreas) ||
+            !NavMesh.CalculatePath(
+                start.position, anchor.position, NavMesh.AllAreas, _routePath) ||
+            _routePath.status == NavMeshPathStatus.PathInvalid)
+        {
+            return false;
+        }
+
+        Vector3[] corners = _routePath.corners;
+        float routeLength = CalculateRouteLength(corners);
+        if (_routePath.status == NavMeshPathStatus.PathPartial &&
+            routeLength < 8f)
+        {
+            return false;
+        }
+        if (routeLength < 8f)
+        {
+            return TryPlanLocalSearch(start.position, anchor.position,
+                out destination);
+        }
+
+        float stepLength = Ai.Profile.Difficulty == AIDifficulty.Hard
+            ? 19f : Ai.Profile.Difficulty == AIDifficulty.Normal ? 15f : 11f;
+        float distanceAlongRoute = Mathf.Min(routeLength, stepLength);
+        if (!TryGetRoutePoint(corners, distanceAlongRoute,
+                out Vector3 routePoint, out Vector3 routeDirection))
+        {
+            return false;
+        }
+
+        float laneWidth = GetLaneWidth() * (Ai.Profile.Difficulty ==
+            AIDifficulty.Hard ? 1.25f : Ai.Profile.Difficulty ==
+            AIDifficulty.Normal ? 1f : 0.7f);
+        Vector3 side = Vector3.Cross(Vector3.up, routeDirection);
+        if (Mathf.Abs(laneWidth) > 0.1f)
+        {
+            Vector3 wide = routePoint + side * laneWidth;
+            if (TryFindReachableDestination(
+                    start.position, wide, 2.5f, out destination))
+            {
+                return true;
+            }
+
+            Vector3 narrow = routePoint + side * laneWidth * 0.5f;
+            if (TryFindReachableDestination(
+                    start.position, narrow, 2.5f, out destination))
+            {
+                return true;
+            }
+        }
+
+        return TryFindReachableDestination(
+            start.position, routePoint, 1.5f, out destination);
+    }
+
+    private bool TryPlanLocalSearch(
+        Vector3 origin, Vector3 anchor, out Vector3 destination)
+    {
+        int slot = Context != null ? Context.Slot : 0;
+        for (int attempt = 0; attempt < 6; attempt++)
+        {
+            float angle = Mathf.Repeat(
+                slot * 137.5f + (_searchStep + attempt) * 101f,
+                360f);
+            float radius = 7f + (slot + attempt) % 3 * 2.5f;
+            Vector3 raw = anchor +
+                Quaternion.Euler(0f, angle, 0f) * Vector3.forward * radius;
+            if (TryFindReachableDestination(
+                    origin, raw, 2.5f, out destination))
+            {
+                return true;
+            }
+        }
+
+        destination = Vector3.zero;
+        return false;
+    }
+
+    private bool TryFindReachableDestination(
+        Vector3 origin, Vector3 desired, float sampleRadius,
+        out Vector3 destination)
+    {
+        destination = Vector3.zero;
+        if (!NavMesh.SamplePosition(
+                origin, out NavMeshHit start, 2f, NavMesh.AllAreas) ||
+            !NavMesh.SamplePosition(
+                desired, out NavMeshHit sampled, sampleRadius, NavMesh.AllAreas) ||
+            Mathf.Abs(sampled.position.y - desired.y) >
+                MaximumSearchFloorDifference ||
+            Vector3.Distance(start.position, sampled.position) < 4f ||
+            !NavMesh.CalculatePath(
+                start.position, sampled.position, NavMesh.AllAreas, _candidatePath) ||
+            _candidatePath.status != NavMeshPathStatus.PathComplete)
+        {
+            return false;
+        }
+
+        destination = sampled.position;
+        return true;
+    }
+
+    private float GetLaneWidth()
+    {
+        int slot = Context != null ? Context.Slot : 0;
+        float duplicateOffset = Mathf.Abs(slot / 5) % 3 * 1.5f;
+        switch (Role)
+        {
+            case AITacticalRole.Support: return -3.5f - duplicateOffset;
+            case AITacticalRole.Anchor: return 3.5f + duplicateOffset;
+            case AITacticalRole.Scout: return -7f - duplicateOffset;
+            case AITacticalRole.Lurker: return 7f + duplicateOffset;
+            default: return duplicateOffset;
+        }
+    }
+
+    private static float CalculateRouteLength(Vector3[] corners)
+    {
+        float length = 0f;
+        for (int i = 1; i < corners.Length; i++)
+        {
+            length += Vector3.Distance(corners[i - 1], corners[i]);
+        }
+        return length;
+    }
+
+    private static bool TryGetRoutePoint(
+        Vector3[] corners, float distance,
+        out Vector3 point, out Vector3 direction)
+    {
+        point = Vector3.zero;
+        direction = Vector3.forward;
+        for (int i = 1; i < corners.Length; i++)
+        {
+            Vector3 segment = corners[i] - corners[i - 1];
+            float length = segment.magnitude;
+            if (length < 0.01f)
+            {
+                continue;
+            }
+
+            if (distance <= length || i == corners.Length - 1)
+            {
+                direction = segment / length;
+                point = corners[i - 1] + direction * Mathf.Min(distance, length);
+                return true;
+            }
+            distance -= length;
+        }
+        return false;
+    }
+
+    private void ResetSearchPlan()
+    {
+        _searchAnchor = null;
+        _searchDestination = Vector3.zero;
+        _supportDestination = Vector3.zero;
+        _nextAnchorRefresh = 0f;
+        _nextSearchAttempt = 0f;
+        _searchPlanExpiresAt = 0f;
+        _supportPlanExpiresAt = 0f;
+        _supportCooldownUntil = 0f;
+        _searchStep = 0;
+        _hasSearchDestination = false;
+        _hasSupportDestination = false;
     }
 
     private AIPlayerCtrl FindFightingAlly()
     {
         AIPlayerCtrl nearest = null;
         float nearestDistance = float.PositiveInfinity;
+        float supportRange = Ai.Profile.Difficulty == AIDifficulty.Hard
+            ? 24f : Ai.Profile.Difficulty == AIDifficulty.Normal ? 18f : 12f;
+        if (Role == AITacticalRole.Anchor)
+        {
+            supportRange *= 0.75f;
+        }
+        float supportRangeSquared = supportRange * supportRange;
         IReadOnlyList<AIPlayerCtrl> active = AIPlayerCtrl.All;
         for (int i = 0; i < active.Count; i++)
         {
             AIPlayerCtrl ally = active[i];
-            if (!IsAlly(ally) || ally.Target == null)
+            if (!IsAlly(ally) || ally.Target == null ||
+                ally.Target.Confidence < 0.25f)
+            {
+                continue;
+            }
+
+            float memory = Ai.Profile.Difficulty == AIDifficulty.Hard
+                ? 2.5f
+                : Ai.Profile.Difficulty == AIDifficulty.Normal ? 1.2f : 0.45f;
+            if (Time.time - ally.Target.LastSeenTime > memory)
             {
                 continue;
             }
 
             float distance = Vector3.SqrMagnitude(
                 ally.transform.position - Ai.transform.position);
-            if (distance < nearestDistance)
+            if (distance <= supportRangeSquared && distance < nearestDistance)
             {
                 nearest = ally;
                 nearestDistance = distance;
@@ -387,34 +767,78 @@ public sealed class TeamTacticalSession : AITacticalSessionBase
         }
         return nearest;
     }
-
-    private Vector3 GetRoleOffset(Vector3 forward, float radius)
-    {
-        int slot = Context != null ? Context.Slot : 0;
-        float angle = (int)Role * 72f + slot * 17f;
-        return Quaternion.Euler(0f, angle, 0f) * forward.normalized * radius;
-    }
 }
 
 public sealed class BombTacticalSession : AITacticalSessionBase
 {
     private const int PostPlantGuardCandidateCount = 30;
+    private const float PostPlantGuardFailureRetryInterval = 0.6f;
     private const float BombEscortRadius = 4.5f;
     private const float DroppedBombGuardRadius = 6f;
-    private const float DefuseSafetyMargin = 1.25f;
+    private const float DefusePathCacheDuration = 0.35f;
+    private const float DefusePathOriginToleranceSquared = 1f;
+    private const float DefusePathGoalToleranceSquared = 0.0625f;
     private const float EstimatedSprintSpeed = 5.5f;
     private const float GuardMinimumRadius = 4.5f;
     private const float GuardMaximumRadius = 11f;
     private const float GuardDamageInterruptDuration = 2.75f;
+    private const float SiteAnchorSampleRadius = 2f;
+    private const float SiteCandidateSampleRadius = 2.4f;
+    private const float SiteMaximumVerticalOffset = 1.8f;
+    private const float SiteObjectiveCacheDuration = 1.25f;
+    private const float SiteObjectiveOriginToleranceSquared = 16f;
+    private const float SiteObjectiveDesiredToleranceSquared = 0.0625f;
+
+    private struct DefusePathCacheEntry
+    {
+        public Vector3 Origin;
+        public Vector3 Goal;
+        public float ExpiresAt;
+        public float Length;
+        public bool Reachable;
+    }
+
+    private struct DroppedBombReport
+    {
+        public int BombId;
+        public Vector3 Position;
+        public float ObservedAt;
+    }
+
+    private struct SiteObjectiveCacheEntry
+    {
+        public BombSite Site;
+        public Vector3 Origin;
+        public Vector3 Desired;
+        public Vector3 Position;
+        public float ExpiresAt;
+        public bool IsFormation;
+        public bool IsValid;
+    }
+
+    private static readonly Dictionary<int, DefusePathCacheEntry> DefusePathCache =
+        new Dictionary<int, DefusePathCacheEntry>();
+    private static readonly Dictionary<int, DroppedBombReport> DroppedBombReports =
+        new Dictionary<int, DroppedBombReport>();
 
     private readonly bool _attacker;
     private readonly RaycastHit[] _guardHits = new RaycastHit[12];
     private readonly NavMeshPath _guardPath;
+    private readonly NavMeshPath _sitePath;
     private int _roundIndex;
     private AIBombRoundPlan _plan;
     private Vector3 _postPlantGuardPosition;
     private Vector3 _guardBombPosition;
     private bool _hasPostPlantGuardPosition;
+    private Vector3 _failedGuardBombPosition;
+    private float _nextPostPlantGuardRetryTime;
+    private Vector3 _knownDroppedBombPosition;
+    private float _droppedBombKnownUntil = float.NegativeInfinity;
+    private BombEntity _observedBomb;
+    private Collider _observedBombCollider;
+    private float _nextDroppedBombShareTime;
+    private SiteObjectiveCacheEntry _attackSiteObjectiveCache;
+    private SiteObjectiveCacheEntry _defenseSiteObjectiveCache;
 
     public BombTacticalSession(
         AIPlayerCtrl ai,
@@ -424,10 +848,13 @@ public sealed class BombTacticalSession : AITacticalSessionBase
     {
         _attacker = attacker;
         _guardPath = new NavMeshPath();
+        _sitePath = new NavMeshPath();
     }
 
     public override void OnMatchStart()
     {
+        ClearSharedCaches();
+        ClearSiteObjectiveCaches();
         RefreshPlan();
     }
 
@@ -435,12 +862,21 @@ public sealed class BombTacticalSession : AITacticalSessionBase
     {
         _roundIndex = roundIndex;
         _hasPostPlantGuardPosition = false;
+        _nextPostPlantGuardRetryTime = 0f;
+        _droppedBombKnownUntil = float.NegativeInfinity;
+        _nextDroppedBombShareTime = 0f;
+        ClearSharedCaches();
+        ClearSiteObjectiveCaches();
         RefreshPlan();
     }
 
     public override void OnRoundEnd(bool won)
     {
         _hasPostPlantGuardPosition = false;
+        _nextPostPlantGuardRetryTime = 0f;
+        _droppedBombKnownUntil = float.NegativeInfinity;
+        ClearSharedCaches();
+        ClearSiteObjectiveCaches();
     }
 
     public override void Tick()
@@ -453,6 +889,12 @@ public sealed class BombTacticalSession : AITacticalSessionBase
     {
         BombEntity bomb = GetBomb();
         bool planted = bomb && bomb.State == BombEntityState.Planted;
+        if (planted)
+        {
+            return _attacker
+                ? new AIUtilityBias { TakeCover = 0.3f, Reposition = 0.22f }
+                : new AIUtilityBias { Engage = 0.22f, Reposition = 0.28f };
+        }
         if (_plan == AIBombRoundPlan.Eco)
         {
             return new AIUtilityBias
@@ -472,12 +914,6 @@ public sealed class BombTacticalSession : AITacticalSessionBase
                 Reposition = 0.16f,
                 TakeCover = -0.1f
             };
-        }
-        if (planted)
-        {
-            return _attacker
-                ? new AIUtilityBias { TakeCover = 0.3f, Reposition = 0.22f }
-                : new AIUtilityBias { Engage = 0.22f, Reposition = 0.28f };
         }
         return Role == AITacticalRole.Anchor
             ? new AIUtilityBias { TakeCover = 0.28f, Engage = 0.08f }
@@ -514,7 +950,15 @@ public sealed class BombTacticalSession : AITacticalSessionBase
         BombEntity bomb = GetBomb();
         if (bomb && bomb.State == BombEntityState.OnGround)
         {
-            return TryGetDroppedBombObjective(bomb, out objective);
+            if (_attacker || KnowsDroppedBomb(bomb))
+            {
+                return TryGetDroppedBombObjective(bomb, out objective);
+            }
+        }
+        else
+        {
+            _droppedBombKnownUntil = float.NegativeInfinity;
+            DroppedBombReports.Clear();
         }
         if (bomb && bomb.State == BombEntityState.Planted)
         {
@@ -531,9 +975,26 @@ public sealed class BombTacticalSession : AITacticalSessionBase
         {
             BombSite site = SelectAttackSite(sites);
             bool isCarrier = IsBombCarrier();
-            Vector3 position = GetAttackObjectivePosition(site, isCarrier);
+            Vector3 desired = GetAttackObjectivePosition(
+                site, isCarrier, out bool followsCarrier);
+            Vector3 position;
+            if (followsCarrier)
+            {
+                // 护送目标跟着持包者走，不能因离包点太远而回退到包点中心。
+                position = SampleNavMesh(desired);
+            }
+            else if (!TryResolveSiteObjective(
+                site,
+                desired,
+                !isCarrier,
+                ref _attackSiteObjectiveCache,
+                out position))
+            {
+                objective = default;
+                return false;
+            }
             objective = new AIObjective(
-                SampleNavMesh(position),
+                position,
                 AIObjectiveKind.AttackSite,
                 isCarrier ? Mathf.Max(0.8f, site.Radius * 0.35f) : 1.8f,
                 _plan != AIBombRoundPlan.Default,
@@ -542,16 +1003,26 @@ public sealed class BombTacticalSession : AITacticalSessionBase
         }
 
         int slot = Context != null ? Context.Slot : 0;
+        int siteA = FindSiteIndex(sites, "site.a");
+        int siteB = FindSiteIndex(sites, "site.b");
+        if (siteA < 0)
+        {
+            siteA = 0;
+        }
+        if (siteB < 0)
+        {
+            siteB = Mathf.Min(1, sites.Count - 1);
+        }
         if (sites.Count == 1 || slot % 5 < 2)
         {
-            return BuildSiteDefense(sites[0], out objective);
+            return BuildSiteDefense(sites[siteA], out objective);
         }
         if (slot % 5 < 4)
         {
-            return BuildSiteDefense(sites[Mathf.Min(1, sites.Count - 1)], out objective);
+            return BuildSiteDefense(sites[siteB], out objective);
         }
 
-        Vector3 middle = (sites[0].Position + sites[Mathf.Min(1, sites.Count - 1)].Position) * 0.5f;
+        Vector3 middle = (sites[siteA].Position + sites[siteB].Position) * 0.5f;
         objective = new AIObjective(
             SampleNavMesh(middle),
             AIObjectiveKind.Search,
@@ -564,7 +1035,9 @@ public sealed class BombTacticalSession : AITacticalSessionBase
         BombEntity bomb,
         out AIObjective objective)
     {
-        Vector3 bombPosition = bomb.transform.position;
+        Vector3 bombPosition = _attacker
+            ? bomb.transform.position
+            : _knownDroppedBombPosition;
         if (_attacker && IsNearestBombRetriever(bombPosition))
         {
             float pickupSampleRadius = Mathf.Clamp(
@@ -592,6 +1065,138 @@ public sealed class BombTacticalSession : AITacticalSessionBase
         return true;
     }
 
+    private bool KnowsDroppedBomb(BombEntity bomb)
+    {
+        if (IsLivingAI(Ai) && CanObserveDroppedBomb(bomb))
+        {
+            _knownDroppedBombPosition = bomb.transform.position;
+            _droppedBombKnownUntil = Time.time + GetDroppedBombMemory();
+            ShareObservedDroppedBomb(bomb);
+            return true;
+        }
+
+        if (DroppedBombReports.TryGetValue(
+                Ai.GetInstanceID(), out DroppedBombReport report))
+        {
+            DroppedBombReports.Remove(Ai.GetInstanceID());
+            if (report.BombId == bomb.GetInstanceID())
+            {
+                float knownUntil = report.ObservedAt + GetDroppedBombMemory();
+                if (knownUntil > _droppedBombKnownUntil)
+                {
+                    _knownDroppedBombPosition = report.Position;
+                    _droppedBombKnownUntil = knownUntil;
+                }
+            }
+        }
+
+        return Time.time <= _droppedBombKnownUntil &&
+            Vector3.SqrMagnitude(
+                bomb.transform.position - _knownDroppedBombPosition) <= 6.25f;
+    }
+
+    private float GetDroppedBombMemory()
+    {
+        return Ai.Profile.Difficulty == AIDifficulty.Hard
+            ? 30f
+            : Ai.Profile.Difficulty == AIDifficulty.Normal ? 16f : 8f;
+    }
+
+    private void ShareObservedDroppedBomb(BombEntity bomb)
+    {
+        if (Time.time < _nextDroppedBombShareTime ||
+            Ai.Profile.IntelShareRange <= 0f ||
+            Ai.Profile.IntelShareConfidence <= 0f)
+        {
+            return;
+        }
+
+        _nextDroppedBombShareTime = Time.time + Mathf.Max(
+            0.2f, Ai.Profile.IntelShareInterval);
+        IReadOnlyList<AIPlayerCtrl> active = AIPlayerCtrl.All;
+        for (int i = 0; i < active.Count; i++)
+        {
+            AIPlayerCtrl ally = active[i];
+            if (!IsLivingAlly(ally))
+            {
+                continue;
+            }
+
+            float radioRange = Mathf.Min(
+                Ai.Profile.IntelShareRange,
+                ally.Profile.IntelShareRange);
+            if (radioRange <= 0f ||
+                Vector3.SqrMagnitude(
+                    ally.transform.position - Ai.transform.position) >
+                radioRange * radioRange)
+            {
+                continue;
+            }
+
+            DroppedBombReports[ally.GetInstanceID()] = new DroppedBombReport
+            {
+                BombId = bomb.GetInstanceID(),
+                Position = _knownDroppedBombPosition,
+                ObservedAt = Time.time
+            };
+        }
+    }
+
+    private bool CanObserveDroppedBomb(BombEntity bomb)
+    {
+        if (_observedBomb != bomb)
+        {
+            _observedBomb = bomb;
+            bomb.TryGetComponent(out _observedBombCollider);
+        }
+
+        Vector3 origin = Ai.transform.position + Vector3.up * 1.35f;
+        Vector3 point = _observedBombCollider
+            ? _observedBombCollider.bounds.center
+            : bomb.transform.position + Vector3.up * 0.07f;
+        Vector3 direction = point - origin;
+        float distance = direction.magnitude;
+        if (distance > Ai.Profile.SightRange ||
+            !IsInSightCone(direction, distance))
+        {
+            return false;
+        }
+
+        int count = Physics.RaycastNonAlloc(
+            origin,
+            direction.normalized,
+            _guardHits,
+            distance + 0.3f,
+            Physics.DefaultRaycastLayers,
+            QueryTriggerInteraction.Ignore);
+        float nearestDistance = float.PositiveInfinity;
+        Transform nearest = null;
+        for (int i = 0; i < count; i++)
+        {
+            Collider collider = _guardHits[i].collider;
+            if (!collider || collider.transform.IsChildOf(Ai.transform) ||
+                _guardHits[i].distance >= nearestDistance)
+            {
+                continue;
+            }
+
+            nearestDistance = _guardHits[i].distance;
+            nearest = collider.transform;
+        }
+
+        return nearest && nearest.IsChildOf(bomb.transform);
+    }
+
+    private bool IsInSightCone(Vector3 direction, float distance)
+    {
+        float closeAwareness = Ai.Profile.Difficulty == AIDifficulty.Hard
+            ? 12f
+            : Ai.Profile.Difficulty == AIDifficulty.Normal ? 8f : 4f;
+        return distance <= closeAwareness ||
+            Vector3.Angle(Ai.transform.forward, direction) <=
+            Ai.Profile.FovDegrees * 0.5f;
+    }
+
     private bool TryGetPostPlantObjective(BombEntity bomb, out AIObjective objective)
     {
         if (_attacker && ShouldInterruptPostPlantGuard())
@@ -601,17 +1206,33 @@ public sealed class BombTacticalSession : AITacticalSessionBase
             return false;
         }
 
-        if (!_attacker && IsNearestDefuser(bomb.transform.position))
+        BombRules rules = MatchManager.Current
+            ? MatchManager.Current.BombRuntime
+            : null;
+        PlayerInfo activeDefuser = rules ? rules.ActiveDefuser : null;
+        float defuseDuration = Context != null &&
+            Context.BombDefuseDurationProvider != null
+            ? Context.BombDefuseDurationProvider()
+            : 5f;
+        bool urgent = bomb.FuseRemaining <= defuseDuration + 12f;
+        if (!_attacker &&
+            ((activeDefuser && activeDefuser == Ai.Info) ||
+             (!activeDefuser && IsNearestDefuser(
+                 bomb.transform.position,
+                 urgent,
+                 bomb.FuseRemaining,
+                 defuseDuration))))
         {
-            float travelTime = Vector3.Distance(
-                Ai.transform.position,
-                bomb.transform.position) / EstimatedSprintSpeed;
-            float defuseDuration = Context != null &&
-                Context.BombDefuseDurationProvider != null
-                ? Context.BombDefuseDurationProvider()
-                : 5f;
+            float travelTime = activeDefuser == Ai.Info
+                ? 0f
+                : GetDefuseTravelTime(bomb.transform.position);
+            float safetyMargin = Ai.Profile.Difficulty == AIDifficulty.Hard
+                ? 2.25f
+                : Ai.Profile.Difficulty == AIDifficulty.Normal ? 1.5f : 0.75f;
+            // urgent 只用于提前选出可达的拆弹人；真正抢占眼前交火要等到
+            // 走过去并完成拆弹的最后时间窗口，避免还剩十几秒就弃枪强拆。
             bool forceCommit = bomb.FuseRemaining <=
-                travelTime + defuseDuration + DefuseSafetyMargin;
+                travelTime + defuseDuration + safetyMargin;
             objective = new AIObjective(
                 bomb.transform.position,
                 AIObjectiveKind.Bomb,
@@ -647,6 +1268,13 @@ public sealed class BombTacticalSession : AITacticalSessionBase
         return true;
     }
 
+    private float GetDefuseTravelTime(Vector3 bombPosition)
+    {
+        return TryGetDefusePathLength(Ai, bombPosition, out float length)
+            ? length / EstimatedSprintSpeed
+            : float.PositiveInfinity;
+    }
+
     private bool ShouldInterruptPostPlantGuard()
     {
         if (Ai.TimeSinceDamaged <= GuardDamageInterruptDuration ||
@@ -677,6 +1305,12 @@ public sealed class BombTacticalSession : AITacticalSessionBase
         {
             guardPosition = _postPlantGuardPosition;
             return true;
+        }
+        if (Time.time < _nextPostPlantGuardRetryTime &&
+            Vector3.SqrMagnitude(_failedGuardBombPosition - bombPosition) <= 1f)
+        {
+            guardPosition = bombPosition;
+            return false;
         }
 
         int slot = Context != null ? Context.Slot : 0;
@@ -732,10 +1366,14 @@ public sealed class BombTacticalSession : AITacticalSessionBase
 
         if (float.IsNegativeInfinity(bestScore))
         {
+            _failedGuardBombPosition = bombPosition;
+            _nextPostPlantGuardRetryTime = Time.time +
+                PostPlantGuardFailureRetryInterval;
             guardPosition = bombPosition;
             return false;
         }
 
+        _nextPostPlantGuardRetryTime = 0f;
         _postPlantGuardPosition = bestPosition;
         _guardBombPosition = bombPosition;
         _hasPostPlantGuardPosition = true;
@@ -888,40 +1526,194 @@ public sealed class BombTacticalSession : AITacticalSessionBase
 
     private BombSite SelectAttackSite(IReadOnlyList<BombSite> sites)
     {
-        int realIndex = GetRealAttackSiteIndex(sites.Count);
-        int fakeIndex = realIndex == 0 ? 1 : 0;
+        int realIndex = GetRealAttackSiteIndex(sites);
+        int fakeIndex = realIndex == FindSiteIndex(sites, "site.a")
+            ? FindSiteIndex(sites, "site.b")
+            : FindSiteIndex(sites, "site.a");
+        if (fakeIndex < 0)
+        {
+            fakeIndex = realIndex == 0 ? Mathf.Min(1, sites.Count - 1) : 0;
+        }
         bool fakePlan = _plan == AIBombRoundPlan.FakeA ||
             _plan == AIBombRoundPlan.FakeB;
         bool isCarrier = IsBombCarrier();
         int slot = Context != null ? Context.Slot : 0;
-        bool isDecoy = fakePlan && !isCarrier && slot % 5 < 2;
+        bool isDecoy = fakePlan && !isCarrier &&
+            Ai.Profile.Difficulty != AIDifficulty.Easy &&
+            slot % 5 < (Ai.Profile.Difficulty == AIDifficulty.Hard ? 2 : 1);
         bool defaultLurk = _plan == AIBombRoundPlan.Default && !isCarrier &&
-            (Role == AITacticalRole.Lurker || Role == AITacticalRole.Scout && slot % 2 == 0);
+            Ai.Profile.Difficulty != AIDifficulty.Easy &&
+            (Role == AITacticalRole.Lurker ||
+             Ai.Profile.Difficulty == AIDifficulty.Hard &&
+             Role == AITacticalRole.Scout && slot % 2 == 0);
         int selected = isDecoy || defaultLurk ? fakeIndex : realIndex;
         return sites[Mathf.Clamp(selected, 0, sites.Count - 1)];
     }
 
-    private int GetRealAttackSiteIndex(int siteCount)
+    private int GetRealAttackSiteIndex(IReadOnlyList<BombSite> sites)
     {
-        int safeCount = Mathf.Max(1, siteCount);
+        int safeCount = Mathf.Max(1, sites.Count);
         int defaultIndex = Mathf.Abs((Context != null ? Context.Team : 0) * 17 +
             _roundIndex * 31) % safeCount;
+        int siteA = FindSiteIndex(sites, "site.a");
+        int siteB = FindSiteIndex(sites, "site.b");
         int realIndex = _plan == AIBombRoundPlan.RushA ||
-            _plan == AIBombRoundPlan.FakeB ? 0 :
+            _plan == AIBombRoundPlan.FakeB ? siteA :
             _plan == AIBombRoundPlan.RushB ||
-            _plan == AIBombRoundPlan.FakeA ? 1 : defaultIndex;
+            _plan == AIBombRoundPlan.FakeA ? siteB : defaultIndex;
+        if (realIndex < 0)
+        {
+            realIndex = defaultIndex;
+        }
         return Mathf.Clamp(realIndex, 0, safeCount - 1);
+    }
+
+    private static int FindSiteIndex(IReadOnlyList<BombSite> sites, string siteId)
+    {
+        for (int i = 0; i < sites.Count; i++)
+        {
+            if (sites[i] && string.Equals(
+                    sites[i].SiteId,
+                    siteId,
+                    StringComparison.OrdinalIgnoreCase))
+            {
+                return i;
+            }
+        }
+
+        return -1;
     }
 
     private bool BuildSiteDefense(BombSite site, out AIObjective objective)
     {
         Vector3 offset = GetFormationOffset(site.transform.forward, 5.5f);
+        if (!TryResolveSiteObjective(
+            site,
+            site.Position + offset,
+            true,
+            ref _defenseSiteObjectiveCache,
+            out Vector3 position))
+        {
+            objective = default;
+            return false;
+        }
+
         objective = new AIObjective(
-            SampleNavMesh(site.Position + offset),
+            position,
             AIObjectiveKind.DefendSite,
             2f,
             true);
         return true;
+    }
+
+    private bool TryResolveSiteObjective(
+        BombSite site,
+        Vector3 desired,
+        bool isFormation,
+        ref SiteObjectiveCacheEntry cache,
+        out Vector3 position)
+    {
+        Vector3 origin = Ai.transform.position;
+        if (cache.Site == site && cache.IsFormation == isFormation &&
+            Time.time < cache.ExpiresAt &&
+            Vector3.SqrMagnitude(cache.Origin - origin) <=
+                SiteObjectiveOriginToleranceSquared &&
+            Vector3.SqrMagnitude(cache.Desired - desired) <=
+                SiteObjectiveDesiredToleranceSquared)
+        {
+            position = cache.Position;
+            return cache.IsValid;
+        }
+
+        cache = new SiteObjectiveCacheEntry
+        {
+            Site = site,
+            Origin = origin,
+            Desired = desired,
+            IsFormation = isFormation,
+            ExpiresAt = Time.time + SiteObjectiveCacheDuration
+        };
+        position = Vector3.zero;
+        if (!site ||
+            !NavMesh.SamplePosition(
+                site.Position,
+                out NavMeshHit anchor,
+                SiteAnchorSampleRadius,
+                NavMesh.AllAreas) ||
+            Mathf.Abs(anchor.position.y - site.Position.y) >
+                SiteMaximumVerticalOffset ||
+            !site.Contains(anchor.position) ||
+            !NavMesh.SamplePosition(
+                origin,
+                out NavMeshHit start,
+                3f,
+                NavMesh.AllAreas) ||
+            !NavMesh.CalculatePath(
+                start.position,
+                anchor.position,
+                NavMesh.AllAreas,
+                _sitePath) ||
+            _sitePath.status != NavMeshPathStatus.PathComplete)
+        {
+            return false;
+        }
+
+        position = anchor.position;
+        if (isFormation &&
+            NavMesh.SamplePosition(
+                desired,
+                out NavMeshHit candidate,
+                SiteCandidateSampleRadius,
+                NavMesh.AllAreas) &&
+            NavMesh.CalculatePath(
+                anchor.position,
+                candidate.position,
+                NavMesh.AllAreas,
+                _sitePath) &&
+            _sitePath.status == NavMeshPathStatus.PathComplete &&
+            IsSuitableSiteFormation(
+                site.Radius,
+                desired,
+                anchor.position,
+                candidate.position,
+                CalculateGuardPathLength(_sitePath)))
+        {
+            position = candidate.position;
+        }
+
+        cache.Position = position;
+        cache.IsValid = true;
+        return true;
+    }
+
+    private static bool IsSuitableSiteFormation(
+        float siteRadius,
+        Vector3 desired,
+        Vector3 anchor,
+        Vector3 candidate,
+        float pathLength)
+    {
+        float horizontalSnap = Vector2.Distance(
+            new Vector2(desired.x, desired.z),
+            new Vector2(candidate.x, candidate.z));
+        float maximumSnap = Mathf.Clamp(siteRadius * 0.45f, 1.5f, 2.25f);
+        if (horizontalSnap > maximumSnap ||
+            Mathf.Abs(candidate.y - anchor.y) > SiteMaximumVerticalOffset ||
+            Mathf.Abs(candidate.y - desired.y) > SiteCandidateSampleRadius)
+        {
+            return false;
+        }
+
+        float directDistance = Vector3.Distance(anchor, candidate);
+        float maximumPathLength = Mathf.Max(8f, siteRadius * 2.5f,
+            directDistance * 2.5f);
+        return pathLength <= maximumPathLength;
+    }
+
+    private void ClearSiteObjectiveCaches()
+    {
+        _attackSiteObjectiveCache = default;
+        _defenseSiteObjectiveCache = default;
     }
 
     private Vector3 GetFormationOffset(Vector3 forward, float radius)
@@ -931,8 +1723,12 @@ public sealed class BombTacticalSession : AITacticalSessionBase
         return Quaternion.Euler(0f, angle, 0f) * forward.normalized * radius;
     }
 
-    private Vector3 GetAttackObjectivePosition(BombSite site, bool isCarrier)
+    private Vector3 GetAttackObjectivePosition(
+        BombSite site,
+        bool isCarrier,
+        out bool followsCarrier)
     {
+        followsCarrier = false;
         if (isCarrier)
         {
             return site.Position;
@@ -941,7 +1737,7 @@ public sealed class BombTacticalSession : AITacticalSessionBase
         PlayerInfo carrier = GetBombCarrier();
         IReadOnlyList<BombSite> sites = BombSite.Sites;
         BombSite realSite = sites.Count > 0
-            ? sites[GetRealAttackSiteIndex(sites.Count)]
+            ? sites[GetRealAttackSiteIndex(sites)]
             : null;
         if (!carrier || realSite != site ||
             Vector3.Distance(carrier.transform.position, site.Position) <= 8f)
@@ -951,6 +1747,7 @@ public sealed class BombTacticalSession : AITacticalSessionBase
                 Mathf.Min(BombEscortRadius, site.Radius * 0.5f));
         }
 
+        followsCarrier = true;
         return carrier.transform.position +
             GetFormationDirection(71f) * BombEscortRadius;
     }
@@ -998,36 +1795,160 @@ public sealed class BombTacticalSession : AITacticalSessionBase
             (ai.Target == null || !ai.Target.Visible);
     }
 
-    private bool IsNearestDefuser(Vector3 bombPosition)
+    private bool IsNearestDefuser(
+        Vector3 bombPosition,
+        bool urgent,
+        float fuseRemaining,
+        float defuseDuration)
     {
-        float ownDistance = Vector3.SqrMagnitude(Ai.transform.position - bombPosition);
+        AIPlayerCtrl available = null;
+        AIPlayerCtrl feasible = null;
+        AIPlayerCtrl shortestAttempt = null;
+        float availablePathLength = float.PositiveInfinity;
+        float feasiblePathLength = float.PositiveInfinity;
+        float shortestAttemptPathLength = float.PositiveInfinity;
         IReadOnlyList<AIPlayerCtrl> active = AIPlayerCtrl.All;
         for (int i = 0; i < active.Count; i++)
         {
-            AIPlayerCtrl ally = active[i];
-            if (!IsLivingAlly(ally))
+            AIPlayerCtrl candidate = active[i];
+            bool availableNow = CanDefuseNow(candidate);
+            if ((candidate != Ai && !IsLivingAlly(candidate)) ||
+                !IsLivingAI(candidate) ||
+                (!availableNow && !urgent) ||
+                !TryGetDefusePathLength(
+                    candidate, bombPosition, out float pathLength))
             {
                 continue;
             }
-            if (Vector3.SqrMagnitude(ally.transform.position - bombPosition) < ownDistance)
+
+            if (urgent)
             {
-                return false;
+                if (HasShorterDefusePath(
+                        candidate,
+                        pathLength,
+                        shortestAttempt,
+                        shortestAttemptPathLength))
+                {
+                    shortestAttempt = candidate;
+                    shortestAttemptPathLength = pathLength;
+                }
+
+                if (pathLength / EstimatedSprintSpeed + defuseDuration <=
+                        fuseRemaining &&
+                    HasShorterDefusePath(
+                        candidate,
+                        pathLength,
+                        feasible,
+                        feasiblePathLength))
+                {
+                    feasible = candidate;
+                    feasiblePathLength = pathLength;
+                }
+                continue;
+            }
+
+            if (HasShorterDefusePath(
+                    candidate,
+                    pathLength,
+                    available,
+                    availablePathLength))
+            {
+                available = candidate;
+                availablePathLength = pathLength;
             }
         }
-        return true;
+
+        return urgent
+            ? (feasible ? feasible == Ai : shortestAttempt == Ai)
+            : available == Ai;
+    }
+
+    private static bool HasShorterDefusePath(
+        AIPlayerCtrl candidate,
+        float pathLength,
+        AIPlayerCtrl incumbent,
+        float incumbentPathLength)
+    {
+        return pathLength < incumbentPathLength - 0.01f ||
+            Mathf.Abs(pathLength - incumbentPathLength) <= 0.01f &&
+            (!incumbent || candidate.GetInstanceID() < incumbent.GetInstanceID());
+    }
+
+    private bool TryGetDefusePathLength(
+        AIPlayerCtrl candidate,
+        Vector3 bombPosition,
+        out float length)
+    {
+        int candidateId = candidate.GetInstanceID();
+        Vector3 origin = candidate.transform.position;
+        if (DefusePathCache.TryGetValue(
+                candidateId, out DefusePathCacheEntry cached) &&
+            Time.time < cached.ExpiresAt &&
+            Vector3.SqrMagnitude(origin - cached.Origin) <=
+                DefusePathOriginToleranceSquared &&
+            Vector3.SqrMagnitude(bombPosition - cached.Goal) <=
+                DefusePathGoalToleranceSquared)
+        {
+            length = cached.Length;
+            return cached.Reachable;
+        }
+
+        DefusePathCacheEntry entry = new DefusePathCacheEntry
+        {
+            Origin = origin,
+            Goal = bombPosition,
+            ExpiresAt = Time.time + DefusePathCacheDuration
+        };
+        if (NavMesh.SamplePosition(
+                origin, out NavMeshHit startHit, 3f, NavMesh.AllAreas) &&
+            NavMesh.SamplePosition(
+                bombPosition, out NavMeshHit goalHit, 1.75f, NavMesh.AllAreas) &&
+            NavMesh.CalculatePath(
+                startHit.position,
+                goalHit.position,
+                NavMesh.AllAreas,
+                _guardPath) &&
+            _guardPath.status == NavMeshPathStatus.PathComplete)
+        {
+            entry.Length = Vector3.Distance(origin, startHit.position) +
+                CalculateGuardPathLength(_guardPath) +
+                Vector3.Distance(goalHit.position, bombPosition);
+            entry.Reachable = true;
+        }
+
+        DefusePathCache[candidateId] = entry;
+        length = entry.Length;
+        return entry.Reachable;
+    }
+
+    private static bool CanDefuseNow(AIPlayerCtrl ai)
+    {
+        return ai && ai.CurrentBehavior != AIBehaviorId.Retreat &&
+            (ai.Target == null || !ai.Target.Visible);
     }
 
     private bool IsLivingAlly(AIPlayerCtrl ally)
     {
-        return IsAlly(ally) && ally.Info &&
-            ally.Info.TryGetComponent(out CharacterHealth health) &&
+        return IsAlly(ally) && IsLivingAI(ally);
+    }
+
+    private static bool IsLivingAI(AIPlayerCtrl ai)
+    {
+        return ai && ai.Info &&
+            ai.Info.TryGetComponent(out CharacterHealth health) &&
             !health.IsDead;
+    }
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void ClearSharedCaches()
+    {
+        DefusePathCache.Clear();
+        DroppedBombReports.Clear();
     }
 
     private void PrioritizeBombInteractor()
     {
         IReadOnlyList<BombInteractCtrl> interactions = BombInteractCtrl.Active;
-        CharacterHealth nearest = null;
         float nearestDistance = float.PositiveInfinity;
         for (int i = 0; i < interactions.Count; i++)
         {
@@ -1040,24 +1961,18 @@ public sealed class BombTacticalSession : AITacticalSessionBase
                 continue;
             }
 
-            float distance = Vector3.SqrMagnitude(
-                health.transform.position - Ai.transform.position);
-            if (distance < nearestDistance)
+            Vector3 direction = health.transform.position - Ai.transform.position;
+            float distance = direction.magnitude;
+            if (distance > Ai.Profile.SightRange ||
+                !IsInSightCone(direction, distance) ||
+                distance * distance >= nearestDistance ||
+                !Ai.PrioritizeModeTarget(health, Ai.Profile.SightRange))
             {
-                nearest = health;
-                nearestDistance = distance;
+                continue;
             }
-        }
 
-        if (!nearest)
-        {
-            return;
+            nearestDistance = distance * distance;
         }
-
-        float awarenessRange = Ai.Profile.Difficulty == AIDifficulty.Hard
-            ? 65f
-            : Ai.Profile.Difficulty == AIDifficulty.Normal ? 48f : 30f;
-        Ai.PrioritizeModeTarget(nearest, awarenessRange);
     }
 
     private BombEntity GetBomb()
