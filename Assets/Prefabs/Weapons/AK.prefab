@@ -278,8 +278,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::WeaponBoneVisibilityCtrl
   _defaultHiddenBones: []
-  _eventBones:
-  - {fileID: 703817826019113982}
+  _eventBones: []
 --- !u!4 &703817826019113982 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 299411664295794015, guid: 64a228e4bc6735247ba098a04bc0f945, type: 3}

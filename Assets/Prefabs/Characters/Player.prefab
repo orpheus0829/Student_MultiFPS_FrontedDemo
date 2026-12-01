@@ -941,8 +941,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::WeaponBoneVisibilityCtrl
   _defaultHiddenBones: []
-  _eventBones:
-  - {fileID: 7580205354251185749}
+  _eventBones: []
 --- !u!1 &4671355214301462079
 GameObject:
   m_ObjectHideFlags: 0
@@ -1057,8 +1056,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::WeaponBoneVisibilityCtrl
   _defaultHiddenBones: []
-  _eventBones:
-  - {fileID: 2537986712800424963}
+  _eventBones: []
 --- !u!1 &5248685918241705504
 GameObject:
   m_ObjectHideFlags: 0
