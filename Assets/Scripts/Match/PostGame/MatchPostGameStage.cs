@@ -60,7 +60,9 @@ public sealed class MatchPostGameStage : MonoBehaviour
     [SerializeField, Min(0.01f), InspectorName("快速睁眼时间")] private float _fastRevealDuration = 0.3f;
 
     private readonly List<GameObject> _spawnedVisuals = new List<GameObject>();
-    private readonly List<string> _loadedResourceIds = new List<string>();
+    private ResourceScope _visualResources;
+    private ResourceScope _prewarmResources;
+    private bool _stopping;
     private readonly Dictionary<int, GameObject> _replayVisuals =
         new Dictionary<int, GameObject>();
     private readonly Dictionary<int, Transform> _replayTrajectoryRoots =
@@ -182,6 +184,8 @@ public sealed class MatchPostGameStage : MonoBehaviour
 
     private void OnEnable()
     {
+        _stopping = false;
+        _visualResources = new ResourceScope(ResourceMgr.instance);
         BindMatch();
         ConfigurePresentationCameraCulling(_victoryCamera);
         ConfigurePresentationCameraCulling(_highlightIntroCamera);
@@ -196,6 +200,14 @@ public sealed class MatchPostGameStage : MonoBehaviour
 
     private void OnDisable()
     {
+        _stopping = true;
+        StopAllCoroutines();
+        _sequence = null;
+        _prewarmRoutine = null;
+        _prewarmSignature = string.Empty;
+        _returning = false;
+        if (_victoryDirector) _victoryDirector.Stop();
+        if (_highlightIntroDirector) _highlightIntroDirector.Stop();
         _resultModal?.Release();
         _resultModal = null;
         EndSlowMotion();
@@ -319,6 +331,7 @@ public sealed class MatchPostGameStage : MonoBehaviour
     {
         ReleasePrewarmedResources();
         if (!_match || !_prewarmRoot) yield break;
+        _prewarmResources = new ResourceScope(ResourceMgr.instance);
         _prewarmRoot.gameObject.SetActive(false);
         int layer = LayerMask.NameToLayer("PostGamePresentation");
         for (int i = 0; i < _match.Roster.Count; i++)
@@ -340,14 +353,14 @@ public sealed class MatchPostGameStage : MonoBehaviour
                 continue;
             }
             Task<WeaponDefinitionSO> load =
-                ResourceMgr.instance.LoadAsync<WeaponDefinitionSO>(weaponId);
+                _prewarmResources.LoadAsync<WeaponDefinitionSO>(weaponId);
             while (!load.IsCompleted) yield return null;
             if (load.IsCompletedSuccessfully && load.Result)
             {
                 WeaponDefinitionSO weapon = load.Result;
                 yield return PrewarmPrefab(weapon.Resources.FirstPersonPrefabResourceId, layer);
                 yield return PrewarmPrefab(weapon.Resources.WorldModelPrefabResourceId, layer);
-                ResourceMgr.instance.Release<WeaponDefinitionSO>(weaponId);
+                _prewarmResources.Release<WeaponDefinitionSO>(weaponId);
             }
         }
         _prewarmRoutine = null;
@@ -357,7 +370,7 @@ public sealed class MatchPostGameStage : MonoBehaviour
     {
         if (string.IsNullOrWhiteSpace(resourceId) ||
             _prewarmedInstances.ContainsKey(resourceId)) yield break;
-        Task<GameObject> task = ResourceMgr.instance.InstantiateAsync(resourceId, _prewarmRoot);
+        Task<GameObject> task = _prewarmResources.InstantiateAsync(resourceId, _prewarmRoot);
         while (!task.IsCompleted) yield return null;
         if (!task.IsCompletedSuccessfully || !task.Result) yield break;
         GameObject instance = task.Result;
@@ -369,12 +382,7 @@ public sealed class MatchPostGameStage : MonoBehaviour
 
     private void ReleasePrewarmedResources()
     {
-        ResourceMgr resources = ResourceMgr.Existing;
-        foreach (KeyValuePair<string, GameObject> pair in _prewarmedInstances)
-        {
-            if (pair.Value && (!resources || !resources.ReleaseInstance(pair.Value)))
-                Destroy(pair.Value);
-        }
+        _prewarmResources?.Dispose();
         _prewarmedInstances.Clear();
     }
 
@@ -706,8 +714,11 @@ public sealed class MatchPostGameStage : MonoBehaviour
         MatchParticipant participant,
         GameObject clone)
     {
-        string weaponId = await ResolveVictoryWeaponAsync(participant);
-        if (!clone || string.IsNullOrWhiteSpace(weaponId)) return;
+        ResourceScope resources = _visualResources;
+        int generation = _visualGeneration;
+        string weaponId = await ResolveVictoryWeaponAsync(resources);
+        if (!this || generation != _visualGeneration || !clone ||
+            resources.IsDisposed || string.IsNullOrWhiteSpace(weaponId)) return;
         Animator animator = clone.GetComponentInChildren<Animator>(true);
         Transform weaponMount = PlayerPresentationFacade.CreateThirdPersonWeaponMount(
             participant.Info,
@@ -715,9 +726,8 @@ public sealed class MatchPostGameStage : MonoBehaviour
             "赛后第三人称武器挂点");
         if (!weaponMount) return;
 
-        ResourceMgr resources = ResourceMgr.instance;
         WeaponDefinitionSO weapon = await resources.LoadAsync<WeaponDefinitionSO>(weaponId);
-        if (!weapon) return;
+        if (!weapon || !this || generation != _visualGeneration || !weaponMount) return;
         string modelId = weapon.Resources.WorldModelPrefabResourceId;
         WeaponIkData pose = weapon.Ik;
         if (string.IsNullOrWhiteSpace(modelId))
@@ -787,9 +797,8 @@ public sealed class MatchPostGameStage : MonoBehaviour
         }
     }
 
-    private async Task<string> ResolveVictoryWeaponAsync(MatchParticipant participant)
+    private async Task<string> ResolveVictoryWeaponAsync(ResourceScope resources)
     {
-        ResourceMgr resources = ResourceMgr.instance;
         WeaponCatalogSO catalog = await resources.LoadAsync<WeaponCatalogSO>("weapon.catalog");
         if (!catalog) return PlayerLoadoutProfile.DefaultPrimaryResourceId;
 
@@ -822,7 +831,7 @@ public sealed class MatchPostGameStage : MonoBehaviour
         Camera labelCamera,
         int generation)
     {
-        ResourceMgr resources = ResourceMgr.instance;
+        ResourceScope resources = _visualResources;
         GameObject nameplate = await resources.InstantiateAsync(
             _nameplateResourceId,
             actor);
@@ -1089,7 +1098,7 @@ public sealed class MatchPostGameStage : MonoBehaviour
             null,
             fallback);
 
-        Task<MatchReplayPortraitCatalogSO> catalogTask = ResourceMgr.instance
+        Task<MatchReplayPortraitCatalogSO> catalogTask = _visualResources
             .LoadAsync<MatchReplayPortraitCatalogSO>(_replayPortraitCatalogResourceId);
         while (!catalogTask.IsCompleted)
         {
@@ -1100,13 +1109,13 @@ public sealed class MatchPostGameStage : MonoBehaviour
             yield break;
         }
         string portraitId = catalogTask.Result.FindResourceId(modelId);
-        ResourceMgr.instance.Release<MatchReplayPortraitCatalogSO>(
+        _visualResources.Release<MatchReplayPortraitCatalogSO>(
             _replayPortraitCatalogResourceId);
         if (string.IsNullOrWhiteSpace(portraitId))
         {
             yield break;
         }
-        Task<Sprite> portraitTask = ResourceMgr.instance.LoadAsync<Sprite>(portraitId);
+        Task<Sprite> portraitTask = _visualResources.LoadAsync<Sprite>(portraitId);
         while (!portraitTask.IsCompleted)
         {
             yield return null;
@@ -1115,7 +1124,6 @@ public sealed class MatchPostGameStage : MonoBehaviour
         {
             yield break;
         }
-        _loadedResourceIds.Add(portraitId);
         _ui?.SetReplayPlayerCard(
             clip.HighlightPlayerName,
             clip.FinalKills,
@@ -1177,7 +1185,7 @@ public sealed class MatchPostGameStage : MonoBehaviour
             }
             if (!visual && !string.IsNullOrWhiteSpace(actorFrame.BodyResourceId))
             {
-                Task<GameObject> load = ResourceMgr.instance.InstantiateAsync(
+                Task<GameObject> load = _visualResources.InstantiateAsync(
                     actorFrame.BodyResourceId,
                     trajectoryObject.transform);
                 while (!load.IsCompleted) yield return null;
@@ -1277,7 +1285,7 @@ public sealed class MatchPostGameStage : MonoBehaviour
         }
 
         Task<WeaponDefinitionSO> dataTask =
-            ResourceMgr.instance.LoadAsync<WeaponDefinitionSO>(ReplayMeleeWeaponId);
+            _visualResources.LoadAsync<WeaponDefinitionSO>(ReplayMeleeWeaponId);
         while (!dataTask.IsCompleted) yield return null;
         if (!dataTask.IsCompletedSuccessfully || !dataTask.Result ||
             dataTask.Result.Melee == null)
@@ -1285,7 +1293,6 @@ public sealed class MatchPostGameStage : MonoBehaviour
             yield break;
         }
         _replayMeleeWeapon = dataTask.Result;
-        _loadedResourceIds.Add(ReplayMeleeWeaponId);
 
         foreach (int slot in meleeSlots)
         {
@@ -1296,7 +1303,7 @@ public sealed class MatchPostGameStage : MonoBehaviour
                 Transform leftHand = bodyAnimator.GetBoneTransform(HumanBodyBones.LeftHand);
                 if (leftHand)
                 {
-                    Task<GameObject> thirdTask = ResourceMgr.instance.InstantiateAsync(
+                    Task<GameObject> thirdTask = _visualResources.InstantiateAsync(
                         ReplayMeleeBladeId,
                         leftHand);
                     while (!thirdTask.IsCompleted) yield return null;
@@ -1315,7 +1322,7 @@ public sealed class MatchPostGameStage : MonoBehaviour
 
             if (slot == clip.HighlightSlot && _replayCamera)
             {
-                Task<GameObject> firstTask = ResourceMgr.instance.InstantiateAsync(
+                Task<GameObject> firstTask = _visualResources.InstantiateAsync(
                     ReplayMeleeBladeId,
                     _replayCamera.transform);
                 while (!firstTask.IsCompleted) yield return null;
@@ -1495,7 +1502,7 @@ public sealed class MatchPostGameStage : MonoBehaviour
             ? rigRoot : rigRoot.Find(weaponRootPath);
         if (!weaponRoot) yield break;
 
-        ResourceMgr resources = ResourceMgr.instance;
+        ResourceScope resources = _visualResources;
         Task<WeaponDefinitionSO> dataTask =
             resources.LoadAsync<WeaponDefinitionSO>(frame.WeaponResourceId);
         while (!dataTask.IsCompleted) yield return null;
@@ -1539,10 +1546,6 @@ public sealed class MatchPostGameStage : MonoBehaviour
 
         RuntimeAnimatorController controller = controllerTask != null &&
             controllerTask.IsCompletedSuccessfully ? controllerTask.Result : null;
-        if (controller && !string.IsNullOrWhiteSpace(controllerId))
-        {
-            _loadedResourceIds.Add(controllerId);
-        }
         Pdw90ScopeView scope = model.GetComponent<Pdw90ScopeView>();
         if (scope) scope.InitializeReplay(_replayCamera, aimPoint);
         _replayFirstPersonWeapons.Add(
@@ -1611,7 +1614,7 @@ public sealed class MatchPostGameStage : MonoBehaviour
             yield break;
         }
 
-        Task<WeaponDefinitionSO> dataTask = ResourceMgr.instance.LoadAsync<WeaponDefinitionSO>(
+        Task<WeaponDefinitionSO> dataTask = _visualResources.LoadAsync<WeaponDefinitionSO>(
             actorFrame.WeaponResourceId);
         while (!dataTask.IsCompleted) yield return null;
         if (!dataTask.IsCompletedSuccessfully || !dataTask.Result) yield break;
@@ -1619,7 +1622,7 @@ public sealed class MatchPostGameStage : MonoBehaviour
         _replayScopeView.InitializeReplay(
             _replayCamera,
             weapon.Ik.AimPointLocalPosition);
-        ResourceMgr.instance.Release<WeaponDefinitionSO>(actorFrame.WeaponResourceId);
+        _visualResources.Release<WeaponDefinitionSO>(actorFrame.WeaponResourceId);
     }
 
     private void ConfigureReplayFirstPersonWeaponCameraPose(
@@ -1679,15 +1682,15 @@ public sealed class MatchPostGameStage : MonoBehaviour
         Transform hand = animator && animator.isHuman
             ? animator.GetBoneTransform(HumanBodyBones.RightHand) : null;
         if (!hand) yield break;
-        Task<WeaponDefinitionSO> dataTask = ResourceMgr.instance.LoadAsync<WeaponDefinitionSO>(
+        Task<WeaponDefinitionSO> dataTask = _visualResources.LoadAsync<WeaponDefinitionSO>(
             frame.WeaponResourceId);
         while (!dataTask.IsCompleted) yield return null;
         if (!dataTask.IsCompletedSuccessfully || !dataTask.Result) yield break;
         WeaponDefinitionSO weapon = dataTask.Result;
         string prefabId = weapon.Resources.WorldModelPrefabResourceId;
-        ResourceMgr.instance.Release<WeaponDefinitionSO>(frame.WeaponResourceId);
+        _visualResources.Release<WeaponDefinitionSO>(frame.WeaponResourceId);
         if (string.IsNullOrWhiteSpace(prefabId)) yield break;
-        Task<GameObject> modelTask = ResourceMgr.instance.InstantiateAsync(prefabId, hand);
+        Task<GameObject> modelTask = _visualResources.InstantiateAsync(prefabId, hand);
         while (!modelTask.IsCompleted) yield return null;
         if (!modelTask.IsCompletedSuccessfully || !modelTask.Result) yield break;
         GameObject model = modelTask.Result;
@@ -1711,15 +1714,15 @@ public sealed class MatchPostGameStage : MonoBehaviour
         Transform weaponRoot = weaponRootPath == "."
             ? rigRoot : rigRoot.Find(weaponRootPath);
         if (!weaponRoot) yield break;
-        Task<WeaponDefinitionSO> dataTask = ResourceMgr.instance.LoadAsync<WeaponDefinitionSO>(
+        Task<WeaponDefinitionSO> dataTask = _visualResources.LoadAsync<WeaponDefinitionSO>(
             frame.WeaponResourceId);
         while (!dataTask.IsCompleted) yield return null;
         if (!dataTask.IsCompletedSuccessfully || !dataTask.Result) yield break;
         WeaponDefinitionSO weapon = dataTask.Result;
         string prefabId = weapon.Resources.FirstPersonPrefabResourceId;
-        ResourceMgr.instance.Release<WeaponDefinitionSO>(frame.WeaponResourceId);
+        _visualResources.Release<WeaponDefinitionSO>(frame.WeaponResourceId);
         if (string.IsNullOrWhiteSpace(prefabId)) yield break;
-        Task<GameObject> modelTask = ResourceMgr.instance.InstantiateAsync(prefabId, weaponRoot);
+        Task<GameObject> modelTask = _visualResources.InstantiateAsync(prefabId, weaponRoot);
         while (!modelTask.IsCompleted) yield return null;
         if (!modelTask.IsCompletedSuccessfully || !modelTask.Result) yield break;
         GameObject model = modelTask.Result;
@@ -2421,7 +2424,7 @@ public sealed class MatchPostGameStage : MonoBehaviour
             yield break;
         }
 
-        ResourceMgr resources = ResourceMgr.instance;
+        ResourceScope resources = _visualResources;
         for (int eventIndex = 0; eventIndex < clip.Events.Count; eventIndex++)
         {
             MatchReplayEvent replayEvent = clip.Events[eventIndex];
@@ -2463,7 +2466,6 @@ public sealed class MatchPostGameStage : MonoBehaviour
                     tracerPrefab = tracerTask.IsCompletedSuccessfully
                         ? tracerTask.Result : null;
                     _replayTracerPrefabs.Add(tracerId, tracerPrefab);
-                    if (tracerPrefab) _loadedResourceIds.Add(tracerId);
                 }
                 shotVisual.TracerPrefab = tracerPrefab;
             }
@@ -2481,7 +2483,6 @@ public sealed class MatchPostGameStage : MonoBehaviour
                 while (!clipTask.IsCompleted) yield return null;
                 if (!clipTask.IsCompletedSuccessfully || !clipTask.Result) continue;
                 shotAudio.Clips.Add(clipTask.Result);
-                _loadedResourceIds.Add(soundId);
             }
             resources.Release<WeaponDefinitionSO>(weaponId);
         }
@@ -2582,7 +2583,7 @@ public sealed class MatchPostGameStage : MonoBehaviour
     private IEnumerator PlayReplayImpact(MatchReplayEvent replayEvent)
     {
         if (string.IsNullOrWhiteSpace(replayEvent.WeaponResourceId)) yield break;
-        Task<WeaponDefinitionSO> load = ResourceMgr.instance.LoadAsync<WeaponDefinitionSO>(
+        Task<WeaponDefinitionSO> load = _visualResources.LoadAsync<WeaponDefinitionSO>(
             replayEvent.WeaponResourceId);
         while (!load.IsCompleted) yield return null;
         if (!load.IsCompletedSuccessfully || !load.Result) yield break;
@@ -2593,7 +2594,7 @@ public sealed class MatchPostGameStage : MonoBehaviour
             replayEvent.HitDirection.sqrMagnitude > 0.001f
                 ? -replayEvent.HitDirection : Vector3.up,
             2f);
-        ResourceMgr.instance.Release<WeaponDefinitionSO>(replayEvent.WeaponResourceId);
+        _visualResources.Release<WeaponDefinitionSO>(replayEvent.WeaponResourceId);
     }
 
     private IEnumerator SpawnTimedReplayEffect(
@@ -2604,14 +2605,14 @@ public sealed class MatchPostGameStage : MonoBehaviour
     {
         if (string.IsNullOrWhiteSpace(resourceId)) yield break;
         int generation = _visualGeneration;
-        Task<GameObject> task = ResourceMgr.instance.InstantiateAsync(resourceId, _replayRoot.transform);
+        Task<GameObject> task = _visualResources.InstantiateAsync(resourceId, _replayRoot.transform);
         while (!task.IsCompleted) yield return null;
         if (!task.IsCompletedSuccessfully || !task.Result) yield break;
         GameObject effect = task.Result;
         if (!this || generation != _visualGeneration)
         {
-            ResourceMgr resources = ResourceMgr.Existing;
-            if (!resources || !resources.ReleaseInstance(effect)) Destroy(effect);
+            ResourceScope resources = _visualResources;
+            if (resources == null || !resources.ReleaseInstance(effect)) Destroy(effect);
             yield break;
         }
         effect.transform.SetPositionAndRotation(
@@ -2628,8 +2629,8 @@ public sealed class MatchPostGameStage : MonoBehaviour
         _spawnedVisuals.Remove(effect);
         if (effect)
         {
-            ResourceMgr resources = ResourceMgr.Existing;
-            if (!resources || !resources.ReleaseInstance(effect)) Destroy(effect);
+            ResourceScope resources = _visualResources;
+            if (resources == null || !resources.ReleaseInstance(effect)) Destroy(effect);
         }
     }
 
@@ -3062,8 +3063,8 @@ public sealed class MatchPostGameStage : MonoBehaviour
             {
                 continue;
             }
-            ResourceMgr resourceManager = ResourceMgr.Existing;
-            if (!resourceManager || !resourceManager.ReleaseInstance(visual))
+            ResourceScope resourceManager = _visualResources;
+            if (resourceManager == null || !resourceManager.ReleaseInstance(visual))
             {
                 Destroy(visual);
             }
@@ -3095,12 +3096,11 @@ public sealed class MatchPostGameStage : MonoBehaviour
         _pendingFirstPersonBoneFrame = null;
         _pendingFirstPersonBoneNextFrame = null;
         _pendingFirstPersonBoneBlend = 0f;
-        ResourceMgr resources = ResourceMgr.Existing;
-        for (int i = 0; i < _loadedResourceIds.Count; i++)
+        _visualResources?.Dispose();
+        if (!_stopping)
         {
-            if (resources) resources.Release(_loadedResourceIds[i]);
+            _visualResources = new ResourceScope(ResourceMgr.instance);
         }
-        _loadedResourceIds.Clear();
     }
 
     private void OnDrawGizmosSelected()

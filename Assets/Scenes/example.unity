@@ -4299,10 +4299,6 @@ PrefabInstance:
       propertyPath: _aiDefinitions.Array.data[12]._difficulty
       value: 1
       objectReference: {fileID: 0}
-    - target: {fileID: 4408059968898527225, guid: 809848eefcc98f14091876e28cee069c, type: 3}
-      propertyPath: m_NavMeshData
-      value: 
-      objectReference: {fileID: 23800000, guid: 0055bd6fa28ceba4d88388c18ba4a8c0, type: 2}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []

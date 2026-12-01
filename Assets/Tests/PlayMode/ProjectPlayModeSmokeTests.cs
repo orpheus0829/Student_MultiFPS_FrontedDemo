@@ -145,6 +145,7 @@ namespace GunDemo.Tests
         [UnityTest]
         public IEnumerator WeaponInventoryCyclesAfterHolsterAndEquip()
         {
+            yield return LoadValidationSceneAsync();
             yield return new WaitForSeconds(1f);
 
             GameObject player = GameObject.FindWithTag("Player");
@@ -180,8 +181,7 @@ namespace GunDemo.Tests
         [UnityTest]
         public IEnumerator EveryEquippedFirstPersonWeaponBecomesVisible()
         {
-            LoadValidationScene();
-            yield return new WaitForSeconds(1f);
+            yield return LoadValidationSceneAsync();
 
             GameObject player = GameObject.FindWithTag("Player");
             Assert.That(player, Is.Not.Null);
@@ -191,6 +191,12 @@ namespace GunDemo.Tests
             Component feedback = player.GetComponent(GetRuntimeType("WeaponFeedbackCtrl"));
             Assert.That(inventory, Is.Not.Null);
             Assert.That(view, Is.Not.Null);
+
+            float prepareDeadline = Time.realtimeSinceStartup + 15f;
+            while (!GetProperty<GameObject>(view, "FirstPersonWeapon") && Time.realtimeSinceStartup < prepareDeadline)
+            {
+                yield return null;
+            }
 
             int count = GetProperty<int>(inventory, "ConfiguredWeaponCount");
             for (int slot = 0; slot < count; slot++)
@@ -449,10 +455,36 @@ namespace GunDemo.Tests
             Assert.That(checkedCount, Is.GreaterThan(0), "场景没有可检查的 AI 玩家");
         }
 
-        public static IEnumerator LoadValidationSceneAsync()
+        public static IEnumerator LoadValidationSceneAsync(bool allowTestAi = false)
         {
 #if UNITY_EDITOR
-            LoadValidationScene();
+            bool loaded = false;
+            void HandleLoaded(Scene scene, LoadSceneMode mode)
+            {
+                if (scene.path != "Assets/Scenes/example.unity") return;
+                loaded = true;
+                if (allowTestAi) return;
+                // sceneLoaded 在 Start 之前执行，防止尚未完成的 AI 生成污染表现测试。
+                foreach (GameObject root in scene.GetRootGameObjects())
+                {
+                    foreach (Component zone in root.GetComponentsInChildren(GetRuntimeType("PlayerSpawnZone"), true))
+                    {
+                        zone.GetType().GetMethod("SuspendTestMode").Invoke(zone, null);
+                    }
+                }
+            }
+            SceneManager.sceneLoaded += HandleLoaded;
+            try
+            {
+                LoadValidationScene();
+                float deadline = Time.realtimeSinceStartup + 30f;
+                while (!loaded && Time.realtimeSinceStartup < deadline) yield return null;
+                Assert.That(loaded, Is.True, "验收场景未完成加载");
+            }
+            finally
+            {
+                SceneManager.sceneLoaded -= HandleLoaded;
+            }
             yield return null;
 #else
             AsyncOperation load = SceneManager.LoadSceneAsync("example", LoadSceneMode.Single);

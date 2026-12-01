@@ -2886,6 +2886,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::PlayerWeaponWorldInteractionCtrl
   _dropForwardSpeed: 2
   _dropUpSpeed: 0.6
+  _throwEuler: {x: 45, y: 45, z: 45}
+  _placeEuler: {x: 45, y: 45, z: 45}
   _preventSidearmDrop: 1
 --- !u!114 &2032796771254381953
 MonoBehaviour:

@@ -7,6 +7,21 @@ using UnityEngine.TestTools;
 
 public sealed class PlayerMovementPlayModeTests
 {
+    private int _previousCaptureFramerate;
+
+    [SetUp]
+    public void SetFrameTiming()
+    {
+        _previousCaptureFramerate = Time.captureFramerate;
+        Time.captureFramerate = 60;
+    }
+
+    [TearDown]
+    public void RestoreFrameTiming()
+    {
+        Time.captureFramerate = _previousCaptureFramerate;
+    }
+
     [UnityTest]
     public IEnumerator SprintHeldDuringAimStartsAfterAimEnds()
     {

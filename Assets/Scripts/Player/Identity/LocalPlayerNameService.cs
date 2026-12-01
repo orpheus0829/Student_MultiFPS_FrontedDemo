@@ -13,14 +13,13 @@ public static class LocalPlayerNameService
         get
         {
             AccountDataService account = AccountDataService.Current;
-            if (string.IsNullOrWhiteSpace(account.Identity.Nickname) &&
-                account.AccountId == MatchHistoryService.OfflineAccountId &&
+            if (string.IsNullOrWhiteSpace(account.Nickname) &&
+                account.AccountId == AccountDataService.OfflineAccountId &&
                 PlayerPrefs.HasKey(PlayerPrefsKey))
             {
-                account.Identity.Nickname = PlayerPrefs.GetString(PlayerPrefsKey);
-                account.SaveChanged();
+                account.SetNickname(PlayerPrefs.GetString(PlayerPrefsKey));
             }
-            return account.Identity.Nickname ?? string.Empty;
+            return account.Nickname;
         }
     }
 
@@ -38,8 +37,7 @@ public static class LocalPlayerNameService
         }
 
         AccountDataService account = AccountDataService.Current;
-        account.Identity.Nickname = normalized;
-        if (!account.SaveChanged()) return false;
+        if (!account.SetNickname(normalized)) return false;
         ApplyToActiveLocalPlayer();
         Changed?.Invoke(normalized);
         return true;
@@ -54,5 +52,11 @@ public static class LocalPlayerNameService
         }
 
         identity.PlayerInfo.SetPlayerName(CurrentName);
+    }
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void ResetRuntime()
+    {
+        Changed = null;
     }
 }

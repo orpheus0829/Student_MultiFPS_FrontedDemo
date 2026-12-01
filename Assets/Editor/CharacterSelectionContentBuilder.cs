@@ -3,8 +3,6 @@ using System;
 using System.Collections.Generic;
 using TMPro;
 using UnityEditor;
-using UnityEditor.AddressableAssets;
-using UnityEditor.AddressableAssets.Settings;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -32,9 +30,6 @@ public static class CharacterSelectionContentBuilder
         ConfigureSprite(RightPath);
         ConfigureSprite(ApplyPath);
         AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
-        RegisterAddressable(LeftPath, "ui.character_select.arrow.left");
-        RegisterAddressable(RightPath, "ui.character_select.arrow.right");
-        RegisterAddressable(ApplyPath, "ui.character_select.button.apply");
 
         CharacterSelectionPanel panel = BuildPanelPrefab();
         Transform lobbyModel = FindTransform("LobbyModel");
@@ -260,16 +255,6 @@ public static class CharacterSelectionContentBuilder
         importer.alphaIsTransparency = true;
         importer.mipmapEnabled = false;
         importer.SaveAndReimport();
-    }
-
-    private static void RegisterAddressable(string path, string address)
-    {
-        AddressableAssetSettings settings = AddressableAssetSettingsDefaultObject.Settings;
-        AddressableAssetGroup group = settings.FindGroup("Local_Common") ?? settings.DefaultGroup;
-        AddressableAssetEntry entry = settings.CreateOrMoveEntry(AssetDatabase.AssetPathToGUID(path), group);
-        entry.address = address;
-        entry.SetLabel("type.ui", true, true);
-        EditorUtility.SetDirty(settings);
     }
 
     private static Transform FindTransform(string name)

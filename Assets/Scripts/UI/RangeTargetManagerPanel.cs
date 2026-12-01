@@ -60,10 +60,15 @@ public sealed class RangeTargetManagerPanel : MonoBehaviour, IPointerClickHandle
     private RangeTargetCtrl _contextTarget;
     private Vector2 _shownPosition;
     private Coroutine _motionRoutine;
+    private Canvas _contextCanvas;
 
     private void Awake()
     {
         EnsureEventSystem();
+        if (_contextMenu)
+        {
+            _contextCanvas = _contextMenu.GetComponentInParent<Canvas>();
+        }
         if (_motionRoot) _shownPosition = _motionRoot.anchoredPosition;
         _addButton?.onClick.AddListener(BeginCreate);
         _closeButton?.onClick.AddListener(Close);
@@ -84,7 +89,7 @@ public sealed class RangeTargetManagerPanel : MonoBehaviour, IPointerClickHandle
         if (!Mouse.current.leftButton.wasPressedThisFrame &&
             !Mouse.current.rightButton.wasPressedThisFrame) return;
 
-        Canvas canvas = _contextMenu.GetComponentInParent<Canvas>();
+        Canvas canvas = _contextCanvas;
         Camera eventCamera = canvas && canvas.renderMode != RenderMode.ScreenSpaceOverlay
             ? canvas.worldCamera : null;
         Vector2 pointerPosition = Mouse.current.position.ReadValue();
@@ -96,7 +101,7 @@ public sealed class RangeTargetManagerPanel : MonoBehaviour, IPointerClickHandle
     public void OnPointerClick(PointerEventData eventData)
     {
         if (!_contextMenu || !_contextMenu.gameObject.activeSelf) return;
-        Canvas canvas = _contextMenu.GetComponentInParent<Canvas>();
+        Canvas canvas = _contextCanvas;
         Camera eventCamera = canvas && canvas.renderMode != RenderMode.ScreenSpaceOverlay
             ? canvas.worldCamera : null;
         if (!RectTransformUtility.RectangleContainsScreenPoint(

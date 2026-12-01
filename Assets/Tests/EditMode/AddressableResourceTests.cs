@@ -93,10 +93,14 @@ namespace GunDemo.Tests
         }
 
         [Test]
-        public void KillFeedResourcesAreAddressable()
+        public void KillFeedAtlasIsAddressableAndSourceIconsRemainBuildInputs()
         {
-            AssertAddress("Assets/Resource/UI/KillIcons/KillSkull_White.png", "ui.kill.skull.white");
-            AssertAddress("Assets/Resource/UI/KillIcons/KillSkull_Red.png", "ui.kill.skull.red");
+            Assert.That(AssetDatabase.LoadAssetAtPath<Texture2D>(
+                "Assets/Resource/UI/KillIcons/KillSkull_White.png"), Is.Not.Null);
+            Assert.That(AssetDatabase.LoadAssetAtPath<Texture2D>(
+                "Assets/Resource/UI/KillIcons/KillSkull_Red.png"), Is.Not.Null);
+            Assert.That(FindEntry("Assets/Resource/UI/KillIcons/KillSkull_White.png"), Is.Null);
+            Assert.That(FindEntry("Assets/Resource/UI/KillIcons/KillSkull_Red.png"), Is.Null);
             AssertAddress("Assets/Resource/UI/KillFeed/KillFeedSpriteAsset.asset", "ui.killfeed.sprite_asset");
         }
 

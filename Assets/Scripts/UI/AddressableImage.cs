@@ -11,8 +11,7 @@ public sealed class AddressableImage : MonoBehaviour
     private string _spriteResourceId;
 
     private Image _image;
-    private ResourceMgr _resources;
-    private string _loadedResourceId;
+    private ResourceScope _resourceScope;
     private int _loadVersion;
 
     private void Awake()
@@ -20,31 +19,41 @@ public sealed class AddressableImage : MonoBehaviour
         _image = GetComponent<Image>();
     }
 
-    private async void OnEnable()
+    private void OnEnable()
     {
+        _ = RefreshSpriteAsync();
+    }
+
+    private async System.Threading.Tasks.Task RefreshSpriteAsync()
+    {
+        ReleaseLoadedSprite();
         int version = ++_loadVersion;
+        string resourceId = _spriteResourceId;
         if (!_image || string.IsNullOrWhiteSpace(_spriteResourceId))
         {
             return;
         }
 
-        _resources = ResourceMgr.instance;
+        ResourceScope scope = new ResourceScope(ResourceMgr.instance);
+        _resourceScope = scope;
         try
         {
-            Sprite sprite = await _resources.LoadAsync<Sprite>(_spriteResourceId);
+            Sprite sprite = await scope.LoadAsync<Sprite>(resourceId);
             if (version != _loadVersion || !this || !isActiveAndEnabled)
             {
-                _resources.Release<Sprite>(_spriteResourceId);
+                scope.Dispose();
                 return;
             }
 
-            ReleaseLoadedSprite();
-            _loadedResourceId = _spriteResourceId;
             _image.sprite = sprite;
         }
         catch (Exception exception)
         {
-            Debug.LogWarning($"地址图片加载失败：{_spriteResourceId}，{exception.Message}", this);
+            scope.Dispose();
+            if (this)
+            {
+                Debug.LogWarning($"地址图片加载失败：{resourceId}，{exception.Message}", this);
+            }
         }
     }
 
@@ -56,16 +65,21 @@ public sealed class AddressableImage : MonoBehaviour
 
     public void SetResourceId(string resourceId)
     {
+        if (string.Equals(_spriteResourceId, resourceId, StringComparison.Ordinal))
+        {
+            return;
+        }
         _spriteResourceId = resourceId;
+        if (isActiveAndEnabled)
+        {
+            _ = RefreshSpriteAsync();
+        }
     }
 
     private void ReleaseLoadedSprite()
     {
-        if (_resources && !string.IsNullOrWhiteSpace(_loadedResourceId))
-        {
-            _resources.Release<Sprite>(_loadedResourceId);
-        }
-        _loadedResourceId = null;
+        _resourceScope?.Dispose();
+        _resourceScope = null;
         if (_image)
         {
             _image.sprite = null;

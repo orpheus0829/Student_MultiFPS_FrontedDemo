@@ -10,9 +10,21 @@ public static class SceneTransitionService
     public const string NameStartResourceId = "scene.name_start";
 
     private static bool _isLoading;
+    private static ResourceScope _resources;
+    private static int _generation;
 
     public static bool IsLoading { get { return _isLoading; } }
     public static event Action SceneReplacementStarting;
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void ResetRuntime()
+    {
+        _generation++;
+        _resources?.Dispose();
+        _resources = null;
+        _isLoading = false;
+        SceneReplacementStarting = null;
+    }
 
     public static bool LoadScene(string sceneResourceId, Action<Scene> onLoaded = null)
     {
@@ -22,17 +34,19 @@ public static class SceneTransitionService
         }
 
         _isLoading = true;
-        _ = RunTransitionAsync(sceneResourceId, onLoaded);
+        _resources = new ResourceScope(ResourceMgr.instance);
+        _ = RunTransitionAsync(sceneResourceId, onLoaded, _resources, _generation);
         return true;
     }
 
     private static async Task RunTransitionAsync(string sceneResourceId,
-        Action<Scene> onLoaded)
+        Action<Scene> onLoaded, ResourceScope resources, int generation)
     {
         GameObject instance = null;
         try
         {
-            instance = await ResourceMgr.instance.InstantiateAsync(ViewResourceId);
+            instance = await resources.InstantiateAsync(ViewResourceId);
+            if (resources.IsDisposed || generation != _generation) return;
             if (!instance || !instance.TryGetComponent(out SceneTransitionView view))
             {
                 throw new InvalidOperationException("场景加载界面预制体缺少 SceneTransitionView。");
@@ -47,11 +61,12 @@ public static class SceneTransitionService
         }
         finally
         {
-            if (instance)
+            resources.Dispose();
+            if (generation == _generation)
             {
-                ResourceMgr.instance.ReleaseInstance(instance);
+                _resources = null;
+                _isLoading = false;
             }
-            _isLoading = false;
         }
     }
 

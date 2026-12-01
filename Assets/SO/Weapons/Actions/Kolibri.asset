@@ -32,6 +32,9 @@ MonoBehaviour:
     _markers:
     - _markerType: 0
       _progress: 0
+    _firstPersonPlaybackSpeed: 1
+    _weaponPlaybackSpeed: 1
+    _cameraFrames: []
   _reload:
     _actionType: 2
     _enabled: 1
@@ -51,6 +54,9 @@ MonoBehaviour:
     _markers:
     - _markerType: 1
       _progress: 0.72727275
+    _firstPersonPlaybackSpeed: 1
+    _weaponPlaybackSpeed: 1
+    _cameraFrames: []
   _emptyReload:
     _actionType: 3
     _enabled: 1
@@ -70,6 +76,9 @@ MonoBehaviour:
     _markers:
     - _markerType: 1
       _progress: 0.5853659
+    _firstPersonPlaybackSpeed: 1
+    _weaponPlaybackSpeed: 1
+    _cameraFrames: []
   _perRoundStart:
     _actionType: 4
     _enabled: 0
@@ -87,6 +96,9 @@ MonoBehaviour:
     _firstPersonAimStateOverride: 
     _thirdPersonAimStateOverride: 
     _markers: []
+    _firstPersonPlaybackSpeed: 1
+    _weaponPlaybackSpeed: 1
+    _cameraFrames: []
   _perRoundInsert:
     _actionType: 5
     _enabled: 0
@@ -106,6 +118,9 @@ MonoBehaviour:
     _markers:
     - _markerType: 2
       _progress: 0.5
+    _firstPersonPlaybackSpeed: 1
+    _weaponPlaybackSpeed: 1
+    _cameraFrames: []
   _perRoundEnd:
     _actionType: 6
     _enabled: 0
@@ -123,6 +138,9 @@ MonoBehaviour:
     _firstPersonAimStateOverride: 
     _thirdPersonAimStateOverride: 
     _markers: []
+    _firstPersonPlaybackSpeed: 1
+    _weaponPlaybackSpeed: 1
+    _cameraFrames: []
   _equip:
     _actionType: 7
     _enabled: 1
@@ -140,6 +158,9 @@ MonoBehaviour:
     _firstPersonAimStateOverride: 
     _thirdPersonAimStateOverride: 
     _markers: []
+    _firstPersonPlaybackSpeed: 1
+    _weaponPlaybackSpeed: 1
+    _cameraFrames: []
   _holster:
     _actionType: 8
     _enabled: 1
@@ -157,6 +178,9 @@ MonoBehaviour:
     _firstPersonAimStateOverride: 
     _thirdPersonAimStateOverride: 
     _markers: []
+    _firstPersonPlaybackSpeed: 1
+    _weaponPlaybackSpeed: 1
+    _cameraFrames: []
   _inspect:
     _actionType: 9
     _enabled: 1
@@ -174,3 +198,6 @@ MonoBehaviour:
     _firstPersonAimStateOverride: 
     _thirdPersonAimStateOverride: 
     _markers: []
+    _firstPersonPlaybackSpeed: 1
+    _weaponPlaybackSpeed: 1
+    _cameraFrames: []

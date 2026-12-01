@@ -24,13 +24,14 @@ public static class GunDemoCliCommands
         CliDataReport data = InspectData();
         CliPrefabReport prefabs = InspectPrefabs();
         CliAssetReport assets = InspectAssets();
+        GunDemoResourceAuditReport resources = GunDemoResourceAudit.Audit();
         int blockingProblemCount = scene.Problems.Count +
             player.Problems.Count +
             ui.Problems.Count +
             data.Problems.Count +
             prefabs.Problems.Count +
             assets.MissingReferenceCount +
-            assets.CandidateReferenceCount;
+            assets.CandidateReferenceCount + resources.Problems.Count;
         int warningCount = animation.Problems.Count;
 
         return new CliVerificationBundle
@@ -44,6 +45,7 @@ public static class GunDemoCliCommands
             Data = data,
             Prefabs = prefabs,
             Assets = assets,
+            Resources = resources,
             ProblemCount = blockingProblemCount + warningCount,
             BlockingProblemCount = blockingProblemCount,
             WarningCount = warningCount,
@@ -731,16 +733,20 @@ public static class GunDemoCliCommands
         string[] assetPaths = AssetDatabase.GetAllAssetPaths();
         List<string> missing = new List<string>();
         List<string> candidates = new List<string>();
+        Dictionary<string, string> guidPaths = new Dictionary<string, string>();
         int assetCount = 0;
 
         foreach (string path in assetPaths)
         {
-            if (!path.StartsWith("Assets/") || path.StartsWith("Assets/source_unselected/"))
+            if (!path.StartsWith("Assets/") || path.StartsWith("Assets/source_unselected/") ||
+                path.StartsWith("Assets/skill_folder/"))
             {
                 continue;
             }
 
             assetCount++;
+            GunDemoResourceAudit.InspectSerializedReferences(path, guidPaths, missing, candidates);
+            GunDemoResourceAudit.InspectSerializedReferences(path + ".meta", guidPaths, missing, candidates);
             string[] dependencies = AssetDatabase.GetDependencies(path, false);
             foreach (string dependency in dependencies)
             {

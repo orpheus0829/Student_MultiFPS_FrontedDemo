@@ -11,7 +11,6 @@ public sealed class CharacterHealth : MonoBehaviour
 
     private PlayerInfo _playerInfo;
     private PlayerLifeCtrl _lifeCtrl;
-    private FirstPersonCameraMotionCtrl _cameraMotion;
     private float _currentHealth;
     private float _nextRecoveryTime = float.PositiveInfinity;
     private bool _recoveryEnabled = true;
@@ -66,6 +65,7 @@ public sealed class CharacterHealth : MonoBehaviour
 
     public event Action<float, float> HealthChanged;
     public event Action Died;
+    public event Action<float> DamageTaken;
 
     public static IReadOnlyList<CharacterHealth> Actors
     {
@@ -76,7 +76,6 @@ public sealed class CharacterHealth : MonoBehaviour
     {
         TryGetComponent(out _playerInfo);
         TryGetComponent(out _lifeCtrl);
-        _cameraMotion = GetComponentInChildren<FirstPersonCameraMotionCtrl>(true);
         ResetHealth();
         if (!TryGetComponent<AINoiseEmitter>(out _))
         {
@@ -174,10 +173,6 @@ public sealed class CharacterHealth : MonoBehaviour
         float oldHealth = _currentHealth;
         _currentHealth = Mathf.Max(0f, _currentHealth - damage);
         float appliedDamage = oldHealth - _currentHealth;
-        if (appliedDamage > 0f && _cameraMotion)
-        {
-            _cameraMotion.PlayDamageFeedback(appliedDamage / Mathf.Max(1f, _maxHealth));
-        }
         _nextRecoveryTime = _recoveryEnabled
             ? Time.time + RecoveryDelay
             : float.PositiveInfinity;
@@ -190,6 +185,7 @@ public sealed class CharacterHealth : MonoBehaviour
         remainingHealth = _currentHealth;
         try
         {
+            DamageTaken?.Invoke(appliedDamage);
             HealthChanged?.Invoke(_currentHealth, _maxHealth);
             if (wasKilled)
             {

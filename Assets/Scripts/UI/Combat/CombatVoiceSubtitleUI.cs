@@ -93,6 +93,12 @@ public sealed class CombatVoiceSubtitleUI : MonoBehaviour
 
     private void OnEnable()
     {
+        if (_instance && _instance != this)
+        {
+            enabled = false;
+            return;
+        }
+        _instance = this;
         CombatVoiceEvents.LineStarted += HandleLineStarted;
     }
 

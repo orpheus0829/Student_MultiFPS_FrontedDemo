@@ -218,7 +218,7 @@ try
         if ($Profile -eq "Full")
         {
             Invoke-CapturedStep "PlayMode测试" "playmode-results.json" {
-                $startText = & $unityCli command --project-path=$ProjectPath test run --mode playmode --async-tests true --timeout 300 --format json 2>&1 | Out-String
+                $startText = & $unityCli command --project-path=$ProjectPath test run --mode playmode --async-tests true --timeout 900 --format json 2>&1 | Out-String
                 Set-Content -LiteralPath (Join-Path $runFolder "playmode-start.json") -Value $startText -Encoding UTF8
                 if ($LASTEXITCODE -ne 0)
                 {
@@ -226,7 +226,7 @@ try
                     return
                 }
 
-                $deadline = (Get-Date).AddSeconds(300)
+                $deadline = (Get-Date).AddSeconds(900)
                 while ((Get-Date) -lt $deadline)
                 {
                     Start-Sleep -Seconds 1

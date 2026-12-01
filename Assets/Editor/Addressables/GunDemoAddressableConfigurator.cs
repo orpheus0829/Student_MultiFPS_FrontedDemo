@@ -100,7 +100,15 @@ public static class GunDemoAddressableConfigurator
         RemoveEntriesByAddressPrefix(settings, "ui.match.setup.tablet", null);
         RemoveEntriesByAddressPrefix(settings, "effect.melee.hit-burst", null);
         RemoveEntriesByAddressPrefix(settings, "ui.killfeed.melee-fist.sprite_asset", null);
+        RemoveEntriesByAddressPrefix(settings, "ui.brand.game.logo", null);
+        RemoveEntriesByAddressPrefix(settings, "ui.character_select.arrow.", null);
+        RemoveEntriesByAddressPrefix(settings, "ui.character_select.button.apply", null);
+        RemoveEntriesByAddressPrefix(settings, "ui.kill.skull.", null);
         ConfigureSharedEffects(settings, groups[EffectsGroup], configuredGuids, report);
+        Register(settings, groups[EffectsGroup],
+            "Assets/Resource/Effects/Outlines/DeathKillerOutline.mat",
+            DeathKillerOutline.MaterialResourceId,
+            new[] { "type.material", "effect.combat" }, configuredGuids, report);
         ConfigureKinemationRecoil(
             settings,
             groups[CharactersGroup],
@@ -139,9 +147,6 @@ public static class GunDemoAddressableConfigurator
             "Assets/Resource/UI/DeathDamage/BloodDropSpriteAsset.asset",
             "ui.death_damage.blood_drop_sprite_asset",
             new[] { "type.ui", "type.match" }, configuredGuids, report);
-        Register(settings, groups[LocalCommonGroup],
-            "Assets/Resource/UI/Branding/Icon_D.png", "ui.brand.game.logo",
-            new[] { "type.ui", "type.brand" }, configuredGuids, report);
         Register(
             settings,
             groups[LocalCommonGroup],
@@ -630,9 +635,6 @@ public static class GunDemoAddressableConfigurator
         Dictionary<string, string> configuredGuids,
         GunDemoAddressableConfigureReport report)
     {
-        Register(settings, group, "Assets/Resource/UI/KillIcons/KillSkull_White.png", "ui.kill.skull.white", new[] { "type.ui" }, configuredGuids, report);
-        Register(settings, group, "Assets/Resource/UI/KillIcons/KillSkull_Red.png", "ui.kill.skull.red", new[] { "type.ui" }, configuredGuids, report);
-
         string spriteAssetPath = "Assets/Resource/UI/KillFeed/KillFeedSpriteAsset.asset";
         if (!string.IsNullOrWhiteSpace(AssetDatabase.AssetPathToGUID(spriteAssetPath)))
         {

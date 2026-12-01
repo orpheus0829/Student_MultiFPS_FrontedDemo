@@ -168,7 +168,8 @@ public sealed class ResourceMgr : BaseMgr<ResourceMgr>
 
     public bool ReleaseInstance(GameObject instance)
     {
-        if (!instance || !_instances.TryGetValue(instance, out AsyncOperationHandle<GameObject> handle))
+        // 父物体销毁后，托管引用仍可用于找到并释放 Addressables 句柄。
+        if (ReferenceEquals(instance, null) || !_instances.TryGetValue(instance, out AsyncOperationHandle<GameObject> handle))
         {
             return false;
         }

@@ -135,6 +135,16 @@ public sealed class CombatScoreFeedbackUI : MonoBehaviour
         _killDetailText.alpha = 0f;
     }
 
+    private void OnEnable()
+    {
+        if (_instance && _instance != this)
+        {
+            enabled = false;
+            return;
+        }
+        _instance = this;
+    }
+
     private void Update()
     {
         float deltaTime = Time.unscaledDeltaTime;
@@ -320,17 +330,21 @@ public sealed class CombatScoreFeedbackUI : MonoBehaviour
 
     private void UpdateMainFeedback(float deltaTime)
     {
-        switch (_mainState)
+        for (int phase = 0; phase < 3 && _mainState != MainState.Hidden; phase++)
         {
-            case MainState.Entering:
-                UpdateMainEnter(deltaTime);
-                break;
-            case MainState.Showing:
-                UpdateMainShowing(deltaTime);
-                break;
-            case MainState.Exiting:
-                UpdateMainExit(deltaTime);
-                break;
+            MainState previous = _mainState;
+            float duration = previous == MainState.Entering ? _enterDuration
+                : previous == MainState.Showing ? _mainHoldDuration : _mainFadeDuration;
+            float elapsed = previous == MainState.Showing ? _mainInactivityTime : _mainAnimationTime;
+            float step = Mathf.Min(deltaTime, Mathf.Max(0f, duration - elapsed));
+            switch (previous)
+            {
+                case MainState.Entering: UpdateMainEnter(step); break;
+                case MainState.Showing: UpdateMainShowing(step); break;
+                case MainState.Exiting: UpdateMainExit(step); break;
+            }
+            deltaTime -= step;
+            if (_mainState == previous) break;
         }
     }
 
@@ -651,35 +665,36 @@ public sealed class CombatScoreFeedbackUI : MonoBehaviour
                 _killDetailStartScale, 1f, shrinkProgress));
         }
 
-        if (_killDetailState == KillDetailState.Entering)
+        // 保留跨阶段的剩余时间，避免低帧率时每个阶段都额外多停一帧。
+        while (_killDetailState != KillDetailState.Hidden)
         {
-            _killDetailText.alpha = Mathf.Clamp01(
-                _killDetailTime / Mathf.Max(0.0001f, _killEnterDuration));
-            if (_killDetailTime >= _killEnterDuration)
+            float duration = _killDetailState == KillDetailState.Entering
+                ? _killEnterDuration : _killDetailState == KillDetailState.Holding
+                    ? _killHoldDuration : _killFadeDuration;
+            duration = Mathf.Max(0f, duration);
+            if (_killDetailTime < duration) break;
+            _killDetailTime -= duration;
+            if (_killDetailState == KillDetailState.Entering)
             {
-                _killDetailText.alpha = 1f;
-                _killDetailTime = 0f;
                 _killDetailState = KillDetailState.Holding;
             }
-            return;
-        }
-
-        if (_killDetailState == KillDetailState.Holding)
-        {
-            if (_killDetailTime >= _killHoldDuration)
+            else if (_killDetailState == KillDetailState.Holding)
             {
-                _killDetailTime = 0f;
                 _killDetailState = KillDetailState.Exiting;
             }
-            return;
+            else
+            {
+                float remainder = _killDetailTime;
+                ShowNextKillDetail();
+                _killDetailTime = remainder;
+            }
         }
-
-        // 淡出只做透明度收尾，缩放已在淡入阶段完成，这里保持原始大小。
-        _killDetailText.alpha = 1f - Mathf.Clamp01(
-            _killDetailTime / Mathf.Max(0.0001f, _killFadeDuration));
-        if (_killDetailTime >= _killFadeDuration)
+        if (_killDetailState != KillDetailState.Hidden)
         {
-            ShowNextKillDetail();
+            _killDetailText.alpha = _killDetailState == KillDetailState.Entering
+                ? Mathf.Clamp01(_killDetailTime / Mathf.Max(0.0001f, _killEnterDuration))
+                : _killDetailState == KillDetailState.Holding ? 1f
+                    : 1f - Mathf.Clamp01(_killDetailTime / Mathf.Max(0.0001f, _killFadeDuration));
         }
     }
 

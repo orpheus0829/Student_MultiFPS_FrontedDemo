@@ -20,6 +20,7 @@ public sealed class CharacterSelectionManager : MonoBehaviour
     private bool _open;
     private bool _transitioning;
     private bool _moveHeld;
+    private int _selectionVersion;
 
     private LobbyPlayerInputCtrl _lobbyInput;
     private LobbyPlayerMoveCtrl _lobbyMove;
@@ -74,7 +75,14 @@ public sealed class CharacterSelectionManager : MonoBehaviour
 
     private void OnDisable()
     {
+        _selectionVersion++;
+        StopAllCoroutines();
         if (IsOpen) FinishClose();
+    }
+
+    private void OnDestroy()
+    {
+        if (_panel) Destroy(_panel.gameObject);
     }
 
     public bool CanOpen(GameObject interactor)
@@ -155,8 +163,7 @@ public sealed class CharacterSelectionManager : MonoBehaviour
             local.gameObject == _player)
         {
             AccountDataService account = AccountDataService.Current;
-            account.Identity.LastModelId = _options[_index].ModelId;
-            account.SaveChanged();
+            account.SetLastModelId(_options[_index].ModelId);
         }
 
         RestoreGameplayCamera();
@@ -198,10 +205,13 @@ public sealed class CharacterSelectionManager : MonoBehaviour
     private async Task<bool> SwitchPlayerModelAsync(string modelId)
     {
         if (!_player || string.IsNullOrWhiteSpace(modelId)) return false;
+        int version = _selectionVersion;
+        GameObject player = _player;
         await ResourceMgr.instance.InitializeAsync();
-        PlayerCharacterModelCtrl combat = _player.GetComponent<PlayerCharacterModelCtrl>();
+        if (!this || !isActiveAndEnabled || version != _selectionVersion || !player) return false;
+        PlayerCharacterModelCtrl combat = player.GetComponent<PlayerCharacterModelCtrl>();
         if (combat) return await combat.SwitchModelAsync(modelId);
-        LobbyCharacterModelCtrl lobby = _player.GetComponent<LobbyCharacterModelCtrl>();
+        LobbyCharacterModelCtrl lobby = player.GetComponent<LobbyCharacterModelCtrl>();
         if (!lobby) return false;
         await lobby.SwitchModelAsync(modelId);
         return string.Equals(lobby.CurrentModelId, modelId, StringComparison.Ordinal);

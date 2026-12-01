@@ -1,6 +1,3 @@
-using System;
-using UnityEngine;
-
 public sealed class AccountInputBindingStorage : IInputBindingStorage
 {
     private readonly AccountDataService _account;
@@ -14,12 +11,12 @@ public sealed class AccountInputBindingStorage : IInputBindingStorage
 
     public bool TryLoad(out string json)
     {
-        AccountInputBindingData entry = FindEntry();
-        if (entry != null)
+        if (_account.TryGetInputBinding(_catalogKey, out json))
         {
-            json = entry.OverridesJson;
             return !string.IsNullOrWhiteSpace(json);
         }
+
+        if (_account.AccountId != AccountDataService.OfflineAccountId) return false;
 
         PlayerPrefsInputBindingStorage legacy =
             new PlayerPrefsInputBindingStorage(_catalogKey);
@@ -30,15 +27,7 @@ public sealed class AccountInputBindingStorage : IInputBindingStorage
 
     public void Save(string json)
     {
-        if (!_account.CanSave) return;
-        AccountInputBindingData entry = FindEntry();
-        if (entry == null)
-        {
-            entry = new AccountInputBindingData { CatalogKey = _catalogKey };
-            _account.Preferences.Bindings.Add(entry);
-        }
-        entry.OverridesJson = json ?? string.Empty;
-        _account.SaveChanged();
+        _account.SetInputBinding(_catalogKey, json);
     }
 
     public void Delete()
@@ -46,16 +35,6 @@ public sealed class AccountInputBindingStorage : IInputBindingStorage
         Save(string.Empty);
     }
 
-    private AccountInputBindingData FindEntry()
-    {
-        for (int i = 0; i < _account.Preferences.Bindings.Count; i++)
-        {
-            AccountInputBindingData entry = _account.Preferences.Bindings[i];
-            if (entry != null && string.Equals(entry.CatalogKey,
-                _catalogKey, StringComparison.Ordinal)) return entry;
-        }
-        return null;
-    }
 }
 
 public sealed class AccountInputActivationStorage : IInputActivationStorage
@@ -69,12 +48,12 @@ public sealed class AccountInputActivationStorage : IInputActivationStorage
 
     public bool TryLoad(string key, out int mode)
     {
-        AccountInputActivationData entry = FindEntry(key);
-        if (entry != null)
+        if (_account.TryGetInputActivation(key, out mode))
         {
-            mode = entry.Mode;
             return mode >= 0;
         }
+
+        if (_account.AccountId != AccountDataService.OfflineAccountId) return false;
 
         PlayerPrefsInputActivationStorage legacy =
             new PlayerPrefsInputActivationStorage();
@@ -85,15 +64,7 @@ public sealed class AccountInputActivationStorage : IInputActivationStorage
 
     public void Save(string key, int mode)
     {
-        if (!_account.CanSave) return;
-        AccountInputActivationData entry = FindEntry(key);
-        if (entry == null)
-        {
-            entry = new AccountInputActivationData { Action = key };
-            _account.Preferences.ActivationModes.Add(entry);
-        }
-        entry.Mode = mode;
-        _account.SaveChanged();
+        _account.SetInputActivation(key, mode);
     }
 
     public void Delete(string key)
@@ -101,16 +72,6 @@ public sealed class AccountInputActivationStorage : IInputActivationStorage
         Save(key, -1);
     }
 
-    private AccountInputActivationData FindEntry(string key)
-    {
-        for (int i = 0; i < _account.Preferences.ActivationModes.Count; i++)
-        {
-            AccountInputActivationData entry = _account.Preferences.ActivationModes[i];
-            if (entry != null && string.Equals(entry.Action, key,
-                StringComparison.Ordinal)) return entry;
-        }
-        return null;
-    }
 }
 
 public sealed class AccountAudioVolumeStorage : IAudioVolumeStorage
@@ -124,13 +85,8 @@ public sealed class AccountAudioVolumeStorage : IAudioVolumeStorage
 
     public bool TryLoad(GJAudioVolumeChannel channel, out float volume)
     {
-        int index = (int)channel;
-        float[] saved = _account.Preferences.Volumes;
-        if (saved != null && index >= 0 && index < saved.Length && saved[index] >= 0f)
-        {
-            volume = saved[index];
-            return true;
-        }
+        if (_account.TryGetVolume(channel, out volume)) return true;
+        if (_account.AccountId != AccountDataService.OfflineAccountId) return false;
 
         PlayerPrefsAudioVolumeStorage legacy = new PlayerPrefsAudioVolumeStorage();
         if (!legacy.TryLoad(channel, out volume)) return false;
@@ -140,21 +96,7 @@ public sealed class AccountAudioVolumeStorage : IAudioVolumeStorage
 
     public void Save(GJAudioVolumeChannel channel, float volume)
     {
-        if (!_account.CanSave) return;
-        int index = (int)channel;
-        if (index < 0 || index > 31) return;
-        if (_account.Preferences.Volumes == null ||
-            _account.Preferences.Volumes.Length <= index)
-        {
-            float[] values = new float[Math.Max(index + 1, 6)];
-            for (int i = 0; i < values.Length; i++) values[i] = -1f;
-            if (_account.Preferences.Volumes != null)
-                Array.Copy(_account.Preferences.Volumes, values,
-                    _account.Preferences.Volumes.Length);
-            _account.Preferences.Volumes = values;
-        }
-        _account.Preferences.Volumes[index] = Mathf.Clamp01(volume);
-        _account.SaveChanged();
+        _account.SetVolume(channel, volume);
     }
 
     public void Flush()

@@ -32,6 +32,6 @@ MonoBehaviour:
   - weapon.svd.data
   - weapon.viper-357.data
   - weapon.x18.data
-  _defaultWeaponResourceId: weapon.ak.data
   _unavailableForSelectionResourceIds:
   - weapon.kolibri.data
+  _defaultWeaponResourceId: weapon.ak.data

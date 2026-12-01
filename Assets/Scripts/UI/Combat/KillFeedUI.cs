@@ -52,6 +52,16 @@ public sealed class KillFeedUI : MonoBehaviour
         _instance = this;
     }
 
+    private void OnEnable()
+    {
+        if (_instance && _instance != this)
+        {
+            enabled = false;
+            return;
+        }
+        _instance = this;
+    }
+
     private void OnDestroy()
     {
         if (_instance == this)

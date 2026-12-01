@@ -12,6 +12,25 @@ namespace GunDemo.Tests
     public sealed class CombatFeedbackPlayModeTests
     {
         [UnityTest]
+        public IEnumerator FeedbackComponentsRegisterAgainAfterReenable()
+        {
+            yield return LoadExampleScene();
+            string[] names = { "WordNoteUI", "KillFeedUI", "CombatScoreFeedbackUI", "CombatVoiceSubtitleUI" };
+            foreach (string name in names)
+            {
+                Type type = GetRuntimeType(name);
+                Behaviour component = UnityEngine.Object.FindFirstObjectByType(type) as Behaviour;
+                Assert.That(component, Is.Not.Null, name);
+                FieldInfo instance = type.GetField("_instance", BindingFlags.NonPublic | BindingFlags.Static);
+                Assert.That(instance.GetValue(null), Is.SameAs(component));
+                component.enabled = false;
+                Assert.That(instance.GetValue(null), Is.Null, name);
+                component.enabled = true;
+                Assert.That(instance.GetValue(null), Is.SameAs(component), name);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator DeadLocalPlayer_StillOpensAndClosesScoreboardFromInput()
         {
             yield return LoadExampleScene();

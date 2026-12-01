@@ -26,13 +26,12 @@ public sealed class MatchHistoryService
 {
     public const string SettingsResourceId = "match.history.settings";
     public const int DefaultMaximumMatchCount = 20;
-    public const string OfflineAccountId = "offline.local";
+    public const string OfflineAccountId = AccountDataService.OfflineAccountId;
 
-    private static string _activeAccountId = OfflineAccountId;
     private readonly string _directory;
     private readonly bool _useAccountData;
 
-    public static string ActiveAccountId { get { return _activeAccountId; } }
+    public static string ActiveAccountId { get { return AccountDataService.ActiveAccountId; } }
 
     public MatchHistoryService(string directory)
         : this(directory, false)
@@ -47,11 +46,7 @@ public sealed class MatchHistoryService
 
     public static void SetActiveAccountId(string accountId)
     {
-        if (string.IsNullOrWhiteSpace(accountId))
-        {
-            throw new ArgumentException("账户 ID 不能为空。", nameof(accountId));
-        }
-        _activeAccountId = accountId.Trim();
+        AccountDataService.SetActiveAccountId(accountId);
     }
 
     public static async Task<bool> RecordCompletedMatchAsync(
@@ -102,7 +97,7 @@ public sealed class MatchHistoryService
             }
             records.Insert(0, record);
             TrimOldest(records, maximumCount);
-            return account.SaveChanged();
+            return account.SetMatchHistory(records);
         }
         if (!TryLoad(normalizedId, out MatchHistoryDocument document))
         {
@@ -131,7 +126,7 @@ public sealed class MatchHistoryService
             if (!account.CanSave) return Array.Empty<MatchHistoryRecord>();
             List<MatchHistoryRecord> records = GetAccountRecords(account);
             if (records == null) return Array.Empty<MatchHistoryRecord>();
-            if (TrimOldest(records, maximumCount)) account.SaveChanged();
+            if (TrimOldest(records, maximumCount)) account.SetMatchHistory(records);
             return records.AsReadOnly();
         }
         if (string.IsNullOrWhiteSpace(accountId) ||

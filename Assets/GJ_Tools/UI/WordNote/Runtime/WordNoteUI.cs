@@ -120,6 +120,16 @@ public sealed class WordNoteUI : MonoBehaviour
         RefreshSafeArea(true);
     }
 
+    private void OnEnable()
+    {
+        if (_instance && _instance != this)
+        {
+            enabled = false;
+            return;
+        }
+        _instance = this;
+    }
+
     private void Update()
     {
         RefreshSafeArea(false);

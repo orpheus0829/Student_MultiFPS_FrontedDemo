@@ -15,13 +15,6 @@ MonoBehaviour:
   m_GroupName: Local_Common
   m_GUID: 49fd055beb77b8241a4321033ae725fb
   m_SerializeEntries:
-  - m_GUID: 8a21c6dd45f4417b96ef6063177e6f0d
-    m_Address: ui.brand.game.logo
-    m_ReadOnly: 0
-    m_SerializedLabels:
-    - type.brand
-    - type.ui
-    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 02c69b7c77c040e4baf2e8f4760231d4
     m_Address: audio.feedback.kill
     m_ReadOnly: 0
@@ -57,12 +50,6 @@ MonoBehaviour:
     m_SerializedLabels:
     - type.data
     - type.equipment
-    FlaggedDuringContentUpdateRestriction: 0
-  - m_GUID: 1cc349c42054c36408446c984df51482
-    m_Address: ui.character_select.arrow.left
-    m_ReadOnly: 0
-    m_SerializedLabels:
-    - type.ui
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 28eb68de453f3854495f5cda47b55def
     m_Address: ui.scene_loading.prefab
@@ -113,12 +100,6 @@ MonoBehaviour:
     m_SerializedLabels:
     - mode.bomb
     - type.prefab
-    - type.ui
-    FlaggedDuringContentUpdateRestriction: 0
-  - m_GUID: 492631233a70f7649bc5fbebe49f785b
-    m_Address: ui.character_select.button.apply
-    m_ReadOnly: 0
-    m_SerializedLabels:
     - type.ui
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 50cbcb7f626e1d34184ec2713ca317aa
@@ -307,12 +288,6 @@ MonoBehaviour:
     m_SerializedLabels:
     - type.match
     - type.prefab
-    - type.ui
-    FlaggedDuringContentUpdateRestriction: 0
-  - m_GUID: f369f75cb1f932541b5e11a576b4da7b
-    m_Address: ui.character_select.arrow.right
-    m_ReadOnly: 0
-    m_SerializedLabels:
     - type.ui
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: fd3f5604fe65e7d4cb18dd36f31ca1ad

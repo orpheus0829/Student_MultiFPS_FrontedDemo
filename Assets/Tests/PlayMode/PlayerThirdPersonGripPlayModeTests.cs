@@ -13,9 +13,18 @@ namespace GunDemo.Tests
 {
     public sealed class PlayerThirdPersonGripPlayModeTests
     {
+        private int _previousCaptureFramerate;
+
+        [SetUp]
+        public void SetFrameTiming()
+        {
+            _previousCaptureFramerate = Time.captureFramerate;
+            Time.captureFramerate = 60;
+        }
         [TearDown]
         public void RestoreMatchProgression()
         {
+            Time.captureFramerate = _previousCaptureFramerate;
             ProjectPlayModeSmokeTests.RestoreMatchProgressionAfterWeaponTests();
         }
         private const string LeftAnchorPath = "ThirdPersonGrip/LeftHand";
@@ -874,10 +883,11 @@ namespace GunDemo.Tests
         private static IEnumerator WaitForActionIdle(
             Component action, PropertyInfo currentActionProperty, string context, float timeout = 3f)
         {
-            float deadline = Time.realtimeSinceStartup + timeout;
+            float deadline = Time.time + timeout;
+            float wallDeadline = Time.realtimeSinceStartup + 45f;
             while (currentActionProperty.GetValue(action) != null)
             {
-                if (Time.realtimeSinceStartup >= deadline)
+                if (Time.time >= deadline || Time.realtimeSinceStartup >= wallDeadline)
                 {
                     object stuck = currentActionProperty.GetValue(action);
                     object type = stuck.GetType().GetProperty("ActionType").GetValue(stuck);

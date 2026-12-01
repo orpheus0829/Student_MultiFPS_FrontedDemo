@@ -20,7 +20,8 @@ public sealed class PlayerLoadoutProfileService
     {
         get
         {
-            if (_instance == null)
+            if (_instance == null ||
+                !string.Equals(_instance._account.AccountId, AccountDataService.ActiveAccountId, StringComparison.Ordinal))
             {
                 _instance = new PlayerLoadoutProfileService();
             }
@@ -28,7 +29,7 @@ public sealed class PlayerLoadoutProfileService
         }
     }
 
-    public PlayerLoadoutProfile Profile { get { return _profile; } }
+    public PlayerLoadoutProfile Profile { get { return CreateEditableCopy(); } }
     public string ProfilePath
     {
         get
@@ -47,7 +48,7 @@ public sealed class PlayerLoadoutProfileService
     private PlayerLoadoutProfileService(string participantId)
     {
         _account = AccountDataService.ForAccount(string.IsNullOrWhiteSpace(participantId)
-            ? MatchHistoryService.ActiveAccountId : participantId);
+            ? AccountDataService.ActiveAccountId : participantId);
         string fileName = string.IsNullOrWhiteSpace(participantId)
             ? ProfileFileName
             : "player-loadout-" + SanitizeFileName(participantId) + ".json";
@@ -55,9 +56,12 @@ public sealed class PlayerLoadoutProfileService
             Application.persistentDataPath,
             ProfileDirectoryName,
             fileName);
-        _profile = _account.Loadout ?? LoadProfile();
+        PlayerLoadoutProfile saved = _account.Loadout;
+        _profile = saved ?? (string.IsNullOrWhiteSpace(participantId) &&
+            _account.AccountId != AccountDataService.OfflineAccountId
+                ? PlayerLoadoutProfile.CreateDefault() : LoadProfile());
         _profile.Normalize();
-        if (_account.Loadout == null && _account.CanSave)
+        if (saved == null && _account.CanSave)
         {
             _account.SetLoadout(_profile);
         }
@@ -117,12 +121,7 @@ public sealed class PlayerLoadoutProfileService
         }
         copy.Normalize();
         _profile = copy;
-        if (!_account.SetLoadout(_profile, saveImmediately))
-        {
-            return false;
-        }
-        ProfileChanged?.Invoke();
-        return true;
+        return Commit(saveImmediately);
     }
 
     public bool IsBombWeaponAllowed(BombShopColumn column, string resourceId)
@@ -133,13 +132,13 @@ public sealed class PlayerLoadoutProfileService
     /// <summary>
     /// 资源 ID 按选择时间从旧到新传入；超过三个时自动移除最早选择项。
     /// </summary>
-    public void SetBombSelection(
+    public bool SetBombSelection(
         BombShopColumn column,
         IEnumerable<string> orderedResourceIds,
         bool saveImmediately = true)
     {
         _profile.SetBombSelection(column, orderedResourceIds);
-        Commit(saveImmediately);
+        return Commit(saveImmediately);
     }
 
     public bool SetRegularPlan(
@@ -155,8 +154,7 @@ public sealed class PlayerLoadoutProfileService
         {
             return false;
         }
-        Commit(saveImmediately);
-        return true;
+        return Commit(saveImmediately);
     }
 
     public RegularLoadoutPlan CreateRegularPlan(bool saveImmediately = true)
@@ -166,8 +164,7 @@ public sealed class PlayerLoadoutProfileService
         {
             return null;
         }
-        Commit(saveImmediately);
-        return plan;
+        return Commit(saveImmediately) ? plan.CreateCopy() : null;
     }
 
     public bool DeleteRegularPlan(int planNumber, bool saveImmediately = true)
@@ -176,8 +173,7 @@ public sealed class PlayerLoadoutProfileService
         {
             return false;
         }
-        Commit(saveImmediately);
-        return true;
+        return Commit(saveImmediately);
     }
 
     public bool SetActiveRegularPlan(int planNumber, bool saveImmediately = true)
@@ -186,8 +182,7 @@ public sealed class PlayerLoadoutProfileService
         {
             return false;
         }
-        Commit(saveImmediately);
-        return true;
+        return Commit(saveImmediately);
     }
 
     public bool Save()
@@ -219,11 +214,16 @@ public sealed class PlayerLoadoutProfileService
         }
     }
 
-    private void Commit(bool saveImmediately)
+    private bool Commit(bool saveImmediately)
     {
         _profile.Normalize();
-        _account.SetLoadout(_profile, saveImmediately);
+        if (!_account.SetLoadout(_profile, saveImmediately))
+        {
+            _profile = _account.Loadout ?? PlayerLoadoutProfile.CreateDefault();
+            return false;
+        }
         ProfileChanged?.Invoke();
+        return true;
     }
 
     private static string SanitizeFileName(string value)
@@ -239,5 +239,12 @@ public sealed class PlayerLoadoutProfileService
         }
         string sanitized = new string(characters);
         return sanitized.Length > 80 ? sanitized.Substring(0, 80) : sanitized;
+    }
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void ResetRuntime()
+    {
+        _instance = null;
+        ParticipantServices.Clear();
     }
 }

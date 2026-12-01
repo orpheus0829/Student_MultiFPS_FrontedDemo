@@ -6,7 +6,6 @@ public sealed class LobbyCharacterModelCtrl : MonoBehaviour
 {
     [SerializeField] private Transform _modelRoot;
     [SerializeField] private GameObject[] _modelOptions;
-    [SerializeField] private string[] _modelResourceIds = { "character.anbi" };
     [SerializeField] private string _initialModelId = "character.anbi";
     [SerializeField] private RuntimeAnimatorController _leisureController;
     [SerializeField] private bool _loadInitialAddressableModel;
@@ -16,6 +15,7 @@ public sealed class LobbyCharacterModelCtrl : MonoBehaviour
     private Animator _authoredAnimator;
     private LobbyPlayerAnimationCtrl _animationCtrl;
     private int _switchRequestVersion;
+    private ResourceScope _modelResources;
     public string CurrentModelId { get; private set; }
     public bool ModelOptionsUnavailable
     {
@@ -24,6 +24,7 @@ public sealed class LobbyCharacterModelCtrl : MonoBehaviour
 
     private void Awake()
     {
+        _modelResources = new ResourceScope(ResourceMgr.instance);
         if (!_modelRoot) _modelRoot = transform;
         CacheAuthoredRenderers();
         _animationCtrl = GetComponent<LobbyPlayerAnimationCtrl>();
@@ -54,9 +55,15 @@ public sealed class LobbyCharacterModelCtrl : MonoBehaviour
     {
         if (!TryGetComponent(out LobbyPlayerInputCtrl input) || !input.enabled)
             return;
-        string savedModelId = AccountDataService.Current.Identity.LastModelId;
+        string savedModelId = AccountDataService.Current.LastModelId;
         if (!string.IsNullOrWhiteSpace(savedModelId))
             _ = SwitchModelAsync(savedModelId);
+    }
+
+    private void OnDestroy()
+    {
+        _switchRequestVersion++;
+        _modelResources?.Dispose();
     }
 
     public void ApplyModel(int index)
@@ -111,7 +118,8 @@ public sealed class LobbyCharacterModelCtrl : MonoBehaviour
         {
             return;
         }
-        ResourceMgr resources = ResourceMgr.instance;
+        ResourceScope resources = _modelResources;
+        if (!this || resources == null || resources.IsDisposed) return;
         if (string.Equals(modelId, "character.anbi", StringComparison.Ordinal))
         {
             if (requestVersion != _switchRequestVersion) return;
@@ -128,22 +136,21 @@ public sealed class LobbyCharacterModelCtrl : MonoBehaviour
         GameObject instance;
         try
         {
-            await resources.InitializeAsync();
-            if (requestVersion != _switchRequestVersion) return;
+            if (!this || requestVersion != _switchRequestVersion) return;
             string prefabResourceId = modelId.EndsWith(".prefab", StringComparison.Ordinal)
                 ? modelId : modelId + ".prefab";
             instance = await resources.InstantiateAsync(prefabResourceId, _modelRoot);
         }
         catch (System.Exception exception)
         {
-            Debug.LogWarning($"大厅角色模型资源不可用：{modelId}。保留当前大厅身体。\n{exception.Message}", this);
+            if (this) Debug.LogWarning($"大厅角色模型资源不可用：{modelId}。保留当前大厅身体。\n{exception.Message}", this);
             return;
         }
         if (!instance)
         {
             return;
         }
-        if (requestVersion != _switchRequestVersion)
+        if (!this || requestVersion != _switchRequestVersion)
         {
             instance.SetActive(false);
             if (!resources.ReleaseInstance(instance)) Destroy(instance);
@@ -188,7 +195,7 @@ public sealed class LobbyCharacterModelCtrl : MonoBehaviour
             if (_authoredRenderers[i]) _authoredRenderers[i].enabled = visible && _authoredRendererStates[i];
     }
 
-    private void ReleaseLoadedModel(ResourceMgr resources)
+    private void ReleaseLoadedModel(ResourceScope resources)
     {
         if (!_loadedModel) return;
         GameObject oldModel = _loadedModel;

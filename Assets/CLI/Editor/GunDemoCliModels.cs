@@ -166,6 +166,7 @@ public sealed class CliVerificationBundle
     public CliDataReport Data { get; set; }
     public CliPrefabReport Prefabs { get; set; }
     public CliAssetReport Assets { get; set; }
+    public GunDemoResourceAuditReport Resources { get; set; }
     public int ProblemCount { get; set; }
     public int BlockingProblemCount { get; set; }
     public int WarningCount { get; set; }

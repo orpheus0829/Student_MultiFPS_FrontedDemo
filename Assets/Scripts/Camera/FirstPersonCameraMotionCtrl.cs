@@ -95,6 +95,7 @@ public sealed class FirstPersonCameraMotionCtrl : MonoBehaviour
 
     private Vector3 _baseLocalPosition;
     private FirstPersonCameraCtrl _cameraCtrl;
+    private CharacterHealth _health;
     private Vector3 _viewOffset;
     private Quaternion _baseLocalRotation;
     private Vector3 _currentPositionOffset;
@@ -163,6 +164,7 @@ public sealed class FirstPersonCameraMotionCtrl : MonoBehaviour
     private void Awake()
     {
         TryGetComponent(out _cameraCtrl);
+        _health = GetComponentInParent<CharacterHealth>();
         if (!_motionRoot)
         {
             Debug.LogError($"{name} 未配置镜头运动表现节点。", this);
@@ -176,6 +178,7 @@ public sealed class FirstPersonCameraMotionCtrl : MonoBehaviour
 
     private void OnEnable()
     {
+        if (_health) _health.DamageTaken += HandleDamageTaken;
         if (_cameraCtrl)
         {
             _cameraCtrl.ViewChanged += HandleViewChanged;
@@ -206,6 +209,7 @@ public sealed class FirstPersonCameraMotionCtrl : MonoBehaviour
 
     private void OnDisable()
     {
+        if (_health) _health.DamageTaken -= HandleDamageTaken;
         if (_cameraCtrl)
         {
             _cameraCtrl.ViewChanged -= HandleViewChanged;
@@ -301,6 +305,11 @@ public sealed class FirstPersonCameraMotionCtrl : MonoBehaviour
             rotation * strength,
             _damageKickDuration,
             _damageReturnDuration);
+    }
+
+    private void HandleDamageTaken(float damage)
+    {
+        PlayDamageFeedback(damage / Mathf.Max(1f, _health.MaxHealth));
     }
 
     public void PlayVaultFeedback(float strength = 1f)

@@ -76,6 +76,13 @@ MonoBehaviour:
     - weapon.viper-357
     - weapon.x18
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: e11fa1986e1cd804e997c2ec240d4c2f
+    m_Address: material.combat.death_killer_outline
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - effect.combat
+    - type.material
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: f1dc4df701f37324c98ea16f41770afc
     m_Address: effect.weapon.bullet_tracer
     m_ReadOnly: 0

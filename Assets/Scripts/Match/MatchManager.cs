@@ -60,7 +60,7 @@ public sealed class MatchManager : BaseMgr<MatchManager>
         new List<Behaviour>();
 
     private MatchConfig _config;
-    private string _historyAccountId = MatchHistoryService.OfflineAccountId;
+    private string _historyAccountId = AccountDataService.OfflineAccountId;
     private Task _matchHistorySaveTask;
     private MatchState _state = MatchState.Idle;
     private IModeRules _rules;
@@ -335,7 +335,7 @@ public sealed class MatchManager : BaseMgr<MatchManager>
         _matchSceneHandle = SceneManager.GetActiveScene().handle;
         _matchHistorySaveTask = null;
         _config = config;
-        _historyAccountId = MatchHistoryService.ActiveAccountId;
+        _historyAccountId = AccountDataService.ActiveAccountId;
         _highlightTracker = new MatchHighlightTracker(
             new MatchHighlightConfig(config.Registry));
         _highlightTracker.PeakChanged += HandleHighlightPeakChanged;

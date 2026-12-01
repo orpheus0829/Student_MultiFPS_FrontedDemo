@@ -1,15 +1,18 @@
+using System;
 using System.Collections.Generic;
+using System.Threading.Tasks;
 using UnityEngine;
 using UnityEngine.Rendering;
 
 [DisallowMultipleComponent]
 public sealed class DeathKillerOutline : MonoBehaviour
 {
-    private const string MaterialResourcePath = "Combat/DeathKillerOutline";
+    public const string MaterialResourceId = "material.combat.death_killer_outline";
     private readonly List<Renderer> _bodyRenderers = new List<Renderer>();
     private Camera _camera;
     private CommandBuffer _commandBuffer;
     private Material _material;
+    private ResourceScope _resourceScope;
 
     public static DeathKillerOutline Show(GameObject killer, Camera deathCamera)
     {
@@ -41,14 +44,47 @@ public sealed class DeathKillerOutline : MonoBehaviour
         Destroy(this);
     }
 
-    private void OnDestroy() { ReleaseBuffer(); }
+    private void OnDisable()
+    {
+        ReleaseBuffer();
+    }
+
+    private void OnDestroy()
+    {
+        ReleaseBuffer();
+    }
 
     private void Rebuild(Camera camera, Color color, string bufferName)
     {
         ReleaseBuffer();
-        Material sourceMaterial = Resources.Load<Material>(MaterialResourcePath);
+        _resourceScope = new ResourceScope(ResourceMgr.instance);
+        _ = BuildAsync(camera, color, bufferName, _resourceScope);
+    }
+
+    private async Task BuildAsync(Camera camera, Color color, string bufferName, ResourceScope scope)
+    {
+        Material sourceMaterial;
+        try
+        {
+            sourceMaterial = await scope.LoadAsync<Material>(MaterialResourceId);
+        }
+        catch (Exception exception)
+        {
+            scope.Dispose();
+            if (this)
+            {
+                Debug.LogWarning("死亡击杀者描边材质加载失败：" + exception.Message, this);
+            }
+            return;
+        }
+        if (!this || !isActiveAndEnabled || !camera || scope.IsDisposed)
+        {
+            scope.Dispose();
+            return;
+        }
         if (!sourceMaterial)
         {
+            scope.Dispose();
             Debug.LogWarning("死亡击杀者描边材质未找到。", this);
             return;
         }
@@ -116,6 +152,8 @@ public sealed class DeathKillerOutline : MonoBehaviour
         }
         _camera = null;
         _bodyRenderers.Clear();
+        _resourceScope?.Dispose();
+        _resourceScope = null;
     }
 
     private void HandleEndCameraRendering(

@@ -227,10 +227,9 @@ namespace GunDemo.Tests
                     (LayerMask)(1 << TestCollisionLayer),
                     Vector3.forward);
 
-                yield return null;
-
-                Assert.That(GetProperty<float>(health, "CurrentHealth"), Is.EqualTo(100f));
                 float startedAt = Time.time;
+                yield return null;
+                Assert.That(GetProperty<float>(health, "CurrentHealth"), Is.EqualTo(100f));
                 while (projectileObject.activeSelf && Time.time - startedAt < 1f)
                 {
                     yield return null;

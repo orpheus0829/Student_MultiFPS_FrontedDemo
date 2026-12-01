@@ -100,8 +100,6 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   _modelRoot: {fileID: 100001}
   _modelOptions: []
-  _modelResourceIds:
-  - character.anbi
   _initialModelId: character.anbi
   _leisureController: {fileID: 9100000, guid: ae5f67890123456789abcdef01234567, type: 2}
   _loadInitialAddressableModel: 0

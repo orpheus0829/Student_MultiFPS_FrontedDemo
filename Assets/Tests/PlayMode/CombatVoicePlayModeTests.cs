@@ -49,7 +49,7 @@ namespace GunDemo.Tests
         [UnityTest]
         public IEnumerator LocalLinesAppearButUnassignedAiVoiceAndSubtitleStayHidden()
         {
-            yield return ProjectPlayModeSmokeTests.LoadValidationSceneAsync();
+            yield return ProjectPlayModeSmokeTests.LoadValidationSceneAsync(true);
             yield return null;
 
             Type inputType = Type.GetType("PlayerInputCtrl, Assembly-CSharp");

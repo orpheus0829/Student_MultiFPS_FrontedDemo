@@ -132,27 +132,37 @@ public sealed class AccountDataDocument
 
 public sealed class AccountDataService
 {
-    private const string OfflineAccountId = "offline.local";
+    public const string OfflineAccountId = "offline.local";
+    private static string _activeAccountId = OfflineAccountId;
     private static readonly Dictionary<string, AccountDataService> Accounts =
         new Dictionary<string, AccountDataService>(StringComparer.Ordinal);
     private static IAccountDataStorage _storage;
 
     private readonly string _accountId;
-    private readonly AccountDataDocument _data;
+    private AccountDataDocument _data;
     private readonly bool _canSave;
     private bool _dirty;
 
     public string AccountId { get { return _accountId; } }
     public bool CanSave { get { return _canSave; } }
-    public AccountIdentityData Identity { get { return _data.Identity; } }
-    public AccountPreferencesData Preferences { get { return _data.Preferences; } }
-    public AccountRangeData ShootingRange { get { return _data.ShootingRange; } }
-    public PlayerLoadoutProfile Loadout { get { return _data.Loadout; } }
-    public List<MatchHistoryRecord> MatchHistory { get { return _data.MatchHistory; } }
+    public static string ActiveAccountId { get { return _activeAccountId; } }
+    public string Nickname { get { return _data.Identity.Nickname ?? string.Empty; } }
+    public string LastModelId { get { return _data.Identity.LastModelId ?? string.Empty; } }
+    public AccountIdentityData Identity
+    {
+        get
+        {
+            return new AccountIdentityData { Nickname = Nickname, LastModelId = LastModelId };
+        }
+    }
+    public AccountPreferencesData Preferences { get { return Clone(_data.Preferences); } }
+    public AccountRangeData ShootingRange { get { return Clone(_data.ShootingRange); } }
+    public PlayerLoadoutProfile Loadout { get { return Clone(_data.Loadout); } }
+    public List<MatchHistoryRecord> MatchHistory { get { return Clone(_data).MatchHistory; } }
 
     public static AccountDataService Current
     {
-        get { return ForAccount(MatchHistoryService.ActiveAccountId); }
+        get { return ForAccount(ActiveAccountId); }
     }
 
     private AccountDataService(string accountId)
@@ -211,6 +221,38 @@ public sealed class AccountDataService
         return service;
     }
 
+    public static void SetActiveAccountId(string accountId)
+    {
+        if (string.IsNullOrWhiteSpace(accountId))
+        {
+            throw new ArgumentException("账户 ID 不能为空。", nameof(accountId));
+        }
+        _activeAccountId = accountId.Trim();
+    }
+
+    public bool SetNickname(string nickname)
+    {
+        string normalized = nickname == null ? string.Empty : nickname.Trim();
+        if (!_canSave || string.IsNullOrWhiteSpace(normalized) || normalized.Length > 16)
+        {
+            return false;
+        }
+        AccountDataDocument next = Clone(_data);
+        next.Identity.Nickname = normalized;
+        return CommitDocument(next);
+    }
+
+    public bool SetLastModelId(string modelId)
+    {
+        if (!_canSave || string.IsNullOrWhiteSpace(modelId))
+        {
+            return false;
+        }
+        AccountDataDocument next = Clone(_data);
+        next.Identity.LastModelId = modelId.Trim();
+        return CommitDocument(next);
+    }
+
     public static void ConfigureStorage(IAccountDataStorage storage)
     {
         if (storage == null) throw new ArgumentNullException(nameof(storage));
@@ -237,24 +279,146 @@ public sealed class AccountDataService
     public bool SetLoadout(PlayerLoadoutProfile profile, bool saveImmediately = true)
     {
         if (profile == null || !_canSave) return false;
-        _data.Loadout = profile;
-        _dirty = true;
-        return !saveImmediately || Save();
+        AccountDataDocument next = Clone(_data);
+        next.Loadout = Clone(profile);
+        return CommitDocument(next, saveImmediately);
     }
 
     public bool SetMatchHistory(List<MatchHistoryRecord> records)
     {
         if (records == null || !_canSave) return false;
-        _data.MatchHistory = records;
-        return SaveChanged();
+        AccountDataDocument next = Clone(_data);
+        next.MatchHistory = records;
+        return CommitDocument(Clone(next));
     }
 
     public bool SetRangeLayout(List<RangeTargetEditData> targets)
     {
         if (targets == null || !_canSave) return false;
-        _data.ShootingRange.Targets = targets;
-        _data.ShootingRange.HasSavedLayout = true;
-        return SaveChanged();
+        AccountDataDocument next = Clone(_data);
+        next.ShootingRange.Targets = targets;
+        next.ShootingRange.HasSavedLayout = true;
+        return CommitDocument(Clone(next));
+    }
+
+    public bool TryGetInputBinding(string catalogKey, out string json)
+    {
+        foreach (AccountInputBindingData entry in _data.Preferences.Bindings)
+        {
+            if (entry != null && string.Equals(entry.CatalogKey, catalogKey, StringComparison.Ordinal))
+            {
+                json = entry.OverridesJson;
+                return true;
+            }
+        }
+        json = null;
+        return false;
+    }
+
+    public bool SetInputBinding(string catalogKey, string json)
+    {
+        if (!_canSave || string.IsNullOrWhiteSpace(catalogKey)) return false;
+        AccountDataDocument next = Clone(_data);
+        AccountInputBindingData target = null;
+        foreach (AccountInputBindingData entry in next.Preferences.Bindings)
+        {
+            if (entry != null && string.Equals(entry.CatalogKey, catalogKey, StringComparison.Ordinal))
+            {
+                target = entry;
+                break;
+            }
+        }
+        if (target == null)
+        {
+            target = new AccountInputBindingData { CatalogKey = catalogKey };
+            next.Preferences.Bindings.Add(target);
+        }
+        target.OverridesJson = json ?? string.Empty;
+        return CommitDocument(next);
+    }
+
+    public bool TryGetInputActivation(string key, out int mode)
+    {
+        foreach (AccountInputActivationData entry in _data.Preferences.ActivationModes)
+        {
+            if (entry != null && string.Equals(entry.Action, key, StringComparison.Ordinal))
+            {
+                mode = entry.Mode;
+                return true;
+            }
+        }
+        mode = -1;
+        return false;
+    }
+
+    public bool SetInputActivation(string key, int mode)
+    {
+        if (!_canSave || string.IsNullOrWhiteSpace(key)) return false;
+        AccountDataDocument next = Clone(_data);
+        AccountInputActivationData target = null;
+        foreach (AccountInputActivationData entry in next.Preferences.ActivationModes)
+        {
+            if (entry != null && string.Equals(entry.Action, key, StringComparison.Ordinal))
+            {
+                target = entry;
+                break;
+            }
+        }
+        if (target == null)
+        {
+            target = new AccountInputActivationData { Action = key };
+            next.Preferences.ActivationModes.Add(target);
+        }
+        target.Mode = mode;
+        return CommitDocument(next);
+    }
+
+    public bool TryGetVolume(GJAudioVolumeChannel channel, out float volume)
+    {
+        int index = (int)channel;
+        float[] values = _data.Preferences.Volumes;
+        volume = values != null && index >= 0 && index < values.Length ? values[index] : -1f;
+        return volume >= 0f;
+    }
+
+    public bool SetVolume(GJAudioVolumeChannel channel, float volume)
+    {
+        int index = (int)channel;
+        if (!_canSave || index < 0 || index > 31 || float.IsNaN(volume) || float.IsInfinity(volume)) return false;
+        AccountDataDocument next = Clone(_data);
+        float[] old = next.Preferences.Volumes;
+        if (old == null || old.Length <= index)
+        {
+            float[] values = new float[Math.Max(index + 1, 6)];
+            for (int i = 0; i < values.Length; i++) values[i] = -1f;
+            if (old != null) Array.Copy(old, values, old.Length);
+            next.Preferences.Volumes = values;
+        }
+        next.Preferences.Volumes[index] = Mathf.Clamp01(volume);
+        return CommitDocument(next);
+    }
+
+    private bool CommitDocument(AccountDataDocument next, bool saveImmediately = true)
+    {
+        if (!_canSave) return false;
+        // 持久化成功后再发布新状态，失败时不改变任何业务读取结果。
+        if (saveImmediately && !Storage.TryWrite(_accountId, JsonUtility.ToJson(next, true))) return false;
+        _data = next;
+        _dirty = !saveImmediately;
+        return true;
+    }
+
+    private static T Clone<T>(T value) where T : class
+    {
+        if (value == null) return null;
+        T copy = JsonUtility.FromJson<T>(JsonUtility.ToJson(value));
+        // Unity 会将部分空引用集合规范化为空集合，仍需保留“尚未迁移”的含义。
+        if (value is AccountDataDocument source && copy is AccountDataDocument document)
+        {
+            if (source.MatchHistory == null) document.MatchHistory = null;
+            if (source.Loadout == null) document.Loadout = null;
+        }
+        return copy;
     }
 
     public static void SaveAll()
@@ -281,6 +445,7 @@ public sealed class AccountDataService
     {
         Application.quitting -= SaveAll;
         Accounts.Clear();
+        _activeAccountId = OfflineAccountId;
         _storage = null;
         InputMgr.BindingStorageFactory = null;
         InputMgr.ActivationStorageFactory = null;

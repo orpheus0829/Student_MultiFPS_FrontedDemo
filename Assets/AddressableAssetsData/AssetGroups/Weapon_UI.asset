@@ -15,12 +15,6 @@ MonoBehaviour:
   m_GroupName: Weapon_UI
   m_GUID: 9385a562a5c70454ca8bf626d1f71c2f
   m_SerializeEntries:
-  - m_GUID: 0cc89738da4940febc322e390beb28fb
-    m_Address: ui.kill.skull.white
-    m_ReadOnly: 0
-    m_SerializedLabels:
-    - type.ui
-    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 11551d08cde6f57498c1c78700f38464
     m_Address: ui.killfeed.sprite_asset
     m_ReadOnly: 0
@@ -63,12 +57,6 @@ MonoBehaviour:
     m_SerializedLabels:
     - type.ui
     - weapon.ak
-    FlaggedDuringContentUpdateRestriction: 0
-  - m_GUID: 6a859ccc001a4dc1a6cf92f23be20cb0
-    m_Address: ui.kill.skull.red
-    m_ReadOnly: 0
-    m_SerializedLabels:
-    - type.ui
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 6b4f0154e78948545b2742198d4f84be
     m_Address: weapon.kolibri.silhouette

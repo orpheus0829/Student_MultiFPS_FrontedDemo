@@ -3,6 +3,10 @@ using System.IO;
 using System.Reflection;
 using NUnit.Framework;
 using UnityEngine;
+using UnityEngine.TestTools;
+using System.Text.RegularExpressions;
+using System.Collections;
+using System.Collections.Generic;
 
 namespace GunDemo.Tests
 {
@@ -21,6 +25,96 @@ namespace GunDemo.Tests
         public void TearDown()
         {
             if (Directory.Exists(_directory)) Directory.Delete(_directory, true);
+        }
+
+        [Test]
+        public void IdentityCommandsSaveSnapshotsAndRollBackFailedWrites()
+        {
+            Type serviceType = GetRuntimeType("AccountDataService");
+            FieldInfo storageField = serviceType.GetField("_storage", BindingFlags.Static | BindingFlags.NonPublic);
+            object previousStorage = storageField.GetValue(null);
+            string storageDirectory = Path.Combine(_directory, "storage");
+            object storage = Activator.CreateInstance(GetRuntimeType("LocalAccountDataStorage"), storageDirectory);
+            try
+            {
+                storageField.SetValue(null, storage);
+                object service = Activator.CreateInstance(serviceType,
+                    BindingFlags.Instance | BindingFlags.NonPublic, null,
+                    new object[] { "test.identity" }, null);
+                MethodInfo setNickname = serviceType.GetMethod("SetNickname");
+                MethodInfo setModel = serviceType.GetMethod("SetLastModelId");
+                Assert.That(serviceType.GetProperty("Loadout").GetValue(service), Is.Null);
+                Assert.That(serviceType.GetProperty("MatchHistory").GetValue(service), Is.Null);
+                Assert.That(setNickname.Invoke(service, new object[] { "  测试玩家  " }), Is.True);
+                Assert.That(setModel.Invoke(service, new object[] { "character.ellen" }), Is.True);
+                Assert.That(serviceType.GetProperty("MatchHistory").GetValue(service), Is.Null,
+                    "修改身份不能把尚未迁移的战绩标记成已迁移");
+                MethodInfo setBinding = serviceType.GetMethod("SetInputBinding");
+                Assert.That(setBinding.Invoke(service, new object[] { "test.catalog", "binding-v1" }), Is.True);
+                object preferences = serviceType.GetProperty("Preferences").GetValue(service);
+                ((IList)GetField(preferences, "Bindings")).Clear();
+                object[] bindingArgs = { "test.catalog", null };
+                Assert.That(serviceType.GetMethod("TryGetInputBinding").Invoke(service, bindingArgs), Is.True);
+                Assert.That(bindingArgs[1], Is.EqualTo("binding-v1"));
+
+                Type profileType = GetRuntimeType("PlayerLoadoutProfile");
+                object profile = profileType.GetMethod("CreateDefault").Invoke(null, null);
+                Assert.That(serviceType.GetMethod("SetLoadout").Invoke(service, new[] { profile, (object)true }), Is.True);
+                profileType.GetMethod("SetRegularPlan", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(profile, new object[] { 1, "changed.sidearm", "changed.primary" });
+                object savedProfile = serviceType.GetProperty("Loadout").GetValue(service);
+                Assert.That(JsonUtility.ToJson(savedProfile), Does.Not.Contain("changed.primary"));
+
+                Type recordType = GetRuntimeType("MatchHistoryRecord");
+                IList history = (IList)Activator.CreateInstance(typeof(List<>).MakeGenericType(recordType));
+                history.Add(JsonUtility.FromJson("{\"_matchId\":\"test.match\"}", recordType));
+                Assert.That(serviceType.GetMethod("SetMatchHistory").Invoke(service, new object[] { history }), Is.True);
+                history.Clear();
+                IList historySnapshot = (IList)serviceType.GetProperty("MatchHistory").GetValue(service);
+                Assert.That(historySnapshot.Count, Is.EqualTo(1));
+                historySnapshot.Clear();
+                Assert.That(((IList)serviceType.GetProperty("MatchHistory").GetValue(service)).Count, Is.EqualTo(1));
+                object snapshot = serviceType.GetProperty("Identity").GetValue(service);
+                SetField(snapshot, "Nickname", "外部修改");
+                Assert.That(serviceType.GetProperty("Nickname").GetValue(service), Is.EqualTo("测试玩家"));
+                Assert.That(setNickname.Invoke(service, new object[] { " " }), Is.False);
+
+                Directory.Move(storageDirectory, Path.Combine(_directory, "saved"));
+                File.WriteAllText(storageDirectory, "阻止创建存储目录");
+                LogAssert.Expect(LogType.Error, new Regex("保存账户数据失败"));
+                Assert.That(setNickname.Invoke(service, new object[] { "写入失败" }), Is.False);
+                LogAssert.Expect(LogType.Error, new Regex("保存账户数据失败"));
+                Assert.That(setModel.Invoke(service, new object[] { "character.belle" }), Is.False);
+                LogAssert.Expect(LogType.Error, new Regex("保存账户数据失败"));
+                Assert.That(setBinding.Invoke(service, new object[] { "test.catalog", "failed-write" }), Is.False);
+                bindingArgs[1] = null;
+                serviceType.GetMethod("TryGetInputBinding").Invoke(service, bindingArgs);
+                Assert.That(bindingArgs[1], Is.EqualTo("binding-v1"));
+                Assert.That(serviceType.GetProperty("Nickname").GetValue(service), Is.EqualTo("测试玩家"));
+                Assert.That(serviceType.GetProperty("LastModelId").GetValue(service), Is.EqualTo("character.ellen"));
+            }
+            finally
+            {
+                storageField.SetValue(null, previousStorage);
+            }
+        }
+
+        [Test]
+        public void MatchHistoryUsesAccountAuthorityForIdentity()
+        {
+            Type account = GetRuntimeType("AccountDataService");
+            Type history = GetRuntimeType("MatchHistoryService");
+            object original = account.GetProperty("ActiveAccountId").GetValue(null);
+            try
+            {
+                account.GetMethod("SetActiveAccountId").Invoke(null, new object[] { " test.account " });
+                Assert.That(history.GetProperty("ActiveAccountId").GetValue(null), Is.EqualTo("test.account"));
+                history.GetMethod("SetActiveAccountId").Invoke(null, new object[] { "test.compatibility" });
+                Assert.That(account.GetProperty("ActiveAccountId").GetValue(null), Is.EqualTo("test.compatibility"));
+            }
+            finally
+            {
+                account.GetMethod("SetActiveAccountId").Invoke(null, new[] { original });
+            }
         }
 
         [Test]
