@@ -13,6 +13,7 @@ public sealed class DroppedWeaponEntity : MonoBehaviour, IWorldInteraction
     [SerializeField, Min(1f), InspectorName("自动清理秒数")]
     private float _lifetimeSeconds = 60f;
     private bool _isBeingPickedUp;
+    private Vector3 _pendingVelocity;
     private SmartTimer.TimerTask _lifetimeTask;
 
     public string WeaponResourceId { get { return _weaponResourceId; } }
@@ -123,8 +124,23 @@ public sealed class DroppedWeaponEntity : MonoBehaviour, IWorldInteraction
         Quaternion rotation,
         Vector3 impulse)
     {
+        return CreateFromModel(sourceModel, weaponResourceId, magazineAmmo,
+            reserveAmmo, position, rotation, impulse, true);
+    }
+
+    private static DroppedWeaponEntity CreateFromModel(
+        GameObject sourceModel,
+        string weaponResourceId,
+        int magazineAmmo,
+        int reserveAmmo,
+        Vector3 position,
+        Quaternion rotation,
+        Vector3 impulse,
+        bool publishImmediately)
+    {
         if (!sourceModel || string.IsNullOrWhiteSpace(weaponResourceId)) return null;
         GameObject dropped = Instantiate(sourceModel, position, rotation);
+        if (!publishImmediately) dropped.SetActive(false);
         dropped.name = "掉落武器";
         dropped.transform.SetParent(null, true);
 
@@ -176,12 +192,16 @@ public sealed class DroppedWeaponEntity : MonoBehaviour, IWorldInteraction
         body.useGravity = true;
         body.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
         body.interpolation = RigidbodyInterpolation.Interpolate;
-        body.AddForce(impulse, ForceMode.VelocityChange);
+        if (publishImmediately)
+        {
+            body.AddForce(impulse, ForceMode.VelocityChange);
+        }
 
         DroppedWeaponEntity entity = dropped.AddComponent<DroppedWeaponEntity>();
         entity._weaponResourceId = weaponResourceId;
         entity._magazineAmmo = Mathf.Max(0, magazineAmmo);
         entity._reserveAmmo = Mathf.Max(0, reserveAmmo);
+        entity._pendingVelocity = publishImmediately ? Vector3.zero : impulse;
         WorldInteractable interactable = dropped.AddComponent<WorldInteractable>();
         interactable.Configure(
             "拾取",
@@ -190,6 +210,19 @@ public sealed class DroppedWeaponEntity : MonoBehaviour, IWorldInteraction
             3.2f);
         IgnorePlayerCollisions(dropped);
         return entity;
+    }
+
+    public void Publish()
+    {
+        if (this && !gameObject.activeSelf)
+        {
+            gameObject.SetActive(true);
+            if (TryGetComponent(out Rigidbody body))
+            {
+                body.AddForce(_pendingVelocity, ForceMode.VelocityChange);
+            }
+            _pendingVelocity = Vector3.zero;
+        }
     }
 
     private static void EncapsulateRendererBounds(
@@ -267,7 +300,7 @@ public sealed class DroppedWeaponEntity : MonoBehaviour, IWorldInteraction
 
     private static bool IsWeaponModelRenderer(Renderer renderer)
     {
-        if (!renderer || !renderer.gameObject.activeInHierarchy || !renderer.enabled)
+        if (!renderer || !renderer.gameObject.activeSelf || !renderer.enabled)
         {
             return false;
         }
@@ -282,6 +315,18 @@ public sealed class DroppedWeaponEntity : MonoBehaviour, IWorldInteraction
         Vector3 position,
         Quaternion rotation,
         Vector3 impulse)
+    {
+        return await CreateFromResourceAsync(weaponResourceId, magazineAmmo,
+            reserveAmmo, WorldDropPlacement.Throw(position, rotation,
+                Vector3.zero, impulse));
+    }
+
+    public static async Task<DroppedWeaponEntity> CreateFromResourceAsync(
+        string weaponResourceId,
+        int magazineAmmo,
+        int reserveAmmo,
+        WorldDropPlacement placement,
+        bool publishImmediately = true)
     {
         if (string.IsNullOrWhiteSpace(weaponResourceId))
         {
@@ -307,16 +352,17 @@ public sealed class DroppedWeaponEntity : MonoBehaviour, IWorldInteraction
                 return null;
             }
 
-            // 掉落源传角色的水平朝向；模型导入轴由武器数据统一校正。
-            Quaternion modelRotation = rotation * weaponData.Ik.WeaponRotationOffset;
+            // 模型导入轴只在资源入口校正一次，掉落姿态由调用方传入。
+            Quaternion modelRotation = placement.Rotation * weaponData.Ik.WeaponRotationOffset;
             return CreateFromModel(
                 modelPrefab,
                 weaponResourceId,
                 magazineAmmo,
                 reserveAmmo,
-                position,
+                placement.Position,
                 modelRotation,
-                impulse);
+                placement.Velocity,
+                publishImmediately);
         }
         finally
         {

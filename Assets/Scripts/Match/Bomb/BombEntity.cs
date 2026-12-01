@@ -26,6 +26,8 @@ public sealed class BombEntity : MonoBehaviour
         new Vector3(0f, 1.05f, -0.22f);
     [SerializeField, InspectorName("背部携带旋转")] private Vector3 _carriedModelEuler =
         new Vector3(0f, 0f, 0f);
+    [SerializeField, InspectorName("死亡原地放下角度 XYZ")] private Vector3 _deathDropEuler =
+        new Vector3(45f, 45f, 45f);
 
     [Header("安装指示灯")]
     [SerializeField, InspectorName("红色点光源")] private Light _armedLight;
@@ -139,10 +141,19 @@ public sealed class BombEntity : MonoBehaviour
 
     public bool TryDrop(Vector3 worldPosition)
     {
-        return TryDrop(worldPosition, Vector3.zero);
+        Quaternion facing = _carrier ? _carrier.transform.rotation : Quaternion.identity;
+        return TryDrop(WorldDropPlacement.Place(
+            worldPosition, facing, _deathDropEuler));
     }
 
     public bool TryDrop(Vector3 worldPosition, Vector3 impulse)
+    {
+        Quaternion facing = _carrier ? _carrier.transform.rotation : Quaternion.identity;
+        return TryDrop(WorldDropPlacement.Throw(
+            worldPosition, facing, Vector3.zero, impulse));
+    }
+
+    public bool TryDrop(WorldDropPlacement placement)
     {
         if (_state != BombEntityState.Carried)
         {
@@ -156,13 +167,13 @@ public sealed class BombEntity : MonoBehaviour
         _hasBeenDropped = true;
         SetArmedLightActive(false);
         transform.SetParent(null, true);
-        transform.position = worldPosition;
+        transform.SetPositionAndRotation(placement.Position, placement.Rotation);
         ApplyWorldScale(1f);
         SetLayerRecursively(gameObject, WorldLayer);
         _firstPersonPlantPresentationActive = false;
         ApplyWorldState(true, true);
         ApplyPhysicsState(true);
-        _rigidbody.linearVelocity = impulse;
+        _rigidbody.linearVelocity = placement.Velocity;
         Dropped?.Invoke(this, previousCarrier);
         return true;
     }
@@ -386,7 +397,8 @@ public sealed class BombEntity : MonoBehaviour
     private void HandleCarrierDied()
     {
         Vector3 dropPosition = _carrier ? _carrier.transform.position : transform.position;
-        TryDrop(dropPosition);
+        Quaternion facing = _carrier ? _carrier.transform.rotation : Quaternion.identity;
+        TryDrop(WorldDropPlacement.Place(dropPosition, facing, _deathDropEuler));
     }
 
     private void UpdateArmedLight()

@@ -27,6 +27,14 @@ public sealed class BombRules : MonoBehaviour
     [SerializeField, Min(0.5f), InspectorName("拆除判定半径")] private float _siteRadius = 3f;
     [SerializeField, InspectorName("本回合目标包点 ID")] private string _targetSiteId = string.Empty;
 
+    [Header("炸弹掉落")]
+    [SerializeField, InspectorName("抛出角度 XYZ")] private Vector3 _dropThrowEuler =
+        new Vector3(45f, 45f, 45f);
+    [SerializeField, InspectorName("原地放下角度 XYZ")] private Vector3 _dropPlaceEuler =
+        new Vector3(45f, 45f, 45f);
+    [SerializeField, Min(0f), InspectorName("抛出前向速度")] private float _dropForwardSpeed = 2.25f;
+    [SerializeField, Min(0f), InspectorName("抛出向上速度")] private float _dropUpSpeed = 0.7f;
+
     [Header("队伍")]
     [SerializeField, InspectorName("匪方队伍编号")] private int _attackerTeam = DefaultAttackerTeam;
     [SerializeField, InspectorName("警方队伍编号")] private int _defenderTeam = DefaultDefenderTeam;
@@ -193,7 +201,9 @@ public sealed class BombRules : MonoBehaviour
         _roundGeneration++;
         if (_bomb && _bomb.State == BombEntityState.Carried)
         {
-            _bomb.TryDrop(_bomb.Carrier ? _bomb.Carrier.transform.position : transform.position);
+            Transform carrier = _bomb.Carrier ? _bomb.Carrier.transform : transform;
+            _bomb.TryDrop(WorldDropPlacement.Place(
+                carrier.position, carrier.rotation, _dropPlaceEuler));
         }
         if (_bomb)
         {
@@ -330,8 +340,9 @@ public sealed class BombRules : MonoBehaviour
         Vector3 forward = carrier.transform.forward;
         Vector3 position = carrier.transform.position + Vector3.up * 1.05f +
             forward * 0.7f;
-        Vector3 impulse = forward * 2.25f + Vector3.up * 0.7f;
-        return _bomb.TryDrop(position, impulse);
+        Vector3 impulse = forward * _dropForwardSpeed + Vector3.up * _dropUpSpeed;
+        return _bomb.TryDrop(WorldDropPlacement.Throw(
+            position, carrier.transform.rotation, _dropThrowEuler, impulse));
     }
 
     private async Task<BombEntity> SpawnBomb(Vector3 position)

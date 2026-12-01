@@ -20,7 +20,15 @@ namespace GunDemo.Tests
             Assert.That(interactableType, Is.Not.Null);
 
             MethodInfo createMethod = droppedType.GetMethod(
-                "CreateFromResourceAsync", BindingFlags.Public | BindingFlags.Static);
+                "CreateFromResourceAsync",
+                BindingFlags.Public | BindingFlags.Static,
+                null,
+                new[]
+                {
+                    typeof(string), typeof(int), typeof(int), typeof(Vector3),
+                    typeof(Quaternion), typeof(Vector3)
+                },
+                null);
             Assert.That(createMethod, Is.Not.Null);
             Task createTask = createMethod.Invoke(null, new object[]
             {
@@ -73,6 +81,63 @@ namespace GunDemo.Tests
                 {
                     Object.Destroy(dropped.gameObject);
                 }
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator PreparedDropAppearsOnlyAfterPublish()
+        {
+            System.Type droppedType = System.Type.GetType(
+                "DroppedWeaponEntity, Assembly-CSharp");
+            System.Type placementType = System.Type.GetType(
+                "WorldDropPlacement, Assembly-CSharp");
+            Assert.That(droppedType, Is.Not.Null);
+            Assert.That(placementType, Is.Not.Null);
+
+            object placement = placementType.GetMethod("Throw").Invoke(null,
+                new object[]
+                {
+                    Vector3.up * 10f, Quaternion.identity,
+                    new Vector3(45f, 45f, 45f), Vector3.zero
+                });
+            MethodInfo createMethod = droppedType.GetMethod(
+                "CreateFromResourceAsync",
+                BindingFlags.Public | BindingFlags.Static,
+                null,
+                new[]
+                {
+                    typeof(string), typeof(int), typeof(int), placementType,
+                    typeof(bool)
+                },
+                null);
+            Assert.That(createMethod, Is.Not.Null);
+            Task task = createMethod.Invoke(null, new object[]
+            {
+                "weapon.ak.data", 20, 40, placement, false
+            }) as Task;
+            float timeout = Time.realtimeSinceStartup + 15f;
+            while (!task.IsCompleted && Time.realtimeSinceStartup < timeout)
+            {
+                yield return null;
+            }
+
+            Assert.That(task.IsCompleted, Is.True);
+            task.GetAwaiter().GetResult();
+            Component dropped = task.GetType().GetProperty("Result").GetValue(task)
+                as Component;
+            Assert.That(dropped, Is.Not.Null);
+            try
+            {
+                Assert.That(dropped.gameObject.activeSelf, Is.False);
+                droppedType.GetMethod("Publish").Invoke(dropped, null);
+                Assert.That(dropped.gameObject.activeSelf, Is.True);
+                Assert.That(Quaternion.Angle(dropped.transform.rotation,
+                    Quaternion.Euler(45f, 45f, 45f) *
+                    Quaternion.Euler(90f, 0f, 0f)), Is.LessThan(0.1f));
+            }
+            finally
+            {
+                if (dropped) Object.Destroy(dropped.gameObject);
             }
         }
     }

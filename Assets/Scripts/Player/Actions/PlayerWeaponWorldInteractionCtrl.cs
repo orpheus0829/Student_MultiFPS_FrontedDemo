@@ -8,6 +8,10 @@ public sealed class PlayerWeaponWorldInteractionCtrl : MonoBehaviour
     [Header("交互")]
     [SerializeField, Min(0f), InspectorName("丢出前向速度")] private float _dropForwardSpeed = 2f;
     [SerializeField, Min(0f), InspectorName("丢出向上速度")] private float _dropUpSpeed = 0.6f;
+    [SerializeField, InspectorName("抛出角度 XYZ")] private Vector3 _throwEuler =
+        new Vector3(45f, 45f, 45f);
+    [SerializeField, InspectorName("原地放下角度 XYZ")] private Vector3 _placeEuler =
+        new Vector3(45f, 45f, 45f);
     [SerializeField, InspectorName("禁止丢弃手枪")] private bool _preventSidearmDrop = true;
 
     private PlayerActionCtrl _actionCtrl;
@@ -93,7 +97,9 @@ public sealed class PlayerWeaponWorldInteractionCtrl : MonoBehaviour
                 !(isSidearm && _preventSidearmDrop);
             if (shouldDropReplaced)
             {
-                replacedDrop = await CreateDropFromResourceAsync(replacedResourceId);
+                replacedDrop = await PrepareWeaponDropAsync(
+                replacedResourceId,
+                    GetWeaponDropPlacement(WorldDropMode.Throw, GetDropPosition()));
                 if (!replacedDrop)
                 {
                     return false;
@@ -117,6 +123,10 @@ public sealed class PlayerWeaponWorldInteractionCtrl : MonoBehaviour
                 _combat.SetCurrentAmmo(
                     magazineAmmo >= 0 ? magazineAmmo : newWeapon.Ammo.MagazineCapacity,
                     reserveAmmo >= 0 ? reserveAmmo : newWeapon.Ammo.StartingReserveAmmo);
+            }
+            if (replacedDrop)
+            {
+                replacedDrop.Publish();
             }
             return true;
         }
@@ -166,48 +176,26 @@ public sealed class PlayerWeaponWorldInteractionCtrl : MonoBehaviour
     private async Task DropPrimaryOnDeathAsync(bool transferOwnership)
     {
         string primaryId = _inventory.PrimaryWeaponResourceId;
-        Vector3 position = transform.position + Vector3.up * 0.35f;
         DroppedWeaponEntity dropped = null;
-        ResourceMgr resources = ResourceMgr.instance;
-        WeaponDefinitionSO data = null;
         try
         {
-            data = await resources.LoadAsync<WeaponDefinitionSO>(primaryId);
-            if (!this || !_life || !_life.IsDead || !data)
+            dropped = await PrepareWeaponDropAsync(primaryId,
+                GetWeaponDropPlacement(WorldDropMode.Place,
+                    transform.position + Vector3.up * 0.35f));
+            if (!this || !_life || !_life.IsDead)
             {
+                if (dropped) Destroy(dropped.gameObject);
                 return;
             }
-
-            _combat.TryGetAmmo(data, out int magazineAmmo, out int reserveAmmo);
-            dropped = await DroppedWeaponEntity.CreateFromResourceAsync(
-                primaryId, magazineAmmo, reserveAmmo, position,
-                transform.rotation * Quaternion.Euler(-45f, 0f, 0f), Vector3.zero);
+            if (dropped)
+            {
+                dropped.Publish();
+                if (transferOwnership) _inventory.ClearPrimaryOwnership();
+            }
         }
         catch (Exception exception)
         {
             Debug.LogWarning($"{name} 死亡掉落主武器失败：{exception.Message}", this);
-            return;
-        }
-        finally
-        {
-            if (data)
-            {
-                resources.Release<WeaponDefinitionSO>(primaryId);
-            }
-        }
-
-        if (!this || !_life || !_life.IsDead)
-        {
-            if (dropped)
-            {
-                Destroy(dropped.gameObject);
-            }
-            return;
-        }
-
-        if (dropped && transferOwnership)
-        {
-            _inventory.ClearPrimaryOwnership();
         }
     }
 
@@ -228,44 +216,48 @@ public sealed class PlayerWeaponWorldInteractionCtrl : MonoBehaviour
         }
 
         string resourceId = _inventory.CurrentWeaponResourceId;
-        int magazineAmmo = _combat.MagazineAmmo;
-        int reserveAmmo = _combat.ReserveAmmo;
-        Vector3 position = GetDropPosition();
         _transactionBusy = true;
         DroppedWeaponEntity dropped = null;
         try
         {
-            dropped = await DroppedWeaponEntity.CreateFromResourceAsync(
-                resourceId, magazineAmmo, reserveAmmo,
-                position, transform.rotation * Quaternion.Euler(-45f, 0f, 0f), GetDropImpulse());
+            dropped = await PrepareWeaponDropAsync(
+                resourceId,
+                GetWeaponDropPlacement(WorldDropMode.Throw, GetDropPosition()));
+            if (!dropped)
+            {
+                return;
+            }
+
+            if (!this || _inventory.CurrentWeaponResourceId != resourceId)
+            {
+                Destroy(dropped.gameObject);
+                return;
+            }
+
+            bool removed = await _inventory.RemoveCurrentWeaponAsync();
+            if (!this || !removed)
+            {
+                if (dropped) Destroy(dropped.gameObject);
+                return;
+            }
+
+            if (dropped) dropped.Publish();
         }
         catch (Exception exception)
         {
             Debug.LogWarning($"丢弃武器 {resourceId} 失败：{exception.Message}", this);
+            if (dropped && !dropped.gameObject.activeSelf)
+                Destroy(dropped.gameObject);
         }
-        if (!dropped)
+        finally
         {
             _transactionBusy = false;
-            return;
-        }
-
-        if (!this || _inventory.CurrentWeaponResourceId != resourceId)
-        {
-            if (dropped) Destroy(dropped.gameObject);
-            _transactionBusy = false;
-            return;
-        }
-
-        bool removed = await _inventory.RemoveCurrentWeaponAsync();
-        _transactionBusy = false;
-        if (!removed && dropped)
-        {
-            Destroy(dropped.gameObject);
         }
     }
 
-    private async Task<DroppedWeaponEntity> CreateDropFromResourceAsync(
-        string weaponResourceId)
+    private async Task<DroppedWeaponEntity> PrepareWeaponDropAsync(
+        string weaponResourceId,
+        WorldDropPlacement placement)
     {
         ResourceMgr resources = ResourceMgr.instance;
         WeaponDefinitionSO weaponData = null;
@@ -279,12 +271,8 @@ public sealed class PlayerWeaponWorldInteractionCtrl : MonoBehaviour
 
             _combat.TryGetAmmo(weaponData, out int magazineAmmo, out int reserveAmmo);
             return await DroppedWeaponEntity.CreateFromResourceAsync(
-                weaponResourceId,
-                magazineAmmo,
-                reserveAmmo,
-                GetDropPosition(),
-                transform.rotation * Quaternion.Euler(-45f, 0f, 0f),
-                GetDropImpulse());
+                weaponResourceId, magazineAmmo, reserveAmmo,
+                placement, false);
         }
         finally
         {
@@ -293,6 +281,20 @@ public sealed class PlayerWeaponWorldInteractionCtrl : MonoBehaviour
                 resources.Release<WeaponDefinitionSO>(weaponResourceId);
             }
         }
+    }
+
+    private WorldDropPlacement GetWeaponDropPlacement(
+        WorldDropMode mode,
+        Vector3 position)
+    {
+        if (mode == WorldDropMode.Place)
+        {
+            return WorldDropPlacement.Place(
+                position, transform.rotation, _placeEuler);
+        }
+
+        return WorldDropPlacement.Throw(
+            position, transform.rotation, _throwEuler, GetDropImpulse());
     }
 
     private Vector3 GetDropPosition()
