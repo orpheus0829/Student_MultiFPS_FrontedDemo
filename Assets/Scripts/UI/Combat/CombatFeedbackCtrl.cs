@@ -137,11 +137,7 @@ public sealed class CombatFeedbackCtrl : MonoBehaviour
             ? isHeadshot ? _headshotKillAudioClip : _killAudioClip
             : _hitAudioClip;
         if (!clip) return;
-        _audioMgr.PlayOneShot(
-            _feedbackAudioSource,
-            clip,
-            GJAudioBus.FeedbackSfx,
-            1f);
+        PlayFeedbackClip(clip, 1f, wasKill && isHeadshot);
     }
 
     private async Task LoadSpriteAssetAsync()
@@ -343,6 +339,24 @@ public sealed class CombatFeedbackCtrl : MonoBehaviour
         _feedbackAudioSource.pitch = UnityEngine.Random.Range(
             Mathf.Min(pitchRange.x, pitchRange.y),
             Mathf.Max(pitchRange.x, pitchRange.y));
+        PlayFeedbackClip(clip, volume,
+            result.WasKill && result.WasHeadshot);
+    }
+
+    private void PlayFeedbackClip(AudioClip clip, float volume, bool isHeadshotKill)
+    {
+        if (isHeadshotKill)
+        {
+            _audioMgr.Play(
+                _feedbackAudioSource,
+                clip,
+                GJAudioBus.FeedbackSfx,
+                volume,
+                false,
+                _feedbackAudioData.HeadshotKillStartOffsetSeconds);
+            return;
+        }
+
         _audioMgr.PlayOneShot(
             _feedbackAudioSource,
             clip,

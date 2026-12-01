@@ -21,3 +21,4 @@ MonoBehaviour:
   _headshotKillResourceId: audio.feedback.headshot-kill
   _headshotKillVolume: 1.08
   _headshotKillPitchRange: {x: 1.02, y: 1.07}
+  _headshotKillStartOffsetSeconds: 0.125

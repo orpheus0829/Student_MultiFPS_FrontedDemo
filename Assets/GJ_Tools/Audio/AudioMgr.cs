@@ -124,7 +124,8 @@ public sealed class AudioMgr : BaseMgr<AudioMgr>
         AudioClip clip,
         GJAudioBus bus,
         float baseVolume = 1f,
-        bool loop = false)
+        bool loop = false,
+        float startTimeSeconds = 0f)
     {
         if (!source || !clip)
         {
@@ -134,6 +135,10 @@ public sealed class AudioMgr : BaseMgr<AudioMgr>
         BindSource(source, bus, baseVolume);
         source.clip = clip;
         source.loop = loop;
+        source.timeSamples = Mathf.Clamp(
+            Mathf.RoundToInt(Mathf.Max(0f, startTimeSeconds) * clip.frequency),
+            0,
+            Mathf.Max(0, clip.samples - 1));
         source.Play();
     }
 

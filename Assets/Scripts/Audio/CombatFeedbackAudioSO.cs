@@ -24,6 +24,8 @@ public sealed class CombatFeedbackAudioSO : ScriptableObject
     private float _headshotKillVolume = 1.08f;
     [SerializeField, InspectorName("随机音调")]
     private Vector2 _headshotKillPitchRange = new Vector2(1.02f, 1.07f);
+    [SerializeField, Range(0f, 0.3f), InspectorName("跳过开头时长（秒）")]
+    private float _headshotKillStartOffsetSeconds = 0.125f;
 
     public string HitResourceId { get { return _hitResourceId; } }
     public float HitVolume { get { return _hitVolume; } }
@@ -34,4 +36,5 @@ public sealed class CombatFeedbackAudioSO : ScriptableObject
     public string HeadshotKillResourceId { get { return _headshotKillResourceId; } }
     public float HeadshotKillVolume { get { return _headshotKillVolume; } }
     public Vector2 HeadshotKillPitchRange { get { return _headshotKillPitchRange; } }
+    public float HeadshotKillStartOffsetSeconds { get { return _headshotKillStartOffsetSeconds; } }
 }
