@@ -111,8 +111,16 @@ public sealed class RoomPlayerIdentity : MonoBehaviour
             return false;
         }
 
-        return attacker.TryGetComponent(out RoomPlayerIdentity _) &&
-            victim.TryGetComponent(out RoomPlayerIdentity _);
+        return attacker.TryGetComponent(out RoomPlayerIdentity first) &&
+            victim.TryGetComponent(out RoomPlayerIdentity second) &&
+            AreLobbyTeammates(first, second);
+    }
+
+    public static bool AreLobbyTeammates(RoomPlayerIdentity first, RoomPlayerIdentity second)
+    {
+        return first && second && first != second &&
+            first.gameObject.scene == second.gameObject.scene &&
+            first.gameObject.scene.name == "Lobby";
     }
 
     private void RegisterActive()

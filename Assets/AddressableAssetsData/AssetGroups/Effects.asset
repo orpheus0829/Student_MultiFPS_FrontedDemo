@@ -22,6 +22,13 @@ MonoBehaviour:
     - effect.impact
     - type.effect
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 3247f9d73944ed34290284730ee81142
+    m_Address: effect.impact.blood_mist
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - effect.impact
+    - type.effect
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 77790bc3f765be74096f0b66c7970fdf
     m_Address: effect.impact.texture.metal
     m_ReadOnly: 0

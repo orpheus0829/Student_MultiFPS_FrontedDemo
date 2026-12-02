@@ -26,6 +26,7 @@ public sealed class PlayerWeaponViewCtrl : MonoBehaviour
     private Transform _firstPersonStagingRoot;
     private Transform _thirdPersonStagingRoot;
     private GameObject _firstPersonWeapon;
+    private Pdw90ScopeView _firstPersonScope;
     private GameObject _thirdPersonWeapon;
     private RuntimeAnimatorController _firstPersonCharacterController;
     private RuntimeAnimatorController _defaultFirstPersonCharacterController;
@@ -440,14 +441,14 @@ public sealed class PlayerWeaponViewCtrl : MonoBehaviour
             return;
         }
 
-        Pdw90ScopeView scope = _firstPersonWeapon.GetComponent<Pdw90ScopeView>();
+        _firstPersonScope = _firstPersonWeapon.GetComponent<Pdw90ScopeView>();
         Camera worldCamera = _cameraCtrl ? _cameraCtrl.ViewCamera : Camera.main;
-        if (!scope || !worldCamera)
+        if (!_firstPersonScope || !worldCamera)
         {
             return;
         }
 
-        scope.Initialize(
+        _firstPersonScope.Initialize(
             _aimCtrl,
             worldCamera,
             worldCamera.GetComponent<FirstPersonCameraCtrl>(),
@@ -592,6 +593,10 @@ public sealed class PlayerWeaponViewCtrl : MonoBehaviour
 
     private static void InitializeWeaponIdle(Animator animator)
     {
+        if (animator)
+        {
+            animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+        }
         if (!animator || !animator.isActiveAndEnabled || !animator.runtimeAnimatorController)
         {
             return;
@@ -732,7 +737,8 @@ public sealed class PlayerWeaponViewCtrl : MonoBehaviour
         SetFirstPersonRenderersHidden(!showFirstPerson);
         if (_firstPersonWeapon)
         {
-            _firstPersonWeapon.SetActive(showFirstPerson);
+            _firstPersonWeapon.SetActive(!_health || !_health.IsDead);
+            if (_firstPersonScope) _firstPersonScope.enabled = showFirstPerson;
         }
         if (_thirdPersonWeapon)
         {
@@ -844,6 +850,7 @@ public sealed class PlayerWeaponViewCtrl : MonoBehaviour
 
         ReleaseInstance(ref _firstPersonWeapon);
         ReleaseInstance(ref _thirdPersonWeapon);
+        _firstPersonScope = null;
         _muzzlePoint = null;
         _thirdPersonMuzzlePoint = null;
         if (releaseCharacterController)

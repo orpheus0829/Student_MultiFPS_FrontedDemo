@@ -16,6 +16,7 @@ public sealed class DamageResult
     private readonly float _remainingHealth;
     private readonly float _hitDistance;
     private readonly Vector3 _hitPoint;
+    private readonly bool _hasHitPoint;
     private readonly Vector3 _hitDirection;
     private readonly int _hitScore;
     private readonly int _killScore;
@@ -158,6 +159,11 @@ public sealed class DamageResult
         }
     }
 
+    public bool HasHitPoint
+    {
+        get { return _hasHitPoint; }
+    }
+
     public Vector3 HitDirection
     {
         get
@@ -214,6 +220,7 @@ public sealed class DamageResult
         _remainingHealth = remainingHealth;
         _hitDistance = request != null ? request.HitDistance : 0f;
         _hitPoint = request != null ? request.HitPoint : Vector3.zero;
+        _hasHitPoint = request != null && request.HasHitPoint;
         _hitDirection = request != null ? request.HitDirection : Vector3.zero;
         _hitScore = hitScore;
         _killScore = killScore;

@@ -205,6 +205,8 @@ public static class RoomPlayerUIInstaller
             EnsureComponent<CharacterHealth>(root);
             EnsureComponent<PlayerControlAuthorityCtrl>(root);
             EnsureComponent<RoomPlayerIdentity>(root);
+            EnsureComponent<PlayerCollisionCtrl>(root);
+            EnsureComponent<BulletImpactCtrl>(root);
             PrefabUtility.SaveAsPrefabAsset(root, LobbyPlayerPath);
         }
         finally { PrefabUtility.UnloadPrefabContents(root); }

@@ -20,6 +20,168 @@ namespace GunDemo.Tests
         }
 
         [UnityTest]
+        public IEnumerator UnobservedAiKeepsFirstPersonWeaponPoseForReplay()
+        {
+            yield return ProjectPlayModeSmokeTests.LoadValidationSceneAsync();
+            yield return null;
+            ProjectPlayModeSmokeTests.DisablePostGameCinematicsForWeaponTests();
+            DisableSceneAI();
+            Type inputType = Type.GetType("PlayerInputCtrl, Assembly-CSharp");
+            Behaviour actor = null;
+            foreach (UnityEngine.Object candidate in UnityEngine.Object.FindObjectsByType(
+                inputType, FindObjectsInactive.Exclude, FindObjectsSortMode.None))
+            {
+                if (candidate is Behaviour behaviour && behaviour.enabled)
+                {
+                    actor = behaviour;
+                    break;
+                }
+            }
+            Assert.That(actor, Is.Not.Null);
+            Type authorityType = Type.GetType("PlayerControlAuthorityCtrl, Assembly-CSharp");
+            Component authority = actor.GetComponent(authorityType);
+            authorityType.GetMethod("SetAuthority").Invoke(authority, new[] {
+                Enum.Parse(Type.GetType("PlayerControlAuthority, Assembly-CSharp"), "AI") });
+            DisableSceneAI();
+            Behaviour kinemation = (Behaviour)actor.GetComponent(
+                Type.GetType("PlayerKinemationViewCtrl, Assembly-CSharp"));
+            Assert.That(kinemation.enabled, Is.True, "未观战 AI 也必须计算第一人称程序化姿态");
+            Type actionType = Type.GetType("WeaponActionCtrl, Assembly-CSharp");
+            Type viewType = Type.GetType("PlayerWeaponViewCtrl, Assembly-CSharp");
+            Component action = actor.GetComponent(actionType);
+            Component view = actor.GetComponent(viewType);
+            MethodInfo observe = viewType.GetMethod("SetObservedPresentation");
+            Assert.That(observe, Is.Not.Null);
+            PropertyInfo weaponProperty = viewType.GetProperty("FirstPersonWeapon");
+            foreach (string weaponId in new[] { "pdw90", "ak", "m1911" })
+            {
+                observe.Invoke(view, new object[] { true });
+                Task<bool> task = (Task<bool>)actionType.GetMethod("LoadWeaponAsync").Invoke(
+                    action, new object[] { "weapon." + weaponId + ".data" });
+                float deadline = Time.realtimeSinceStartup + 20f;
+                while (!task.IsCompleted && Time.realtimeSinceStartup < deadline)
+                    yield return null;
+                Assert.That(task.IsCompletedSuccessfully && task.Result, Is.True, weaponId);
+                deadline = Time.realtimeSinceStartup + 15f;
+                while ((actionType.GetProperty("CurrentAction").GetValue(action) != null ||
+                    !(weaponProperty.GetValue(view) as GameObject)) &&
+                    Time.realtimeSinceStartup < deadline)
+                    yield return null;
+                for (int i = 0; i < 15; i++) yield return null;
+                GameObject weapon = (GameObject)weaponProperty.GetValue(view);
+                Animator animator = weapon.GetComponentInChildren<Animator>(true);
+                Assert.That(animator, Is.Not.Null, weaponId);
+                Transform muzzle = (Transform)viewType.GetProperty("MuzzlePoint").GetValue(view);
+                Camera camera = actor.GetComponentInChildren<Camera>(true);
+                Assert.That(Vector3.Angle(camera.transform.forward, muzzle.forward), Is.LessThan(20f),
+                    weaponId + " 未观战 AI 的枪口偏离第一人称视线");
+                Quaternion observedRotation = animator.transform.localRotation;
+                Vector3 observedPosition = animator.transform.localPosition;
+                observe.Invoke(view, new object[] { false });
+                for (int i = 0; i < 15; i++) yield return null;
+                Assert.That(Quaternion.Angle(observedRotation, animator.transform.localRotation),
+                    Is.LessThan(1f), weaponId + " 隐藏第一人称后枪械骨架被重置");
+                Assert.That(Vector3.Distance(observedPosition, animator.transform.localPosition),
+                    Is.LessThan(0.001f), weaponId + " 隐藏第一人称后枪械位置被重置");
+                Assert.That(animator.isActiveAndEnabled, Is.True,
+                    weaponId + " 未观战 AI 的第一人称动画必须持续供回放采样");
+                foreach (Renderer renderer in weapon.GetComponentsInChildren<Renderer>(true))
+                    Assert.That(renderer.forceRenderingOff || !renderer.enabled, Is.True,
+                        weaponId + " 未观战 AI 的第一人称模型不能渲染");
+                yield return AssertReplayWeaponMatchesSource(actor, view, weaponId);
+            }
+        }
+
+        private static IEnumerator AssertReplayWeaponMatchesSource(
+            Component actor, Component view, string weaponId)
+        {
+            Type recorderType = Type.GetType("MatchReplayRecorder, Assembly-CSharp");
+            Type actorFrameType = Type.GetType("MatchReplayActorFrame, Assembly-CSharp");
+            Type frameType = Type.GetType("MatchReplayFrame, Assembly-CSharp");
+            Type modelsType = Type.GetType("PlayerCharacterModelCtrl, Assembly-CSharp");
+            Type stageType = Type.GetType("MatchPostGameStage, Assembly-CSharp");
+            BindingFlags flags = BindingFlags.Static | BindingFlags.NonPublic;
+            Component models = actor.GetComponent(modelsType);
+            Camera camera = actor.GetComponentInChildren<Camera>(true);
+            GameObject sourceWeapon = (GameObject)view.GetType().GetProperty(
+                "FirstPersonWeapon").GetValue(view);
+            Animator sourceAnimator = sourceWeapon.GetComponentInChildren<Animator>(true);
+            object actorFrame = Activator.CreateInstance(actorFrameType);
+            actorFrameType.GetField("WeaponResourceId").SetValue(
+                actorFrame, "weapon." + weaponId + ".data");
+            recorderType.GetMethod("CaptureWeaponPoses", flags).Invoke(
+                null, new[] { models, view, camera, actorFrame });
+            actorFrameType.GetField("FirstPersonWeaponStateHash").SetValue(actorFrame,
+                sourceAnimator.GetCurrentAnimatorStateInfo(0).fullPathHash);
+            actorFrameType.GetField("FirstPersonWeaponNormalizedTime").SetValue(actorFrame,
+                sourceAnimator.GetCurrentAnimatorStateInfo(0).normalizedTime);
+            Animator arms = (Animator)modelsType.GetProperty("FirstPersonAnimator").GetValue(models);
+            actorFrameType.GetField("FirstPersonLayerStateHashes").SetValue(actorFrame,
+                recorderType.GetMethod("CaptureLayerHashes", flags).Invoke(null, new object[] { arms }));
+            actorFrameType.GetField("FirstPersonLayerNormalizedTimes").SetValue(actorFrame,
+                recorderType.GetMethod("CaptureLayerTimes", flags).Invoke(null, new object[] { arms }));
+            object frame = Activator.CreateInstance(frameType);
+            ((IList)frameType.GetField("Actors").GetValue(frame)).Add(actorFrame);
+            Type clipType = Type.GetType("MatchReplayClip, Assembly-CSharp");
+            object clip = Activator.CreateInstance(clipType);
+            ((IList)clipType.GetField("Frames").GetValue(clip)).Add(frame);
+            Type slotType = Type.GetType("MatchSlotConfig, Assembly-CSharp");
+            object slot = Activator.CreateInstance(slotType, new object[] {
+                0, 0, "回放测试 AI", true, false, string.Empty,
+                Enum.Parse(Type.GetType("AIDifficulty, Assembly-CSharp"), "Normal"),
+                string.Empty, null });
+            Type participantType = Type.GetType("MatchParticipant, Assembly-CSharp");
+            object participant = Activator.CreateInstance(participantType,
+                BindingFlags.Instance | BindingFlags.NonPublic, null, new[] { slot }, null);
+            participantType.GetMethod("Bind", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(
+                participant, new object[] {
+                    actor.GetComponent(Type.GetType("PlayerInfo, Assembly-CSharp")),
+                    actor.GetComponent(Type.GetType("CharacterHealth, Assembly-CSharp")) });
+            GameObject stageObject = new GameObject("ReplayWeaponPoseTest");
+            GameObject cameraObject = new GameObject("ReplayWeaponPoseCamera");
+            GameObject body = new GameObject("ReplayWeaponPoseBody");
+            Behaviour stage = (Behaviour)stageObject.AddComponent(stageType);
+            stage.enabled = false;
+            Camera replayCamera = cameraObject.AddComponent<Camera>();
+            replayCamera.enabled = false;
+            BindingFlags instanceFlags = BindingFlags.Instance | BindingFlags.NonPublic;
+            object resources = Type.GetType("ResourceMgr, Assembly-CSharp").GetProperty(
+                "instance", BindingFlags.Public | BindingFlags.Static | BindingFlags.FlattenHierarchy)
+                .GetValue(null);
+            stageType.GetField("_visualResources", instanceFlags).SetValue(stage,
+                Activator.CreateInstance(Type.GetType("ResourceScope, Assembly-CSharp"), resources));
+            stageType.GetField("_replayCamera", instanceFlags).SetValue(stage, replayCamera);
+            stageType.GetField("_replayHighlightSlot", instanceFlags).SetValue(stage, 0);
+            ((IDictionary)GetField(stage, "_replayVisuals")).Add(0, body);
+            Transform sourceBone = sourceWeapon.GetComponentInChildren<SkinnedMeshRenderer>(true).rootBone;
+            string bonePath = (string)Type.GetType("PlayerPresentationFacade, Assembly-CSharp")
+                .GetMethod("CalculatePath").Invoke(null, new object[] { sourceBone, sourceWeapon.transform });
+            Quaternion expectedRotation = Quaternion.Inverse(camera.transform.rotation) * sourceBone.rotation;
+            try
+            {
+                yield return (IEnumerator)stageType.GetMethod("BuildReplayFirstPersonRig", instanceFlags)
+                    .Invoke(stage, new[] { clip, actorFrame, participant });
+                stageType.GetMethod("ApplyReplayActorFrames", instanceFlags).Invoke(
+                    stage, new[] { frame, frame, (object)0f });
+                stageType.GetMethod("LateUpdate", instanceFlags).Invoke(stage, null);
+                Transform replayWeapon = (Transform)GetField(stage, "_replayFirstPersonWeaponModel");
+                Assert.That(replayWeapon, Is.Not.Null, weaponId);
+                Transform replayBone = bonePath == "." ? replayWeapon : replayWeapon.Find(bonePath);
+                Assert.That(replayBone, Is.Not.Null, weaponId);
+                Quaternion replayRotation = Quaternion.Inverse(replayCamera.transform.rotation) * replayBone.rotation;
+                Assert.That(Quaternion.Angle(expectedRotation, replayRotation), Is.LessThan(1f),
+                    weaponId + " 回放枪械方向与录制来源不同");
+            }
+            finally
+            {
+                stageType.GetMethod("CleanupVisuals", instanceFlags).Invoke(stage, null);
+                UnityEngine.Object.Destroy(stageObject);
+                UnityEngine.Object.Destroy(cameraObject);
+                UnityEngine.Object.Destroy(body);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator AutomaticFireKeepsRightHandStableRelativeToWeapon()
         {
             Time.captureFramerate = 60;

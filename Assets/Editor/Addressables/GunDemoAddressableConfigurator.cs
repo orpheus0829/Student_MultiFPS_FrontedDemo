@@ -51,6 +51,8 @@ public static class GunDemoAddressableConfigurator
         "Assets/Prefabs/Effects/BulletImpacts/BulletImpactDecal.prefab";
     private const string BulletImpactTextureFolder =
         "Assets/Resource/Effects/BulletImpacts/Textures";
+    private const string BloodMistPrefabPath =
+        "Assets/Prefabs/Effects/BulletImpacts/BloodMist.prefab";
     private const string AudioSettingsPath = "Assets/SO/Audio/AudioSettings.asset";
     private const string CombatFeedbackAudioDataPath =
         "Assets/SO/Audio/CombatFeedbackAudio.asset";
@@ -814,6 +816,15 @@ public static class GunDemoAddressableConfigurator
             group,
             BulletImpactPrefabPath,
             "effect.impact.decal",
+            new[] { "type.effect", "effect.impact" },
+            configuredGuids,
+            report);
+
+        Register(
+            settings,
+            group,
+            BloodMistPrefabPath,
+            BloodMistVisual.ResourceId,
             new[] { "type.effect", "effect.impact" },
             configuredGuids,
             report);

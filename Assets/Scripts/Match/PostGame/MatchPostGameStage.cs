@@ -2559,6 +2559,15 @@ public sealed class MatchPostGameStage : MonoBehaviour
 
     private IEnumerator PlayReplayImpact(MatchReplayEvent replayEvent)
     {
+        if (replayEvent.HasHitPoint)
+        {
+            yield return SpawnTimedReplayEffect(
+                BloodMistVisual.ResourceId,
+                replayEvent.HitPoint,
+                -replayEvent.HitDirection,
+                1f);
+            yield break;
+        }
         if (string.IsNullOrWhiteSpace(replayEvent.WeaponResourceId)) yield break;
         Task<WeaponDefinitionSO> load = _visualResources.LoadAsync<WeaponDefinitionSO>(
             replayEvent.WeaponResourceId);
@@ -2596,6 +2605,10 @@ public sealed class MatchPostGameStage : MonoBehaviour
             origin,
             Quaternion.LookRotation(direction.sqrMagnitude > 0.001f ? direction : Vector3.forward));
         _spawnedVisuals.Add(effect);
+        if (effect.TryGetComponent(out BloodMistVisual bloodMist))
+        {
+            bloodMist.Play(origin);
+        }
         ParticleSystem[] particles = effect.GetComponentsInChildren<ParticleSystem>(true);
         for (int i = 0; i < particles.Length; i++)
         {

@@ -86,9 +86,8 @@ public sealed class PlayerViewEndpoint : MonoBehaviour
     public void RefreshPresentation()
     {
         bool observed = _observers.Count > 0;
-        bool locallyControlled = _authority && _authority.IsLocallyControlled;
         if (_kinemationView)
-            _kinemationView.enabled = locallyControlled || observed;
+            _kinemationView.enabled = true;
         if (_weaponView) _weaponView.SetObservedPresentation(observed);
         if (_cameraController) _cameraController.RefreshExternalView();
     }

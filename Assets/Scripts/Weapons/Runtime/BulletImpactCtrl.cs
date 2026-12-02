@@ -13,6 +13,8 @@ public sealed class BulletImpactCtrl : MonoBehaviour
     private const string DirtResourceId = "effect.impact.texture.dirt";
     private const string BrickResourceId = "effect.impact.texture.brick";
     private const string GlassResourceId = "effect.impact.texture.glass";
+    private static readonly List<BulletImpactCtrl> ActiveControllers =
+        new List<BulletImpactCtrl>();
 
     [Header("弹孔")]
     [SerializeField, Min(1)] private int _maximumDecals = 80;
@@ -22,21 +24,37 @@ public sealed class BulletImpactCtrl : MonoBehaviour
     [SerializeField, Min(0.01f)] private float _decalSize = 0.11f;
     [SerializeField, Min(0.001f)] private float _surfaceOffset = 0.006f;
 
+    [Header("受伤血雾")]
+    [SerializeField, Min(1), InspectorName("最多同时存在的血雾")]
+    private int _maximumBloodMists = 32;
+
     private readonly Dictionary<ImpactSurfaceType, Texture2D> _textures =
         new Dictionary<ImpactSurfaceType, Texture2D>();
     private readonly Queue<ActiveDecal> _decals = new Queue<ActiveDecal>();
+    private readonly Queue<BloodMistVisual> _bloodMists = new Queue<BloodMistVisual>();
     private ResourceMgr _resourceMgr;
+    private ResourceScope _assets;
     private Task _loadTask;
     private int _loadVersion;
 
     private void OnEnable()
     {
         _resourceMgr = ResourceMgr.instance;
-        _loadTask = LoadAssetsAsync(++_loadVersion);
+        _assets = new ResourceScope(_resourceMgr);
+        _loadTask = LoadAssetsAsync(_assets, ++_loadVersion);
+        ActiveControllers.Add(this);
+        CombatDamage.DamageResolved -= HandleDamageResolved;
+        CombatDamage.DamageResolved += HandleDamageResolved;
     }
 
     private void Update()
     {
+        while (_bloodMists.Count > 0 &&
+            (!_bloodMists.Peek() || !_bloodMists.Peek().IsAlive))
+        {
+            ReleaseOldestBloodMist();
+        }
+
         float now = Time.time;
         while (_decals.Count > 0 &&
             (!_decals.Peek().Instance || _decals.Peek().ExpireTime <= now))
@@ -61,22 +79,23 @@ public sealed class BulletImpactCtrl : MonoBehaviour
 
     private void OnDisable()
     {
+        ActiveControllers.Remove(this);
+        if (ActiveControllers.Count == 0)
+        {
+            CombatDamage.DamageResolved -= HandleDamageResolved;
+        }
         _loadVersion++;
         while (_decals.Count > 0)
         {
             ReleaseOldest();
         }
-
-        if (_resourceMgr != null)
+        while (_bloodMists.Count > 0)
         {
-            _resourceMgr.Release<GameObject>(DecalResourceId);
-            _resourceMgr.Release<Texture2D>(ConcreteResourceId);
-            _resourceMgr.Release<Texture2D>(MetalResourceId);
-            _resourceMgr.Release<Texture2D>(WoodResourceId);
-            _resourceMgr.Release<Texture2D>(DirtResourceId);
-            _resourceMgr.Release<Texture2D>(BrickResourceId);
-            _resourceMgr.Release<Texture2D>(GlassResourceId);
+            ReleaseOldestBloodMist();
         }
+
+        _assets?.Dispose();
+        _assets = null;
 
         _textures.Clear();
         _loadTask = null;
@@ -96,17 +115,99 @@ public sealed class BulletImpactCtrl : MonoBehaviour
         _ = ShowImpactAsync(surface, position, rotation, hit.collider.transform, _loadVersion);
     }
 
-    private async Task LoadAssetsAsync(int loadVersion)
+    public void ShowDamageImpact(DamageResult result)
+    {
+        if (!isActiveAndEnabled || !BloodMistVisual.CanShow(result))
+        {
+            return;
+        }
+        _ = ShowBloodMistAsync(result.HitPoint, result.HitDirection, _loadVersion);
+    }
+
+    private static void HandleDamageResolved(DamageResult result)
+    {
+        if (!BloodMistVisual.CanShow(result) || !result.Target)
+        {
+            return;
+        }
+        for (int i = 0; i < ActiveControllers.Count; i++)
+        {
+            BulletImpactCtrl controller = ActiveControllers[i];
+            if (controller && controller.isActiveAndEnabled &&
+                controller.gameObject.scene == result.Target.gameObject.scene)
+            {
+                controller.ShowDamageImpact(result);
+                return;
+            }
+        }
+    }
+
+    private async Task ShowBloodMistAsync(
+        Vector3 position, Vector3 direction, int loadVersion)
+    {
+        if (_loadTask == null)
+        {
+            return;
+        }
+        await _loadTask;
+        if (loadVersion != _loadVersion || !this || !isActiveAndEnabled)
+        {
+            return;
+        }
+        GameObject instance = null;
+        try
+        {
+            instance = await _resourceMgr.InstantiateAsync(
+                BloodMistVisual.ResourceId, position, Quaternion.LookRotation(
+                    direction.sqrMagnitude > 0.0001f ? -direction : Vector3.up));
+            if (!instance)
+            {
+                return;
+            }
+            if (loadVersion != _loadVersion || !this || !isActiveAndEnabled ||
+                !instance.TryGetComponent(out BloodMistVisual visual))
+            {
+                _resourceMgr.ReleaseInstance(instance);
+                return;
+            }
+            visual.Play(position);
+            while (_bloodMists.Count >= _maximumBloodMists)
+            {
+                ReleaseOldestBloodMist();
+            }
+            _bloodMists.Enqueue(visual);
+        }
+        catch (Exception exception)
+        {
+            if (instance)
+            {
+                _resourceMgr.ReleaseInstance(instance);
+            }
+            Debug.LogError($"{name} 生成血雾失败：{exception.Message}", this);
+        }
+    }
+
+    private void ReleaseOldestBloodMist()
+    {
+        BloodMistVisual visual = _bloodMists.Dequeue();
+        if (visual && _resourceMgr)
+        {
+            _resourceMgr.ReleaseInstance(visual.gameObject);
+        }
+    }
+
+    private async Task LoadAssetsAsync(ResourceScope assets, int loadVersion)
     {
         try
         {
-            await _resourceMgr.LoadAsync<GameObject>(DecalResourceId);
-            await LoadTextureAsync(ImpactSurfaceType.Concrete, ConcreteResourceId, loadVersion);
-            await LoadTextureAsync(ImpactSurfaceType.Metal, MetalResourceId, loadVersion);
-            await LoadTextureAsync(ImpactSurfaceType.Wood, WoodResourceId, loadVersion);
-            await LoadTextureAsync(ImpactSurfaceType.Dirt, DirtResourceId, loadVersion);
-            await LoadTextureAsync(ImpactSurfaceType.Brick, BrickResourceId, loadVersion);
-            await LoadTextureAsync(ImpactSurfaceType.Glass, GlassResourceId, loadVersion);
+            await assets.LoadAsync<GameObject>(DecalResourceId);
+            await assets.LoadAsync<GameObject>(BloodMistVisual.ResourceId);
+            await LoadTextureAsync(assets, ImpactSurfaceType.Concrete, ConcreteResourceId, loadVersion);
+            await LoadTextureAsync(assets, ImpactSurfaceType.Metal, MetalResourceId, loadVersion);
+            await LoadTextureAsync(assets, ImpactSurfaceType.Wood, WoodResourceId, loadVersion);
+            await LoadTextureAsync(assets, ImpactSurfaceType.Dirt, DirtResourceId, loadVersion);
+            await LoadTextureAsync(assets, ImpactSurfaceType.Brick, BrickResourceId, loadVersion);
+            await LoadTextureAsync(assets, ImpactSurfaceType.Glass, GlassResourceId, loadVersion);
         }
         catch (Exception exception)
         {
@@ -115,11 +216,12 @@ public sealed class BulletImpactCtrl : MonoBehaviour
     }
 
     private async Task LoadTextureAsync(
+        ResourceScope assets,
         ImpactSurfaceType surface,
         string resourceId,
         int loadVersion)
     {
-        Texture2D texture = await _resourceMgr.LoadAsync<Texture2D>(resourceId);
+        Texture2D texture = await assets.LoadAsync<Texture2D>(resourceId);
         if (texture && loadVersion == _loadVersion && this)
         {
             _textures[surface] = texture;
@@ -257,5 +359,11 @@ public sealed class BulletImpactCtrl : MonoBehaviour
             Visual = visual;
             ExpireTime = expireTime;
         }
+    }
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void ResetStaticState()
+    {
+        ActiveControllers.Clear();
     }
 }

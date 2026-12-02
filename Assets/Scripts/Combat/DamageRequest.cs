@@ -19,6 +19,7 @@ public sealed class DamageRequest
     private float _bodyScoreFactor;
     private float _killBonus;
     private Vector3 _hitPoint;
+    private bool _hasHitPoint;
     private Vector3 _hitDirection;
     private bool _bypassArmor;
 
@@ -211,7 +212,13 @@ public sealed class DamageRequest
         set
         {
             _hitPoint = value;
+            _hasHitPoint = true;
         }
+    }
+
+    public bool HasHitPoint
+    {
+        get { return _hasHitPoint; }
     }
 
     public Vector3 HitDirection
@@ -296,6 +303,7 @@ public sealed class DamageRequest
         _bodyScoreFactor = source.BodyScoreFactor;
         _killBonus = source.KillBonus;
         _hitPoint = source.HitPoint;
+        _hasHitPoint = source.HasHitPoint;
         _hitDirection = source.HitDirection;
         _bypassArmor = source.BypassArmor;
     }

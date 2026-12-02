@@ -20,6 +20,8 @@ GameObject:
   - component: {fileID: 5613358704570811150}
   - component: {fileID: 7590638228344950785}
   - component: {fileID: 819181010336915615}
+  - component: {fileID: 643990158588083287}
+  - component: {fileID: 4225435778704899023}
   m_Layer: 0
   m_Name: LobbyPlayer
   m_TagString: Untagged
@@ -226,6 +228,36 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::RoomPlayerIdentity
   _participantId: 
+--- !u!114 &643990158588083287
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 100000}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7e1a4c153ef448d439e90e19797cff66, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PlayerCollisionCtrl
+--- !u!114 &4225435778704899023
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 100000}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7fa03b15e5af8d54c856323a91b62adc, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::BulletImpactCtrl
+  _maximumDecals: 80
+  _decalLifetime: 25
+  _decalFadeDuration: 1.5
+  _decalSize: 0.11
+  _surfaceOffset: 0.006
+  _maximumBloodMists: 32
 --- !u!1 &100008
 GameObject:
   m_ObjectHideFlags: 0

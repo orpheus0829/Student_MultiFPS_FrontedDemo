@@ -136,6 +136,7 @@ public sealed class MatchReplayEvent
     public string WeaponSpriteToken;
     public Vector3 HitPoint;
     public Vector3 HitDirection;
+    public bool HasHitPoint;
     public Vector3 Origin;
     public Vector3 Direction;
     public float ProjectileSpeed;
@@ -152,7 +153,7 @@ public sealed class MatchReplayEvent
 [Serializable]
 public sealed class MatchReplayClip
 {
-    public const int CurrentVersion = 12;
+    public const int CurrentVersion = 13;
 
     public int Version = CurrentVersion;
     public string ModeId;

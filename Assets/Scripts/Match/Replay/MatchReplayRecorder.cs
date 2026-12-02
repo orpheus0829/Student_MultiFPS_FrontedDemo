@@ -77,6 +77,7 @@ public sealed class MatchReplayRecorder
             WeaponSpriteToken = result.SourceIconId,
             HitPoint = result.HitPoint,
             HitDirection = result.HitDirection,
+            HasHitPoint = result.HasHitPoint,
             Damage = result.AppliedDamage,
             WasHeadshot = result.WasHeadshot,
             WasKill = result.WasKill
