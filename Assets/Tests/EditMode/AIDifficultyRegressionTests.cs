@@ -146,7 +146,6 @@ namespace GunDemo.Tests
 
                 if (nonCombatBehavior == "Patrol")
                 {
-                    // 只为布置 Patrol 前态解除上一轮调查的计时；最终断言不推进时间。
                     SetField(decision, "_lastSwitchTime", float.NegativeInfinity);
                     SetField(decision, "_nextDecisionTime", 0f);
                     SetCurrentTarget(world, null);

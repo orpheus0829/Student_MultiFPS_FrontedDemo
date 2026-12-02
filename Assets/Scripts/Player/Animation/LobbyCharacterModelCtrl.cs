@@ -30,9 +30,6 @@ public sealed class LobbyCharacterModelCtrl : MonoBehaviour
         _animationCtrl = GetComponent<LobbyPlayerAnimationCtrl>();
         CurrentModelId = _initialModelId;
         ApplyModel(0);
-        // Some lobby prefabs use an authored child instead of an addressable
-        // model option. Read that visible child so a round-trip to combat does
-        // not incorrectly reset the identity to the default Anbi slot.
         string authoredModelId = FindAuthoredModelId();
         if (!string.IsNullOrWhiteSpace(authoredModelId))
         {
@@ -81,10 +78,6 @@ public sealed class LobbyCharacterModelCtrl : MonoBehaviour
         int requestVersion = ++_switchRequestVersion;
         if (string.IsNullOrWhiteSpace(modelId)) return;
 
-        // Even when the requested id matches CurrentModelId, this request must
-        // invalidate an older Addressables load which may still be in flight.
-        // Otherwise the older model can arrive later and replace/duplicate the
-        // character the player has just selected.
         bool currentVisualIsValid = string.Equals(modelId, CurrentModelId, StringComparison.Ordinal) &&
             (string.Equals(modelId, "character.anbi", StringComparison.Ordinal)
                 ? _authoredAnimator && _authoredAnimator.gameObject.activeInHierarchy

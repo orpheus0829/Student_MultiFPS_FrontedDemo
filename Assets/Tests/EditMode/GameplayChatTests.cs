@@ -85,7 +85,6 @@ namespace GunDemo.Tests
             Assert.That(stage, Is.Not.Null);
             Transform result = stage.transform.Find("赛后UI/最终结算");
             Assert.That(result, Is.Not.Null);
-            // Prefab 资产在 EditMode 中不处于活动层级；要包含未激活的父 Canvas。
             Canvas baseCanvas = result.GetComponentInParent<Canvas>(true);
             Canvas buttonCanvas = result.Find("结算按钮层").GetComponent<Canvas>();
             Assert.That(buttonCanvas.sortingOrder, Is.GreaterThan(baseCanvas.sortingOrder));

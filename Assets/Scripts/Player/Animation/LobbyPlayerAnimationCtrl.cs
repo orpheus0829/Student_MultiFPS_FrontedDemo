@@ -35,10 +35,6 @@ public sealed class LobbyPlayerAnimationCtrl : MonoBehaviour
     private void Update()
     {
         if (!_moveCtrl || !_animator) return;
-        // Animator directions are local to the character. Feeding raw camera/input
-        // directions here double-applies the turn (e.g. A+W becomes a forward-left
-        // pose on a body that is already facing forward-left). Use the smoothed
-        // velocity after the character's rotation instead.
         Vector3 localVelocity = _moveCtrl.LocalVelocity;
         Vector2 input = new Vector2(localVelocity.x, localVelocity.z);
         if (input.sqrMagnitude > 0.0001f) input /= Mathf.Max(_moveCtrl.Speed, 0.001f);
@@ -56,8 +52,6 @@ public sealed class LobbyPlayerAnimationCtrl : MonoBehaviour
         }
         else if (isMoving && isSprinting != _wasSprinting)
         {
-            // Switching walk/run while already moving must leave any stop clip
-            // immediately; otherwise the character keeps sliding through WalkStop.
             CrossFadeMotion(isSprinting ? "RunStart" : "WalkStart");
         }
         else if (!isMoving && _wasMoving)

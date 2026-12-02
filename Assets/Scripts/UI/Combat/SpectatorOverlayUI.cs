@@ -91,7 +91,6 @@ public sealed class SpectatorOverlayUI : MonoBehaviour
             canPossess));
     }
 
-    // 兼容旧状态机调用；新代码应显式传入复活和切换状态。
     public void Show(string playerName, float remaining, bool canPossess)
     {
         Show(playerName, remaining, remaining >= 0f, false, canPossess);

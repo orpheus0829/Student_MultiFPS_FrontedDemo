@@ -207,7 +207,6 @@ public sealed class WeaponActionCtrl : MonoBehaviour
                 return false;
             }
 
-            // 新枪完整就绪后才撤下旧枪，加载失败时仍能把旧枪举回屏幕。
             CancelCurrentAction(WeaponActionCancelReason.WeaponChanged, true);
             ReleaseOwnedResources();
             _ownedWeaponResourceId = weaponResourceId;
@@ -400,8 +399,6 @@ public sealed class WeaponActionCtrl : MonoBehaviour
 
         float previousProgress = _progress;
         _elapsed += Mathf.Max(0f, deltaTime);
-        // 默认检视动画为 1 秒；旧动作资源仍配置成 0.75 秒时，最后四分之一秒
-        // 会提前放行疾跑层，表现为检视后半段被疾跑打断。
         float duration = _currentAction.ActionType == WeaponActionType.Inspect
             ? Mathf.Max(MinimumInspectDuration, _currentAction.Duration)
             : _currentAction.Duration;

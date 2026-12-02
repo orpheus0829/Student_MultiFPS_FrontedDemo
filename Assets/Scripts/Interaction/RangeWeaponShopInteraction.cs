@@ -58,7 +58,6 @@ public sealed class RangeWeaponShopInteraction : MonoBehaviour, IWorldInteractio
         CloseAllImmediately();
     }
 
-    /// <summary>兼容既有调用：只关闭本地玩家自己的商店。</summary>
     public void CloseShop()
     {
         if (!RoomPlayerIdentity.TryGetLocal(out RoomPlayerIdentity localPlayer))

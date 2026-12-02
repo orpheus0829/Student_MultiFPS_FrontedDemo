@@ -8,10 +8,6 @@ public enum LobbyCombatMode
     ShootingRange = 1
 }
 
-/// <summary>
-/// Put this behaviour on a WorldInteractable's interaction behaviour slot.
-/// The two doors can use the same component and choose opposite modes.
-/// </summary>
 public sealed class LobbyCombatModeInteraction : MonoBehaviour, IWorldInteraction
 {
     [SerializeField] private LobbyCombatMode _targetMode = LobbyCombatMode.ShootingRange;
@@ -59,7 +55,6 @@ public sealed class LobbyCombatModeInteraction : MonoBehaviour, IWorldInteractio
 
     private void Start()
     {
-        // 大厅重新加载会产生新的 Scene handle，不能沿用上一份大厅的靶场模式。
         if (_modeSceneHandle != gameObject.scene.handle)
         {
             ClearModeState();
@@ -140,8 +135,6 @@ public sealed class LobbyCombatModeInteraction : MonoBehaviour, IWorldInteractio
             Destroy(_modeUiInstance);
             _modeUiInstance = null;
         }
-        // WordNote 可能由大厅快捷栏单独创建，也可能属于战斗环境。
-        // 统一退场后再生成新模式 UI，避免延迟销毁期间的单例互抢。
         WordNoteUI[] outgoingNotes = Object.FindObjectsByType<WordNoteUI>(
             FindObjectsInactive.Include, FindObjectsSortMode.None);
         for (int i = 0; i < outgoingNotes.Length; i++)
@@ -181,8 +174,6 @@ public sealed class LobbyCombatModeInteraction : MonoBehaviour, IWorldInteractio
         LobbyCharacterModelCtrl lobby = player.GetComponent<LobbyCharacterModelCtrl>();
         if (lobby)
         {
-            // The controller is the source of truth. Hidden authored fallback
-            // bodies remain in the hierarchy and must never override this id.
             if (!string.IsNullOrWhiteSpace(lobby.CurrentModelId)) return lobby.CurrentModelId;
         }
         PlayerCharacterModelCtrl combat = player.GetComponent<PlayerCharacterModelCtrl>();
@@ -211,9 +202,6 @@ public sealed class LobbyCombatModeInteraction : MonoBehaviour, IWorldInteractio
     private static async System.Threading.Tasks.Task<bool> ApplyModelAsync(GameObject player, string modelId)
     {
         if (!player || string.IsNullOrWhiteSpace(modelId)) return false;
-        // ResourceMgr.instance is lazily created by BaseMgr, but its Addressables
-        // locator is not ready until InitializeAsync completes. The first switch
-        // is the only one that normally races this initialization barrier.
         ResourceMgr resources = ResourceMgr.instance;
         try
         {
@@ -254,9 +242,6 @@ public sealed class LobbyCombatModeInteraction : MonoBehaviour, IWorldInteractio
 
     private IEnumerator RestoreCursorAfterSwitch()
     {
-        // The outgoing LobbyPlayer camera unlocks the cursor in OnDisable. Wait
-        // until that lifecycle callback has run, then apply the active gameplay
-        // cursor state for the replacement player.
         yield return null;
         Cursor.lockState = CursorLockMode.Locked;
         Cursor.visible = false;

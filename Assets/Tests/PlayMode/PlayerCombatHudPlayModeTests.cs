@@ -22,7 +22,6 @@ public sealed class PlayerCombatHudPlayModeTests
         try
         {
             yield return null;
-            // 场景中的结算阶段可能暂时接管 HUD；本用例只检查 HUD 自身的生死响应。
             hudType.GetMethod("Bind")?.Invoke(hud, new object[] { null });
             hudType.GetMethod("SetPostMatchHidden")?.Invoke(hud, new object[] { false });
             Invoke(hud, "SetAlive", true);

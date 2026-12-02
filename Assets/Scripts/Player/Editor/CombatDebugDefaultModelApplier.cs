@@ -1,11 +1,6 @@
 using UnityEditor;
 using UnityEngine;
 
-/// <summary>
-/// 进入 Play 模式后，把编辑器偏好里的"下次试玩的默认角色"应用到本地玩家。
-/// AI 是独立实例，本来就不该被本地玩家的偏好影响，因此只对本地玩家生效。
-/// 本类只读 EditorPrefs，不写任何资产。
-/// </summary>
 [InitializeOnLoad]
 internal static class CombatDebugDefaultModelApplier
 {
@@ -34,11 +29,6 @@ internal static class CombatDebugDefaultModelApplier
 
     private static void ApplyUntilReady()
     {
-        // A session which starts in the lobby owns its character identity via
-        // LobbyCombatModeInteraction. Keeping this editor-only waiter alive
-        // until a combat player is spawned makes it overwrite that transferred
-        // identity with the debug default as soon as the player walks through
-        // the shooting-range door.
         if (Object.FindFirstObjectByType<LobbyCharacterModelCtrl>())
         {
             EditorApplication.update -= ApplyUntilReady;
@@ -69,7 +59,6 @@ internal static class CombatDebugDefaultModelApplier
             localPlayer.GetComponent<PlayerCharacterModelCtrl>();
         if (!models || string.IsNullOrEmpty(models.CurrentModelId) || models.IsSwitching)
         {
-            // 尚未 Awake / 正在切换，下一帧再试。
             return;
         }
 
@@ -100,8 +89,6 @@ internal static class CombatDebugDefaultModelApplier
             }
         }
 
-        // 本地玩家必须唯一：误取多个中的一个会把 AI 当成本地玩家换模型，
-        // 正好违反"实例数据隔离"原则，所以宁可放弃应用也不猜。
         if (enabledCount > 1)
         {
             if (!_multiplePlayersReported)

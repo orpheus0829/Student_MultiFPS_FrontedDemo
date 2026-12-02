@@ -24,7 +24,6 @@ public sealed class SoloTopScoreEntryUI
         {
             _portrait.sprite = unresolved ? _unresolvedPortrait : portrait;
             _portrait.preserveAspect = true;
-            // 人数剪影原图偏蓝，用逐通道着色还原为中性灰。
             _portrait.color = unresolved ? new Color(0.95f, 0.43f, 0.28f, 1f) : portrait ? Color.white :
                 new Color(0.27f, 0.29f, 0.34f, 1f);
         }

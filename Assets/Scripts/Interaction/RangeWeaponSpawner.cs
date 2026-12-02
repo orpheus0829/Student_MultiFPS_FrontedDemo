@@ -57,7 +57,6 @@ public sealed class RangeWeaponSpawnOption
     }
 }
 
-/// <summary>Attach to a range pickup point. A replacement is created after pickup/destruction.</summary>
 public sealed class RangeWeaponSpawner : MonoBehaviour
 {
     [SerializeField] private RangeWeaponType _weaponType = RangeWeaponType.AK;
@@ -128,7 +127,6 @@ public sealed class RangeWeaponSpawner : MonoBehaviour
 
             if (option != null && option.Prefab)
             {
-                // 自选 Prefab 不经过资源生成入口，模型轴偏移只在这里应用一次。
                 _spawned = DroppedWeaponEntity.CreateFromModel(
                     option.Prefab, resourceId, magazineAmmo, reserveAmmo,
                     position, rotation * data.Ik.WeaponRotationOffset, Vector3.zero);

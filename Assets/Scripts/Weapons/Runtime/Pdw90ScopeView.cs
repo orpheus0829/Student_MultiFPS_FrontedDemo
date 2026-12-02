@@ -51,7 +51,6 @@ public sealed class Pdw90ScopeView : MonoBehaviour, IPlayerPresentationCloneComp
         RefreshVisibility();
     }
 
-    /// <summary>使用同一套正式瞄具渲染器初始化历史回放，不依赖玩法输入组件。</summary>
     public void InitializeReplay(Camera worldCamera, Vector3 lensCenter)
     {
         if (_initialized || !worldCamera || !_lensMaterial)
@@ -80,8 +79,6 @@ public sealed class Pdw90ScopeView : MonoBehaviour, IPlayerPresentationCloneComp
 
     public void PreparePresentationClone()
     {
-        // 运行中克隆枪械时，动态镜片可能已被一起复制；回放必须为自己的
-        // 相机和 RenderTexture 重新初始化，不能继续引用实战玩家的瞄具状态。
         Transform oldLens = transform.Find("PDW90 真实瞄具镜片");
         if (oldLens)
         {
@@ -161,8 +158,6 @@ public sealed class Pdw90ScopeView : MonoBehaviour, IPlayerPresentationCloneComp
         _scopeCamera = cameraObject.AddComponent<Camera>();
         _scopeCamera.CopyFrom(_worldCamera);
         _scopeCamera.targetTexture = _scopeTexture;
-        // 镜内必须保留 ThirdPerson 层，否则其他玩家和 AI 会从瞄具画面中消失。
-        // 本地第一人称手臂与武器只存在于 FirstPerson 层，排除这一层即可避免递归拍到枪身。
         _scopeCamera.cullingMask &= ~(1 << FirstPersonLayer);
         _scopeCamera.depth = -100f;
         _scopeCamera.aspect = 1f;
@@ -261,7 +256,6 @@ public sealed class Pdw90ScopeView : MonoBehaviour, IPlayerPresentationCloneComp
     }
 }
 
-/// <summary>允许纯表现替身保留并重新绑定的正式表现组件。</summary>
 public interface IPlayerPresentationCloneComponent
 {
     void PreparePresentationClone();

@@ -163,8 +163,6 @@ public sealed class MatchManager : BaseMgr<MatchManager>
                 return participant;
             }
 
-            // LocalParticipant 是房间身份与复活归属；运行时控制权尚未完成切换时，
-            // 继续以它作为稳定后备，避免加载帧把本地反馈误判为敌方。
             return LocalParticipant;
         }
     }
@@ -297,8 +295,6 @@ public sealed class MatchManager : BaseMgr<MatchManager>
 
     private void HandleActiveSceneChanged(Scene previous, Scene next)
     {
-        // 兼容未通过统一加载界面的场景切换；以前只比对 previous 会在
-        // 中间场景先被激活时漏掉退出。
         if (_matchSceneHandle != -1 && next.handle != _matchSceneHandle)
         {
             StopMatch(true);
@@ -307,8 +303,6 @@ public sealed class MatchManager : BaseMgr<MatchManager>
 
     private void HandleSceneReplacementStarting()
     {
-        // 目标场景载入成功且旧场景尚在，先让战绩板恢复原父节点，
-        // 再由 Unity 卸载比赛场景。包括战斗、回放和最终结算三个阶段。
         if (_matchSceneHandle != -1)
         {
             StopMatch(true);
@@ -540,7 +534,6 @@ public sealed class MatchManager : BaseMgr<MatchManager>
             SuspendPostMatchComponent(feedback);
         }
 
-        // 真人表现会在赛后舞台被隐藏；已有弹丸不能继续飞行、命中或留下曳光。
         WeaponProjectileCtrl[] projectiles = FindObjectsByType<WeaponProjectileCtrl>(
             FindObjectsSortMode.None);
         for (int i = 0; i < projectiles.Length; i++)
@@ -551,8 +544,6 @@ public sealed class MatchManager : BaseMgr<MatchManager>
 
     private void SuspendSceneExitInput()
     {
-        // 加载遮罩已经盖住屏幕；此后旧玩家无需再采样开火/交互命令。
-        // 不放入赛后暂停入口，回放和 Pose 阶段仍须允许打开设置。
         for (int i = 0; i < _roster.Count; i++)
         {
             PlayerInfo actor = _roster[i].Info;
@@ -568,7 +559,6 @@ public sealed class MatchManager : BaseMgr<MatchManager>
             return;
         }
 
-        // 停用残余弹丸后才冻结并发布，真实网络传输不会漏掉最后的飞行终点。
         _postMatchReplayPublished = true;
         _replayTransport?.Publish(_bestReplayClip);
     }
@@ -594,8 +584,6 @@ public sealed class MatchManager : BaseMgr<MatchManager>
 
     private void KeepSceneExitGameplaySuspended()
     {
-        // Idle/名单通知可能归还 AI 附身控制权并重新启用角色组件。
-        // 旧场景即将卸载，通知后再确认一次它们没有重新开火或移动。
         for (int i = 0; i < _postMatchSuspendedBehaviours.Count; i++)
         {
             Behaviour component = _postMatchSuspendedBehaviours[i];
@@ -1011,7 +999,6 @@ public sealed class MatchManager : BaseMgr<MatchManager>
             }
         }
 
-        // 异步生成尚未把双方绑定齐时不能把先到场的一方误判成全灭胜利。
         if (boundTeamCount < 2)
         {
             return false;
@@ -1072,7 +1059,6 @@ public sealed class MatchManager : BaseMgr<MatchManager>
             return;
         }
 
-        // 死亡次数归操作者，存活状态只归实际承伤的身体。
         victimActor.MarkDead();
         victimOwner.AddDeath();
         ParticipantStatChanged?.Invoke(victimOwner);
@@ -1349,7 +1335,6 @@ public sealed class MatchManager : BaseMgr<MatchManager>
         {
             RestorePostMatchGameplay();
         }
-        // 离场时旧角色即将卸载；暂停组件名单留给 Idle 通知后的最终禁用。
         _postMatchReplayPublished = false;
         _matchSceneHandle = -1;
         if (_highlightTracker != null)
@@ -2263,9 +2248,6 @@ public sealed class MatchManager : BaseMgr<MatchManager>
             return null;
         }
 
-        // 此处只给出地图上的敌方活动方向。侧路、推进节点与局部搜索
-        // 由各 AI 的 TeamTacticalSession 独立规划，避免出生区外的大半径
-        // SamplePosition 隔墙或跨层吸附成不可达的共同目的地。
         return new AIObjective(
             enemyZone.transform.position,
             AIObjectiveKind.Search,

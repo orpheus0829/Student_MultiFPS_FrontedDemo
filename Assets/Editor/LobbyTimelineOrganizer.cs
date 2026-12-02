@@ -63,7 +63,6 @@ public static class LobbyTimelineOrganizer
 
         if (records.Count == 0)
         {
-            // 已整理过时，记录来自场景中的专用 Presentation 节点。
             foreach (Transform role in lobby.Cast<Transform>())
             {
                 PlayableDirector source = role.Find("TimelinePresentation")

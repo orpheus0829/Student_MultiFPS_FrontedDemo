@@ -65,8 +65,6 @@ public static class RangeTargetManagerContentBuilder
     private static GameObject BuildTarget(bool force)
     {
         GameObject existing = AssetDatabase.LoadAssetAtPath<GameObject>(TargetPath);
-        // RangeTarget is an authored gameplay prefab. Rebuilding the UI must
-        // never discard manually adjusted hitboxes or presentation changes.
         if (existing) return existing;
         GameObject source = AssetDatabase.LoadAssetAtPath<GameObject>(SourceTargetPath);
         if (!source) return null;
@@ -607,10 +605,6 @@ public static class RangeTargetManagerContentBuilder
         GameObject gameObject = new GameObject(name, components.Length == 0
             ? new[] { typeof(RectTransform) }
             : BuildComponentList(components));
-        // GameObject's multi-component constructor does not reliably honor the
-        // inherited Graphic -> CanvasRenderer requirement for custom Graphics.
-        // Without a CanvasRenderer RoundedRectGraphic receives no mesh and is
-        // completely invisible at runtime.
         if (gameObject.GetComponent<Graphic>() && !gameObject.GetComponent<CanvasRenderer>())
             gameObject.AddComponent<CanvasRenderer>();
         return gameObject;

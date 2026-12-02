@@ -43,7 +43,6 @@ public sealed class PlayerControlModeCtrl : MonoBehaviour
         ApplyMode(_initialMode, true);
     }
 
-    /// <summary>由大厅、靶场或对局流程切换玩家形态；玩家输入不提供形态切换入口。</summary>
     public void SetMode(PlayerControlMode mode)
     {
         ApplyMode(mode, false);

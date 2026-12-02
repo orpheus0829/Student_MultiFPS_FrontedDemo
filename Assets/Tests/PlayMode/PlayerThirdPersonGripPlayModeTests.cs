@@ -53,7 +53,6 @@ namespace GunDemo.Tests
             "character.anbi", "character.ellen", "character.zhuyuan", "character.belle"
         };
 
-        // 长期硬规则：默认枪栏只保留一把长枪和一把手枪。
         private static readonly string[] ExpectedWeaponResourceIds =
         {
             "weapon.ak.data", "weapon.m1911.data"
@@ -189,7 +188,6 @@ namespace GunDemo.Tests
                     .GetValue(thirdView) as Animator;
                 Assert.That(body, Is.Not.Null, characterId + " 缺少第三人称 Humanoid Animator");
 
-                // 每个角色进入循环时的起始槽位不一定是 0，按实际 CurrentIndex 推算顺序。
                 int startIndex = (int)currentIndexProperty.GetValue(inventory);
                 GameObject previousWeapon = null;
                 for (int slot = 0; slot < ExpectedWeaponResourceIds.Length; slot++)
@@ -200,7 +198,6 @@ namespace GunDemo.Tests
                             characterId + " 第 " + slot + " 次切枪未启动");
                         yield return WaitForSwitch(inventory, isSwitchingProperty, action,
                             currentActionProperty, 30f);
-                        // 规格十：切枪结束两个渲染帧内必须重新解析新枪锚点。
                         yield return WaitForWeaponViews(weaponView, firstGunProperty,
                             thirdGunProperty, 30f);
                         yield return new WaitForEndOfFrame();
@@ -258,9 +255,6 @@ namespace GunDemo.Tests
                     CancelAction(action, actionType, cancelEnumType);
                     yield return null;
 
-                    // SPEC-001 五-9：这些动作状态下必须完全由动画接管。是否进入由动作集的
-                    // 启用状态决定（KXG12 关闭了 Reload/EmptyReload，改用逐发装填），
-                    // 启用的动作启动失败必须判失败，未启用的动作必须启动不了。
                     for (int takeover = 0; takeover < TakeoverActionNames.Length; takeover++)
                     {
                         string takeoverName = TakeoverActionNames[takeover];
@@ -285,11 +279,6 @@ namespace GunDemo.Tests
             }
         }
 
-        /// <summary>
-        /// 走 PlayerActionCtrl -> WeaponCombatCtrl 的真实按住开火链，覆盖 AK 与 PDW90
-        /// 连续至少五发。每发都不得重启人物 UpperBodyWeapon 层；手腕相对枪锚点不得
-        /// 逐帧跳变；指骨只能在自然姿势附近旋转，且绝不允许改缩放来强行贴枪。
-        /// </summary>
         [UnityTest]
         public IEnumerator AutomaticFireKeepsBodyAndFingersStable()
         {
@@ -426,7 +415,6 @@ namespace GunDemo.Tests
             Assert.That(anchor && hand && rightHand && bodyReference, Is.True,
                 context + " 缺少手腕、胸骨或锚点");
 
-            // 先让待机握姿完整写入一帧；后续以它作为右手和指骨的稳定基准。
             yield return new WaitForEndOfFrame();
             float firstPersonSettleDeadline = Time.realtimeSinceStartup + 1f;
             while (firstPersonBody.IsInTransition(0) &&
@@ -688,10 +676,6 @@ namespace GunDemo.Tests
             }
         }
 
-        /// <summary>
-        /// SPEC-001 五-9：死亡后左臂 IK 与程序指骨都不许再写入。
-        /// 单独一个用例加一次场景加载，避免击杀触发 PlayerLifeCtrl 掉枪/布娃娃污染主矩阵。
-        /// </summary>
         [UnityTest]
         public IEnumerator DeathStopsThirdPersonGripWrite()
         {
@@ -746,12 +730,9 @@ namespace GunDemo.Tests
             PropertyInfo currentActionProperty = actionType.GetProperty("CurrentAction");
             Assert.That(action, Is.Not.Null, "缺少 WeaponActionCtrl");
             Assert.That(currentActionProperty, Is.Not.Null, "WeaponActionCtrl 缺少 CurrentAction");
-            // 场景加载后 Equip 可能仍在执行，控制器按规格在非 Fire 动作期间不写入；
-            // 必须等动作结束再做"活着时握持生效"的正控制，否则会把正控制误判成失败。
             yield return WaitForActionIdle(action, currentActionProperty, "死亡前正控制");
             yield return new WaitForEndOfFrame();
 
-            // 正控制：活着时握持必须真的生效，否则"死亡不写"是假通过。
             AssertGripActive(body, grip, lateUpdate, anchor, "死亡前正控制");
 
             PropertyInfo isDeadProperty = healthType.GetProperty("IsDead");
@@ -769,10 +750,6 @@ namespace GunDemo.Tests
             Assert.That((bool)isDeadProperty.GetValue(health), Is.False, "复活后仍处于死亡状态");
         }
 
-        /// <summary>
-        /// SPEC-001 五-9：Animator 禁用、武器缺失、锚点配置错误三种状态下控制器都不得写入。
-        /// 每个状态结束后都要求握持重新生效，防止"本来就没在写"造成的假通过。
-        /// </summary>
         [UnityTest]
         public IEnumerator DisabledAnimatorMissingWeaponAndBadAnchorStopGripWrite()
         {
@@ -875,11 +852,6 @@ namespace GunDemo.Tests
             AssertGripActive(body, grip, lateUpdate, anchor, "锚点恢复后");
         }
 
-        /// <summary>
-        /// 等到 WeaponActionCtrl 当前动作为空：控制器在非 Fire 动作期间按规格不写入，
-        /// 抢在动作结束前做正控制会把"规格正确"误判成"握持失效"。
-        /// 不固定睡眠，按状态等待并带超时，超时直接失败并打印卡住的动作名。
-        /// </summary>
         private static IEnumerator WaitForActionIdle(
             Component action, PropertyInfo currentActionProperty, string context, float timeout = 3f)
         {
@@ -1040,9 +1012,6 @@ namespace GunDemo.Tests
                 context + " 翻掌保护 Dot(up)=" + Vector3.Dot(actualUp, anchor.up).ToString("F3"));
 
             Quaternion correction = hand.rotation * Quaternion.Inverse(animatedRotation);
-            // SPEC-001 第三、五节：twist 轴取动画掌框 +Z，swing = correction * inverse(twist)，
-            // twist ≤ 25°、swing ≤ 35°，再按 swing * twist 合成。测试端必须复算同一套定义，
-            // 不能用别的角度拆分冒充。
             Quaternion correctionSwing;
             Quaternion correctionTwist;
             DecomposeCorrection(correction, animatedForward,
@@ -1055,8 +1024,6 @@ namespace GunDemo.Tests
                 context + " 程序修正 twist " + twist.ToString("F2") + "°");
             Quaternion expectedRotation = ClampCorrection(correctionSwing, correctionTwist) *
                 animatedRotation;
-            // KTwoBoneIK 以 Slerp(原腕姿, 修正后腕姿, rotWeight) 落地，rotWeight=_gripWeight；
-            // 按同一公式复算，才能在权重不是 1 时也严格等价。
             float gripWeight = (float)GetField(grip, "_gripWeight");
             Quaternion blendedRotation = Quaternion.Slerp(
                 animatedRotation, expectedRotation, Mathf.Clamp01(gripWeight));
@@ -1075,7 +1042,6 @@ namespace GunDemo.Tests
             object poseData = ikData.GetType().GetProperty("ThirdPersonFingerPose")
                 .GetValue(ikData);
             object leftPose = poseData.GetType().GetProperty("LeftGripPose").GetValue(poseData);
-            // 第三人称开火也保持自然待机握姿，避免后握把附近每发硬切指骨。
             object rightPose = poseData.GetType()
                 .GetProperty("RightIdlePose")
                 .GetValue(poseData);
@@ -1148,7 +1114,6 @@ namespace GunDemo.Tests
             CancelAction(action, actionType, cancelEnumType);
             bool started = (bool)actionType.GetMethod("TryStartAction").Invoke(
                 action, new object[] { actionValue, false });
-            // 启动失败必须直接判失败；此前 yield break 会把"没验证"伪装成通过。
             Assert.That(started, Is.True,
                 context + " 无法进入 " + actionName + " 动作，动画接管未被验证");
 
@@ -1165,10 +1130,6 @@ namespace GunDemo.Tests
             }
         }
 
-        /// <summary>
-        /// 断言该状态下控制器完全不写入：左腕位置、旋转、指骨 muscle 都没有被程序改动。
-        /// 动画接管、死亡、Animator 禁用、武器缺失、锚点配置错误共用这一条判据。
-        /// </summary>
         private static void AssertNoGripWrite(
             Animator body, Component grip, MethodInfo lateUpdate, string context)
         {
@@ -1207,10 +1168,6 @@ namespace GunDemo.Tests
             method.Invoke(grip, null);
         }
 
-        /// <summary>
-        /// 正向判据：控制器已缓存握持目标，且左腕真的贴到锚点。用于确认上一个
-        /// 状态结束后握持重新生效，避免后续"不写入"断言在早已失效的状态上空转。
-        /// </summary>
         private static void AssertGripActive(
             Animator body, Component grip, MethodInfo lateUpdate, Transform anchor, string context)
         {
@@ -1241,8 +1198,6 @@ namespace GunDemo.Tests
                 new object[] { Enum.Parse(cancelEnumType, "Manual"), true });
         }
 
-        // 与 PlayerThirdPersonGripCtrl.ClampWristCorrection 同一套拆解：
-        // twist 取 correction 在动画掌框 +Z 上的投影，swing 为 correction * inverse(twist)。
         private static void DecomposeCorrection(
             Quaternion correction,
             Vector3 twistAxisWorld,
@@ -1336,8 +1291,6 @@ namespace GunDemo.Tests
             GameObject previousWeapon,
             string context)
         {
-            // SPEC-001 第十节：切枪后必须证明锚点属于新枪实例，不能只比位置——
-            // 两把枪锚点同位置也会蒙过去，所以用实例引用与 instanceID 判。
             Assert.That(previousWeapon, Is.Not.Null,
                 context + " 缺少上一把枪实例，无法证明切枪换了实例");
             Assert.That(newWeapon.gameObject, Is.Not.SameAs(previousWeapon),

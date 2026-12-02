@@ -168,7 +168,6 @@ public sealed class ResourceMgr : BaseMgr<ResourceMgr>
 
     public bool ReleaseInstance(GameObject instance)
     {
-        // 父物体销毁后，托管引用仍可用于找到并释放 Addressables 句柄。
         if (ReferenceEquals(instance, null) || !_instances.TryGetValue(instance, out AsyncOperationHandle<GameObject> handle))
         {
             return false;
@@ -257,7 +256,6 @@ public sealed class ResourceMgr : BaseMgr<ResourceMgr>
         }
 
         _scenes.Remove(sceneHandle);
-        // 自动释放会在 await 返回前使句柄失效，保留到读取结果后再释放。
         AsyncOperationHandle<SceneInstance> unload = Addressables.UnloadSceneAsync(handle, false);
         await unload.Task;
         bool succeeded = unload.IsValid() && unload.Status == AsyncOperationStatus.Succeeded;
@@ -337,7 +335,6 @@ public sealed class ResourceMgr : BaseMgr<ResourceMgr>
 
     private void OnDestroy()
     {
-        // 释放实例会触发其他组件的 OnDisable/OnDestroy，先摘下快照避免回调修改正在遍历的字典。
         List<AsyncOperationHandle<GameObject>> instances =
             new List<AsyncOperationHandle<GameObject>>(_instances.Values);
         List<ResourceRecord> resources = new List<ResourceRecord>(_resources.Values);
@@ -374,7 +371,6 @@ public sealed class ResourceMgr : BaseMgr<ResourceMgr>
 
     private static bool CanRelease(AsyncOperationHandle handle)
     {
-        // Addressables 的销毁回调在版本失效前执行，此时 IsValid 仍可能为真但引用已归零。
         return handle.IsValid() && handle.ReferenceCount > 0;
     }
 

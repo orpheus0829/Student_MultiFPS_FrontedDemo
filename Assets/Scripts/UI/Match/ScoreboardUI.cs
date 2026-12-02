@@ -112,7 +112,6 @@ public sealed class ScoreboardUI : MonoBehaviour
 
     private void Update()
     {
-        // 附身和归还会换掉本地输入所有者；旧组件即使存在也不再发命令。
         TryBindLocalPlayer();
         if (Time.unscaledTime < _nextTopRefreshTime) return;
         _nextTopRefreshTime = Time.unscaledTime + 0.1f;
@@ -211,7 +210,6 @@ public sealed class ScoreboardUI : MonoBehaviour
             return;
         }
 
-        // 卸载赛后舞台时比赛可能已清为 Idle，不能直接重开旧顶部比分。
         if (!_replayOverride) RefreshTopScore();
     }
 

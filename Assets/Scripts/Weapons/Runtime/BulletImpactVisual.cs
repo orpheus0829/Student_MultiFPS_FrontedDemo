@@ -13,7 +13,6 @@ public sealed class BulletImpactVisual : MonoBehaviour
     {
         _renderer = GetComponent<MeshRenderer>();
         _properties = new MaterialPropertyBlock();
-        // Addressables 实例先激活，再由命中逻辑赋贴图；这段间隔不能显示默认白色方片。
         _renderer.enabled = false;
     }
 

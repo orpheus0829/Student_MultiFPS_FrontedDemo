@@ -50,10 +50,6 @@ public struct AIIntent
     public AITrackedTarget Target;
 }
 
-/// <summary>
-/// 将效用层选出的宏观行为展开成有持续时间的战斗动作。
-/// 阶段内锁定目的地，避免 AI 每帧换方向形成无意义左右晃动。
-/// </summary>
 public sealed class AIBehaviors
 {
     private AIBehaviorId _behavior = AIBehaviorId.Patrol;
@@ -213,7 +209,6 @@ public sealed class AIBehaviors
 
         if (_tactic == AICombatTactic.ShortStrafe && Time.time >= _tacticEndTime)
         {
-            // 一次横移后必须停稳架枪，不能连续反向抽动。
             EnterTactic(AICombatTactic.HoldAngle, owner, profile);
         }
         else if (_tactic == AICombatTactic.Advance ||
@@ -631,7 +626,6 @@ public sealed class AIBehaviors
             return _searchPoint;
         }
 
-        // 声源可能在墙后；至少朝可达的路径中点搜索，不反复向不可达点发起导航。
         for (int step = 3; step >= 1; step--)
         {
             Vector3 raw = Vector3.Lerp(

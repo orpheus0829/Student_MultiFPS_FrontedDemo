@@ -140,7 +140,6 @@ public sealed class PlayerMeleeCombatCtrl : MonoBehaviour
         _weaponData = weaponData;
     }
 
-    // 可由动画事件精确对齐接触帧；没有动画事件时仍由 ImpactDelay 自动触发。
     public bool ResolveImpactNow()
     {
         if (!_isPunching || _impactResolved)

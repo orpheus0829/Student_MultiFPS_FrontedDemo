@@ -41,8 +41,6 @@ public static class RoomPlayerUIInstaller
         RoomTeammateNameplateView nameplate = BuildNameplate(imageMaterial, textMaterial);
         InstallLobbyPlayerIdentity();
         InstallHudController(nameplate);
-        // 房间状态安装完成后统一恢复战绩、顶部比分和大厅人数的正式Prefab层级，
-        // 避免旧版人数生成逻辑覆盖新排版。
         ScoreboardContentBuilder.Build();
         AssetDatabase.SaveAssets();
         AssetDatabase.Refresh();

@@ -44,7 +44,6 @@ public sealed class SceneTransitionView : MonoBehaviour
         _movingMask.anchoredPosition = new Vector2(0f, maskHeight);
         yield return MoveMask(maskHeight, 0f, _dropDuration);
 
-        // 遮罩完全覆盖屏幕后才开始异步加载。
         _blackCover.SetActive(true);
         float loadingStart = Time.realtimeSinceStartup;
         Task<SceneInstance> loading = ResourceMgr.instance.LoadSceneAsync(
@@ -67,16 +66,12 @@ public sealed class SceneTransitionView : MonoBehaviour
         }
 
         SceneInstance destination = loading.Result;
-        // 新场景已成功载入、旧场景尚未卸载：此时清理本局和重挂到赛后
-        // Canvas 的界面，避免销毁顺序把战绩板留成孤儿对象。
         try
         {
             beforeActivation?.Invoke();
         }
         catch (Exception exception)
         {
-            // 清理监听者异常不能让遮罩停在已载入但未激活的场景上；
-            // 场景激活事件仍会为比赛退出提供第二道清理机会。
             Debug.LogException(exception);
         }
         AsyncOperation activation = destination.ActivateAsync();

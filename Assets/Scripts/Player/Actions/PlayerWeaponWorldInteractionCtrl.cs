@@ -61,7 +61,6 @@ public sealed class PlayerWeaponWorldInteractionCtrl : MonoBehaviour
         float dropForwardSpeed,
         float dropUpSpeed)
     {
-        // 手枪和左轮是所有模式的保底副武器，模式配置不能解除这条保护。
         _preventSidearmDrop = true;
         _dropForwardSpeed = Mathf.Max(0f, dropForwardSpeed);
         _dropUpSpeed = Mathf.Max(0f, dropUpSpeed);

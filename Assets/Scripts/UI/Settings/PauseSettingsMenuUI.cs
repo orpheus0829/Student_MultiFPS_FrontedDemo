@@ -67,8 +67,6 @@ public sealed class PauseSettingsMenuUI : MonoBehaviour
 
     private void Update()
     {
-        // 赛后展示不会暂停时间；如果设置仍开着时演出进入最终结算，
-        // 先交还鼠标和输入给结算页，避免两个界面同时持有模态会话。
         if (_open && IsFinalResultVisible())
         {
             Close();

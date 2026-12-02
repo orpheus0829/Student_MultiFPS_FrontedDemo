@@ -5,7 +5,6 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.UI;
 
-// 第三人称镜头的肩后偏移在执行顺序 +100 才落位，提示必须用最终镜头投影。
 [DefaultExecutionOrder(200)]
 [DisallowMultipleComponent]
 public sealed class PlayerInteractionCtrl : MonoBehaviour
@@ -124,7 +123,6 @@ public sealed class PlayerInteractionCtrl : MonoBehaviour
         WorldInteractable target = _commandTarget;
         if (!target && _camera && _camera.gameObject.activeInHierarchy)
         {
-            // 提示和操作使用同一条选取规则，输入时重新计算以免缓存落后一帧。
             target = FindPromptTarget();
         }
 

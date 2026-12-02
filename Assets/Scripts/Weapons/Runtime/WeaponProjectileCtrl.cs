@@ -82,7 +82,6 @@ public sealed class WeaponProjectileCtrl : MonoBehaviour
             return;
         }
 
-        // SphereCast 不报告起点已在内部的碰撞体，贴脸和枪口穿入物体时先检测重叠。
         if (TryFindInitialOverlap(out Collider overlappingCollider))
         {
             ResolveCharacterHit(overlappingCollider, overlappingCollider.ClosestPoint(transform.position));
@@ -178,7 +177,6 @@ public sealed class WeaponProjectileCtrl : MonoBehaviour
         }
     }
 
-    // 回放实例不调用 Initialize，也不进入 Update 中的命中和伤害分支。
     public void ShowReplayTravel(float travelledDistance)
     {
         if (_isFlying)
@@ -287,7 +285,6 @@ public sealed class WeaponProjectileCtrl : MonoBehaviour
             return false;
         }
 
-        // 出生区等玩法 Trigger 不挡弹；BodyHitbox 和生命触发体仍可受到伤害。
         return !hitCollider.isTrigger || hitCollider.GetComponent<BodyHitbox>() ||
             hitCollider.GetComponentInParent<CharacterHealth>();
     }
@@ -317,7 +314,6 @@ public sealed class WeaponProjectileCtrl : MonoBehaviour
             }
             else
             {
-                // 起点同时陷在墙和角色里时先由实体遮挡，避免隔墙扣血。
                 overlappingCollider = candidate;
                 return true;
             }
@@ -451,7 +447,6 @@ public sealed class WeaponProjectileCtrl : MonoBehaviour
     private void FinishFlight()
     {
         NotifyFlightFinished();
-        // 伤害在命中帧结算，已飞过的短光段稍后淡出，近距离射击也能看见轨迹。
         if (_tracer && _tracer.enabled && _tracerFadeDuration > 0f)
         {
             _tracerFadeRemaining = _tracerFadeDuration;
@@ -478,7 +473,6 @@ public sealed class WeaponProjectileCtrl : MonoBehaviour
 
     private void PrepareTracer()
     {
-        // 复用正式 Hovl 材质，不为每颗弹丸创建材质实例。
         ParticleSystemRenderer particleRenderer = GetComponentInChildren<ParticleSystemRenderer>(true);
         if (!particleRenderer || !particleRenderer.sharedMaterial)
         {
@@ -520,7 +514,6 @@ public sealed class WeaponProjectileCtrl : MonoBehaviour
             return;
         }
 
-        // 只显示已经实际飞行过的一小段，既不提前贯穿目标，也不画整条射程射线。
         float length = Mathf.Min(_tracerLength, _travelledDistance);
         _tracer.SetPosition(0, Vector3.back * length);
         _tracer.SetPosition(1, Vector3.back * length * 0.45f);
@@ -537,7 +530,6 @@ public sealed class WeaponProjectileCtrl : MonoBehaviour
 
         _tracerFadeRemaining = Mathf.Max(0f, _tracerFadeRemaining - Time.deltaTime);
         float alpha = _tracerFadeRemaining / _tracerFadeDuration;
-        // 宽度回落保留原有黄白渐变，避免修改共享材质影响其他弹丸。
         _tracer.widthMultiplier = _tracerWidth * alpha;
         if (_tracerFadeRemaining <= 0f)
         {

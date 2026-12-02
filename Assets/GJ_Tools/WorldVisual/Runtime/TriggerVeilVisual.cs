@@ -89,18 +89,12 @@ public sealed class TriggerVeilVisual : MonoBehaviour
         ApplyVisualState();
     }
 
-    /// <summary>
-    /// 显示或隐藏结界渲染层，不会启停或修改来源 Collider。
-    /// </summary>
     public void SetVisible(bool isVisible)
     {
         _isVisible = isVisible;
         ApplyVisualState();
     }
 
-    /// <summary>
-    /// Transform 尺寸发生变化后调用，用于刷新世界坐标高度渐变。
-    /// </summary>
     public void RefreshShaderBounds()
     {
         if (!_visualRoot || !_meshFilter || !_meshFilter.sharedMesh || !_meshRenderer)
@@ -141,9 +135,6 @@ public sealed class TriggerVeilVisual : MonoBehaviour
         _meshRenderer.SetPropertyBlock(_propertyBlock);
     }
 
-    /// <summary>
-    /// 供编辑器生成工具写入已经固化的层级和资源引用。
-    /// </summary>
     public void ConfigureVisual(
         Collider sourceCollider,
         Transform visualRoot,

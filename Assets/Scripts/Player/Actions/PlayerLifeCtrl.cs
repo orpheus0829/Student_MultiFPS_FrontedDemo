@@ -348,7 +348,6 @@ public sealed class PlayerLifeCtrl : MonoBehaviour
         {
             economyPlayer.ClearEquipmentOnDeath();
         }
-        // 死亡仅生成可拾取的主武器实体；爆破模式转移所有权，复活模式保留战备。
         _weaponWorldInteraction?.DropPrimaryOnDeath(isBombEconomyActive);
         _weaponViewCtrl?.SetWeaponModelsVisible(false);
         PrepareDeathCamera();
@@ -410,8 +409,6 @@ public sealed class PlayerLifeCtrl : MonoBehaviour
         _cameraCtrlWasEnabled = _cameraCtrl && _cameraCtrl.enabled;
         _cameraMotionCtrlWasEnabled = _cameraMotionCtrl && _cameraMotionCtrl.enabled;
 
-        // 死亡期间仍保留输入采样，让战绩、设置等非战斗界面继续响应。
-        // 动作执行器已经停用，不会把移动或开火输入传进玩法层。
         if (_actionCtrl) _actionCtrl.enabled = false;
         if (_moveCtrl) _moveCtrl.enabled = false;
         if (_aimCtrl) _aimCtrl.enabled = false;
@@ -457,7 +454,6 @@ public sealed class PlayerLifeCtrl : MonoBehaviour
             return;
         }
 
-        // SmartTimer.Stop 会执行 OnEnd；先移除复活回调，仅保留任务注册表清理。
         _respawnTask.OnEnd -= Respawn;
         _respawnTask.Stop();
         _respawnTask = null;
@@ -526,7 +522,6 @@ public sealed class PlayerLifeCtrl : MonoBehaviour
         }
 
         _killerLookTarget = instigator.transform;
-        // 只有本地玩家的死亡视角需要创建可见描边。
         if (_inputCtrl && _inputCtrl.enabled)
         {
             _killerOutline = DeathKillerOutline.Show(instigator.gameObject, _camera);

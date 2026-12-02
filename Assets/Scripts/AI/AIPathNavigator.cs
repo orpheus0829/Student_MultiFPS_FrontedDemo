@@ -46,7 +46,6 @@ public sealed class AIPathNavigator
             return false;
         }
 
-        // SamplePosition 不检查隔墙；目标点只允许小幅贴地，且必须能走到终点。
         if (Vector3.Distance(destination, end.position) > DestinationSampleDistance ||
             !NavMesh.CalculatePath(start.position, end.position, NavMesh.AllAreas, _path) ||
             _path.status != NavMeshPathStatus.PathComplete)

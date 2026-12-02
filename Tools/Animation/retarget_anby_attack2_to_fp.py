@@ -22,8 +22,6 @@ source_actions = {
     if obj.animation_data and obj.animation_data.action
 }
 
-# FBX animation-only files arrive as an animated Empty hierarchy. Temporarily
-# remove their actions to recover the bind/rest transform exported with them.
 for name, action in source_actions.items():
     source_objects[name].animation_data.action = None
 bpy.context.scene.frame_set(0)
@@ -104,14 +102,10 @@ for frame in range(0, 21):
         pose_bone.keyframe_insert("rotation_quaternion", frame=frame, group=target_name)
     bpy.context.view_layer.update()
 
-# Add a stable wrapper so Unity keeps the armature object name (`root`) in all
-# curve paths. Runtime first-person Animators live one level above that root.
 wrapper = bpy.data.objects.new("FP_AnbySlash02", None)
 bpy.context.collection.objects.link(wrapper)
 target.parent = wrapper
 
-# Keep only the wrapper and animated armature in the exported clip. Unity will
-# bind its Generic transform curves onto the existing first-person hierarchy.
 bpy.ops.object.select_all(action="DESELECT")
 target.select_set(True)
 wrapper.select_set(True)

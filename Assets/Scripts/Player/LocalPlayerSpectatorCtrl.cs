@@ -328,8 +328,6 @@ public sealed class LocalPlayerSpectatorCtrl : MonoBehaviour
 
     private void HandleSpectatorSwitchInput()
     {
-        // 设置等模态界面只阻断玩家控制脚本，不会停掉观战倒计时。
-        // 观战直接读取全局输入，因此需要在消费切换键前单独关住它。
         if (GameplayModalSession.IsAnyActive)
         {
             _moveHeld = false;
@@ -446,7 +444,6 @@ public sealed class LocalPlayerSpectatorCtrl : MonoBehaviour
             ? participant.Info.GetComponent<PlayerViewEndpoint>()
             : null;
 
-        // 先打开目标相机，再关闭旧相机，避免切换帧出现 No Display。
         if (_viewedView) _viewedView.AcquireObservation(this);
         else _homeView?.SetCameraOutput(true);
 
@@ -533,15 +530,11 @@ public sealed class LocalPlayerSpectatorCtrl : MonoBehaviour
         _possessionLease = null;
         _controlledParticipant = null;
 
-        // 附身租约已经结束；本地身份立即归还 home。home 仍处于死亡状态，
-        // AuthorityApplier 不会恢复其玩法输入，镜头输出在取得死亡观察后关闭。
         if (_homeAuthority)
         {
             _homeAuthority.SetAuthority(PlayerControlAuthority.LocalPlayer);
         }
 
-        // Authority 切回 AI 时会关闭相机输出；随后重新取得观察租约，继续使用
-        // 这个身体自己的死亡镜头，三秒后才切换到其他存活队友。
         _viewedView?.AcquireObservation(this);
         if (_viewedView)
         {

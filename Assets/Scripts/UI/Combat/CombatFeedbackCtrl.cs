@@ -73,7 +73,6 @@ public sealed class CombatFeedbackCtrl : MonoBehaviour
             GetComponentInParent<PlayerRequiredEnvironmentCtrl>();
         if (environment)
         {
-            // 准心属于同一个玩家环境。全场景查找可能拿到正在销毁的旧 HUD。
             _crosshairFeedbackUI = environment.GetComponentInChildren<CrosshairHitFeedbackUI>(true);
         }
 
@@ -332,7 +331,6 @@ public sealed class CombatFeedbackCtrl : MonoBehaviour
 
         if (result.WasKill)
         {
-            // 击杀反馈必须取代尚未播完的命中反馈，避免爆头击杀听成两层叠音。
             _feedbackAudioSource.Stop();
         }
 

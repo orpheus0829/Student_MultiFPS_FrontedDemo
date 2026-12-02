@@ -80,7 +80,6 @@ public sealed class MatchRoundIntroUI : MonoBehaviour
             return;
         }
 
-        // 拆弹会在同一帧结束回合；让已开始的拆弹提示播完同一套动画。
         if ((state == MatchState.RoundOver || state == MatchState.MatchOver) &&
             _objectiveSignalActive)
         {

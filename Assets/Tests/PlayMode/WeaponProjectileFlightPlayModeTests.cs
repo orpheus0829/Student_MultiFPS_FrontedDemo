@@ -377,7 +377,6 @@ namespace GunDemo.Tests
                 SetField(damage, "_farDamage", 25f);
                 SetField(damage, "_maximumHitRange", 20f);
                 SetField(damage, "_projectileSpeed", 20f);
-                // 同时覆盖纯射线弹丸的零半径路径，避免依赖SphereCast半径0未定义行为。
                 SetField(damage, "_projectileRadius", thirdPerson ? 0.015f : 0f);
                 SetField(combat, "_weaponData", weapon);
                 SetField(combat, "_projectilePrefab", prefab);

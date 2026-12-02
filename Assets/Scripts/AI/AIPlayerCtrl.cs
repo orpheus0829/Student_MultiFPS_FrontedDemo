@@ -112,7 +112,6 @@ public sealed class AIPlayerCtrl : MonoBehaviour, IAIDifficultyControl
 
     private void Awake()
     {
-        // AICoverEvaluator 会创建 NavMeshPath；Unity 禁止在 MonoBehaviour 字段初始化期调用。
         _coverEvaluator = new AICoverEvaluator();
         _patrolPath = new NavMeshPath();
         _interactionPath = new NavMeshPath();
@@ -160,8 +159,6 @@ public sealed class AIPlayerCtrl : MonoBehaviour, IAIDifficultyControl
 
     private void Start()
     {
-        // 这是 AI 自己的原生视角状态；观战和附身都消费同一个状态，不再另造相机。
-        // 切换控制权不会再次覆盖玩家随后选择的第一/第三人称。
         _cameraCtrl.SetThirdPerson(_startsInThirdPerson);
     }
 
@@ -342,7 +339,6 @@ public sealed class AIPlayerCtrl : MonoBehaviour, IAIDifficultyControl
         if (AIPathNavigator.IsWithinArrivalTolerance(
                 transform.position, objectivePosition, objective.ArrivalRadius))
         {
-            // 模式目标到达后应就地执行职责，不能继续消费基础巡逻目的地而离岗。
             intent.HasMoveDestination = false;
             intent.Sprint = false;
             intent.Mobility = AIMobilityIntent.None;
@@ -846,7 +842,6 @@ public sealed class AIPlayerCtrl : MonoBehaviour, IAIDifficultyControl
         _worldInteractionFailureCounts.TryGetValue(id, out int previousFailures);
         int failures = Mathf.Min(previousFailures + 1, 4);
         _worldInteractionFailureCounts[id] = failures;
-        // 无法抵达或触发的物品不应周期性夺回导航，成功前逐次延长退避。
         float cooldown = Mathf.Min(
             30f,
             WorldInteractionRetryCooldown * (1 << (failures - 1)));
@@ -935,7 +930,6 @@ public sealed class AIPlayerCtrl : MonoBehaviour, IAIDifficultyControl
     {
         if (intent.Melee && intent.Target != null && intent.Target.Visible)
         {
-            // 已贴身出拳时不让掩体/绕位目的地把角色再次拉开。
             intent.HasMoveDestination = false;
             intent.Sprint = false;
             intent.Mobility = AIMobilityIntent.None;
@@ -957,7 +951,6 @@ public sealed class AIPlayerCtrl : MonoBehaviour, IAIDifficultyControl
             return;
         }
 
-        // 两枪都空时以接敌为当前战术，覆盖已锁定的掩体/绕位目的地。
         intent.CombatTactic = AICombatTactic.Advance;
         intent.ProtectedByCover = false;
         intent.HasMoveDestination = true;
@@ -1067,7 +1060,6 @@ public sealed class AIPlayerCtrl : MonoBehaviour, IAIDifficultyControl
             target.Actor,
             out _coverPoint,
             out _coverPeekPoint);
-        // 已选好掩体后短时间内保持位置稳定；失效时仍按难度快速重试。
         _nextCoverEvaluation = Time.time +
             (_hasCover ? 8f : GetCoverEvaluationInterval());
     }

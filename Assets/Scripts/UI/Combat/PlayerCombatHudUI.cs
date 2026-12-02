@@ -271,7 +271,6 @@ public sealed class PlayerCombatHudUI : MonoBehaviour
         Sprite bloodOverlay,
         Sprite redGlow)
     {
-        // 生命条固定使用程序化黑框白填充；保留旧参数以兼容现有调用方。
         _ammoPanelSprite = ammoPanel;
         _bloodOverlaySprite = bloodOverlay;
         _redGlowSprite = redGlow;
@@ -368,7 +367,6 @@ public sealed class PlayerCombatHudUI : MonoBehaviour
             _healthSlider.SetValueWithoutNotify(normalized);
         }
 
-        // 85% 开始显现，并让 50% 血量时已经达到强烈、猩红的表现。
         float linearSeverity = normalized < LowHealthThreshold && normalized > 0f
             ? Mathf.InverseLerp(LowHealthThreshold, 0f, normalized)
             : 0f;
@@ -497,7 +495,6 @@ public sealed class PlayerCombatHudUI : MonoBehaviour
         }
         if (_reserveText)
         {
-            // 保留独立数据节点供现有测试/调试读取；画面只显示上方组合文本。
             _reserveText.text = Mathf.Max(0, reserve).ToString("000");
         }
     }
@@ -594,8 +591,6 @@ public sealed class PlayerCombatHudUI : MonoBehaviour
         _healthFill = CreateImage("生命填充", fillArea.transform,
             Color.white);
         Stretch(_healthFill.rectTransform);
-        // Slider 通过改变 Rect 宽度表现血量；不要再叠加 Image.fillAmount，
-        // 否则动态创建的层级在部分分辨率下会看起来始终填满。
         _healthFill.type = Image.Type.Simple;
         _healthSlider.fillRect = _healthFill.rectTransform;
         _healthSlider.targetGraphic = _healthFill;

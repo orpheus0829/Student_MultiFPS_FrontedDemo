@@ -1,6 +1,5 @@
 public sealed class MatchHighlightPeak
 {
-    // 热度按参赛身份累积，出镜身体在峰值产生时单独锁定。
     public int ParticipantSlot { get; private set; }
     public int ActorSlot { get; private set; }
     public string PlayerName { get; private set; }

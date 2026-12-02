@@ -393,8 +393,6 @@ public sealed class TeamTacticalSession : AITacticalSessionBase
 
     public override void ModifyIntent(ref AIIntent intent)
     {
-        // 团队搜索和支援点已验证可达；再作队形分离可能把目标推到墙外。
-        // 基础巡逻仍保留分离，交战中的动作仍由自身战术负责。
         if (!IsVerifiedRouteDestination(intent))
         {
             base.ModifyIntent(ref intent);
@@ -504,7 +502,6 @@ public sealed class TeamTacticalSession : AITacticalSessionBase
                 origin, _searchDestination, SearchArrivalRadius);
         if (arrived)
         {
-            // 抵达一个点就立即向下一段推进，不等外部目标重新派发。
             _hasSearchDestination = false;
             _searchStep++;
         }
@@ -524,7 +521,6 @@ public sealed class TeamTacticalSession : AITacticalSessionBase
         if (!TryPlanSearchDestination(
                 origin, _searchAnchor.Value.Position, out _searchDestination))
         {
-            // 路线不通时交回基础可达巡逻，避免每帧把 AI 钉在坏目标上。
             _hasSearchDestination = false;
             _nextSearchAttempt = Time.time + SearchRetryInterval;
             return false;
@@ -980,7 +976,6 @@ public sealed class BombTacticalSession : AITacticalSessionBase
             Vector3 position;
             if (followsCarrier)
             {
-                // 护送目标跟着持包者走，不能因离包点太远而回退到包点中心。
                 position = SampleNavMesh(desired);
             }
             else if (!TryResolveSiteObjective(
@@ -1229,8 +1224,6 @@ public sealed class BombTacticalSession : AITacticalSessionBase
             float safetyMargin = Ai.Profile.Difficulty == AIDifficulty.Hard
                 ? 2.25f
                 : Ai.Profile.Difficulty == AIDifficulty.Normal ? 1.5f : 0.75f;
-            // urgent 只用于提前选出可达的拆弹人；真正抢占眼前交火要等到
-            // 走过去并完成拆弹的最后时间窗口，避免还剩十几秒就弃枪强拆。
             bool forceCommit = bomb.FuseRemaining <=
                 travelTime + defuseDuration + safetyMargin;
             objective = new AIObjective(

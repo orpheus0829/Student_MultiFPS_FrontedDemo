@@ -137,7 +137,6 @@ public sealed class LobbyShortcutBarUI : MonoBehaviour
 
     private void EnsureWordNote()
     {
-        // 战斗环境已经在自身 Prefab 中配置 WordNote。这里仅为独立大厅 HUD 补齐实例。
         if (SceneManager.GetActiveScene().name != LobbySceneName ||
             GetComponentInParent<PlayerRequiredEnvironmentCtrl>() || WordNoteUI.Instance)
         {

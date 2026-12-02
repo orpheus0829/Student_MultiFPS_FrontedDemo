@@ -512,7 +512,6 @@ public sealed class TestHallUI : MonoBehaviour
         label.rectTransform.anchorMax = Vector2.one;
         label.rectTransform.offsetMin = new Vector2(18f, 0f);
         label.rectTransform.offsetMax = new Vector2(-8f, 0f);
-        // 选项文字不能作为 Toggle 的勾选图形，否则未选中项会被自动隐藏。
         toggle.graphic = null;
         return toggle;
     }

@@ -22,9 +22,6 @@ namespace GunDemo.Tests
         [UnityTest]
         public IEnumerator AutomaticFireKeepsRightHandStableRelativeToWeapon()
         {
-            // Keep motion sampling at a deterministic 60 Hz even when the Editor test
-            // runner renders slowly. Raw per-frame pose derivatives are meaningless at
-            // the 8-15 FPS occasionally seen while Addressables stream in the test.
             Time.captureFramerate = 60;
             yield return ProjectPlayModeSmokeTests.LoadValidationSceneAsync();
             yield return null;
@@ -143,8 +140,6 @@ namespace GunDemo.Tests
 
                 float maximumStepPosition = 0f;
                 float maximumStepRotation = 0f;
-                // Editor PlayMode test frame rate can be much lower during asset streaming.
-                // Leave enough wall-clock-equivalent frames to observe at least 12 AK shots.
                 for (int frame = 0; frame < 360; frame++)
                 {
                     yield return new WaitForEndOfFrame();
@@ -207,7 +202,6 @@ namespace GunDemo.Tests
                         out Quaternion sprintGripRotation);
                     move.enabled = false;
                     sprintField.SetValue(move, true);
-                    // 测试协程可能在本帧 Update 后恢复，先跨一帧让手臂表现消费疾跑状态。
                     yield return null;
                     float maximumSprintGripPositionError = 0f;
                     float maximumSprintGripRotationError = 0f;
@@ -262,7 +256,6 @@ namespace GunDemo.Tests
                 Assert.That(startedReloadAction.GetType().GetProperty("ActionType")
                         .GetValue(startedReloadAction).ToString(),
                     Does.Contain("Reload"), weapon + " 没有进入 Reload 动作");
-                // 本帧才发出换弹命令，跨一帧后再检查表现层写入的锁定权重。
                 yield return null;
                 float previousReloadIk =
                     (float)currentIkWeightField.GetValue(kinemation);
@@ -520,8 +513,6 @@ namespace GunDemo.Tests
                 Assert.That(body.runtimeAnimatorController, Is.Not.Null, id);
                 if (id == "character.anbi")
                 {
-                    // 安比是玩家本体上的 Animator，不是动态挂载的外观 Prefab；
-                    // 不能把玩家重挂到自己的第三人称子节点，滑铲由原全身动画驱动。
                     Assert.That(body.transform, Is.SameAs(model.transform),
                         "默认安比必须保留玩家本体上的权威 Animator");
                 }
@@ -598,7 +589,6 @@ namespace GunDemo.Tests
                 }
                 Assert.That(currentAction.GetValue(action), Is.Null,
                     id + " 等待基础持枪姿势超时");
-                // 支撑手在 LateUpdate 中贴合；Update 阶段读到的是 Animator 的原始姿势。
                 yield return new WaitForEndOfFrame();
                 if (id != "character.anbi")
                 {
@@ -607,9 +597,6 @@ namespace GunDemo.Tests
                 Transform sourceHand = GetField(grip, "_sourceHand") as Transform;
                 Transform supportHand = body.GetBoneTransform(HumanBodyBones.LeftHand);
                 Assert.That(sourceHand && supportHand, Is.True);
-                // 中立抓握点判据已随机制变更删除；握持合格判据迁到
-                // PlayerThirdPersonGripPlayModeTests 的位置、掌框前向、扭转与翻掌指标。
-                // 这里仅保留粗略防脱枪检查。
                 float gunDistance = GetRendererDistance(thirdGun, supportHand.position);
                 Assert.That(gunDistance, Is.LessThan(0.35f * heightScale),
                     id + " 支撑手疑似完全脱离武器");
@@ -619,8 +606,6 @@ namespace GunDemo.Tests
                 MethodInfo updateGrip = gripType.GetMethod("LateUpdate",
                     BindingFlags.Instance | BindingFlags.NonPublic);
                 updateGrip.Invoke(grip, null);
-                // SPEC-001 五-6：空路径旧回退枪 rotWeight=0，左腕不得被程序扭转；
-                // 七把显式锚点枪允许 ≤35° swing / ≤25° twist 的修正，不能用 1° 判据。
                 if (string.IsNullOrWhiteSpace(GetLeftHandIkPointPath(action)))
                 {
                     Assert.That(Quaternion.Angle(animatedWrist, supportHand.rotation),
@@ -790,7 +775,6 @@ namespace GunDemo.Tests
                 updateGrip.Invoke(grip, null);
                 Transform hand = body.GetBoneTransform(HumanBodyBones.LeftHand);
                 GameObject thirdGun = thirdGunProperty.GetValue(weaponView) as GameObject;
-                // 仅保留粗略防脱枪检查；正式握持判据见 PlayerThirdPersonGripPlayModeTests。
                 Assert.That(GetRendererDistance(thirdGun, hand.position),
                     Is.LessThan(0.35f * heightScale), id + " 疾跑时左手疑似完全脱离武器");
 
@@ -808,13 +792,10 @@ namespace GunDemo.Tests
                 Assert.That(firstGunProperty.GetValue(weaponView) as GameObject,
                     Is.Not.SameAs(originalGun), id + " 持续疾跑切枪超时");
                 Assert.That(currentAction.GetValue(action), Is.Null, id + " 切枪动作未结束");
-                // 中立抓握点判据已随机制变更删除；握持合格判据迁到
-                // PlayerThirdPersonGripPlayModeTests 的位置、掌框前向、扭转与翻掌指标。
                 body.Play("Sprint", 0, 0.35f);
                 body.Update(0f);
                 updateGrip.Invoke(grip, null);
                 thirdGun = thirdGunProperty.GetValue(weaponView) as GameObject;
-                // 仅保留粗略防脱枪检查；正式握持判据见 PlayerThirdPersonGripPlayModeTests。
                 Assert.That(GetRendererDistance(thirdGun, hand.position),
                     Is.LessThan(0.35f * heightScale), id + " 持续疾跑换枪后左手疑似完全脱离武器");
             }

@@ -129,9 +129,6 @@ public sealed class PlayerLoadoutProfileService
         return CreateSnapshot().IsBombWeaponAllowed(column, resourceId);
     }
 
-    /// <summary>
-    /// 资源 ID 按选择时间从旧到新传入；超过三个时自动移除最早选择项。
-    /// </summary>
     public bool SetBombSelection(
         BombShopColumn column,
         IEnumerable<string> orderedResourceIds,

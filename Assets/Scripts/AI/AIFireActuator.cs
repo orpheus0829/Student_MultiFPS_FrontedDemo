@@ -96,7 +96,6 @@ public sealed class AIFireActuator
             ammoRatio < _profile.TacticalReloadRatio && protectedByCover;
         if (intent.Melee && _profile.CanMelee)
         {
-            // 贴身且当前弹匣为空时可打断已开始的换弹，不站在敌人面前继续装弹。
             SetFiring(false);
             TryPunch();
             return;
@@ -207,7 +206,6 @@ public sealed class AIFireActuator
             _knownExhaustedWeapons.Add(resourceId);
         }
 
-        // 补给站可补满未装备的枪；逐槽核对实际弹量，而不是用当前枪有弹推断所有枪都有弹。
         for (int index = 0; index < _inventory.WeaponResourceIds.Count; index++)
         {
             string candidateId = _inventory.GetWeaponResourceId(index);
@@ -299,7 +297,6 @@ public sealed class AIFireActuator
         }
         else
         {
-            // 单发/连发必须等 FireShot 设定的实际冷却；由 RefreshTrigger 首次扣扳机。
             _nextTriggerTime = Mathf.Max(Time.time, _combat.NextShotTime);
         }
     }

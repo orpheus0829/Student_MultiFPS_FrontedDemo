@@ -168,7 +168,6 @@ Shader "GunDemo/Characters/Character Toon"
 
             half3 EvaluateToonLighting(half nDotL, half shadowAttenuation, half3 lightColor)
             {
-                // 实时阴影会把采样值推向深阴影段，而不是简单把最终颜色乘黑。
                 half shapedNdotL = lerp(-1.0h, nDotL, shadowAttenuation);
                 half deepToShallow = ThreeBandMask(shapedNdotL, _DeepShadowThreshold, _ShadowSoftness);
                 half shallowToLight = ThreeBandMask(shapedNdotL, _ShadowThreshold, _ShadowSoftness);
@@ -200,14 +199,12 @@ Shader "GunDemo/Characters/Character Toon"
                 half eyeProfile = step(4.5h, _MaterialType) * (1.0h - step(5.5h, _MaterialType));
                 half fabricProfile = step(2.5h, _MaterialType) * (1.0h - step(3.5h, _MaterialType));
 
-                // 没有原版 Face SDF 时使用包裹光稳定面部明暗，避免鼻翼法线把整张脸切碎。
                 half wrappedFaceNdotL = lerp(nDotL, nDotL * 0.35h + 0.32h, _FaceShadowWrap) + _FaceShadowOffset;
                 half profileNdotL = lerp(nDotL, wrappedFaceNdotL, faceProfile);
                 half3 toonLighting = EvaluateToonLighting(profileNdotL, mainLight.shadowAttenuation, mainLight.color);
                 half3 faceLighting = lerp(min(mainLight.color * _LightStrength, 1.0h.xxx), toonLighting, _FaceShadowStrength);
                 toonLighting = lerp(toonLighting, faceLighting, faceProfile);
 
-                // 环境光只负责托住深色，不再与主光直接相加导致过曝。
                 half3 ambientFloor = max(SampleSH(normalWS) * _AmbientStrength, 0.0h.xxx);
                 toonLighting = max(toonLighting, ambientFloor);
                 toonLighting = lerp(toonLighting, 1.0h.xxx, _LightingFlatten);
@@ -217,10 +214,8 @@ Shader "GunDemo/Characters/Character Toon"
                 half specular = smoothstep(0.5h - _SpecSoftness, 0.5h + _SpecSoftness, rawSpecular);
                 specular *= _SpecStrength * ThreeBandMask(profileNdotL, _ShadowThreshold, _ShadowSoftness);
                 specular *= lerp(1.0h, 0.2h, faceProfile + skinProfile * 0.65h);
-                // 布料与头发保留明暗层次，但不叠加成油亮的大片白高光。
                 specular *= 1.0h - fabricProfile * 0.8h - hairProfile * 0.7h;
 
-                // 头发使用沿切线方向形成的条带高光，避免普通圆形塑料高光。
                 half3 shiftedTangent = SafeNormalize(tangentWS + normalWS * _HairHighlightShift);
                 half tangentDotHalf = dot(shiftedTangent, halfDirection);
                 half hairSin = sqrt(saturate(1.0h - tangentDotHalf * tangentDotHalf));
@@ -228,7 +223,6 @@ Shader "GunDemo/Characters/Character Toon"
                 hairHighlight = smoothstep(0.58h, 0.88h, hairHighlight);
                 hairHighlight *= _HairHighlightStrength * 0.35h * hairProfile * tangentValid * saturate(profileNdotL * 0.5h + 0.5h);
 
-                // 金属以视空间法线生成稳定反射带；无需额外 MatCap 贴图即可先建立材质差异。
                 half3 normalVS = TransformWorldToViewDir(normalWS, true);
                 half metalBand = pow(saturate(normalVS.y * 0.5h + 0.5h), max(1.0h, _MetalHighlightPower));
                 metalBand *= _MetalHighlightStrength * metalProfile;
@@ -238,17 +232,12 @@ Shader "GunDemo/Characters/Character Toon"
                 half rimMask = lerp(1.0h, shadowSide, _RimShadowOnly);
                 half rim = rimBase * _RimStrength * rimMask;
 
-                // 皮肤暗侧只加入很轻的暖色透光，不改变贴图本身的肤色。
                 half skinWarmMask = (faceProfile + skinProfile) * shadowSide * _SkinWarmStrength;
 
                 half3 color = baseSample.rgb * toonLighting;
 
-                // 让角色真实接收场景补光；强度单独收口，避免退回普通 PBR 的塑料感。
                 half3 additionalLighting = 0.0h.xxx;
                 #if defined(_ADDITIONAL_LIGHTS)
-                    // URP 17 的 LIGHT_LOOP_BEGIN 在 Forward+ / Cluster 路径会读取
-                    // inputData.normalizedScreenSpaceUV。这里显式补齐 InputData，避免仅在
-                    // D3D Cluster 变体中出现“inputData 未声明”并把整个人物渲染成洋红色。
                     InputData inputData = (InputData)0;
                     inputData.positionWS = input.positionWS;
                     inputData.normalWS = normalWS;
@@ -281,7 +270,6 @@ Shader "GunDemo/Characters/Character Toon"
                 color += _MetalHighlightColor.rgb * metalBand;
                 color += _RimColor.rgb * rim;
 
-                // 眼睛保留贴图信息，同时只接受受控的点状高光。
                 color = lerp(color, baseSample.rgb * lerp(0.92h.xxx, 1.0h.xxx, _LightingFlatten), eyeProfile * 0.35h);
                 color = MixFog(color, input.fogFactor);
                 return half4(color, baseSample.a);

@@ -85,10 +85,6 @@ public sealed class PlayerWeaponViewCtrl : MonoBehaviour
         }
     }
 
-    /// <summary>
-    /// 第三人称武器的正式握持挂点。赛后展示、回放等纯表现系统必须复制这个挂点，
-    /// 不能把枪械的挂点内偏移直接套到 Humanoid 右手骨上。
-    /// </summary>
     public Transform ThirdPersonWeaponRoot
     {
         get
@@ -109,8 +105,6 @@ public sealed class PlayerWeaponViewCtrl : MonoBehaviour
         ApplyPresentationVisibility();
     }
 
-    // 观战是表现消费者，不是控制权。单独记录它，避免观战显隐与 Authority、
-    // 近战、炸弹等玩法显隐共同覆盖同一个 bool。
     public void SetObservedPresentation(bool observed)
     {
         _isObserved = observed;
@@ -134,9 +128,6 @@ public sealed class PlayerWeaponViewCtrl : MonoBehaviour
         RefreshOwnerVisibilityPolicy();
         if (!_cameraCtrl) _cameraCtrl = GetComponentInChildren<FirstPersonCameraCtrl>(true);
 
-        // 第一人称 Animator 是角色动作状态的一部分。AI Prefab 可以让 Renderer 隐藏，
-        // 但不能停掉整个层级，否则开始观战或附身时只剩已经加载的枪，没有手臂，
-        // 动画状态也会从默认姿势重新开始。死亡阶段仍由 PlayerLifeCtrl 统一关闭。
         EnsureFirstPersonRigActive();
 
         if (_firstPersonView && _firstPersonView.CharacterAnimator)
@@ -168,8 +159,6 @@ public sealed class PlayerWeaponViewCtrl : MonoBehaviour
 
     private void OnEnable()
     {
-        // Unity 在 Play Mode 脚本热重载后只重新调用 OnEnable，非序列化字段会丢失，
-        // 但旧的暂存根仍在场景中。重新接管它，避免再创建一套根或让加载中的枪直接露出。
         RefreshOwnerVisibilityPolicy();
         if (_controlAuthority)
         {
@@ -221,12 +210,8 @@ public sealed class PlayerWeaponViewCtrl : MonoBehaviour
 
     private void LateUpdate()
     {
-        // AI 与其他非本地角色仍需要第一人称 Animator 提供握枪采样，不能停掉骨架；
-        // 但它们的手臂/枪绝不能被本地玩家的第一人称叠加相机（Layer 9）画出来。
         if (!ShouldShowFirstPersonPresentation())
         {
-            // 枪口火花等 Renderer 会在 WeaponReady 之后继续异步生成；非分配式重扫可确保
-            // 后生成的任何第一人称表现也不会短暂出现在本地玩家的叠加相机里。
             RefreshFirstPersonRendererCache();
         }
     }
@@ -395,9 +380,6 @@ public sealed class PlayerWeaponViewCtrl : MonoBehaviour
                 return;
             }
 
-            // 实例在所有资源（含手臂 AnimatorController）就绪前始终留在禁用的暂存根下。
-            // 这样异步加载被取消、脚本热重载或连续切枪时，不会先把一把失去所有权的 AK
-            // 暴露到正式挂点，随后再与真正选中的枪重合。
             firstPersonWeapon.transform.SetParent(_firstPersonView.WeaponRoot, false);
             thirdPersonWeapon.transform.SetParent(_thirdPersonView.WeaponRoot, false);
 
@@ -568,7 +550,6 @@ public sealed class PlayerWeaponViewCtrl : MonoBehaviour
             Transform instanceTransform = instance.transform;
             if (usesProceduralPose)
             {
-                // Addressables 实例生成与 IK 配置不在同一帧，先隐藏默认姿态的枪网格。
                 Renderer[] renderers = instance.GetComponentsInChildren<Renderer>(true);
                 for (int i = 0; i < renderers.Length; i++)
                 {
@@ -616,8 +597,6 @@ public sealed class PlayerWeaponViewCtrl : MonoBehaviour
             return;
         }
 
-        // 商店枪械控制器默认进入 Equip_Override。项目切枪由根节点升降，
-        // 必须同时将枪网格自己的 Animator 初始化为 Idle，不能只摆正手臂/枪口挂点。
         animator.Rebind();
         int idleHash = Animator.StringToHash("Idle");
         for (int layer = 0; layer < animator.layerCount; layer++)
@@ -675,10 +654,8 @@ public sealed class PlayerWeaponViewCtrl : MonoBehaviour
             _defaultHandFrame = handFrame;
             _hasDefaultHandFrame = true;
         }
-        // Humanoid 只保证动作语义相同，不保证各模型腕骨的局部坐标轴相同。
         Quaternion gripCorrection = handFrame * Quaternion.Inverse(_defaultHandFrame);
         weaponRoot.SetParent(rightHand, false);
-        // 不同 FBX 的骨骼可能保留厘米导入缩放，挂点按玩家的米制空间使用。
         Vector3 handScale = rightHand.lossyScale;
         Vector3 playerScale = transform.lossyScale;
         Vector3 scale = new Vector3(
@@ -902,9 +879,6 @@ public sealed class PlayerWeaponViewCtrl : MonoBehaviour
             return;
         }
 
-        // ReleaseInstance 只认识仍登记在 ResourceMgr 内的 Addressables 实例。
-        // 脚本热重载或旧场景遗留对象可能已丢失登记，必须回退到普通销毁；否则引用虽清空，
-        // 模型却会永久留在挂点下，并与下一把枪重合。
         instance.SetActive(false);
         bool released = _resourceMgr && _resourceMgr.ReleaseInstance(instance);
         if (!released)

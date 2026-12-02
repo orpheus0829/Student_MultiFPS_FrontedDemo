@@ -104,7 +104,6 @@ public sealed class AIAimActuator
             desired,
             turnRate * Mathf.Deg2Rad * Time.deltaTime,
             0f);
-        // 开火门槛要比较真实目标方向；不能只比较带误差的期望方向。
         AngularError = Vector3.Angle(
             _aimDirection,
             (point - origin).normalized);

@@ -163,10 +163,6 @@ public sealed class PlayerRagdollCtrl : MonoBehaviour
         closest.AddForceAtPosition(direction * impulse, forcePoint, ForceMode.Impulse);
     }
 
-    /// <summary>
-    /// 用于回放片段开始前已经死亡的角色：直接进入布娃娃并只受重力，
-    /// 不伪造一次新的致命命中冲量。
-    /// </summary>
     public void FallWithoutImpulse()
     {
         ActivateRagdoll();

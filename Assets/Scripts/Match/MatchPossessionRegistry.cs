@@ -1,8 +1,5 @@
 using System.Collections.Generic;
 
-/// <summary>
-/// 比赛中的临时操控归属。身体保留生命与画面身份，战绩始终归操作者。
-/// </summary>
 public sealed class MatchPossessionRegistry
 {
     private readonly Dictionary<MatchParticipant, MatchParticipant> _ownerByActor =

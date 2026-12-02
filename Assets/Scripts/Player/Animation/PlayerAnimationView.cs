@@ -97,10 +97,6 @@ public sealed class PlayerAnimationView : MonoBehaviour
         }
     }
 
-    /// <summary>
-    /// 为回放、赛后舞台等纯表现替身绑定明确视角和 Animator。
-    /// 替身不能依赖 GetComponentInChildren 的组件顺序猜测第一/第三人称。
-    /// </summary>
     public void ConfigurePresentation(
         PlayerViewType viewType,
         Animator characterAnimator,
@@ -115,10 +111,6 @@ public sealed class PlayerAnimationView : MonoBehaviour
         RefreshAnimatorBindings();
     }
 
-    /// <summary>
-    /// 为独立展示替身设置“玩法轨迹根”下的正式可视根姿态。
-    /// 同时更新第三人称高度基准，避免后续 ApplyFrame 把模型拉回旧父节点的 Y。
-    /// </summary>
     public void ConfigurePresentationRootLocalPose(
         Vector3 localPosition,
         Quaternion localRotation,
@@ -153,9 +145,6 @@ public sealed class PlayerAnimationView : MonoBehaviour
             _characterAnimator.ResetTrigger(PunchTrigger);
             _characterAnimator.SetTrigger(PunchTrigger);
 
-            // 近战层独立接管双臂/上半身。直接从该层播放挥砍，避免当前基础层
-            // 正处于换枪、疾跑或跳跃过渡时 AnyState Trigger 被延迟消费，造成
-            // “枪隐藏了但手臂仍停在原姿势”的半成品表现。
             int meleeLayer = _characterAnimator.GetLayerIndex("MeleeUpperBody");
             if (meleeLayer >= 0)
             {
@@ -240,9 +229,6 @@ public sealed class PlayerAnimationView : MonoBehaviour
             return;
         }
 
-        // Animator 的状态机可能已经报告 Idle，但 Humanoid 骨骼仍保留上一帧的蹲姿。
-        // 因此取消或完成下包时不能只检查状态名，必须立即重新采样站立姿势，
-        // 并在下一次正常动画帧后再兜底一次。
         _characterAnimator.Play(PlayerAnimatorContract.Idle, 0, 0f);
         _characterAnimator.Update(0f);
         _restoreStandingPoseAfterPlant = true;
@@ -265,7 +251,6 @@ public sealed class PlayerAnimationView : MonoBehaviour
         bool isVaulting = frame.IsVaulting;
         bool isSliding = frame.IsSliding;
 
-        // 检视期间仍允许角色移动，但冲刺姿势必须等检视完整结束后再覆盖。
         if (_isInspectActionActive)
         {
             isSprinting = false;
@@ -417,10 +402,6 @@ public sealed class PlayerAnimationView : MonoBehaviour
         }
     }
 
-    /// <summary>
-    /// 非开火武器动作结束或新枪挂接完成后，为程序握持恢复一个干净的待机基准。
-    /// 动作层的运行时权重必须与 Animator 同时清零，否则下一帧会把旧动作姿势写回。
-    /// </summary>
     public void RestoreNeutralGripPose()
     {
         if (_viewType != PlayerViewType.ThirdPerson || !_characterAnimator)
@@ -527,7 +508,6 @@ public sealed class PlayerAnimationView : MonoBehaviour
             (action.ActionType == WeaponActionType.Equip ||
              action.ActionType == WeaponActionType.Holster))
         {
-            // 第一人称切枪统一由手臂根节点升降，避免资源包的通用步枪动作扭动手腕。
             return;
         }
 
@@ -535,11 +515,6 @@ public sealed class PlayerAnimationView : MonoBehaviour
             _usesProceduralAutomaticFirePose &&
             action.ActionType == WeaponActionType.Fire)
         {
-            // 第一人称枪械已经由 KINEMATION 的 RecoilAnimation 驱动整套手臂与
-            // 枪骨后坐。自动射击时若每发再把手臂 Animator 强切到 Fire，并在
-            // 约 0.07~0.10 秒后切回 Idle，两套姿势会争抢右手和枪骨；下一发又在
-            // 上一发尚未稳定时重启，最终表现为右手与整枪抽搐。枪械 Animator
-            // 仍播放 Fire，以保留枪机、套筒等机械零件动作。
             string weaponStateName = action.GetFirstPersonStateName(startedWhileAiming);
             PlayState(_weaponAnimator, weaponStateName);
             return;
@@ -548,10 +523,6 @@ public sealed class PlayerAnimationView : MonoBehaviour
         if (_viewType == PlayerViewType.ThirdPerson &&
             action.ActionType == WeaponActionType.Fire)
         {
-            // 第三人称枪根挂在右手腕下。全自动每发向人物与枪 Animator 重发
-            // Fire，会让右手、后握把和整把枪作为一个整体反复进入/退出状态，
-            // 在运动模糊下表现为后握把抽搐残影。第三人称射击只保留枪口焰、
-            // 弹道和相机反馈，持枪骨架与枪模型维持同一待机姿势。
             _isUpperBodyWeaponActionActive = false;
             _upperBodyActionType = WeaponActionType.Fire;
             SuppressUpperBodyWeaponLayer();
@@ -607,7 +578,6 @@ public sealed class PlayerAnimationView : MonoBehaviour
             _usesProceduralAutomaticFirePose &&
             actionType == WeaponActionType.Fire)
         {
-            // 手臂始终留在连续的待机基准上，只收尾枪械内部零件动画。
             PlayState(_weaponAnimator, _weaponIdleStateName, _actionTransitionDuration);
             return;
         }
@@ -718,7 +688,6 @@ public sealed class PlayerAnimationView : MonoBehaviour
         }
         if (actionType == WeaponActionType.Inspect)
         {
-            // 检视位于 Reload 层；仅重播 Base Layer 的 Idle 不会停止检视。
             PlayStateImmediatelyOnActionLayer(
                 _characterAnimator,
                 WeaponActionStateContract.Inspect,
@@ -728,8 +697,6 @@ public sealed class PlayerAnimationView : MonoBehaviour
         }
         if (IsReloadAction(actionType))
         {
-            // 任意换弹被开火打断时先清掉 Reload 层，下一帧的 Fire 才能完整
-            // 接管双手；否则基础层虽然已经开火，换弹层仍会继续压住手臂。
             PlayStateImmediatelyOnActionLayer(
                 _characterAnimator,
                 WeaponActionStateContract.GetStateName(actionType),
@@ -1147,9 +1114,6 @@ public sealed class PlayerAnimationView : MonoBehaviour
             return;
         }
 
-        // 滑铲的人形动画已经把髋部和四肢压到贴地姿势，CharacterController
-        // 也会保持底面不动地缩短碰撞体。这里不能再把整个模型根节点固定下沉，
-        // 否则不同身高的角色都会在动画低点被二次压进地面。
         Vector3 position = transform.localPosition;
         position.y = _restLocalPosition.y;
         transform.localPosition = position;

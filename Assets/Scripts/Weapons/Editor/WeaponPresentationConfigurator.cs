@@ -327,8 +327,6 @@ public static class WeaponPresentationConfigurator
         return child;
     }
 
-    // 手枪尺寸差异很大，不能把 M1911 的左手目标原样复制给 Kolibri 等枪。
-    // 以枪体局部包围盒的握把侧、下方和后四分之一处作为支撑腕目标。
     private static bool TryCalculatePistolSupportHandPosition(
         Transform root, out Vector3 position)
     {

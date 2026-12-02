@@ -55,8 +55,6 @@ Shader "GunDemo/World Space Checker Blockout"
                 return output;
             }
 
-            // Analytically filtered checker. It integrates the pattern over roughly
-            // one screen pixel instead of using a hard frac/floor boundary.
             float CheckerAA(float2 worldPlane, float checkerSize)
             {
                 float2 uv = worldPlane / max(checkerSize, 0.0001);
@@ -76,8 +74,6 @@ Shader "GunDemo/World Space Checker Blockout"
                 float3 weights = pow(abs(normalWS), 8.0);
                 weights /= max(weights.x + weights.y + weights.z, 0.0001);
 
-                // XZ is used on floors; the other projections keep walls and ramps
-                // world-aligned without relying on stretched mesh UVs.
                 float checkerX = CheckerAA(input.positionWS.zy, _CheckerSize);
                 float checkerY = CheckerAA(input.positionWS.xz, _CheckerSize);
                 float checkerZ = CheckerAA(input.positionWS.xy, _CheckerSize);
@@ -89,7 +85,6 @@ Shader "GunDemo/World Space Checker Blockout"
                 half upLight = saturate(normalWS.y * 0.5h + 0.5h);
                 half lighting = saturate((0.26h + upLight * 0.18h + diffuse * 0.62h) * _Contrast);
 
-                // Deliberately matte: Lambert lighting only, no metallic/specular term.
                 return half4(albedo * lighting, 1.0h);
             }
             ENDHLSL

@@ -7,11 +7,6 @@ using UnityEngine;
 
 namespace GunDemo.Tests
 {
-    /// <summary>
-    /// SPEC-003：调试默认角色必须存编辑器偏好，Player.prefab 基类必须恒为默认角色，
-    /// 且存储/应用两端都不得写资产。测试程序集不引用 Assembly-CSharp(-Editor)，
-    /// 因此运行时类型统一走反射，与现有 EditMode 测试一致。
-    /// </summary>
     public sealed class PlayerPrefabDefaultModelEditModeTests
     {
         private const string PlayerPrefabPath = "Assets/Prefabs/Characters/Player.prefab";
@@ -22,16 +17,10 @@ namespace GunDemo.Tests
         private const string ApplierSourcePath = "Scripts/Player/Editor/CombatDebugDefaultModelApplier.cs";
         private const string WindowSourcePath = "Scripts/Player/Editor/CombatDebugWindow.cs";
 
-        /// <summary>
-        /// 每条用例自己的结果落到文本文件，用于绕开"控制台只回传错误"造成的
-        /// "没报错就当通过"。路径相对工程根，文件在 Temp 下不进版本库。
-        /// </summary>
         private static readonly string ResultLogPath = Path.GetFullPath(
             Path.Combine(Application.dataPath, "..", "Temp", "AgentReports",
                 "spec003-editmode-results.txt"));
 
-        // 每条用例都会 Append，[SetUp] 不能清空文件，否则只剩最后一条。
-        // 清空由运行侧在开跑前做一次。
         [TearDown]
         public void RecordResult()
         {
@@ -80,7 +69,6 @@ namespace GunDemo.Tests
             }
             finally
             {
-                // 不把用户本机的调试偏好弄丢。
                 InvokeStore(storeType, "Save", new object[] { original });
             }
         }
@@ -197,8 +185,6 @@ namespace GunDemo.Tests
 
         private static string FullPath(string assetRelativePath)
         {
-            // Application.dataPath 本身已以 Assets 结尾，这里只接 "Prefabs/..." 这类
-            // 不含 Assets 前缀的路径，避免拼出 Assets\Assets\...
             Assert.That(assetRelativePath.StartsWith("Assets/", StringComparison.Ordinal),
                 Is.False, "传入路径不应再带 Assets/ 前缀：" + assetRelativePath);
             return Path.Combine(Application.dataPath, assetRelativePath);

@@ -225,8 +225,6 @@ public sealed class BombEconomyService : MonoBehaviour
             return false;
         }
 
-        // 倒计时从 5 开始就是全员购买阶段，玩家尚未完全落入复活区包围盒时也应可开店。
-        // 倒计时结束后的追加购买时间才要求玩家仍留在分配到的正式复活区内。
         return _match.State == MatchState.Countdown ||
             _match.IsInsideAssignedSpawnZone(participant.Info);
     }

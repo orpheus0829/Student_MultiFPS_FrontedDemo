@@ -414,7 +414,6 @@ public class FirstPersonCameraCtrl : MonoBehaviour
         SetLocalThirdPersonVisible(_isThirdPerson);
     }
 
-    // 观战端只更新目标已有的真实视角，不启用该目标的本地输入订阅。
     public void RefreshExternalView()
     {
         RefreshFieldOfView();
@@ -499,9 +498,6 @@ public class FirstPersonCameraCtrl : MonoBehaviour
 
     private void SetLocalThirdPersonVisible(bool visible)
     {
-        // forceRenderingOff 会影响所有相机，不能用目标镜头是否为第一人称来决定
-        // AI/远程角色的全局模型可见性。只有本地实际操控的角色在第一人称时
-        // 才隐藏自身第三人称模型；观战中的 AI 仍由相机 Layer 控制自己的取景。
         bool effectiveVisible = visible ||
             (_controlAuthority && !_controlAuthority.IsLocallyControlled);
 
@@ -619,9 +615,6 @@ public class FirstPersonCameraCtrl : MonoBehaviour
         _lookInput = Vector2.zero;
         if (_hasCursorControl)
         {
-            // 控制权经常在同一帧从原身体转给观战/附身目标。这里不能把全局鼠标
-            // 解锁，否则后释放的一端会覆盖新本地端刚设置的锁定状态。需要显示鼠标的
-            // UI 继续通过 CameraControlAuthority 和自身生命周期显式管理。
             _hasCursorControl = false;
         }
     }

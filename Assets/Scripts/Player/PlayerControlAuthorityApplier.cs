@@ -56,7 +56,6 @@ public sealed class PlayerControlAuthorityApplier : MonoBehaviour
         bool dead = _life && _life.IsDead;
 
         if (_ai) _ai.enabled = ai;
-        // 死亡只结束玩法控制，不撤销本地菜单、战绩和观战所需的输入采样。
         if (_input) _input.enabled = local;
         if (local && !dead)
         {
@@ -67,8 +66,6 @@ public sealed class PlayerControlAuthorityApplier : MonoBehaviour
             if (_weaponAction) _weaponAction.enabled = true;
         }
 
-        // 镜头 Rig 和镜头运动属于角色表现，不属于输入所有权。AI/远程角色必须持续
-        // 推进真实 yaw、pitch、ADS、后坐力与移动反馈，观战端才能直接消费同一套视角。
         if (_cameraController) _cameraController.enabled = !dead;
         if (_cameraMotion) _cameraMotion.enabled = !dead;
         if (_viewEndpoint)

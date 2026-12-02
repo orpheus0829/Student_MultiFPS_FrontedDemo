@@ -42,7 +42,6 @@ public sealed class LoadoutEditorInteraction : MonoBehaviour, IWorldInteraction
             return;
         }
 
-        // 设置键属于当前客户端，只关闭本地控制者的会话，不能影响远端玩家的平板。
         _sessionKeys.Clear();
         foreach (KeyValuePair<GameObject, Session> entry in _sessions)
         {

@@ -180,8 +180,6 @@ public sealed class PlayerSpawnProtectionCtrl : MonoBehaviour
             return false;
         }
 
-        // 将身体命中点和弹道变换到泡泡模型空间。这样即使泡泡跟随角色缩放，
-        // 求得的仍然是弹道进入真实泡泡外壳的位置，而不是身体碰撞体的位置。
         Vector3 rayOrigin = bubbleTransform.InverseTransformPoint(request.HitPoint);
         Vector3 rayDirection = bubbleTransform
             .InverseTransformVector(-request.HitDirection.normalized).normalized;
@@ -199,7 +197,6 @@ public sealed class PlayerSpawnProtectionCtrl : MonoBehaviour
             return false;
         }
 
-        // 射线从身体命中点沿子弹来向反推，与模型空间球面求交。
         float originProjection = Vector3.Dot(rayOrigin, rayDirection);
         float discriminant = originProjection * originProjection -
             (Vector3.Dot(rayOrigin, rayOrigin) - radius * radius);
@@ -255,7 +252,6 @@ public sealed class PlayerSpawnProtectionCtrl : MonoBehaviour
             }
         }
 
-        // 极端射速超过并发容量时只替换最老的一圈，不会重置其他波纹。
         return oldestSlot;
     }
 

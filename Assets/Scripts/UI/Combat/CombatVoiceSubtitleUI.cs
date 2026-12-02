@@ -82,7 +82,6 @@ public sealed class CombatVoiceSubtitleUI : MonoBehaviour
             TextMeshProUGUI label = Instantiate(_subtitleText, _subtitleText.transform.parent, false);
             label.name = "战斗字幕行" + (i + 1);
             label.raycastTarget = false;
-            // 隐藏模板的克隆尚未执行 TMP.Awake，先初始化材质再使用 WordNote 的描边接口。
             label.gameObject.SetActive(true);
             label.ForceMeshUpdate();
             WordNoteItemUI item = label.gameObject.AddComponent<WordNoteItemUI>();
@@ -205,7 +204,6 @@ public sealed class CombatVoiceSubtitleUI : MonoBehaviour
         string content = $"<color=#{ColorUtility.ToHtmlStringRGB(_speakerColor)}>{EscapeText(displayName)}</color>：{EscapeText(subtitle.Trim())}";
         if (_pending.Count >= _queueCapacity)
         {
-            // 只丢弃尚未显示的最旧消息，不打断正在阅读的字幕。
             _pending.Dequeue();
         }
         _pending.Enqueue(new SubtitleLine

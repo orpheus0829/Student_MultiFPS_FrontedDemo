@@ -45,7 +45,6 @@ public static class ThirdPersonGripTargetResolver
         string path = ikData.LeftHandIkPointPath;
         if (!string.IsNullOrWhiteSpace(path))
         {
-            // 显式锚点只查一次；找不到就是配置错误，绝不静默回退到旧手骨位置。
             Transform anchor = targetWeapon.Find(path);
             if (!anchor)
             {
@@ -65,7 +64,6 @@ public static class ThirdPersonGripTargetResolver
             return false;
         }
 
-        // 旧回退只搬运第一人称 Idle 第 0 帧手骨位置，腕朝向继续交给动画。
         Vector3 localPosition = sourceWeapon.InverseTransformPoint(sourceHand.position);
         target = new ThirdPersonGripTarget(
             targetWeapon.TransformPoint(localPosition),

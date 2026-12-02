@@ -494,7 +494,6 @@ public sealed class WeaponCombatCtrl : MonoBehaviour
 
     private Ray CreateProjectileRay(Vector3 muzzlePosition, Ray aimRay, float maximumRange)
     {
-        // 准星只确定视差收敛点；实际命中和伤害仍由枪口发出的实体弹丸裁决。
         Vector3 aimPoint = aimRay.GetPoint(maximumRange);
         int hitCount = Physics.RaycastNonAlloc(
             aimRay, _aimHits, maximumRange, _hitMask, QueryTriggerInteraction.Collide);
@@ -601,8 +600,6 @@ public sealed class WeaponCombatCtrl : MonoBehaviour
         }
         catch (Exception exception)
         {
-            // 退出 Play Mode 时 Addressables 会先让 operation handle 失效，异步续体随后
-            // 回到编辑态属于正常清理，不应作为资源加载故障污染 Console。
             if (!Application.isPlaying || !this || loadVersion != _projectileLoadVersion)
             {
                 return;
@@ -613,7 +610,6 @@ public sealed class WeaponCombatCtrl : MonoBehaviour
 
     private void ReleaseProjectilePrefab()
     {
-        // 场景退出时池可能已先销毁，清理阶段不能通过 instance 再创建管理器。
         if (_projectilePrefab && _projectilePool)
         {
             _projectilePool.ClearPool(_projectilePrefab);
@@ -656,8 +652,6 @@ public sealed class WeaponCombatCtrl : MonoBehaviour
 
         if (!CanInsertRound())
         {
-            // 左轮使用一段包含六次装填的完整动画。半仓补弹或备弹耗尽时，
-            // 已经没有下一颗可装，玩法与表现应一起跳到合上弹仓的收尾段。
             _actionCtrl.TrySkipReloadToClosing();
         }
     }
@@ -796,8 +790,6 @@ public sealed class WeaponCombatCtrl : MonoBehaviour
         {
             step *= Mathf.Lerp(1f, recoil.AimMultiplier, _aimCtrl.AimProgress);
         }
-        // 新的一发到来时，前一发已经施加的角度成为当前瞄准方向；
-        // 回正窗口只保留最新一发，避免连射后补偿整段枪口上抬。
         _recoilTarget = step;
         _recoilApplied = Vector2.zero;
     }

@@ -496,7 +496,6 @@ public sealed class MatchReplayRecorder
             _candidateEvents.Add(replayEvent);
         }
 
-        // 终点由真正弹丸的碰撞/射程结果回填；同一事件引用已在两个缓冲中共享。
         void ReceiveFlightFinished(WeaponProjectileCtrl finished, Vector3 endPoint)
         {
             float travelled = Vector3.Dot(endPoint - shotRay.origin, shotRay.direction);

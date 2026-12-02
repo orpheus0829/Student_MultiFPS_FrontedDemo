@@ -259,14 +259,12 @@ public class PlayerActionCtrl : MonoBehaviour
 
     public void Receive(PlayerInputCommand command)
     {
-        // 互动监听方需要在操作锁定期间仍能收到松手，以便取消长按交互。
         if (command.Action == GJInputAction.Interact)
         {
             CommandReceived?.Invoke(command);
             return;
         }
 
-        // 界面自己锁住移动后仍要能收到关闭命令，否则同一个按键无法收起界面。
         if (command.Action == GJInputAction.OpenShop ||
             command.Action == GJInputAction.Scoreboard ||
             command.Action == GJInputAction.Settings)
@@ -664,7 +662,6 @@ public class PlayerActionCtrl : MonoBehaviour
             _cameraMotionCtrl?.CancelInspectFeedback();
         }
 
-        // 即时清除瞄准进度，确保逻辑、FOV 与 Animator 不会继续残留举枪姿势。
         _aimCtrl.BeginMeleeAction();
         PunchStarted?.Invoke();
     }

@@ -150,9 +150,6 @@ public sealed class DroppedWeaponEntity : MonoBehaviour, IWorldInteraction
             dropped.GetComponentsInChildren<WeaponBoneVisibilityCtrl>(true);
         for (int i = 0; i < visibilityControls.Length; i++)
         {
-            // Dropped models disable their presentation behaviours before Start,
-            // so apply authored hidden bones (magazines, loose rounds, belts)
-            // explicitly first.
             visibilityControls[i].HideConfiguredBonesNow();
         }
         MonoBehaviour[] behaviours = dropped.GetComponentsInChildren<MonoBehaviour>(true);
@@ -352,7 +349,6 @@ public sealed class DroppedWeaponEntity : MonoBehaviour, IWorldInteraction
                 return null;
             }
 
-            // 模型导入轴只在资源入口校正一次，掉落姿态由调用方传入。
             Quaternion modelRotation = placement.Rotation * weaponData.Ik.WeaponRotationOffset;
             return CreateFromModel(
                 modelPrefab,

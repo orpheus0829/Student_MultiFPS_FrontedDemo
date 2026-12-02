@@ -464,9 +464,6 @@ public sealed class BombEntity : MonoBehaviour
 
     private void ApplyWorldState(bool rendererVisible, bool colliderVisible)
     {
-        // C4 会在世界、玩家骨骼和第一人称相机之间反复换父节点。
-        // 角色可见性系统会使用 forceRenderingOff 隐藏第三人称模型，仅恢复
-        // Renderer.enabled 不足以让 C4 重新出现，因此这里统一恢复两层状态。
         _renderers = GetComponentsInChildren<Renderer>(true);
         if (_renderers != null)
         {

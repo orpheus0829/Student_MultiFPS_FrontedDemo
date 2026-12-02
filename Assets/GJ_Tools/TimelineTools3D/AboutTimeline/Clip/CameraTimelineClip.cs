@@ -83,7 +83,6 @@ public class CameraTimelineClip : PlayableAsset, ITimelineClipAsset
     [Tooltip("允许 OrbitCameraControl 在本片段内临时接管；松手后会从当前机位继续")]
     public bool allowManualCamera;
 
-    // 保留旧字段以兼容已有 Timeline 资产和外部生成器。新版运行逻辑不再使用帧率相关的 Lerp 系数。
     [HideInInspector] public float resetLerpFactor = 10f;
     [HideInInspector] public float smoothLerpFactor = 10f;
     [HideInInspector] public bool useVariableSpeed;

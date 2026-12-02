@@ -66,7 +66,6 @@ public sealed class AICoverEvaluator
             Vector3 peekPosition = FindPeekPosition(sample.position, threat, mask, threatActor);
             if (Vector3.SqrMagnitude(peekPosition - sample.position) <= 0.05f)
             {
-                // 没有可达且能看见目标的探头位，会让 AI 一直躲着却无法交战。
                 continue;
             }
 

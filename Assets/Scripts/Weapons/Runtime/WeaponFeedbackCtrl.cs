@@ -419,7 +419,6 @@ public sealed class WeaponFeedbackCtrl : MonoBehaviour
 
     private void PlayOneShot(AudioClip clip)
     {
-        // 动画事件可在脚本停用后继续调用此入口；赛后停用时不能再发出枪声。
         if (isActiveAndEnabled && _audioSource && clip)
         {
             AudioMgr.instance.PlayOneShot(

@@ -29,8 +29,6 @@ public sealed class RangeTargetManagerInteraction : MonoBehaviour, IWorldInterac
 
     private void Start()
     {
-        // Existing scene targets need the assigned movement area even if the
-        // player never opens the management tablet.
         GetTargets();
         RestoreLayout();
     }

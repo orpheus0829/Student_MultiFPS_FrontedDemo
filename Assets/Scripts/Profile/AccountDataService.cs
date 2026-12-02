@@ -401,7 +401,6 @@ public sealed class AccountDataService
     private bool CommitDocument(AccountDataDocument next, bool saveImmediately = true)
     {
         if (!_canSave) return false;
-        // 持久化成功后再发布新状态，失败时不改变任何业务读取结果。
         if (saveImmediately && !Storage.TryWrite(_accountId, JsonUtility.ToJson(next, true))) return false;
         _data = next;
         _dirty = !saveImmediately;
@@ -412,7 +411,6 @@ public sealed class AccountDataService
     {
         if (value == null) return null;
         T copy = JsonUtility.FromJson<T>(JsonUtility.ToJson(value));
-        // Unity 会将部分空引用集合规范化为空集合，仍需保留“尚未迁移”的含义。
         if (value is AccountDataDocument source && copy is AccountDataDocument document)
         {
             if (source.MatchHistory == null) document.MatchHistory = null;

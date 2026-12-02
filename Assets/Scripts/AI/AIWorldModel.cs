@@ -355,7 +355,6 @@ public sealed class AIWorldModel
             CharacterHealth candidate = hitbox
                 ? hitbox.CharacterHealth
                 : hit.collider.GetComponentInParent<CharacterHealth>();
-            // 包点、交互范围等 Trigger 只表达玩法区域，不能遮住区域内的角色。
             if (hit.collider.isTrigger && !candidate)
             {
                 continue;
@@ -408,7 +407,6 @@ public sealed class AIWorldModel
                 bestCloseVisible = track;
             }
         }
-        // 贴脸目标可抢占远处目标；相近距离仍按威胁、脆弱性与黏性选。
         bool closeThreatTakesPriority = bestCloseVisible != null &&
             (best == null || !best.Visible ||
              best.Distance - bestCloseVisible.Distance >= 4f);
@@ -480,7 +478,6 @@ public sealed class AIWorldModel
                 track = new AITrackedTarget { Actor = attacker };
                 _tracks.Add(attacker, track);
             }
-            // 受伤可判断来袭方向，但未目视时不能凭伤害事件获知墙后的精确坐标。
             float attackerDistance = Vector3.Distance(
                 _transform.position, attacker.transform.position);
             AIBodyPointMask visiblePoints = CheckVisiblePointsWithinAwareness(

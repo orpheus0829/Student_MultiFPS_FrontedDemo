@@ -133,7 +133,6 @@ public sealed class AIMotionActuator
         if (_stuckSamples < 2) return;
         _stuckSamples = 0;
         StuckRecoveryCount++;
-        // 卡住时重新规划；路径失败时盲目跳跃只会让 AI 在门和墙前反复蹦跳。
         CalculatePath();
     }
 

@@ -30,7 +30,6 @@ public readonly struct ChatEntry
     }
 }
 
-// 当前单机房主就是本机。后续联机时只需把 Submit/Publish 的权威实现换成房主同步。
 public static class LocalChatService
 {
     public const int MaxEntries = 15;

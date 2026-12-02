@@ -324,7 +324,6 @@ public static class MatchPostGameContentBuilder
                 attacker.transform.position,
                 attacker.transform.rotation);
             stage.name = "赛后展示点_匪方出生区中心";
-            // 根节点必须常驻启用以订阅 MatchFinished；各演出子根由 Stage 自己隐藏。
             stage.gameObject.SetActive(true);
             EditorSceneManager.MarkSceneDirty(scene);
             EditorSceneManager.SaveScene(scene);

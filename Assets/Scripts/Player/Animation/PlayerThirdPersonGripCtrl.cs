@@ -181,8 +181,6 @@ public sealed class PlayerThirdPersonGripCtrl : MonoBehaviour
             return;
         }
 
-        // 切枪时第三人称武器实例会整体更换；实例或数据一变就重新解析，
-        // 保证新枪第一帧起使用的就是自己的锚点，不会沿用上一把枪的缓存。
         Transform targetGun = targetInstance.transform;
         WeaponIkData ikData = _action.CurrentWeaponData ? _action.CurrentWeaponData.Ik : null;
         if (targetGun != _resolvedWeapon || ikData != _resolvedIkData)
@@ -195,7 +193,6 @@ public sealed class PlayerThirdPersonGripCtrl : MonoBehaviour
             return;
         }
 
-        // 握持只补基础姿势；装弹、收枪、检视需要自由活动左手，不能被 IK 拉回护木。
         if (_action.CurrentAction != null &&
             _action.CurrentAction.ActionType != WeaponActionType.Fire)
         {
@@ -205,16 +202,12 @@ public sealed class PlayerThirdPersonGripCtrl : MonoBehaviour
 
         if (_resumeFromAnimationTakeover || _needsNeutralGripCalibration)
         {
-            // 装弹、收枪、检视等动作会完全接管左臂，动作结束时先清掉残留的
-            // Humanoid 求值并回到 Idle 第 0 帧，再恢复程序握持。开火不会走这里。
             _animationCtrl.ThirdPersonView.RestoreNeutralGripPose();
             CacheRightHandNeutralRotation();
             _resumeFromAnimationTakeover = false;
             _needsNeutralGripCalibration = false;
         }
 
-        // 滑铲和翻越动画会完整驱动躯干与右持枪臂。此时仍把整条右臂锁回
-        // Idle 会让枪和手停在原地，看起来像从正在运动的身体上脱落。
         bool movementOwnsRightArm = _moveCtrl &&
             (_moveCtrl.IsSliding || _moveCtrl.IsVaulting);
         if (!movementOwnsRightArm)
@@ -222,8 +215,6 @@ public sealed class PlayerThirdPersonGripCtrl : MonoBehaviour
             StabilizeRightHandGrip();
         }
 
-        // 锚点挂在随枪运动的节点下，武器每帧都在动，因此由缓存的武器局部值
-        // 重新算出本帧世界目标；这里不重新 Find，查找只在切枪/换锚点数据时发生。
         bool usesExplicitAnchor = _gripSource == ThirdPersonGripTargetSource.ExplicitAnchor;
         _gripTarget = new ThirdPersonGripTarget(
             targetGun.TransformPoint(_gripLocalPosition),
@@ -234,7 +225,6 @@ public sealed class PlayerThirdPersonGripCtrl : MonoBehaviour
         bool isFiring = (_action.CurrentAction != null &&
             _action.CurrentAction.ActionType == WeaponActionType.Fire) ||
             Time.frameCount <= _firePoseThroughFrame;
-        // 顺序固定：Animator 已求值 → 应用缓存的指骨局部旋转 → 解左臂 IK。
         ApplyFingerPose(ikData, isFiring);
         SolveLeftArm(usesExplicitAnchor);
     }
@@ -244,8 +234,6 @@ public sealed class PlayerThirdPersonGripCtrl : MonoBehaviour
     {
         if (action != null && action.ActionType == WeaponActionType.Fire)
         {
-            // 极短 Fire 可能在下一次 Update 就完成；至少把开火指姿保留到下一
-            // 渲染帧，保证动画首帧和枪口事件使用的是扣扳机姿势。
             _firePoseThroughFrame = Mathf.Max(_firePoseThroughFrame, Time.frameCount + 1);
         }
     }
@@ -259,10 +247,6 @@ public sealed class PlayerThirdPersonGripCtrl : MonoBehaviour
         }
     }
 
-    /// <summary>
-    /// 枪械表现切换后调用。显式锚点无需采样第一人称姿势，但空路径的旧枪
-    /// 仍要以第一人称 Idle 第 0 帧手骨位置作为回退目标，因此保留采样。
-    /// </summary>
     public void CacheNeutralGrip()
     {
         SampleFirstPersonIdle();
@@ -282,8 +266,6 @@ public sealed class PlayerThirdPersonGripCtrl : MonoBehaviour
         if (sourceAnimator && !sourceAnimator.gameObject.activeInHierarchy &&
             sourceAnimator.runtimeAnimatorController && _weaponView.FirstPersonWeapon)
         {
-            // 直接以第三人称进入游戏时，第一人称动画图未启动，KINEMATION
-            // 不会调用本方法；从当前枪控制器的 Idle 片段取得同一抓握基准。
             AnimationClip idleClip = WeaponAnimationClipResolver.GetFirstPersonIdle(
                 sourceAnimator.runtimeAnimatorController);
             if (idleClip)
@@ -375,9 +357,6 @@ public sealed class PlayerThirdPersonGripCtrl : MonoBehaviour
         _hand.rotation = data.tip.rotation;
     }
 
-    /// <summary>
-    /// 把腕部修正拆成绕动画掌框 +Z 的 twist 与其余 swing，各自限幅后再合成。
-    /// </summary>
     private static Quaternion ClampWristCorrection(Quaternion correction, Vector3 twistAxisWorld)
     {
         if (correction.w < 0f)
@@ -611,14 +590,10 @@ public sealed class PlayerThirdPersonGripCtrl : MonoBehaviour
             ConstrainFingerRotations(_fingerLocalRotations);
             ConstrainFingerRotations(_fingerFireLocalRotations);
 
-            // HumanPoseHandler 只操作隐藏的人形采样骨架，真实角色 Animator 从不
-            // 接收 SetHumanPose，因此不会把临时求指姿的完整人体姿势带进下一帧。
             _cachedFingerPoseData = fingers;
             _hasCachedFingerRotations = true;
         }
 
-        // 第三人称连续射击时不再让右手每发在 Idle/Fire 间硬切。扣扳机的
-        // 微小精确度不值得后握把附近出现高频指骨残影；保持自然待机握姿。
         Quaternion[] rotations = _fingerLocalRotations;
         int firstBone = fingers.UseLeftGripPose ? 0 : 15;
         int lastBone = fingers.UseRightGripPose ? _fingerBones.Length : 15;
@@ -639,8 +614,6 @@ public sealed class PlayerThirdPersonGripCtrl : MonoBehaviour
             return;
         }
 
-        // RestoreNeutralGripPose 已把 Animator 放到 Idle 第 0 帧；缓存整条持枪臂
-        // 的自然局部角度，不改骨长、缩放或关节位置。
         _rightGripNeutralLocalRotations.Clear();
         for (int i = 0; i < _rightGripChain.Count; i++)
         {
@@ -657,9 +630,6 @@ public sealed class PlayerThirdPersonGripCtrl : MonoBehaviour
             return;
         }
 
-        // 商店 Idle 动画的持枪臂循环接缝可单帧跳十几度，而枪根正挂在右腕下。
-        // 普通持枪/开火期间锁定整条右臂局部角；装弹、切枪、检视会在上方提前
-        // return，因而仍由动作动画完整接管，结束后再从 Idle 首帧重新校准。
         for (int i = 0; i < _rightGripChain.Count; i++)
         {
             if (_rightGripChain[i])

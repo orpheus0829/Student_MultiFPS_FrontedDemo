@@ -29,8 +29,6 @@ public struct PlayerFirstPersonPresentationPose
     public Vector3 WeaponModelLocalPosition;
     public Quaternion WeaponModelLocalRotation;
     public Vector3 WeaponModelLocalScale;
-    // KINEMATION 在 Animator 求值后继续改写双臂。回放只保存这组必要骨骼的
-    // 最终局部姿态，不录制整套骨架，也不在回放替身上重建程序化 PlayableGraph。
     public string[] ProceduralBonePaths;
     public Vector3[] ProceduralBoneLocalPositions;
     public Quaternion[] ProceduralBoneLocalRotations;
@@ -307,7 +305,6 @@ public sealed class PlayerKinemationViewCtrl : MonoBehaviour
                 "pdw90", StringComparison.Ordinal));
         if (smoothReloadExit)
         {
-            // 动作中不覆盖右手锁定；只记住最后一帧的骨链姿势，供回到待机时平滑交接。
             BeginAkReloadRightArmRotationSmoothing();
         }
         else if (!ShouldPreserveAkRightHandGrip(action))
@@ -499,8 +496,6 @@ public sealed class PlayerKinemationViewCtrl : MonoBehaviour
 
     private void CachePresentationBones(Transform animatorRoot, IKTransforms leftArm)
     {
-        // 顺序是回放数据契约的一部分。路径相对 Animator 根保存，使克隆出的正式
-        // 第一人称骨架可以在构建时一次解析，播放期间不需要 Transform.Find。
         Transform[] candidates =
         {
             FindChild(animatorRoot, "clavicle_l"),
@@ -574,9 +569,6 @@ public sealed class PlayerKinemationViewCtrl : MonoBehaviour
             return true;
         }
 
-        // 切换 AnimatorController 会重建图，旧 Job 与骨骼流句柄必须一起重新绑定。
-        // Animator 可能已经先销毁旧图；此时 output handle 仍可能报告有效，不能再对
-        // 已失效的 PlayableGraph 调 DestroyOutput。
         ReleaseProceduralPlayable();
         _job.Setup();
         _proceduralGraph = _animator.playableGraph;
@@ -682,7 +674,6 @@ public sealed class PlayerKinemationViewCtrl : MonoBehaviour
 
     private void HandleWeaponChanged(WeaponDefinitionSO weaponData)
     {
-        // 预加载可在 WeaponChanged 的前一个监听中同步完成，不能把刚配置好的新枪再清空。
         if (!_hasWeaponConfigured || _configuredWeaponData != weaponData)
         {
             ClearWeaponPose();
@@ -723,8 +714,6 @@ public sealed class PlayerKinemationViewCtrl : MonoBehaviour
         _job.gunSettings = null;
         _job.aimPointTransform = null;
         _job.recoilAnimation = null;
-        // Job 的有效配置标记也要同步清空，否则切枪帧会用空配置执行手臂 IK。
-        // 这时可能正处于没有 KINEMATION 参数的默认控制器上，暂时跳过参数采样。
         Animator sampledAnimator = _job.animator;
         _job.animator = null;
         _job.Update();
@@ -758,7 +747,6 @@ public sealed class PlayerKinemationViewCtrl : MonoBehaviour
             return;
         }
         _job.recoilAnimation = _recoilAnimation;
-        // 配置有效标记也在显示前更新，首帧不执行资源包的无配置默认旋转。
         _job.Update();
         _job.adsWeight = _aimCtrl ? _aimCtrl.AimProgress : 0f;
         _currentIkWeight = _ikWeight;
@@ -859,15 +847,12 @@ public sealed class PlayerKinemationViewCtrl : MonoBehaviour
         {
             return;
         }
-        // 只采样原始待机，避免上一把枪的程序 IK 再次修饰骨骼后被当作绑定姿势。
         if (_proceduralOutput.IsOutputValid())
         {
             _proceduralOutput.SetSourcePlayable(Playable.Null);
         }
         try
         {
-            // 同源 OverrideController 会保留上一把枪的动作层和过渡。
-            // 新枪首次显示前重置一次，避免旧检视/右手/疾跑姿态被采成握枪基准。
             _animator.Rebind();
             int idleState = Animator.StringToHash("Base Layer.Idle");
             if (_animator.HasState(0, idleState))
@@ -875,8 +860,6 @@ public sealed class PlayerKinemationViewCtrl : MonoBehaviour
                 _animator.Play(idleState, 0, 0f);
             }
             _animator.Update(0f);
-            // Animator.Update 会保留切枪时的过渡/换弹层姿势，不能用来计算永久的瞄准基准。
-            // 与资源自带 Demo 一致，直接采样当前枪械的原始待机片段。
             AnimationClip idleClip = WeaponAnimationClipResolver.GetFirstPersonIdle(
                 _animator.runtimeAnimatorController);
             if (idleClip)
@@ -912,9 +895,6 @@ public sealed class PlayerKinemationViewCtrl : MonoBehaviour
         }
 
         float roundsPerMinute = Mathf.Max(1f, weaponData.Fire.AutomaticRpm);
-        // 只让每颗真实 ShotFired 驱动一次后坐。插件的 Auto 模式会在第二发后启动
-        // 与战斗/弹药状态脱钩的内部循环，造成枪和右手在停火、卡动作或空仓后继续抖。
-        // Semi 脉冲会从当前平滑输出衔接，因此高射速下仍连续，但不会生成虚假后坐帧。
         _recoilAnimation.Init(recoilData, roundsPerMinute, FireMode.Semi);
         _isRecoilActive = false;
     }
@@ -962,8 +942,6 @@ public sealed class PlayerKinemationViewCtrl : MonoBehaviour
             ? _weaponActionCtrl.CurrentAction
             : null;
         bool preserveGrip = ShouldPreserveAkRightHandGrip(action);
-        // AK 换弹动画结束不代表双骨 IK 已恢复。过早解锁会在交接首帧把
-        // 右手拉离后握把；待 IK 权重恢复后再按原解锁时长平滑放开。
         bool restoringAkReloadGrip = !preserveGrip &&
             _weaponActionCtrl && _weaponActionCtrl.CurrentWeaponData &&
             string.Equals(_weaponActionCtrl.CurrentWeaponData.Basic.WeaponId,
@@ -977,15 +955,10 @@ public sealed class PlayerKinemationViewCtrl : MonoBehaviour
         bool shouldLock = preserveGrip || fireLock || restoringAkReloadGrip;
         if (preserveGrip || restoringAkReloadGrip)
         {
-            // AK 的待机握位本来就是正确的。换弹和疾跑只允许枪械/左手播放动作，
-            // 右手始终使用进入动作前缓存的后握把相对姿势。
             _job.lockedWeaponRelativeRightHandPose = _neutralWeaponRelativeRightHandPose;
         }
         else if (fireLock && !_rightHandLockRequested && _weaponBone && _rightArm.tip)
         {
-            // Update 读取的是上一帧已经完成程序动画后的骨骼。直接捕获此刻枪骨到右手的
-            // 相对姿势，可以在按火首帧无缝接管，并且与 Job 中应用 rotationOffset 后的
-            // weaponTransform 处于同一个坐标系。
             _job.lockedWeaponRelativeRightHandPose =
                 new KTransform(_weaponBone).GetRelativeTransform(
                     new KTransform(_rightArm.tip),
@@ -1021,9 +994,6 @@ public sealed class PlayerKinemationViewCtrl : MonoBehaviour
             : null;
         if (ShouldUseAuthoredReloadHands(action))
         {
-            // 换弹片段已经完整动画了枪、手腕和手肘。继续在同一帧用双骨 IK
-            // 把手追到程序枪骨，会在枪离开握把、手臂接近伸展极限时产生解算翻转。
-            // 用户允许换弹时轻微穿模，优先保留作者手部动作，不让两套系统争抢右手。
             _currentIkWeight = Mathf.MoveTowards(
                 _currentIkWeight,
                 0f,
@@ -1094,10 +1064,6 @@ public sealed class PlayerKinemationViewCtrl : MonoBehaviour
             return;
         }
 
-        // The source AK clips key localPosition/localScale on the arm chain. Keep the
-        // authored rotations, but never let reload curves stretch or squash the upper
-        // arm, forearm, or wrist. A slightly looser grip is preferable to a visible
-        // one-frame bone-length jump.
         Transform[] bones = _rightArmLengthBones ?? Array.Empty<Transform>();
         for (int i = 0; i < bones.Length; i++)
         {
@@ -1185,9 +1151,6 @@ public sealed class PlayerKinemationViewCtrl : MonoBehaviour
                 Quaternion.Angle(smoothedRotation, authoredRotation));
         }
 
-        // Animator returns to idle through a 0.14 second cross-fade. Keep filtering that
-        // release until the visible chain has converged so the fix cannot create a new
-        // snap on the first frame after CurrentAction becomes null.
         if (!authoredReload &&
             maximumRemainingDistance <= 0.00025f &&
             maximumRemainingAngle <= 0.25f)
@@ -1221,8 +1184,6 @@ public sealed class PlayerKinemationViewCtrl : MonoBehaviour
             int jointIndex = i % 3;
             Quaternion delta = Quaternion.Inverse(_rightFingerBindRotations[i]) *
                 bone.localRotation;
-            // 不能统一缩小所有动画旋转：那会把原本卷在握把上的指节拉直，视觉上
-            // 反而变成长手指。保留正常卷曲，只严格限制沿指骨 X 轴的扭转和极端 swing。
             Quaternion safeDelta = ClampSwingTwist(
                 delta,
                 Vector3.right,
@@ -1230,8 +1191,6 @@ public sealed class PlayerKinemationViewCtrl : MonoBehaviour
                 FingerTwistLimits[jointIndex]);
             if (i >= 3)
             {
-                // 非安比手网格更长；食指到小指至少保持轻微卷曲。用户明确接受
-                // 握松或少量穿模，优先避免换弹/拉栓时指节拉成细长直线。
                 Vector3 euler = safeDelta.eulerAngles;
                 float curl = Mathf.DeltaAngle(0f, euler.z);
                 if (curl > -FingerMinimumCurl[jointIndex])
@@ -1300,8 +1259,6 @@ public sealed class PlayerKinemationViewCtrl : MonoBehaviour
             (IsReloadAction(action.ActionType) || action.ActionType == WeaponActionType.Inspect);
         if (ShouldUseAuthoredReloadHands(action))
         {
-            // 左手继续使用作者换弹动作；右手由程序保持在正确的后握把位置。
-            // 不再启动旧的右臂动作平滑，否则它会把已经锁住的手重新拉向枪前方。
             _akReloadRightArmSmoothingActive = false;
         }
         if (_sprintActionOverrides)

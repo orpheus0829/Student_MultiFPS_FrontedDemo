@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Threading.Tasks;
 using UnityEngine;
 
-/// <summary>为一个界面、角色或流程持有资源；关闭后到达的异步结果也会被释放。</summary>
 public sealed class ResourceScope : IDisposable
 {
     private readonly ResourceMgr _resources;
@@ -95,7 +94,6 @@ public sealed class ResourceScope : IDisposable
         _disposed = true;
         Acquisition[] acquisitions = _acquisitions.ToArray();
         _acquisitions.Clear();
-        // 释放会触发实例回调，先清空所有权再执行回调。
         for (int i = acquisitions.Length - 1; i >= 0; i--)
         {
             acquisitions[i].Dispose();

@@ -11,8 +11,6 @@ public sealed class MatchReplayActorFrame
     public string BodyResourceId;
     public string ArmsResourceId;
     public string WeaponResourceId;
-    // 玩家玩法根与第三人称可视根不是同一个 Transform。回放必须分别记录，
-    // 否则 PlayerAnimationView 恢复本地高度时会把角色吸回赛后舞台原点。
     public bool HasBodyRootPose;
     public Vector3 BodyRootLocalPosition;
     public Quaternion BodyRootLocalRotation;
@@ -25,8 +23,6 @@ public sealed class MatchReplayActorFrame
     public Vector3 FirstPersonWeaponLocalPosition;
     public Quaternion FirstPersonWeaponLocalRotation;
     public Vector3 FirstPersonWeaponLocalScale;
-    // 第一人称武器的最终画面姿态。程序化 IK 不属于 Animator 状态机，
-    // 因此用相机空间记录最终枪械根，回放时不再猜测腕骨坐标轴。
     public bool HasFirstPersonWeaponCameraPose;
     public Vector3 FirstPersonWeaponCameraLocalPosition;
     public Quaternion FirstPersonWeaponCameraLocalRotation;
@@ -45,7 +41,6 @@ public sealed class MatchReplayActorFrame
     public Vector3 FirstPersonAnimatorLocalPosition;
     public Quaternion FirstPersonAnimatorLocalRotation;
     public Vector3 FirstPersonAnimatorLocalScale;
-    // 第一人称 KINEMATION 的最终双臂骨骼快照。路径相对第一人称 Animator 根。
     public string[] FirstPersonProceduralBonePaths = Array.Empty<string>();
     public Vector3[] FirstPersonProceduralBoneLocalPositions = Array.Empty<Vector3>();
     public Quaternion[] FirstPersonProceduralBoneLocalRotations = Array.Empty<Quaternion>();
@@ -138,7 +133,6 @@ public sealed class MatchReplayEvent
     public int VictimSlot = -1;
     public string WeaponResourceId;
     public string WeaponName;
-    // TMP 击杀播报图集中的稳定精灵名称。它与面向玩家显示的武器名不是同一字段。
     public string WeaponSpriteToken;
     public Vector3 HitPoint;
     public Vector3 HitDirection;
@@ -163,7 +157,6 @@ public sealed class MatchReplayClip
     public int Version = CurrentVersion;
     public string ModeId;
     public string MapId;
-    // 回放相机与替身跟随实际行动身体；身份、pose 和最终 KDA 读取归属槽位。
     public int HighlightSlot = -1;
     public int HighlightOwnerSlot = -1;
     public string HighlightPlayerName;
@@ -213,10 +206,6 @@ public sealed class LocalMatchReplayTransport : IMatchReplayTransport
     }
 }
 
-/// <summary>
-/// 回放轨迹连续性门禁。出生、复活、回合换边和位置纠正都属于离散跳变，
-/// 只能在采样边界瞬切，不能把两个点连成一条空中飞行轨迹。
-/// </summary>
 public static class MatchReplayPoseUtility
 {
     private const float MaximumContinuousHorizontalSpeed = 20f;

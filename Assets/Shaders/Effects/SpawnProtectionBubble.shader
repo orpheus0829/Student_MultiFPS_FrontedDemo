@@ -84,7 +84,6 @@ Shader "GunDemo/Effects/Spawn Protection Bubble"
                 half _RippleIntensity;
             CBUFFER_END
 
-            // 每颗被保护罩挡下的子弹都有独立槽位：xyz 为模型空间命中方向，w 为生命周期。
             #define MAX_RIPPLE_HITS 32
             float4 _RippleHits[MAX_RIPPLE_HITS];
             float _RippleHitCount;
@@ -101,7 +100,6 @@ Shader "GunDemo/Effects/Spawn Protection Bubble"
                 return output;
             }
 
-            // 轻量世界空间值噪声，不依赖额外贴图。
             half Hash31(float3 samplePosition)
             {
                 samplePosition = frac(samplePosition * 0.1031);
@@ -127,7 +125,6 @@ Shader "GunDemo/Effects/Spawn Protection Bubble"
                 return frac(sin(value * 127.1h) * 43758.5453h);
             }
 
-            // 波纹距离使用两个单位方向的弦长，因此会自然贴着球面扩散。
             half CalculateRipple(
                 half3 surfaceDirection,
                 half3 hitDirection,
@@ -143,7 +140,6 @@ Shader "GunDemo/Effects/Spawn Protection Bubble"
                     _RippleWidth * 2.1h,
                     leadingDistance);
 
-                // 一道更淡、更靠内的尾随波纹增强扩散感，但不会形成厚重圆盘。
                 half trailingRadius = max(0.0h, leadingRadius - _RippleRadius * 0.18h);
                 half trailingDistance = abs(surfaceDistance - trailingRadius);
                 half trailingRing = (1.0h - smoothstep(
@@ -190,7 +186,6 @@ Shader "GunDemo/Effects/Spawn Protection Bubble"
                         surfaceDirection,
                         hit.xyz,
                         hit.w) * rippleFade;
-                    // 取最大值可保留每颗子弹的清晰波峰，又不会因连射叠加而过曝。
                     ripple = max(ripple, hitRipple);
                 }
                 half3 color = _BaseColor.rgb;

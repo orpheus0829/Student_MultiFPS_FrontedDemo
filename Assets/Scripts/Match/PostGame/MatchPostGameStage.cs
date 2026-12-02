@@ -271,8 +271,6 @@ public sealed class MatchPostGameStage : MonoBehaviour
 
     private void LateUpdate()
     {
-        // Animator 的自动求值发生在常规 Update 之后。KINEMATION 最终骨骼快照
-        // 必须在 LateUpdate 再落一次，否则瞄准帧会被基准端枪姿势覆盖。
         if (_pendingFirstPersonBoneFrame != null)
         {
             ApplyReplayFirstPersonProceduralBones(
@@ -632,8 +630,6 @@ public sealed class MatchPostGameStage : MonoBehaviour
         {
             return null;
         }
-        // 站位根只负责世界坐标；模型动画放在下一层。Timeline 即使带根位移，
-        // 也只能改变模型容器的局部姿态，不会把五个站位重新拉回同一原点。
         GameObject placementRoot = new GameObject(
             participant.Info.PlayerName + "_站位根");
         placementRoot.transform.SetParent(parent, false);
@@ -778,7 +774,6 @@ public sealed class MatchPostGameStage : MonoBehaviour
 
     private static void HideVictoryKar98kLooseAmmo(GameObject model)
     {
-        // 胜利展示只要静态持枪；停掉枪自身 Animator，避免重新写回已隐藏的弹夹骨骼。
         Animator[] weaponAnimators = model.GetComponentsInChildren<Animator>(true);
         for (int i = 0; i < weaponAnimators.Length; i++)
         {
@@ -904,8 +899,6 @@ public sealed class MatchPostGameStage : MonoBehaviour
         int eventIndex = 0;
         while (elapsed < duration)
         {
-            // Addressables 首次加载或编辑器 GameView 截图可能造成单帧长暂停。
-            // 回放时间轴不能把这类加载停顿当成历史时间直接跨过整段片段。
             elapsed += Mathf.Min(Time.unscaledDeltaTime, 0.1f);
             double replayTime = Math.Min(clip.StartTime + elapsed, clip.EndTime);
             while (frameIndex + 1 < clip.Frames.Count &&
@@ -1068,7 +1061,6 @@ public sealed class MatchPostGameStage : MonoBehaviour
             return KillFeedNameRelation.Neutral;
         }
 
-        // 最佳片段由本地玩家附身的 AI 打出时，播报中的该演员仍算“我”。
         bool ownedHighlight = clip != null &&
             clip.HighlightOwnerSlot == local.Slot &&
             slot == clip.HighlightSlot;
@@ -1415,8 +1407,6 @@ public sealed class MatchPostGameStage : MonoBehaviour
             _replayCamera.transform,
             "全场最佳第一人称手臂与枪械");
         _replayFirstPersonRig = presentationRig != null ? presentationRig.Root : null;
-        // 手臂资源只用于给玩家 Prefab 的既有骨架换肤，不能直接实例化。
-        // 找不到正式第一人称视图时宁可不显示手臂，也不生成资源包原始骨架。
         if (!_replayFirstPersonRig)
         {
             yield break;
@@ -1643,7 +1633,6 @@ public sealed class MatchPostGameStage : MonoBehaviour
             actorFrame.FirstPersonWeaponCameraLocalScale;
         if (!_spawnedVisuals.Contains(_replayFirstPersonWeaponModel.gameObject))
         {
-            // 复用实时枪械的克隆原本属于手臂根；改挂回放相机后必须单独纳入清理。
             _spawnedVisuals.Add(_replayFirstPersonWeaponModel.gameObject);
         }
         _replayFirstPersonWeaponUsesCameraPose = true;
@@ -1669,8 +1658,6 @@ public sealed class MatchPostGameStage : MonoBehaviour
                 "回放枪械");
             if (cloned)
             {
-                // 即使比赛结束后源玩家已经死亡或换姿势，也严格使用历史帧中
-                // 相对右手的挂点姿态，避免枪械沿错误腕骨坐标轴竖起。
                 cloned.transform.localPosition = frame.ThirdPersonWeaponHandLocalPosition;
                 cloned.transform.localRotation = frame.ThirdPersonWeaponHandLocalRotation;
                 cloned.transform.localScale = frame.ThirdPersonWeaponHandLocalScale;
@@ -1846,8 +1833,6 @@ public sealed class MatchPostGameStage : MonoBehaviour
                     currentActor.IsBombPlanting);
                 animationView.ApplyFrame(animationFrame);
             }
-            // 移动参数负责状态语义，录制的层状态与相位负责精确步频。相邻帧
-            // 插值后再采样，角色位移与迈步相位保持同步，避免“脚在动但人飘走”。
             ApplyAnimatorLayersInterpolated(
                 animator,
                 currentActor.AnimatorLayerStateHashes,
@@ -1863,9 +1848,6 @@ public sealed class MatchPostGameStage : MonoBehaviour
             if (currentActor.Slot == _replayHighlightSlot && _replayFirstPersonRig)
             {
                 SelectReplayFirstPersonWeapon(currentActor.WeaponResourceId);
-                // 武器身份是离散状态。切枪边界不能把下一把枪的 Animator 状态、
-                // 挂点或最终手臂骨骼提前插值到当前枪，否则就会出现“旧枪模型套
-                // 下一把枪握持”的错配；到下一条记录帧时再原子切换整套表现。
                 bool sameFirstPersonWeapon = string.Equals(
                     currentActor.WeaponResourceId,
                     nextActor.WeaponResourceId,
@@ -2036,8 +2018,6 @@ public sealed class MatchPostGameStage : MonoBehaviour
                         nextScale,
                         weaponBlend);
                 }
-                // Animator 与枪械状态先求值，最后覆盖 KINEMATION 在录制帧中写出的
-                // 双臂最终姿态，否则 Animator.Update 会把这组骨骼重新写回端枪基姿。
                 _pendingFirstPersonBoneFrame = currentActor;
                 _pendingFirstPersonBoneNextFrame = nextWeaponActor;
                 _pendingFirstPersonBoneBlend = sameFirstPersonWeapon ? poseBlend : 0f;
@@ -2159,8 +2139,6 @@ public sealed class MatchPostGameStage : MonoBehaviour
             current != null && current.FirstPersonProceduralBonePaths != null &&
             current.FirstPersonProceduralBonePaths.Length > 0)
         {
-            // 片段首帧可能恰逢切枪、骨架尚未完成配置；遇到首个有效快照时
-            // 只解析一次路径，后续帧继续走缓存。
             CacheReplayFirstPersonProceduralBones(current);
         }
         if (current == null || _replayFirstPersonProceduralBones == null ||
@@ -2436,7 +2414,6 @@ public sealed class MatchPostGameStage : MonoBehaviour
                 continue;
             }
 
-            // 即使没有音效也记录该枪，避免同一片段中重复请求缺失资源。
             ReplayShotAudio shotAudio = new ReplayShotAudio();
             _replayShotAudio.Add(weaponId, shotAudio);
             Task<WeaponDefinitionSO> weaponTask =
@@ -2619,7 +2596,6 @@ public sealed class MatchPostGameStage : MonoBehaviour
             origin,
             Quaternion.LookRotation(direction.sqrMagnitude > 0.001f ? direction : Vector3.forward));
         _spawnedVisuals.Add(effect);
-        // 正式枪口火焰 Prefab 关闭了 playOnAwake；回放要像实时开火一样显式播放。
         ParticleSystem[] particles = effect.GetComponentsInChildren<ParticleSystem>(true);
         for (int i = 0; i < particles.Length; i++)
         {

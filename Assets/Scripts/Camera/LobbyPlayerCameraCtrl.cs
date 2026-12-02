@@ -8,8 +8,6 @@ public sealed class LobbyPlayerCameraCtrl : MonoBehaviour
     [SerializeField] private Transform _target;
     [SerializeField] private Camera _viewCamera;
     [SerializeField] private Vector3 _pivotOffset = new Vector3(0f, 1.3f, 0f);
-    // 视角放大一倍：相机距离与侧向偏移同比减半，保持原来的构图比例，
-    // 避免只拉近后角色被侧向偏出画面。
     [SerializeField] private float _distance = 1f;
     [SerializeField] private float _sideOffset = 0.225f;
     [Header("场景挤压")]
@@ -65,8 +63,6 @@ public sealed class LobbyPlayerCameraCtrl : MonoBehaviour
         _pitch = Mathf.Clamp(_pitch - _lookInput.y * _sensitivity, -30f, 70f);
         Quaternion rotation = Quaternion.Euler(_pitch, _yaw, 0f);
         if (_moveCtrl) _moveCtrl.SetCameraForward(Quaternion.Euler(0f, _yaw, 0f) * Vector3.forward);
-        // Match the combat third-person composition: move the camera to its right
-        // so the character sits on the left side of the frame.
         Vector3 localOffset = GetDesiredOffset();
         float desiredDistance = localOffset.magnitude;
         Vector3 pivot = _target.position + _pivotOffset;

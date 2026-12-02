@@ -87,8 +87,6 @@ public sealed class PlayerViewEndpoint : MonoBehaviour
     {
         bool observed = _observers.Count > 0;
         bool locallyControlled = _authority && _authority.IsLocallyControlled;
-        // 第一人称程序化握持只属于真正消费该角色视角的一端。AI 平时无需承担
-        // KINEMATION 开销，但一旦被观战或附身，必须先恢复真实握持再开放枪械表现。
         if (_kinemationView)
             _kinemationView.enabled = locallyControlled || observed;
         if (_weaponView) _weaponView.SetObservedPresentation(observed);

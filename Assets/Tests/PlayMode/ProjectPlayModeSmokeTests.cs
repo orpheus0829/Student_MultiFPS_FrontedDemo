@@ -390,7 +390,6 @@ namespace GunDemo.Tests
                     spawnZone.gameObject.SetActive(true);
                 }
             }
-            // 此用例检验出生落地姿势；先停止 AI 决策，避免两秒后已经开始巡逻。
             yield return null;
             Type aiType = GetRuntimeType("AIPlayerCtrl");
             UnityEngine.Object[] spawnedAi = UnityEngine.Object.FindObjectsByType(
@@ -446,7 +445,6 @@ namespace GunDemo.Tests
                     break;
                 }
                 Assert.That(hitGround, Is.True, life.name + " 脚下没有地面");
-                // 未映射脚趾时 Foot 骨在脚踝，不在鞋底；允许约 28cm 的骨骼高度。
                 Assert.That(Mathf.Abs(footY - groundY), Is.LessThan(0.28f),
                     life.name + " 脚底离地 " + (footY - groundY) + " 米");
                 checkedCount++;
@@ -464,7 +462,6 @@ namespace GunDemo.Tests
                 if (scene.path != "Assets/Scenes/example.unity") return;
                 loaded = true;
                 if (allowTestAi) return;
-                // sceneLoaded 在 Start 之前执行，防止尚未完成的 AI 生成污染表现测试。
                 foreach (GameObject root in scene.GetRootGameObjects())
                 {
                     foreach (Component zone in root.GetComponentsInChildren(GetRuntimeType("PlayerSpawnZone"), true))
@@ -531,7 +528,6 @@ namespace GunDemo.Tests
         private static void LoadValidationScene()
         {
 #if UNITY_EDITOR
-            // 验收场景不参与正式构建；编辑器测试按路径加载，不改动发布场景列表。
             EditorSceneManager.LoadSceneInPlayMode("Assets/Scenes/example.unity",
                 new LoadSceneParameters(LoadSceneMode.Single));
 #else

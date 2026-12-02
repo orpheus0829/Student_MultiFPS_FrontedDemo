@@ -96,8 +96,6 @@ public sealed class AIDecisionCore
             profile.ReturnHealthRatio - profile.RetreatHealthRatio);
         float healthDanger = Mathf.Clamp01(
             (profile.ReturnHealthRatio - healthRatio) / retreatWindow);
-        // 无回血对局里的低血量不会自行恢复；长期 Retreat 会把 AI 锁死在掩体后。
-        // 这类对局交给 TakeCover 的探头/回击循环处理，Retreat 只服务于回血等待。
         float retreat = target != null && hasCover && health.RecoveryEnabled ?
             healthDanger * w.RetreatDanger +
             damagePressure * 0.45f +

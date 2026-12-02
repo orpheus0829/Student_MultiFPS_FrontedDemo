@@ -269,8 +269,6 @@ public sealed class BombInteractCtrl : MonoBehaviour
         _plantSite = null;
         _progress = 0f;
         _pendingPlantAfterSelection = false;
-        // 先结束权威交互状态，再刷新携带表现。否则 RefreshCarryPresentation
-        // 仍会把本次交互识别为 Plant，造成角色站起后下一帧再次蹲下。
         EndPlantPresentation(false);
         ApplyInteractionLock(false);
         InteractionLockChanged?.Invoke(false);
@@ -349,7 +347,6 @@ public sealed class BombInteractCtrl : MonoBehaviour
         if (command.Phase == PlayerInputPhase.Started)
         {
             _plantInputHeld = true;
-            // 同一个按键也负责门和掉落物；显式世界交互优先，避免在包点开门时误开始安放。
             if (command.Action == GJInputAction.Interact && !_worldInteractionCtrl)
             {
                 TryGetComponent(out _worldInteractionCtrl);
@@ -717,7 +714,6 @@ public sealed class BombInteractCtrl : MonoBehaviour
 
         if (locked && _actionCtrl)
         {
-            // 取消已经开始的持续动作，再锁住后续输入，避免长按开火残留到交互期间。
             _suppressFireCancel = true;
             _actionCtrl.Receive(new PlayerInputCommand(
                 GJInputAction.Fire,
@@ -736,7 +732,6 @@ public sealed class BombInteractCtrl : MonoBehaviour
             _moveCtrl.SetExternalLock(this, locked);
         }
 
-        // AI 本来就不显示第一人称层，不能在解锁时误把它重新显示出来。
         if (_weaponViewCtrl && _inputCtrl && _inputCtrl.enabled)
         {
             bool showWeaponPresentation = !locked &&

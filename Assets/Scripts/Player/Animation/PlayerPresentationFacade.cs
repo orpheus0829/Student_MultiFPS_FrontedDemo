@@ -2,10 +2,6 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 
-/// <summary>
-/// 玩家模型、第一/第三人称视图和武器在“非玩法展示”中的唯一入口。
-/// 赛后舞台、历史回放和编辑器 Pose 工具都应通过这里取得表现对象，避免各自猜测层级。
-/// </summary>
 public static class PlayerPresentationFacade
 {
     public static PlayerPresentationRig CreateThirdPersonRig(
@@ -47,8 +43,6 @@ public static class PlayerPresentationFacade
             animator.speed = 1f;
             animator.applyRootMotion = false;
             animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
-            // 源玩家可能正处于死亡布娃娃、滑铲或被禁用状态。展示替身必须从
-            // Avatar 绑定姿势重新求值，不能把尸体骨骼快照直接带上舞台。
             animator.Rebind();
             animator.Update(0f);
         }
@@ -176,11 +170,6 @@ public static class PlayerPresentationFacade
         return clone;
     }
 
-    /// <summary>
-    /// 将玩法角色已经校正过的第三人称武器挂点复制到纯表现替身。
-    /// 挂点包含角色腕骨轴向、FBX 骨骼缩放和角色尺寸校正；枪械自身的
-    /// ThirdPersonGrip 数据应继续应用在返回节点的下一层。
-    /// </summary>
     public static Transform CreateThirdPersonWeaponMount(
         PlayerInfo player,
         Animator targetAnimator,
@@ -281,10 +270,6 @@ public static class PlayerPresentationFacade
         SetPhysicsDisabled(root);
     }
 
-    /// <summary>
-    /// 让任意角色资源成为参数驱动的纯表现替身。回放加载历史模型资源时也必须走
-    /// 这个入口，避免只有 Transform 在动而身体 Animator 没有接收移动参数。
-    /// </summary>
     public static PlayerAnimationView EnsureAnimationView(
         GameObject root,
         PlayerViewType viewType,
@@ -529,7 +514,6 @@ public sealed class PlayerPresentationRig : IDisposable
     }
 }
 
-/// <summary>在赛后演出期间持续压制玩法角色的所有渲染器，并能精确恢复原状态。</summary>
 public sealed class PlayerPresentationVisibilityScope : IDisposable
 {
     private readonly Dictionary<Renderer, RendererState> _states =

@@ -8,9 +8,6 @@ using UnityEngine;
 using UnityEngine.Playables;
 using UnityEngine.Timeline;
 
-/// <summary>
-/// 原“休闲大厅动作调试”已退役。保留菜单位置，改为赛后个人/队伍 Pose 的真实层级搭建工具。
-/// </summary>
 public sealed class LobbyLeisureAnimationDebugWindow : EditorWindow
 {
     private const string PlayerPrefabPath = "Assets/Prefabs/Characters/Player.prefab";

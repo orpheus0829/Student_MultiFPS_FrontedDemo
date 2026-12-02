@@ -299,7 +299,6 @@ public sealed class FirstPersonCameraMotionCtrl : MonoBehaviour
         rotation.y *= Random.value < 0.5f ? -1f : 1f;
         rotation.z *= Random.value < 0.5f ? -1f : 1f;
 
-        // 受伤反馈在第一、第三人称都允许播放；AI 没有活动视角时不会被看见。
         StartImpulse(
             position * strength,
             rotation * strength,

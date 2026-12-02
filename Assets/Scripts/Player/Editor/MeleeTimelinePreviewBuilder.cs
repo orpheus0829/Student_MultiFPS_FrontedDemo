@@ -22,7 +22,6 @@ public static class MeleeTimelinePreviewBuilder
     private const string ThirdPersonClipPath =
         "Assets/Resource/Animations/ThirdPerson/Melee/Anby_Attack_Normal_02.fbx";
 
-    // RPG ATK2 在 0.1 秒激活的真实对象：安比武器_L_2，直接挂在左手骨下。
     private static readonly Vector3 BladePosition = new Vector3(-0.0803f, -0.158f, 0.09f);
     private static readonly Quaternion BladeRotation =
         new Quaternion(0.009287184f, 0.70543915f, -0.31225657f, 0.63621175f);
@@ -91,7 +90,6 @@ public static class MeleeTimelinePreviewBuilder
             EnsureBlackStickPrefab();
             string versionKey = "GunDemo.MeleeTimelinePreview.Version." + Application.dataPath;
             bool needsUpgrade = EditorPrefs.GetInt(versionKey, 0) < PreviewBuildVersion;
-            // 缺失的单个预览始终补建；版本升级时才覆盖已有预览。
             BuildPreview(true, needsUpgrade);
             BuildPreview(false, needsUpgrade);
             if (needsUpgrade) EditorPrefs.SetInt(versionKey, PreviewBuildVersion);
@@ -261,8 +259,6 @@ public static class MeleeTimelinePreviewBuilder
         GameObject root = new GameObject(prefix + "_MELEE_TIMELINE_PREVIEW");
         GameObject player = CreatePreviewPlayer(playerPrefab, scene, false, root.transform);
         PlayerAnimationView selected = FindSelectedView(player, false);
-        // 预览场景只由 Timeline 驱动。禁用玩家玩法脚本，避免它们在 Play Mode
-        // 覆盖双手骨骼、重新生成枪械，或对未运行 Controller 的 Animator 持续写参数。
         DisableGameplay(player);
         Animator animator = selected ? selected.CharacterAnimator : null;
         if (!animator)

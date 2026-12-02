@@ -62,7 +62,6 @@ public static class GunDemoResourceAudit
             {
                 roots.Add(path);
             }
-            // 制作工具的明确路径及目录也属于使用来源，避免破坏重新生成。
             if (path.EndsWith(".cs", StringComparison.Ordinal))
             {
                 string source = File.ReadAllText(path);
@@ -113,7 +112,6 @@ public static class GunDemoResourceAudit
                 continue;
             }
             report.ResourceCount++;
-            // 许可证及来源说明随已使用的资源保留。
             string extension = Path.GetExtension(path).ToLowerInvariant();
             if (!used.Contains(path) && extension != ".txt" && extension != ".md" && extension != ".pdf")
             {
@@ -133,7 +131,6 @@ public static class GunDemoResourceAudit
         InspectAssets("t:ScriptableObject", "Assets/SO", entries, report);
         InspectAssets("t:Prefab", "Assets/Prefabs", entries, report);
 
-        // 预览场景只用于读取磁盘资产，不替换或保存用户正在编辑的场景。
         string[] scenes = AssetDatabase.FindAssets("t:Scene", new[] { "Assets/Scenes" });
         Array.Sort(scenes, StringComparer.Ordinal);
         foreach (string guid in scenes)
@@ -279,7 +276,6 @@ public static class GunDemoResourceAudit
                 {
                     continue;
                 }
-                // Sprite 的主资产可能是 Texture2D，必须按实际可加载类型检查子资产。
                 UnityEngine.Object resource = AssetDatabase.LoadAssetAtPath(entry.AssetPath, attribute.ResourceType);
                 if (!resource)
                 {

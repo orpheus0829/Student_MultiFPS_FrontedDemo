@@ -124,7 +124,6 @@ public sealed class GameplayChatUI : MonoBehaviour
 
     private void LateUpdate()
     {
-        // TMP 在处理回车提交后会自行取消焦点，下一帧仍需让聊天框接收打字。
         if (_open && _input && !_input.isFocused)
         {
             _input.ActivateInputField();
@@ -136,7 +135,6 @@ public sealed class GameplayChatUI : MonoBehaviour
     {
         if (manager.WasPressedThisFrame(GJInputAction.ChatToggleChannel)) return true;
 
-        // 输入框聚焦时 UI 会消费 Tab；仅当实际映射仍是 Tab 时补读物理键。
         var action = manager.GetAction(GJInputAction.ChatToggleChannel);
         return action != null && action.bindings.Count > 0 &&
             action.bindings[0].effectivePath == "<Keyboard>/tab" &&
@@ -194,7 +192,6 @@ public sealed class GameplayChatUI : MonoBehaviour
 
     private IEnumerator RestoreCursorAfterClose()
     {
-        // Editor 会在 ESC 当帧再次解锁光标；等该帧结束后再恢复游戏输入。
         yield return null;
         if (_open || GameplayModalSession.IsAnyActive || SceneTransitionService.IsLoading)
             yield break;

@@ -146,9 +146,6 @@ public sealed class PlayerCharacterModelCtrl : MonoBehaviour
             return;
         }
 
-        // 默认安比不会经过 SwitchModelAsync 的完整切换分支，也必须与切换后的
-        // 角色使用同一套 Animator 约束。否则第一人称隐藏第三人称渲染器时，
-        // Animator 可能被裁剪而留下未求值的手臂骨骼，握持 IK 会基于随机旧姿势运行。
         _defaultBodyAnimator.applyRootMotion = false;
         _defaultBodyAnimator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
 
@@ -354,7 +351,6 @@ public sealed class PlayerCharacterModelCtrl : MonoBehaviour
             {
                 oldAnimator.enabled = false;
             }
-            // 移动由 PlayerMoveCtrl 裁决；导入 FBX 的默认 Root Motion 不能再次推动外观。
             newAnimator.applyRootMotion = false;
             newAnimator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
             newAnimator.enabled = true;
@@ -371,9 +367,6 @@ public sealed class PlayerCharacterModelCtrl : MonoBehaviour
             _sleeveRenderer.rootBone = sleeveRootBone;
             _sleeveRenderer.transform.localScale = sleeveScale;
             SetDefaultBodyVisible(isDefault);
-            // 只有本地玩家（持有启用的 PlayerInputCtrl）且相机组件在运行时，才由相机裁决第三人称身体的可见性。
-            // AI 变体禁用了 PlayerInputCtrl 与第一人称相机；若它们也调这一句，刚换上的身体会被当成第一人称永久隐藏。
-            // 这不是 AI 专属问题：任何非本地玩家实例换模型都不能走这条路径，也不要靠给 AI 启用相机来绕过。
             PlayerControlAuthorityCtrl authority =
                 GetComponent<PlayerControlAuthorityCtrl>();
             if (authority && authority.IsLocallyControlled &&

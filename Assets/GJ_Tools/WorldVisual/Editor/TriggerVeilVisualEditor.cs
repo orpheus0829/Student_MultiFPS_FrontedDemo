@@ -241,7 +241,6 @@ public sealed class TriggerVeilVisualEditor : Editor
             scaleY,
             capsule.radius * 2f);
 
-        // Cylinder 原始高度为 2；从 Collider 底面向上计算中心，避免依赖手填偏移。
         float colliderBottom = capsule.center.y - capsule.height * 0.5f;
         float scaledMeshHeight = 2f * visualScale.y;
         float visualCenterY = colliderBottom + scaledMeshHeight * 0.5f;
@@ -261,7 +260,6 @@ public sealed class TriggerVeilVisualEditor : Editor
         Mesh shellMesh = LoadOrCreateBoxShellMesh(box, meshFilter.sharedMesh);
         meshFilter.sharedMesh = shellMesh;
 
-        // 方筒网格已经按 Collider 尺寸固化，Transform 保持 1，底边由代码对齐。
         float colliderBottom = box.center.y - box.size.y * 0.5f;
         float scaledMeshHeight = shellMesh.bounds.size.y;
         float visualCenterY = colliderBottom + scaledMeshHeight * 0.5f;
@@ -302,7 +300,6 @@ public sealed class TriggerVeilVisualEditor : Editor
         }
         finally
         {
-            // 内置 Primitive 会自带 Collider；整个临时物体立即删除，最终 VeilVisual 不保留它。
             UnityEngine.Object.DestroyImmediate(temporary);
         }
     }
@@ -337,9 +334,6 @@ public sealed class TriggerVeilVisualEditor : Editor
         return mesh;
     }
 
-    /// <summary>
-    /// 创建无顶底方筒。调用方必须用 AssetDatabase.CreateAsset 保存，禁止运行时反复生成。
-    /// </summary>
     public static Mesh CreateBoxShellMesh(float width, float height, float depth)
     {
         Mesh mesh = new Mesh
@@ -350,9 +344,6 @@ public sealed class TriggerVeilVisualEditor : Editor
         return mesh;
     }
 
-    /// <summary>
-    /// 把无顶底方筒写入已保存的 Mesh Asset；四面使用独立顶点以获得正确的平面法线。
-    /// </summary>
     private static void WriteBoxShellMesh(Mesh mesh, float width, float height, float depth)
     {
         float halfWidth = width * 0.5f;

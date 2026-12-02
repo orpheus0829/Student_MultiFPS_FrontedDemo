@@ -873,9 +873,6 @@ public sealed class BombEconomyPlayerCtrl : MonoBehaviour
         }
     }
 
-    /// <summary>
-    /// 为联机名册注入该参与者在本局锁定的战备快照；每个玩家控制器独立持有。
-    /// </summary>
     public void ApplyLoadoutSnapshot(PlayerLoadoutSnapshot snapshot)
     {
         if (_participant != null && _participant.IsAI)

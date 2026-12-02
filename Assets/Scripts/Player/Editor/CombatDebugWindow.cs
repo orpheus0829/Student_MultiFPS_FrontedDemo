@@ -180,9 +180,6 @@ public sealed class CombatDebugWindow : EditorWindow
             MessageType.None);
     }
 
-    /// <summary>
-    /// 只读加载 Player.prefab 以取得模型名单（下拉项），不写回任何数据。
-    /// </summary>
     private static PlayerCharacterModelCtrl LoadPlayerPrefabModels()
     {
         GameObject playerPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(
@@ -196,7 +193,6 @@ public sealed class CombatDebugWindow : EditorWindow
     private static void MigrateDebugDefaultModel()
     {
         const string prefabPath = "Assets/Prefabs/Characters/Player.prefab";
-        // 必须与 PlayerCharacterModelCtrl.DefaultModelId 保持一致。
         const string defaultId = "character.anbi";
 
         if (EditorApplication.isPlaying)

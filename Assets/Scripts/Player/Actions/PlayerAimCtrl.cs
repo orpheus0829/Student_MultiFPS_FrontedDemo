@@ -158,10 +158,6 @@ public sealed class PlayerAimCtrl : MonoBehaviour
         }
     }
 
-    /// <summary>
-    /// 拳击开始时立刻撤销瞄准逻辑和瞄准姿势。这里独立于枪械动作锁，
-    /// 避免拳击取消换弹后，换弹结束回调错误地把仍在按住的瞄准重新举起。
-    /// </summary>
     public void BeginMeleeAction()
     {
         _isMeleeBlocking = true;
