@@ -27,6 +27,8 @@ public sealed class GameplayChatUI : MonoBehaviour
     private static readonly Color SystemColor = new Color32(255, 91, 82, 255);
     private readonly HashSet<int> _knownParticipantSlots = new HashSet<int>();
     private readonly Dictionary<int, string> _knownParticipantNames = new Dictionary<int, string>();
+    private readonly List<ChatEntry> _replayEntries = new List<ChatEntry>();
+    private bool _replayOverride;
     private GameplayModalSession _modal;
     private MatchManager _match;
     private string _context;
@@ -78,6 +80,8 @@ public sealed class GameplayChatUI : MonoBehaviour
 
     private void OnDisable()
     {
+        _replayOverride = false;
+        _replayEntries.Clear();
         LocalChatService.Changed -= HandleRecordsChanged;
         if (_match)
         {
@@ -89,6 +93,10 @@ public sealed class GameplayChatUI : MonoBehaviour
 
     private void Update()
     {
+        if (_replayOverride)
+        {
+            return;
+        }
         if (_context == "Match" && !_match) TryBindMatch();
         InputMgr manager = InputMgr.instance;
         if (!manager) return;
@@ -246,7 +254,7 @@ public sealed class GameplayChatUI : MonoBehaviour
 
     private void HandleRecordsChanged(string context)
     {
-        if (context != _context) return;
+        if (context != _context || _replayOverride) return;
         _historyVisibleUntil = Time.unscaledTime + _historyHoldSeconds;
         _historyGroup.alpha = 1f;
         RebuildHistory();
@@ -260,21 +268,67 @@ public sealed class GameplayChatUI : MonoBehaviour
             Transform child = _historyContent.GetChild(i);
             if (child != _entryTemplate.transform) Destroy(child.gameObject);
         }
-        IReadOnlyList<ChatEntry> entries = LocalChatService.GetRecords(_context);
+        IReadOnlyList<ChatEntry> entries = _replayOverride ? _replayEntries : LocalChatService.GetRecords(_context);
         for (int i = 0; i < entries.Count; i++)
         {
             ChatEntry entry = entries[i];
-            if (entry.Channel == ChatChannel.Team && entry.Team != _localTeam) continue;
+            if (!_replayOverride && (entry.Channel == ChatChannel.Team || entry.Channel == ChatChannel.TeamNotice) &&
+                entry.Team != _localTeam) continue;
             TMP_Text row = Instantiate(_entryTemplate, _historyContent);
             row.gameObject.SetActive(true);
             row.richText = false;
-            row.text = entry.Channel == ChatChannel.Notice
+            row.text = entry.Channel == ChatChannel.Notice || entry.Channel == ChatChannel.TeamNotice
                 ? entry.Text : entry.SenderName + ": " + entry.Text;
-            row.color = entry.Channel == ChatChannel.Notice ? SystemColor :
+            row.color = entry.Channel == ChatChannel.Notice || entry.Channel == ChatChannel.TeamNotice ? SystemColor :
                 entry.Channel == ChatChannel.Global ? GlobalColor : TeamColor;
         }
         Canvas.ForceUpdateCanvases();
         if (_historyScroll) _historyScroll.verticalNormalizedPosition = 0f;
+    }
+
+    public void BeginReplayOverride()
+    {
+        Close();
+        _replayOverride = true;
+        _replayEntries.Clear();
+        _historyGroup.alpha = 0f;
+        RebuildHistory();
+    }
+
+    public void ShowReplaySignalNotice(string text, double createdAt)
+    {
+        if (!_replayOverride || string.IsNullOrWhiteSpace(text))
+        {
+            return;
+        }
+        _replayEntries.Add(new ChatEntry(string.Empty, string.Empty, text,
+            ChatChannel.Notice, -1, (float)createdAt));
+        if (_replayEntries.Count > LocalChatService.MaxEntries)
+        {
+            _replayEntries.RemoveAt(0);
+        }
+        RebuildHistory();
+    }
+
+    public void ApplyReplayTime(double replayTime)
+    {
+        if (_replayOverride && _replayEntries.Count > 0)
+        {
+            float age = (float)replayTime - _replayEntries[_replayEntries.Count - 1].CreatedAt;
+            _historyGroup.alpha = Mathf.Clamp01(1f - (age - _historyHoldSeconds) / _historyFadeSeconds);
+        }
+    }
+
+    public void EndReplayOverride()
+    {
+        if (!_replayOverride)
+        {
+            return;
+        }
+        _replayOverride = false;
+        _replayEntries.Clear();
+        _historyGroup.alpha = 0f;
+        RebuildHistory();
     }
 
     private void SnapshotRoster()

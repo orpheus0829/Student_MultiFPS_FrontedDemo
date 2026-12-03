@@ -370,7 +370,7 @@ public class FirstPersonCameraCtrl : MonoBehaviour
     {
         if (command.Action == GJInputAction.Look)
         {
-            _lookInput = command.Value;
+            _lookInput = CameraControlAuthority.IsControlled ? Vector2.zero : command.Value;
         }
         else if (command.Action == GJInputAction.ToggleView &&
             command.Phase == PlayerInputPhase.Started &&

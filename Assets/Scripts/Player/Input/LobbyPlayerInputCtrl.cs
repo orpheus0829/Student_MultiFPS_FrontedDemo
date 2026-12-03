@@ -33,6 +33,8 @@ public sealed class LobbyPlayerInputCtrl : MonoBehaviour
         EmitButton(GJInputAction.Interact);
         EmitButton(GJInputAction.Scoreboard);
         EmitButton(GJInputAction.Settings);
+        EmitButton(GJInputAction.Signal);
+        EmitButton(GJInputAction.QuickSignal);
     }
 
     public void SetGameplayInputBlocked(object owner, bool blocked)

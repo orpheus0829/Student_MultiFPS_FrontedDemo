@@ -22,6 +22,8 @@ GameObject:
   - component: {fileID: 819181010336915615}
   - component: {fileID: 643990158588083287}
   - component: {fileID: 4225435778704899023}
+  - component: {fileID: 6158140525558624548}
+  - component: {fileID: 7592185102846139821}
   m_Layer: 0
   m_Name: LobbyPlayer
   m_TagString: Untagged
@@ -258,6 +260,34 @@ MonoBehaviour:
   _decalSize: 0.11
   _surfaceOffset: 0.006
   _maximumBloodMists: 32
+--- !u!114 &6158140525558624548
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 100000}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 61f7825dfb31578488d167228a5d1d8a, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PlayerSignalCtrl
+  _catalogId: signal.catalog
+  _viewId: ui.signal.view
+--- !u!114 &7592185102846139821
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 100000}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fbfacaa320014152ab5e945eb12dc610, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::CombatVoiceCtrl
+  _voiceResourceId: character.anbi.voice
+  _audioSource: {fileID: 0}
 --- !u!1 &100008
 GameObject:
   m_ObjectHideFlags: 0

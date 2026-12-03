@@ -54,6 +54,8 @@ public class PlayerInputCtrl : MonoBehaviour
         EmitButton(GJInputAction.DropWeapon);
         EmitButton(GJInputAction.PickupWeapon);
         EmitButton(GJInputAction.Settings);
+        EmitButton(GJInputAction.Signal);
+        EmitButton(GJInputAction.QuickSignal);
     }
 
     private void OnDisable()

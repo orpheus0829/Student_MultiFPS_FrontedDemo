@@ -6,7 +6,8 @@ public enum ChatChannel
 {
     Global,
     Team,
-    Notice
+    Notice,
+    TeamNotice
 }
 
 public readonly struct ChatEntry
@@ -70,6 +71,13 @@ public static class LocalChatService
         entries.Add(entry);
         if (entries.Count > MaxEntries) entries.RemoveAt(0);
         Changed?.Invoke(context);
+    }
+
+    public static void PublishSignalNotice(string context, string text, int team)
+    {
+        PublishFromHost(context, new ChatEntry(string.Empty, string.Empty, text,
+            context == "Lobby" ? ChatChannel.Notice : ChatChannel.TeamNotice,
+            team, Time.unscaledTime));
     }
 
     public static void Clear(string context)

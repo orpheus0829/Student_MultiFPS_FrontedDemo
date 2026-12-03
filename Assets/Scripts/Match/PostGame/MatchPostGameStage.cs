@@ -107,6 +107,8 @@ public sealed class MatchPostGameStage : MonoBehaviour
     private CombatFeedbackCtrl _replayCombatFeedback;
     private PlayerAliveCountUI _replayAliveCount;
     private CombatVoiceSubtitleUI _replaySubtitle;
+    private SignalViewUI _replaySignals;
+    private GameplayChatUI _replayChat;
     private Animator _replayFirstPersonAnimator;
     private Animator _replayFirstPersonWeaponAnimator;
     private Transform _replayFirstPersonWeaponMount;
@@ -858,6 +860,7 @@ public sealed class MatchPostGameStage : MonoBehaviour
         yield return BuildReplayVisuals(clip);
         yield return PreloadReplayShotAudio(clip);
         yield return LoadReplayPlayerCard(clip);
+        yield return LoadReplaySignals(clip);
         InitializeReplayDeadActors(clip.Frames[0]);
         ActivateExclusiveCamera(_replayCamera);
         if (_scoreboard) _scoreboard.SetPostMatchVisible(false);
@@ -878,6 +881,19 @@ public sealed class MatchPostGameStage : MonoBehaviour
                 FindObjectsInactive.Include);
         }
         _replaySubtitle?.BeginReplayOverride();
+        _replayChat = localEnvironment
+            ? localEnvironment.GetComponentInChildren<GameplayChatUI>(true) : null;
+        _replayChat?.BeginReplayOverride();
+        MatchReplayFrame firstFrame = clip.Frames[0];
+        MatchReplayActorFrame firstViewer = FindActor(firstFrame, clip.HighlightSlot);
+        for (int i = 0; firstFrame.Signals != null && i < firstFrame.Signals.Count; i++)
+        {
+            MatchReplaySignalFrame signal = firstFrame.Signals[i];
+            if (signal.CreatedAt < clip.StartTime && signal.CanObserve(firstViewer, firstFrame.RoundIndex))
+            {
+                _replayChat?.ShowReplaySignalNotice(signal.Notice, signal.CreatedAt);
+            }
+        }
         _replayCombatHud?.BeginReplayOverride();
         _replayCrosshair?.BeginReplayOverride();
         _replayAliveCount?.BeginReplayOverride();
@@ -970,6 +986,11 @@ public sealed class MatchPostGameStage : MonoBehaviour
                             replayEvent.SubtitleDuration);
                     }
                 }
+                if (replayEvent.Type == MatchReplayEventType.Signal && replayEvent.Signal != null &&
+                    replayEvent.Signal.CanObserve(currentActor, current.RoundIndex))
+                {
+                    _replayChat?.ShowReplaySignalNotice(replayEvent.Signal.Notice, replayEvent.Time);
+                }
             }
             if (currentActor != null && nextActor != null && _replayCamera)
             {
@@ -1024,6 +1045,9 @@ public sealed class MatchPostGameStage : MonoBehaviour
                     highlightBody.SetActive(highlightDead || currentActor.IsThirdPerson);
                 }
             }
+            _replaySignals?.ApplyReplaySnapshot(current, next, blend, replayTime,
+                clip.HighlightSlot, _replayCamera);
+            _replayChat?.ApplyReplayTime(replayTime);
             if (_ui && _ui.WhiteAlpha > 0f)
             {
                 _ui.WhiteAlpha = Mathf.MoveTowards(
@@ -1037,6 +1061,9 @@ public sealed class MatchPostGameStage : MonoBehaviour
         _replayCrosshair?.EndReplayOverride();
         _replayAliveCount?.EndReplayOverride();
         _scoreboard?.EndReplayOverride();
+        _replayChat?.EndReplayOverride();
+        _replayChat = null;
+        if (_replaySignals) _replaySignals.gameObject.SetActive(false);
         _replayCombatHud = null;
         _replayCrosshair = null;
         _replayAliveCount = null;
@@ -1048,6 +1075,48 @@ public sealed class MatchPostGameStage : MonoBehaviour
         }
         if (_hudGate) _hudGate.SetPostMatchMode(true);
         _ui?.SetReplayHeader(false);
+    }
+
+    private IEnumerator LoadReplaySignals(MatchReplayClip clip)
+    {
+        bool hasSignals = false;
+        for (int i = 0; i < clip.Frames.Count; i++)
+        {
+            if (clip.Frames[i].Signals != null && clip.Frames[i].Signals.Count > 0)
+            {
+                hasSignals = true;
+                break;
+            }
+        }
+        if (!hasSignals)
+        {
+            yield break;
+        }
+        Task<GameObject> load = _visualResources.InstantiateAsync(SignalViewUI.ResourceId, _replayRoot.transform);
+        while (!load.IsCompleted)
+        {
+            yield return null;
+        }
+        if (load.IsFaulted || !load.Result)
+        {
+            Debug.LogWarning("回放信号界面加载失败：" + load.Exception);
+            yield break;
+        }
+        _spawnedVisuals.Add(load.Result);
+        _replaySignals = load.Result.GetComponent<SignalViewUI>();
+        if (!_replaySignals)
+        {
+            yield break;
+        }
+        Task configure = _replaySignals.ConfigureReplayAsync(clip);
+        while (!configure.IsCompleted)
+        {
+            yield return null;
+        }
+        if (configure.IsFaulted)
+        {
+            Debug.LogWarning("回放信号资源预加载失败：" + configure.Exception);
+        }
     }
 
     private KillFeedNameRelation ResolveReplayNameRelation(
@@ -3038,6 +3107,10 @@ public sealed class MatchPostGameStage : MonoBehaviour
     private void CleanupVisuals()
     {
         _visualGeneration++;
+        _replayChat?.EndReplayOverride();
+        _replayChat = null;
+        if (_replaySignals) _replaySignals.gameObject.SetActive(false);
+        _replaySignals = null;
         if (_replayBombView) _replayBombView.Hide();
         if (_replayShotAudioSource)
         {

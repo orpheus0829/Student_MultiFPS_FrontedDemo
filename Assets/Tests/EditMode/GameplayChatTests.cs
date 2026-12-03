@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Reflection;
 using NUnit.Framework;
 using UnityEditor;
@@ -61,12 +62,15 @@ namespace GunDemo.Tests
             Assert.That(chatData.FindProperty("_historyFadeSeconds").floatValue, Is.EqualTo(1f));
             SerializedProperty actions = new SerializedObject(catalog).FindProperty("_actions");
             bool[] found = new bool[2];
+            HashSet<int> mappedActions = new HashSet<int>();
+            Type actionType = Type.GetType("GJInputAction, Assembly-CSharp", true);
             for (int i = 0; i < actions.arraySize; i++)
             {
                 SerializedProperty action = actions.GetArrayElementAtIndex(i);
-                int id = action.FindPropertyRelative("_id").enumValueIndex;
+                int id = action.FindPropertyRelative("_id").intValue;
                 if (id >= 24 && id <= 25) found[id - 24] = true;
-                Assert.That(id, Is.Not.EqualTo(26));
+                Assert.That(Enum.IsDefined(actionType, id), Is.True);
+                Assert.That(mappedActions.Add(id), Is.True, "同一输入动作不能重复登记");
                 if (id == 25)
                 {
                     string path = action.FindPropertyRelative("_bindings")

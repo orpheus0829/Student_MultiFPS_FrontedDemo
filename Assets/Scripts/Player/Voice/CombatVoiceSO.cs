@@ -19,6 +19,12 @@ public sealed class CombatVoiceLine
 
     public string Subtitle { get { return _subtitle; } }
     public string AudioResourceId { get { return _audioResourceId; } }
+
+    public CombatVoiceLine(string subtitle, string audioResourceId)
+    {
+        _subtitle = subtitle;
+        _audioResourceId = audioResourceId;
+    }
 }
 
 [Serializable]

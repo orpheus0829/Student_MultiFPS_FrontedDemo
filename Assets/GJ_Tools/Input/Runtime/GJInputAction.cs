@@ -25,5 +25,7 @@ public enum GJInputAction
     LobbyFriends = 22,
     LobbyReturnWorld = 23,
     Chat = 24,
-    ChatToggleChannel = 25
+    ChatToggleChannel = 25,
+    Signal = 26,
+    QuickSignal = 27
 }

@@ -107,6 +107,7 @@ public static class GunDemoAddressableConfigurator
         RemoveEntriesByAddressPrefix(settings, "ui.character_select.button.apply", null);
         RemoveEntriesByAddressPrefix(settings, "ui.kill.skull.", null);
         ConfigureSharedEffects(settings, groups[EffectsGroup], configuredGuids, report);
+        ConfigureSignals(settings, groups[LocalCommonGroup], configuredGuids, report);
         Register(settings, groups[EffectsGroup],
             "Assets/Resource/Effects/Outlines/DeathKillerOutline.mat",
             DeathKillerOutline.MaterialResourceId,
@@ -785,6 +786,23 @@ public static class GunDemoAddressableConfigurator
                 ScriptableObject.CreateInstance<CombatFeedbackAudioSO>();
             AssetDatabase.CreateAsset(feedback, CombatFeedbackAudioDataPath);
         }
+    }
+
+    private static void ConfigureSignals(AddressableAssetSettings settings, AddressableAssetGroup group,
+        Dictionary<string, string> configuredGuids, GunDemoAddressableConfigureReport report)
+    {
+        Register(settings, group, "Assets/SO/Signals/SignalCatalog.asset", SignalCatalogSO.ResourceId,
+            new[] { "type.data", "type.signal" }, configuredGuids, report);
+        Register(settings, group, "Assets/Prefabs/UI/Signals/SignalView.prefab", SignalViewUI.ResourceId,
+            new[] { "type.prefab", "type.ui", "type.signal" }, configuredGuids, report);
+        string[] icons = { "enemy", "location", "attack", "defend", "weapon", "unknown" };
+        for (int i = 0; i < icons.Length; i++)
+        {
+            Register(settings, group, "Assets/Resource/UI/Signals/" + icons[i] + ".png",
+                "ui.signal.icon." + icons[i], new[] { "type.ui", "type.signal" }, configuredGuids, report);
+        }
+        Register(settings, group, "Assets/Resource/UI/Combat/C4_Carrier.png", "ui.signal.icon.bomb",
+            new[] { "type.ui", "type.signal" }, configuredGuids, report);
     }
 
     private static void ConfigureSharedEffects(

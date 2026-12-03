@@ -354,3 +354,27 @@ MonoBehaviour:
       _groups:
       _isComposite: 0
       _isPartOfComposite: 0
+  - _id: 26
+    _type: 1
+    _expectedControlType: Button
+    _activationMode: 1
+    _bindings:
+    - _name: 键盘
+      _path: <Keyboard>/z
+      _interactions:
+      _processors:
+      _groups:
+      _isComposite: 0
+      _isPartOfComposite: 0
+  - _id: 27
+    _type: 1
+    _expectedControlType: Button
+    _activationMode: 0
+    _bindings:
+    - _name: 鼠标中键
+      _path: <Mouse>/middleButton
+      _interactions:
+      _processors:
+      _groups:
+      _isComposite: 0
+      _isPartOfComposite: 0

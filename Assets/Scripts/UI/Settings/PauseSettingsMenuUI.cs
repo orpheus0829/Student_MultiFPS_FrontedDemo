@@ -383,6 +383,8 @@ public sealed class PauseSettingsMenuUI : MonoBehaviour
             case GJInputAction.LobbyReturnWorld: return "回到自己的世界";
             case GJInputAction.Chat: return "聊天 / 发送";
             case GJInputAction.ChatToggleChannel: return "切换聊天频道";
+            case GJInputAction.Signal: return "信号轮盘（长按）";
+            case GJInputAction.QuickSignal: return "快捷标记";
             default: return action.ToString();
         }
     }

@@ -6,6 +6,7 @@ using UnityEngine;
 public sealed class MatchReplayActorFrame
 {
     public int Slot;
+    public int Team = -1;
     public string PlayerName;
     public string ModelId;
     public string BodyResourceId;
@@ -103,6 +104,7 @@ public sealed class MatchReplayBombFrame
 public sealed class MatchReplayFrame
 {
     public double Time;
+    public int RoundIndex;
     public MatchState MatchState;
     public int FriendlyScore;
     public int HostileScore;
@@ -113,6 +115,7 @@ public sealed class MatchReplayFrame
     public float RoundTimeRemaining;
     public MatchReplayBombFrame Bomb = new MatchReplayBombFrame();
     public List<MatchReplayActorFrame> Actors = new List<MatchReplayActorFrame>();
+    public List<MatchReplaySignalFrame> Signals = new List<MatchReplaySignalFrame>();
 }
 
 public enum MatchReplayEventType
@@ -121,7 +124,8 @@ public enum MatchReplayEventType
     Shot = 1,
     Subtitle = 2,
     Respawn = 3,
-    Projectile = 4
+    Projectile = 4,
+    Signal = 5
 }
 
 [Serializable]
@@ -148,12 +152,13 @@ public sealed class MatchReplayEvent
     public string SubtitleText;
     public float SubtitleDuration;
     public float SubtitleHearingDistance;
+    public MatchReplaySignalFrame Signal;
 }
 
 [Serializable]
 public sealed class MatchReplayClip
 {
-    public const int CurrentVersion = 13;
+    public const int CurrentVersion = 14;
 
     public int Version = CurrentVersion;
     public string ModeId;

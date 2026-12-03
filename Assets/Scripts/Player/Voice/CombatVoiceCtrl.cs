@@ -17,6 +17,7 @@ public sealed class CombatVoiceCtrl : MonoBehaviour
     private static CombatVoiceCtrl _localListener;
     private PlayerInfo _playerInfo;
     private PlayerInputCtrl _inputCtrl;
+    private LobbyPlayerInputCtrl _lobbyInputCtrl;
     private PlayerLifeCtrl _lifeCtrl;
     private WeaponActionCtrl _weaponActionCtrl;
     private CombatVoiceSO _voiceData;
@@ -35,6 +36,7 @@ public sealed class CombatVoiceCtrl : MonoBehaviour
     {
         TryGetComponent(out _playerInfo);
         TryGetComponent(out _inputCtrl);
+        TryGetComponent(out _lobbyInputCtrl);
         TryGetComponent(out _lifeCtrl);
         TryGetComponent(out _weaponActionCtrl);
         if (!_audioSource)
@@ -64,7 +66,7 @@ public sealed class CombatVoiceCtrl : MonoBehaviour
 
     private void Start()
     {
-        if (_inputCtrl && _inputCtrl.enabled)
+        if (_inputCtrl && _inputCtrl.enabled || _lobbyInputCtrl && _lobbyInputCtrl.enabled)
         {
             _localListener = this;
         }
@@ -196,7 +198,7 @@ public sealed class CombatVoiceCtrl : MonoBehaviour
 
         if (string.IsNullOrWhiteSpace(line.AudioResourceId))
         {
-            PublishSubtitle(line.Subtitle, _voiceData.TextDuration);
+            PublishSubtitle(line.Subtitle, _voiceData ? _voiceData.TextDuration : 2.2f);
             return;
         }
 
@@ -205,6 +207,15 @@ public sealed class CombatVoiceCtrl : MonoBehaviour
         {
             PlayNextAudio();
         }
+    }
+
+    public void SpeakSignal(string text, string audioResourceId)
+    {
+        if (string.IsNullOrWhiteSpace(text) || !isActiveAndEnabled)
+        {
+            return;
+        }
+        PlayLine(new CombatVoiceLine(text, audioResourceId));
     }
 
     private void HandleActionStarted(WeaponActionDefinition action, bool startedWhileAiming)
@@ -334,7 +345,7 @@ public sealed class CombatVoiceCtrl : MonoBehaviour
         }
         bool isLocal = _localListener == this;
         if (!isLocal && Vector3.Distance(transform.position,
-            _localListener.transform.position) > _voiceData.HearingDistance)
+            _localListener.transform.position) > (_voiceData ? _voiceData.HearingDistance : 0f))
         {
             return;
         }

@@ -1131,6 +1131,11 @@ public sealed class MatchManager : BaseMgr<MatchManager>
         _replayRecorder?.Tick(_matchTimelineTime, _roster, this);
     }
 
+    internal void RecordSignal(SignalMessage message)
+    {
+        _replayRecorder?.RecordSignal(_matchTimelineTime, message, this);
+    }
+
     private void HandleHighlightPeakChanged(MatchHighlightPeak peak)
     {
         _replayRecorder?.SelectPeak(peak);

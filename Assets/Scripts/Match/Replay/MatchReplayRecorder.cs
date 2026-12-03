@@ -114,6 +114,32 @@ public sealed class MatchReplayRecorder
         CopyRange(_eventBuffer, _candidateEvents, _candidateStart, _candidateEnd);
     }
 
+    public void RecordSignal(double matchTime, SignalMessage message, MatchManager manager)
+    {
+        if (!_config.Enabled || message == null || !manager)
+        {
+            return;
+        }
+        MatchReplaySignalFrame signal = MatchReplaySignalFrame.Capture(message, manager);
+        if (signal == null)
+        {
+            return;
+        }
+        MatchReplayEvent replayEvent = new MatchReplayEvent
+        {
+            Type = MatchReplayEventType.Signal,
+            Time = matchTime,
+            AttackerSlot = signal.SenderSlot,
+            Signal = signal
+        };
+        _eventBuffer.Add(replayEvent);
+        if (_candidatePeak != null && matchTime >= _candidateStart &&
+            matchTime <= _candidateEnd)
+        {
+            _candidateEvents.Add(replayEvent);
+        }
+    }
+
     public MatchReplayClip BuildClip(
         MatchConfig matchConfig,
         IReadOnlyList<MatchParticipant> roster)
@@ -280,6 +306,7 @@ public sealed class MatchReplayRecorder
         MatchReplayFrame frame = new MatchReplayFrame
         {
             Time = matchTime,
+            RoundIndex = manager ? manager.RoundIndex : 0,
             MatchState = manager ? manager.State : MatchState.Idle,
             FriendlyScore = manager ? manager.GetFriendlyTeamScore() : 0,
             HostileScore = manager ? manager.GetHostileTeamScore() : 0,
@@ -287,6 +314,19 @@ public sealed class MatchReplayRecorder
             TotalRoundCount = manager ? manager.TotalRoundCount : 0,
             RoundTimeRemaining = manager ? manager.RoundTimeRemaining : 0f
         };
+        TacticalSignalMgr signals = TacticalSignalMgr.Existing;
+        if (signals && manager && manager.State != MatchState.RoundOver &&
+            manager.State != MatchState.MatchOver)
+        {
+            for (int i = 0; i < signals.Messages.Count; i++)
+            {
+                MatchReplaySignalFrame signal = MatchReplaySignalFrame.Capture(signals.Messages[i], manager);
+                if (signal != null)
+                {
+                    frame.Signals.Add(signal);
+                }
+            }
+        }
         BombRules bombRules = manager ? manager.BombRuntime : null;
         BombEntity bomb = bombRules ? bombRules.Bomb : null;
         if (bomb)
@@ -351,6 +391,7 @@ public sealed class MatchReplayRecorder
             }
             MatchReplayActorFrame actorFrame = new MatchReplayActorFrame
             {
+                Team = participant.Team,
                 Slot = participant.Slot,
                 PlayerName = participant.Info.PlayerName,
                 ModelId = models ? models.CurrentModelId : participant.ConfiguredModelId,

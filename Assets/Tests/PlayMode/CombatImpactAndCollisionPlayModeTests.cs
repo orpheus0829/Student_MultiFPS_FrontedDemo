@@ -176,8 +176,12 @@ namespace GunDemo.Tests
                 Assert.That(particle.GetComponent<ParticleSystemRenderer>().sharedMaterial.shader.isSupported, Is.True);
                 particle.Play(true);
 
-                yield return new WaitForSecondsRealtime(0.4f);
-                BloodMistInstance(impact, out mist);
+                deadline = Time.realtimeSinceStartup + 2f;
+                while (mist && Time.realtimeSinceStartup < deadline)
+                {
+                    yield return null;
+                    BloodMistInstance(impact, out mist);
+                }
                 Assert.That(mist, Is.Null, "血雾结束后须释放实例");
                 BindTeam(victim, 0);
                 resolve.Invoke(projectile, new object[] { head, hitPoint });

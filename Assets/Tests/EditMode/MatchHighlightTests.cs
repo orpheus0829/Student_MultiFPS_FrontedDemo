@@ -259,7 +259,7 @@ namespace GunDemo.Tests
         {
             Type clipType = GetRuntimeType("MatchReplayClip");
             Assert.That((int)clipType.GetField("CurrentVersion").GetRawConstantValue(),
-                Is.EqualTo(13));
+                Is.EqualTo(14));
             Assert.That(GetRuntimeType("MatchReplayFrame").GetField("Bomb"), Is.Not.Null);
             Assert.That(GetRuntimeType("MatchReplayBombFrame").GetField("CarrierSlot"), Is.Not.Null);
             Assert.That(GetRuntimeType("MatchReplayBombFrame").GetField("DefuserSlot"), Is.Not.Null);
@@ -276,6 +276,9 @@ namespace GunDemo.Tests
             Assert.That(Enum.IsDefined(eventKind, "Subtitle"), Is.True);
             Assert.That(Enum.IsDefined(eventKind, "Respawn"), Is.True);
             Assert.That(Enum.IsDefined(eventKind, "Projectile"), Is.True);
+            Assert.That(Enum.IsDefined(eventKind, "Signal"), Is.True);
+            Assert.That(GetRuntimeType("MatchReplayFrame").GetField("Signals"), Is.Not.Null);
+            Assert.That(eventType.GetField("Signal"), Is.Not.Null);
             Assert.That(eventType.GetField("ProjectileSpeed"), Is.Not.Null);
             Assert.That(eventType.GetField("ProjectileTravelDistance"), Is.Not.Null);
             Assert.That(GetRuntimeType("MatchReplayActorFrame").GetField(

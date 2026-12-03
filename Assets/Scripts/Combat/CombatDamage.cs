@@ -12,6 +12,23 @@ public static class CombatDamage
 
     public static event Action<DamageResult> DamageResolved;
 
+    public static bool CanDamage(CharacterHealth target, PlayerInfo instigator = null)
+    {
+        return target && target.isActiveAndEnabled && !target.IsDead &&
+            AllowsDamage(instigator, target.PlayerInfo) &&
+            (!target.TryGetComponent(out PlayerSpawnProtectionCtrl protection) || !protection.IsProtected);
+    }
+
+    private static bool AllowsDamage(PlayerInfo instigator, PlayerInfo victim)
+    {
+        if (RoomPlayerIdentity.IsProtectedTeammateDamage(instigator, victim))
+        {
+            return false;
+        }
+        MatchManager match = MatchManager.Current;
+        return !match || !instigator || !victim || match.CanDamage(instigator, victim);
+    }
+
     public static DamageResult Apply(
         CharacterHealth target,
         float damage,
@@ -72,13 +89,7 @@ public static class CombatDamage
     private static DamageResult Resolve(DamageRequest request, CharacterHealth target)
     {
         PlayerInfo victim = target.PlayerInfo;
-        if (RoomPlayerIdentity.IsProtectedTeammateDamage(request.Instigator, victim))
-        {
-            return CreateIgnoredResult(request);
-        }
-        MatchManager match = MatchManager.Current;
-        if (match && request.Instigator && victim &&
-            !match.CanDamage(request.Instigator, victim))
+        if (!AllowsDamage(request.Instigator, victim))
         {
             return CreateIgnoredResult(request);
         }

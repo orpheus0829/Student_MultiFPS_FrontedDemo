@@ -59,8 +59,11 @@ public sealed class LobbyPlayerCameraCtrl : MonoBehaviour
 
     private void LateUpdate()
     {
-        _yaw += _lookInput.x * _sensitivity;
-        _pitch = Mathf.Clamp(_pitch - _lookInput.y * _sensitivity, -30f, 70f);
+        if (!CameraControlAuthority.IsControlled)
+        {
+            _yaw += _lookInput.x * _sensitivity;
+            _pitch = Mathf.Clamp(_pitch - _lookInput.y * _sensitivity, -30f, 70f);
+        }
         Quaternion rotation = Quaternion.Euler(_pitch, _yaw, 0f);
         if (_moveCtrl) _moveCtrl.SetCameraForward(Quaternion.Euler(0f, _yaw, 0f) * Vector3.forward);
         Vector3 localOffset = GetDesiredOffset();
@@ -130,6 +133,9 @@ public sealed class LobbyPlayerCameraCtrl : MonoBehaviour
 
     private void Receive(PlayerInputCommand command)
     {
-        if (command.Action == GJInputAction.Look) _lookInput = command.Value;
+        if (command.Action == GJInputAction.Look)
+        {
+            _lookInput = CameraControlAuthority.IsControlled ? Vector2.zero : command.Value;
+        }
     }
 }
