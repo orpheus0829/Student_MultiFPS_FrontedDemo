@@ -46,6 +46,8 @@ public sealed class SignalDefinition
     private float _range = 120f;
     [SerializeField, InspectorName("各角色台词与语音")]
     private SignalCharacterLine[] _characterLines = Array.Empty<SignalCharacterLine>();
+    [SerializeField, InspectorName("AI 信号反应资产")]
+    private SignalReactionSO[] _reactions = Array.Empty<SignalReactionSO>();
 
     public string Id { get { return _id; } }
     public string Label { get { return _label; } }
@@ -58,6 +60,7 @@ public sealed class SignalDefinition
     public int QuickPriority { get { return _quickPriority; } }
     public float RecognitionRadius { get { return _recognitionRadius; } }
     public float Range { get { return _range; } }
+    public IReadOnlyList<SignalReactionSO> Reactions { get { return _reactions; } }
 
     public string FormatNotice(string playerName, string weaponName = null)
     {

@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
-using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -13,7 +12,6 @@ public sealed class SignalViewUI : MonoBehaviour
     [SerializeField] private CanvasGroup _wheelGroup;
     [SerializeField] private SignalWheelItemUI _itemTemplate;
     [SerializeField] private RectTransform _pointer;
-    [SerializeField] private TMP_Text _centerLabel;
     [SerializeField] private SignalMarkerUI _markerTemplate;
     [SerializeField, Min(0.1f)] private float _mouseSensitivity = 1.3f;
     [SerializeField, Min(1f)] private float _deadZone = 38f;
@@ -237,7 +235,6 @@ public sealed class SignalViewUI : MonoBehaviour
         _wheel.gameObject.SetActive(true);
         _wheel.localScale = Vector3.one * 0.05f;
         _pointer.anchoredPosition = Vector2.zero;
-        _centerLabel.text = "信号\n<size=16>移向选项 · 松开发送</size>";
         for (int i = 0; i < _items.Count; i++)
         {
             _items[i].SetSelected(false);
@@ -254,7 +251,6 @@ public sealed class SignalViewUI : MonoBehaviour
         _pointer.anchoredPosition = _selection;
         int index = RadialSliceGraphic.FindSlice(_selection, _items.Count, _deadZone);
         SelectedId = index >= 0 ? _items[index].Definition.Id : null;
-        _centerLabel.text = index >= 0 ? _items[index].Definition.Label : "信号\n<size=16>移向选项 · 松开发送</size>";
         for (int i = 0; i < _items.Count; i++)
         {
             _items[i].SetSelected(i == index);

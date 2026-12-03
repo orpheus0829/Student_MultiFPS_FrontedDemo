@@ -25,12 +25,17 @@ public sealed class AITrackedTarget
     public float ThreatScore;
     public float Vulnerability;
     public float UncertaintyRadius;
+    public bool IsSignalOnly;
+    public float SignalExpiresAt;
 }
 
 public sealed class AIWorldModel
 {
     private readonly Dictionary<CharacterHealth, AITrackedTarget> _tracks =
         new Dictionary<CharacterHealth, AITrackedTarget>();
+    private readonly Dictionary<CharacterHealth, AITrackedTarget> _signalTracks =
+        new Dictionary<CharacterHealth, AITrackedTarget>();
+    private readonly List<AITrackedTarget> _selectionTracks = new List<AITrackedTarget>();
     private readonly List<CharacterHealth> _expiredActors =
         new List<CharacterHealth>();
     private readonly RaycastHit[] _hits = new RaycastHit[32];
@@ -107,6 +112,8 @@ public sealed class AIWorldModel
     public void ResetMemory()
     {
         _tracks.Clear();
+        _signalTracks.Clear();
+        _selectionTracks.Clear();
         _expiredActors.Clear();
         CurrentTarget = null;
         _nextSenseTime = 0f;
@@ -163,7 +170,7 @@ public sealed class AIWorldModel
 
     public void ReceiveSharedTarget(AITrackedTarget source, float confidence)
     {
-        if (source == null || !CanConsiderAsTarget(source.Actor))
+        if (source == null || source.IsSignalOnly || !CanConsiderAsTarget(source.Actor))
         {
             return;
         }
@@ -191,6 +198,50 @@ public sealed class AIWorldModel
         track.ThreatScore = Mathf.Max(track.ThreatScore, source.ThreatScore * 0.75f);
         track.Vulnerability = source.Vulnerability;
         track.UncertaintyRadius = Mathf.Max(1f, source.UncertaintyRadius + 1.5f);
+    }
+
+    public void ReceiveSignalIntel(CharacterHealth actor, Vector3 position,
+        float confidence, float expiresAt)
+    {
+        if (!CanConsiderAsTarget(actor) || Time.unscaledTime >= expiresAt)
+        {
+            return;
+        }
+        if (!_signalTracks.TryGetValue(actor, out AITrackedTarget track))
+        {
+            track = new AITrackedTarget { Actor = actor, IsSignalOnly = true };
+            _signalTracks.Add(actor, track);
+            _nextSenseTime = 0f;
+        }
+        track.LastKnownPosition = position;
+        track.LastKnownVelocity = Vector3.zero;
+        track.Distance = Vector3.Distance(_transform.position, position);
+        track.Confidence = Mathf.Clamp01(confidence);
+        track.LastSeenTime = Time.time - (1f - track.Confidence) * _profile.MemoryDuration;
+        track.UncertaintyRadius = 1.5f;
+        track.VisiblePoints = AIBodyPointMask.None;
+        track.SignalExpiresAt = expiresAt;
+    }
+
+    public void ClearSignalIntel()
+    {
+        _signalTracks.Clear();
+        if (CurrentTarget != null && CurrentTarget.IsSignalOnly)
+        {
+            CurrentTarget = null;
+        }
+    }
+
+    public void ForgetSignalIntel(CharacterHealth actor)
+    {
+        if (!ReferenceEquals(actor, null) && _signalTracks.TryGetValue(actor, out AITrackedTarget track))
+        {
+            _signalTracks.Remove(actor);
+            if (CurrentTarget == track)
+            {
+                CurrentTarget = null;
+            }
+        }
     }
 
     public bool PrioritizeModeTarget(CharacterHealth actor, float awarenessRange)
@@ -229,6 +280,7 @@ public sealed class AIWorldModel
         bool wasVisible = track.Visible;
         track.Distance = distance;
         track.Visible = true;
+        track.IsSignalOnly = false;
         track.VisiblePoints = points;
         if (track.Visible && !wasVisible)
         {
@@ -272,6 +324,7 @@ public sealed class AIWorldModel
         track.Distance = distance;
         bool wasVisible = track.Visible;
         track.Visible = true;
+        track.IsSignalOnly = false;
         track.VisiblePoints = points;
         float elapsed = Mathf.Max(0.02f, Time.time - track.LastSeenTime);
         if (!wasVisible)
@@ -376,9 +429,26 @@ public sealed class AIWorldModel
         AITrackedTarget bestCloseVisible = null;
         float bestCloseVisibleScore = float.NegativeInfinity;
         const float closeRange = 6f;
-        foreach (AITrackedTarget track in _tracks.Values)
+        _selectionTracks.Clear();
+        foreach (AITrackedTarget own in _tracks.Values)
         {
-            if (!CanConsiderAsTarget(track.Actor) || track.Confidence <= 0f)
+            if (own.Visible || !_signalTracks.TryGetValue(own.Actor, out AITrackedTarget signal) ||
+                Time.unscaledTime >= signal.SignalExpiresAt)
+            {
+                _selectionTracks.Add(own);
+            }
+        }
+        foreach (AITrackedTarget signal in _signalTracks.Values)
+        {
+            if (!_tracks.TryGetValue(signal.Actor, out AITrackedTarget own) || !own.Visible)
+            {
+                _selectionTracks.Add(signal);
+            }
+        }
+        foreach (AITrackedTarget track in _selectionTracks)
+        {
+            if (!CanConsiderAsTarget(track.Actor) || track.Confidence <= 0f ||
+                track.IsSignalOnly && Time.unscaledTime >= track.SignalExpiresAt)
             {
                 continue;
             }
@@ -417,6 +487,19 @@ public sealed class AIWorldModel
 
     private void DecayTracks()
     {
+        _expiredActors.Clear();
+        foreach (AITrackedTarget track in _signalTracks.Values)
+        {
+            if (!CanConsiderAsTarget(track.Actor) || Time.unscaledTime >= track.SignalExpiresAt)
+            {
+                track.Confidence = 0f;
+                _expiredActors.Add(track.Actor);
+            }
+        }
+        for (int i = 0; i < _expiredActors.Count; i++)
+        {
+            _signalTracks.Remove(_expiredActors[i]);
+        }
         _damagePressure = Mathf.MoveTowards(
             _damagePressure,
             0f,
@@ -426,6 +509,7 @@ public sealed class AIWorldModel
         {
             if (!CanConsiderAsTarget(track.Actor))
             {
+                track.Confidence = 0f;
                 _expiredActors.Add(track.Actor);
                 continue;
             }
@@ -483,6 +567,7 @@ public sealed class AIWorldModel
             AIBodyPointMask visiblePoints = CheckVisiblePointsWithinAwareness(
                 attacker, attackerDistance);
             bool wasVisible = track.Visible;
+            track.IsSignalOnly = false;
             track.Visible = visiblePoints != AIBodyPointMask.None;
             track.VisiblePoints = visiblePoints;
             if (track.Visible)
@@ -595,6 +680,7 @@ public sealed class AIWorldModel
             return;
         }
         track.Visible = false;
+        track.IsSignalOnly = false;
         track.VisiblePoints = AIBodyPointMask.None;
         track.LastKnownPosition = _noisePosition;
         track.LastKnownVelocity = Vector3.zero;

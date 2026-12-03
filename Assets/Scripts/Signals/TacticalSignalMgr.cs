@@ -169,6 +169,7 @@ public sealed class TacticalSignalMgr : BaseMgr<TacticalSignalMgr>
             message.MatchCreatedAt = match.MatchTimelineTime;
             match.RecordSignal(message);
         }
+        SignalReactionDispatcher.React(message, definition);
         Published?.Invoke(message);
     }
 

@@ -46,6 +46,19 @@ public sealed class AIAimActuator
 
     public void Tick(AIIntent intent, WeaponDefinitionSO weapon)
     {
+        if (intent.HasLookPosition && intent.Target == null)
+        {
+            _target = null;
+            Vector3 direction = intent.LookPosition - _camera.GetCenterAimRay().origin;
+            if (direction.sqrMagnitude > 0.01f)
+            {
+                _aimDirection = Vector3.RotateTowards(_camera.GetCenterAimRay().direction,
+                    direction.normalized, _profile.TurnRate * Mathf.Deg2Rad * Time.deltaTime, 0f);
+                _camera.SetAimDirection(_aimDirection);
+            }
+            AngularError = 180f;
+            return;
+        }
         if ((!intent.Aim && !intent.Fire) || intent.Target == null)
         {
             _target = null;

@@ -45,6 +45,8 @@ MonoBehaviour:
     - _modelId: character.miyabi
       _text: "\u654C\u4EBA\u5728\u6B64\uFF0C\u4FDD\u6301\u8B66\u60D5\u3002"
       _audioResourceId:
+    _reactions:
+    - {fileID: 11400000, guid: f8383495e9b66f34fa53c4eb0703287b, type: 2}
   - _id: location
     _label: "\u6807\u8BB0\u65B9\u4F4D"
     _showInWheel: 1
@@ -73,6 +75,8 @@ MonoBehaviour:
     - _modelId: character.miyabi
       _text: "\u6B64\u5904\u9700\u8981\u7559\u610F\u3002"
       _audioResourceId:
+    _reactions:
+    - {fileID: 11400000, guid: d59d9e358330eba47bd76aa4528498d4, type: 2}
   - _id: attack
     _label: "\u8FDB\u653B"
     _showInWheel: 1
@@ -101,6 +105,8 @@ MonoBehaviour:
     - _modelId: character.miyabi
       _text: "\u968F\u6211\u8FDB\u653B\uFF0C\u65A9\u5F00\u9632\u7EBF\u3002"
       _audioResourceId:
+    _reactions:
+    - {fileID: 11400000, guid: a484189874197b2489f84b993a35db0a, type: 2}
   - _id: defend
     _label: "\u9632\u5B88"
     _showInWheel: 1
@@ -129,6 +135,8 @@ MonoBehaviour:
     - _modelId: character.miyabi
       _text: "\u5B88\u4F4F\u6B64\u5730\uFF0C\u52FF\u7559\u7834\u7EFD\u3002"
       _audioResourceId:
+    _reactions:
+    - {fileID: 11400000, guid: 66c9dce4658b3da47b24a738aba8c24b, type: 2}
   - _id: bomb
     _label: C4
     _showInWheel: 1
@@ -157,6 +165,8 @@ MonoBehaviour:
     - _modelId: character.miyabi
       _text: "\u53D1\u73B0C4\uFF0C\u4F4D\u7F6E\u5DF2\u660E\u3002"
       _audioResourceId:
+    _reactions:
+    - {fileID: 11400000, guid: 712d7d7b62583f049abebf2a253119df, type: 2}
   - _id: weapon
     _label: "\u67AA\u68B0"
     _showInWheel: 1
@@ -185,3 +195,5 @@ MonoBehaviour:
     - _modelId: character.miyabi
       _text: "\u6B64\u5904\u6709\u6B66\u5668\uFF0C\u53EF\u4F5C\u8865\u7ED9\u3002"
       _audioResourceId:
+    _reactions:
+    - {fileID: 11400000, guid: 712d7d7b62583f049abebf2a253119df, type: 2}

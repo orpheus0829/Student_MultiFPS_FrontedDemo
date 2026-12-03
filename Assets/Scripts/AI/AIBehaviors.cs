@@ -48,6 +48,8 @@ public struct AIIntent
     public float CombatPressure;
     public AIMobilityIntent Mobility;
     public AITrackedTarget Target;
+    public bool HasLookPosition;
+    public Vector3 LookPosition;
 }
 
 public sealed class AIBehaviors
@@ -140,7 +142,7 @@ public sealed class AIBehaviors
         AIDifficultyProfile profile)
     {
         AITrackedTarget target = intent.Target;
-        bool canSuppress = target != null && !target.Visible &&
+        bool canSuppress = target != null && !target.Visible && !target.IsSignalOnly &&
             target.Confidence >= 0.55f &&
             Time.time - target.LastSeenTime <= profile.SuppressionMemory;
         if (canSuppress)

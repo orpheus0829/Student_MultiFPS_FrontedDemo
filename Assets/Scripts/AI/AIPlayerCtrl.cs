@@ -4,7 +4,7 @@ using UnityEngine.AI;
 
 [DefaultExecutionOrder(-50)]
 [DisallowMultipleComponent]
-public sealed class AIPlayerCtrl : MonoBehaviour, IAIDifficultyControl
+public sealed class AIPlayerCtrl : MonoBehaviour, IAIDifficultyControl, ISignalDecisionReceiver
 {
     private const float ModeInteractionRadius = 3.5f;
     private const float ModeInteractionRetryInterval = 0.25f;
@@ -49,6 +49,8 @@ public sealed class AIPlayerCtrl : MonoBehaviour, IAIDifficultyControl
     private BombInteractCtrl _bombInteractCtrl;
     private PlayerInteractionCtrl _interactionCtrl;
     private AIWorldModel _world;
+    private AISignalDecisionMemory _signalMemory;
+    private PlayerControlAuthorityCtrl _authority;
     private AIAimActuator _aimActuator;
     private AIFireActuator _fireActuator;
     private AIMotionActuator _motionActuator;
@@ -92,6 +94,12 @@ public sealed class AIPlayerCtrl : MonoBehaviour, IAIDifficultyControl
         get { return _world != null ? _world.TimeSinceDamaged : float.PositiveInfinity; }
     }
     public AIIntent CurrentIntent { get { return _intent; } }
+    public PlayerInfo SignalIdentity { get { return Info; } }
+    public bool CanReceiveSignals
+    {
+        get { return isActiveAndEnabled && IsAlive && (!_authority || _authority.IsAIControlled); }
+    }
+    public int SignalDecisionCount { get { return _signalMemory != null ? _signalMemory.Count : 0; } }
     public string FirePhase { get { return _fireActuator != null ? _fireActuator.PhaseName : "None"; } }
     public int StuckRecoveryCount
     {
@@ -138,6 +146,9 @@ public sealed class AIPlayerCtrl : MonoBehaviour, IAIDifficultyControl
         }
         SetDifficulty(_difficulty);
         _world = new AIWorldModel(_health, transform, _sightMask, _profile);
+        TryGetComponent(out _authority);
+        TryGetComponent(out PlayerInfo signalIdentity);
+        _signalMemory = new AISignalDecisionMemory(signalIdentity, transform, _world);
         _aimActuator = new AIAimActuator(_cameraCtrl, transform, _profile);
         _fireActuator = new AIFireActuator(
             Send, _combatCtrl, _weaponActionCtrl, _inventory, _moveCtrl, _profile);
@@ -151,6 +162,7 @@ public sealed class AIPlayerCtrl : MonoBehaviour, IAIDifficultyControl
     private void OnEnable()
     {
         if (!ActiveAI.Contains(this)) ActiveAI.Add(this);
+        SignalReactionDispatcher.Register(this);
         ResetLifeState();
         _world?.Enable();
         _fireActuator?.Enable();
@@ -166,9 +178,11 @@ public sealed class AIPlayerCtrl : MonoBehaviour, IAIDifficultyControl
     {
         if (_health.IsDead)
         {
+            _signalMemory.Clear();
             StopAllCommands();
             return;
         }
+        _signalMemory.Tick();
         _world.Sense();
         _modePatchSession?.Tick();
         RefreshCover();
@@ -198,8 +212,11 @@ public sealed class AIPlayerCtrl : MonoBehaviour, IAIDifficultyControl
             _weaponActionCtrl.CurrentWeaponData);
         ApplyModeObjective(ref _intent);
         _modePatchSession?.ModifyIntent(ref _intent);
+        AIObjective? protectedObjective = _modePatchSession != null &&
+            _modePatchSession.TryGetObjective(out AIObjective modeObjective) ? modeObjective : null;
+        bool followsSignal = _signalMemory.ApplyIntent(ref _intent, protectedObjective);
         EnrichCombatIntent(ref _intent);
-        ApplyModeInteraction(ref _intent);
+        ApplyModeInteraction(ref _intent, !followsSignal);
         StabilizeCombatIntent(ref _intent);
         _aimActuator.Tick(_intent, _weaponActionCtrl.CurrentWeaponData);
         _fireActuator.Tick(
@@ -213,6 +230,8 @@ public sealed class AIPlayerCtrl : MonoBehaviour, IAIDifficultyControl
     private void OnDisable()
     {
         ActiveAI.Remove(this);
+        SignalReactionDispatcher.Unregister(this);
+        _signalMemory?.Clear();
         if (_lifeCtrl) _lifeCtrl.Respawned -= HandleRespawned;
         _world?.Disable();
         _fireActuator?.Disable();
@@ -271,6 +290,7 @@ public sealed class AIPlayerCtrl : MonoBehaviour, IAIDifficultyControl
 
     private void ResetLifeState()
     {
+        _signalMemory?.Clear();
         StopAllCommands();
         _world?.ResetMemory();
         _decision.Reset();
@@ -299,6 +319,7 @@ public sealed class AIPlayerCtrl : MonoBehaviour, IAIDifficultyControl
 
     public void NotifyRoundEnd(bool won)
     {
+        _signalMemory?.Clear();
         CancelModeInteraction();
         _modePatchSession?.OnRoundEnd(won);
     }
@@ -361,12 +382,20 @@ public sealed class AIPlayerCtrl : MonoBehaviour, IAIDifficultyControl
         _world?.ReceiveSharedTarget(target, confidence);
     }
 
+    public void ReceiveSignalDecision(SignalDecisionPatch patch)
+    {
+        if (CanReceiveSignals)
+        {
+            _signalMemory?.Receive(patch);
+        }
+    }
+
     public bool PrioritizeModeTarget(CharacterHealth target, float awarenessRange)
     {
         return _world != null && _world.PrioritizeModeTarget(target, awarenessRange);
     }
 
-    private void ApplyModeInteraction(ref AIIntent intent)
+    private void ApplyModeInteraction(ref AIIntent intent, bool allowLoot)
     {
         if (_isHoldingInteract && (!_bombInteractCtrl || !_bombInteractCtrl.IsInteracting))
         {
@@ -388,7 +417,7 @@ public sealed class AIPlayerCtrl : MonoBehaviour, IAIDifficultyControl
         CancelModeInteraction();
         TryApplyWorldInteraction(
             ref intent,
-            CanLootDuringObjective(hasObjective, objective));
+            allowLoot && CanLootDuringObjective(hasObjective, objective));
     }
 
     private static bool CanLootDuringObjective(

@@ -5,6 +5,7 @@ using System.Reflection;
 using System.Threading.Tasks;
 using NUnit.Framework;
 using UnityEngine;
+using UnityEngine.AI;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 #if UNITY_EDITOR
@@ -505,6 +506,294 @@ namespace GunDemo.Tests
             Assert.That(Field(chat, "_replayOverride"), Is.False);
             Assert.That(((IList)Field(chat, "_replayEntries")).Count, Is.Zero);
             Assert.That(((IList)records.Invoke(null, new object[] { context })).Count, Is.EqualTo(countBefore));
+        }
+
+        [Test]
+        public void WheelHasNoIntroTextAndCatalogReferencesOnlyReactionAssets()
+        {
+            GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/UI/Signals/SignalView.prefab");
+            foreach (Transform node in prefab.GetComponentsInChildren<Transform>(true))
+            {
+                Assert.That(node.name, Is.Not.EqualTo("当前选项"));
+                Assert.That(node.name, Is.Not.EqualTo("操作提示"));
+            }
+            HashSet<Type> types = new HashSet<Type>();
+            IEnumerable signals = (IEnumerable)_catalog.GetType().GetProperty("Signals").GetValue(_catalog);
+            foreach (object signal in signals)
+            {
+                IEnumerable reactions = (IEnumerable)signal.GetType().GetProperty("Reactions").GetValue(signal);
+                int count = 0;
+                foreach (UnityEngine.Object reaction in reactions)
+                {
+                    Assert.That(reaction, Is.InstanceOf<ScriptableObject>());
+                    Assert.That(TypeOf("ISignalReaction").IsInstanceOfType(reaction), Is.True);
+                    Assert.That(AssetDatabase.GetAssetPath(reaction), Does.StartWith("Assets/SO/Signals/Reactions/"));
+                    types.Add(reaction.GetType());
+                    count++;
+                }
+                Assert.That(count, Is.GreaterThan(0));
+            }
+            Assert.That(types.Count, Is.EqualTo(4));
+        }
+
+        [UnityTest]
+        public IEnumerator SignalledEnemyProvidesDistantMovingIntelWithoutVisibilityOrBlindFireAndExpires()
+        {
+            Component sender = Actor(0, Vector3.one * 4100f);
+            Component friend = Actor(0, sender.transform.position + Vector3.back * 160f);
+            Component enemy = Actor(1, sender.transform.position + Vector3.forward * 8f);
+            Physics.SyncTransforms();
+            object manager = SignalManager();
+            Assert.That(manager.GetType().GetMethod("TrySend").Invoke(manager, new object[]
+                { _catalog, sender, new Ray(sender.transform.position, Vector3.forward), "enemy" }), Is.True);
+            IList messages = (IList)Field(manager, "_messages");
+            object message = messages[messages.Count - 1];
+            object world = CreateSignalWorld(friend);
+            object memory = Activator.CreateInstance(TypeOf("AISignalDecisionMemory"), friend, friend.transform, world);
+            object patch = CreateSignalPatch(message, "EnemyIntel", enemy.GetComponent(TypeOf("CharacterHealth")), 0.3f);
+            memory.GetType().GetMethod("Receive").Invoke(memory, new[] { patch });
+            memory.GetType().GetMethod("Tick").Invoke(memory, null);
+            world.GetType().GetMethod("Sense").Invoke(world, null);
+            object target = world.GetType().GetProperty("CurrentTarget").GetValue(world);
+            Assert.That(target, Is.Not.Null);
+            Assert.That(PublicField(target, "Actor"), Is.EqualTo(enemy.GetComponent(TypeOf("CharacterHealth"))));
+            Assert.That(PublicField(target, "Visible"), Is.False);
+            Assert.That(PublicField(target, "IsSignalOnly"), Is.True);
+            enemy.transform.position += Vector3.right * 9f;
+            manager.GetType().GetMethod("RefreshTarget", BindingFlags.Static | BindingFlags.NonPublic)
+                .Invoke(null, new[] { message });
+            memory.GetType().GetMethod("Tick").Invoke(memory, null);
+            Assert.That(Vector3.Distance((Vector3)PublicField(target, "LastKnownPosition"), enemy.transform.position),
+                Is.LessThan(0.01f));
+            object profile = TypeOf("AIDifficultyProfile").GetMethod("Create").Invoke(null,
+                new[] { Enum.Parse(TypeOf("AIDifficulty"), "Normal") });
+            object behaviors = Activator.CreateInstance(TypeOf("AIBehaviors"));
+            object intent = behaviors.GetType().GetMethod("Build").Invoke(behaviors, new object[]
+                { Enum.Parse(TypeOf("AIBehaviorId"), "Investigate"), world, friend.transform, profile,
+                    friend.transform.position, Vector3.zero, Vector3.zero, false, 0, null });
+            Assert.That(PublicField(intent, "Fire"), Is.False);
+            Assert.That(PublicField(intent, "HasMoveDestination"), Is.True);
+            float deadline = Time.realtimeSinceStartup + 0.4f;
+            while (Time.realtimeSinceStartup < deadline) yield return null;
+            memory.GetType().GetMethod("Tick").Invoke(memory, null);
+            Assert.That(memory.GetType().GetProperty("Count").GetValue(memory), Is.EqualTo(0));
+            Assert.That(world.GetType().GetProperty("CurrentTarget").GetValue(world), Is.Null);
+        }
+
+        [Test]
+        public void PointOrdersHoldAimRespectThreatsCriticalObjectivesAndRoundChanges()
+        {
+            Component sender = Actor(0, Vector3.one * 4300f);
+            Component friend = Actor(0, sender.transform.position + Vector3.right * 4f);
+            object world = CreateSignalWorld(friend);
+            object memory = Activator.CreateInstance(TypeOf("AISignalDecisionMemory"), friend, friend.transform, world);
+            object message = CreateSignalMessage(sender, "defend", sender.transform.position);
+            object patch = CreateSignalPatch(message, "Defend", null, 6f);
+            memory.GetType().GetMethod("Receive").Invoke(memory, new[] { patch });
+            memory.GetType().GetMethod("Tick").Invoke(memory, null);
+            MethodInfo apply = memory.GetType().GetMethod("ApplyIntent");
+            object intent = Activator.CreateInstance(TypeOf("AIIntent"));
+            object[] args = { intent, null };
+            Assert.That(apply.Invoke(memory, args), Is.True);
+            intent = args[0];
+            Assert.That(PublicField(intent, "Aim"), Is.True);
+            Assert.That(PublicField(intent, "Fire"), Is.False);
+            Assert.That(PublicField(intent, "HasLookPosition"), Is.True);
+            Assert.That(PublicField(intent, "HasMoveDestination"), Is.False, "无可达导航时只关注，不盲走");
+            object objective = Activator.CreateInstance(TypeOf("AIObjective"), new object[]
+                { Vector3.zero, Enum.Parse(TypeOf("AIObjectiveKind"), "Bomb"), 2f, true, true, true });
+            args = new[] { Activator.CreateInstance(TypeOf("AIIntent")), objective };
+            Assert.That(apply.Invoke(memory, args), Is.False, "不能覆盖拆包等强制目标");
+            object threat = Activator.CreateInstance(TypeOf("AITrackedTarget"));
+            PublicSet(threat, "Visible", true);
+            PublicSet(intent, "Target", threat);
+            args = new[] { intent, null };
+            Assert.That(apply.Invoke(memory, args), Is.False, "眼前交火优先于地点信号");
+            PublicSet(intent, "Target", null);
+            PublicSet(intent, "Behavior", Enum.Parse(TypeOf("AIBehaviorId"), "Retreat"));
+            args = new[] { intent, null };
+            Assert.That(apply.Invoke(memory, args), Is.False);
+            int round = (int)Field(_match, "_roundIndex");
+            try
+            {
+                Set(_match, "_roundIndex", round + 1);
+                memory.GetType().GetMethod("Tick").Invoke(memory, null);
+                Assert.That(memory.GetType().GetProperty("Count").GetValue(memory), Is.EqualTo(0));
+            }
+            finally
+            {
+                Set(_match, "_roundIndex", round);
+            }
+        }
+
+        [Test]
+        public void SignalIntelIsSeparateFromPersonalMemoryAndCannotBeResharedWithoutPermissions()
+        {
+            Component sender = Actor(0, Vector3.one * 4400f);
+            Component friend = Actor(0, sender.transform.position + Vector3.back * 160f);
+            Component enemy = Actor(1, sender.transform.position + Vector3.forward * 8f);
+            object world = CreateSignalWorld(friend);
+            object known = Activator.CreateInstance(TypeOf("AITrackedTarget"));
+            Component enemyHealth = enemy.GetComponent(TypeOf("CharacterHealth"));
+            Vector3 personalPosition = enemy.transform.position + Vector3.left * 10f;
+            PublicSet(known, "Actor", enemyHealth);
+            PublicSet(known, "LastKnownPosition", personalPosition);
+            PublicSet(known, "Confidence", 1f);
+            world.GetType().GetMethod("ReceiveSharedTarget").Invoke(world, new[] { known, (object)1f });
+            object memory = Activator.CreateInstance(TypeOf("AISignalDecisionMemory"), friend, friend.transform, world);
+            object message = CreateSignalMessage(sender, "enemy", enemy.transform.position);
+            memory.GetType().GetMethod("Receive").Invoke(memory,
+                new[] { CreateSignalPatch(message, "EnemyIntel", enemyHealth, 6f) });
+            memory.GetType().GetMethod("Tick").Invoke(memory, null);
+            world.GetType().GetMethod("Sense").Invoke(world, null);
+            object signalTarget = world.GetType().GetProperty("CurrentTarget").GetValue(world);
+            Assert.That(PublicField(signalTarget, "IsSignalOnly"), Is.True);
+            Assert.That(PublicField(signalTarget, "LastKnownPosition"), Is.EqualTo(enemy.transform.position));
+            object otherWorld = CreateSignalWorld(friend);
+            otherWorld.GetType().GetMethod("ReceiveSharedTarget").Invoke(otherWorld,
+                new[] { signalTarget, (object)1f });
+            otherWorld.GetType().GetMethod("Sense").Invoke(otherWorld, null);
+            Assert.That(otherWorld.GetType().GetProperty("CurrentTarget").GetValue(otherWorld), Is.Null);
+            memory.GetType().GetMethod("Clear").Invoke(memory, null);
+            Set(world, "_nextSenseTime", 0f);
+            world.GetType().GetMethod("Sense").Invoke(world, null);
+            object remembered = world.GetType().GetProperty("CurrentTarget").GetValue(world);
+            Assert.That(remembered, Is.Not.Null);
+            Assert.That(PublicField(remembered, "IsSignalOnly"), Is.False);
+            Assert.That(PublicField(remembered, "LastKnownPosition"), Is.EqualTo(personalPosition));
+        }
+
+        [Test]
+        public void LivePublicationDistributesToFriendlyAiWithoutUiAndAuthorityTransferClearsOrders()
+        {
+            Component sender = Actor(0, Vector3.one * 4500f);
+            Component friend = CreateSignalAi(0, sender.transform.position + Vector3.right * 5f);
+            Component enemy = CreateSignalAi(1, sender.transform.position + Vector3.left * 5f);
+            Assert.That(friend.GetType().GetProperty("CanReceiveSignals").GetValue(friend), Is.True);
+            object manager = SignalManager();
+            Assert.That(manager.GetType().GetMethod("TrySend").Invoke(manager, new object[]
+                { _catalog, sender, new Ray(sender.transform.position, Vector3.forward), "defend" }), Is.True);
+            Assert.That(friend.GetType().GetProperty("SignalDecisionCount").GetValue(friend), Is.EqualTo(1));
+            Assert.That(enemy.GetType().GetProperty("SignalDecisionCount").GetValue(enemy), Is.EqualTo(0));
+            Component authority = friend.GetComponent(TypeOf("PlayerControlAuthorityCtrl"));
+            authority.GetType().GetMethod("SetAuthority").Invoke(authority,
+                new[] { Enum.Parse(TypeOf("PlayerControlAuthority"), "RemotePlayer") });
+            Assert.That(friend.GetType().GetProperty("CanReceiveSignals").GetValue(friend), Is.False);
+            Assert.That(friend.GetType().GetProperty("SignalDecisionCount").GetValue(friend), Is.EqualTo(0));
+            authority.GetType().GetMethod("SetAuthority").Invoke(authority,
+                new[] { Enum.Parse(TypeOf("PlayerControlAuthority"), "AI") });
+            Assert.That(friend.GetType().GetProperty("SignalDecisionCount").GetValue(friend), Is.EqualTo(0));
+        }
+
+        [Test]
+        public void AttackAndDefenseChooseReachablePointsAndDefenseHoldsAimOnArrival()
+        {
+            Vector3 center = new Vector3(4800f, 0f, 4800f);
+            List<NavMeshBuildSource> sources = new List<NavMeshBuildSource>
+            {
+                new NavMeshBuildSource
+                {
+                    shape = NavMeshBuildSourceShape.Box,
+                    transform = Matrix4x4.TRS(center, Quaternion.identity, Vector3.one),
+                    size = new Vector3(48f, 0.2f, 48f),
+                    area = 0
+                }
+            };
+            NavMeshData data = NavMeshBuilder.BuildNavMeshData(NavMesh.GetSettingsByIndex(0), sources,
+                new Bounds(center, new Vector3(60f, 10f, 60f)), Vector3.zero, Quaternion.identity);
+            Assert.That(data, Is.Not.Null);
+            NavMeshDataInstance instance = NavMesh.AddNavMeshData(data);
+            try
+            {
+                Assert.That(NavMesh.SamplePosition(center + Vector3.left * 12f,
+                    out NavMeshHit start, 2f, NavMesh.AllAreas), Is.True);
+                Component sender = Actor(0, start.position + Vector3.back * 2f);
+                Component friend = Actor(0, start.position);
+                object world = CreateSignalWorld(friend);
+                object memory = Activator.CreateInstance(TypeOf("AISignalDecisionMemory"), friend, friend.transform, world);
+                object message = CreateSignalMessage(sender, "defend", center + Vector3.right * 8f);
+                memory.GetType().GetMethod("Receive").Invoke(memory,
+                    new[] { CreateSignalPatch(message, "Defend", null, 6f) });
+                MethodInfo apply = memory.GetType().GetMethod("ApplyIntent");
+                object[] args = { Activator.CreateInstance(TypeOf("AIIntent")), null };
+                Assert.That(apply.Invoke(memory, args), Is.True);
+                Assert.That(PublicField(args[0], "HasMoveDestination"), Is.True);
+                Assert.That(PublicField(args[0], "Fire"), Is.False);
+                Assert.That(PublicField(args[0], "Sprint"), Is.False);
+                Vector3 destination = (Vector3)PublicField(args[0], "MoveDestination");
+                Assert.That(Vector3.Distance(destination, center + Vector3.right * 8f), Is.LessThan(4f));
+                friend.transform.position = destination;
+                args = new object[] { Activator.CreateInstance(TypeOf("AIIntent")), null };
+                Assert.That(apply.Invoke(memory, args), Is.True);
+                Assert.That(PublicField(args[0], "HasMoveDestination"), Is.False);
+                Assert.That(PublicField(args[0], "Aim"), Is.True);
+                Assert.That(PublicField(args[0], "HasLookPosition"), Is.True);
+                memory.GetType().GetMethod("Clear").Invoke(memory, null);
+                friend.transform.position = start.position;
+                memory.GetType().GetMethod("Receive").Invoke(memory,
+                    new[] { CreateSignalPatch(message, "Attack", null, 6f) });
+                args = new object[] { Activator.CreateInstance(TypeOf("AIIntent")), null };
+                Assert.That(apply.Invoke(memory, args), Is.True);
+                Assert.That(PublicField(args[0], "HasMoveDestination"), Is.True);
+                Assert.That(PublicField(args[0], "Sprint"), Is.True);
+            }
+            finally
+            {
+                instance.Remove();
+                UnityEngine.Object.DestroyImmediate(data);
+            }
+        }
+
+        private Component CreateSignalAi(int team, Vector3 position)
+        {
+            GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Characters/IdleAIPlayer.prefab");
+            GameObject actor = UnityEngine.Object.Instantiate(prefab, position, Quaternion.identity);
+            SceneManager.MoveGameObjectToScene(actor, _scene);
+            _objects.Add(actor);
+            Component info = actor.GetComponent(TypeOf("PlayerInfo"));
+            RegisterSignalParticipant(info, team);
+            return actor.GetComponent(TypeOf("AIPlayerCtrl"));
+        }
+
+        private object CreateSignalWorld(Component receiver)
+        {
+            object profile = TypeOf("AIDifficultyProfile").GetMethod("Create").Invoke(null,
+                new[] { Enum.Parse(TypeOf("AIDifficulty"), "Normal") });
+            return Activator.CreateInstance(TypeOf("AIWorldModel"),
+                receiver.GetComponent(TypeOf("CharacterHealth")), receiver.transform, (LayerMask)~0, profile);
+        }
+
+        private object CreateSignalMessage(Component sender, string id, Vector3 position)
+        {
+            object message = Activator.CreateInstance(TypeOf("SignalMessage"));
+            message.GetType().GetProperty("Sender").SetValue(message, sender);
+            message.GetType().GetProperty("SenderTeam").SetValue(message, 0);
+            message.GetType().GetProperty("RoundIndex").SetValue(message, Field(_match, "_roundIndex"));
+            message.GetType().GetProperty("SignalId").SetValue(message, id);
+            message.GetType().GetProperty("Position").SetValue(message, position);
+            message.GetType().GetProperty("CreatedAt").SetValue(message, Time.unscaledTime);
+            message.GetType().GetProperty("Duration").SetValue(message, 6f);
+            return message;
+        }
+
+        private object CreateSignalPatch(object message, string kind, Component enemy, float duration)
+        {
+            return Activator.CreateInstance(TypeOf("SignalDecisionPatch"), new object[]
+                { message, Enum.Parse(TypeOf("SignalDecisionKind"), kind), duration, 60, 0f, 1.2f, 3f, enemy, 0.85f });
+        }
+
+        private void RegisterSignalParticipant(Component info, int team)
+        {
+            object slot = Activator.CreateInstance(TypeOf("MatchSlotConfig"));
+            Set(slot, "_slot", _infos.Count + 500);
+            Set(slot, "_team", team);
+            Set(slot, "_modelId", "character.anbi");
+            object participant = Activator.CreateInstance(TypeOf("MatchParticipant"),
+                BindingFlags.Instance | BindingFlags.NonPublic, null, new[] { slot }, null);
+            TypeOf("MatchParticipant").GetMethod("Bind", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(
+                participant, new object[] { info, info.GetComponent(TypeOf("CharacterHealth")) });
+            ((IDictionary)Field(_match, "_participantsByInfo")).Add(info, participant);
+            _infos.Add(info);
         }
 
         private static object PublicField(object target, string name)
