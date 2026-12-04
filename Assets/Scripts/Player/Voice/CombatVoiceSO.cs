@@ -67,24 +67,24 @@ public sealed class CombatVoiceSO : ScriptableObject
     public float AutomaticCooldown { get { return _automaticCooldown; } }
     public float StreakWindow { get { return _streakWindow; } }
 
-    public bool TryPickLine(CombatVoiceCue cue, out CombatVoiceLine line)
+    public bool TryPickLine(CombatVoiceCue cue, ref uint randomState, out CombatVoiceLine line)
     {
         line = null;
         for (int i = 0; i < _groups.Length; i++)
         {
             CombatVoiceGroup group = _groups[i];
             if (group == null || group.Cue != cue ||
-                UnityEngine.Random.value > group.Chance)
+                NextRandom(ref randomState) > group.Chance)
             {
                 continue;
             }
-            return TryGetLine(group, out line);
+            return TryGetLine(group, ref randomState, out line);
         }
 
         return false;
     }
 
-    public bool TryGetLine(CombatVoiceCue cue, out CombatVoiceLine line)
+    public bool TryGetLine(CombatVoiceCue cue, ref uint randomState, out CombatVoiceLine line)
     {
         line = null;
         for (int i = 0; i < _groups.Length; i++)
@@ -92,13 +92,13 @@ public sealed class CombatVoiceSO : ScriptableObject
             CombatVoiceGroup group = _groups[i];
             if (group != null && group.Cue == cue)
             {
-                return TryGetLine(group, out line);
+                return TryGetLine(group, ref randomState, out line);
             }
         }
         return false;
     }
 
-    private static bool TryGetLine(CombatVoiceGroup group, out CombatVoiceLine line)
+    private static bool TryGetLine(CombatVoiceGroup group, ref uint randomState, out CombatVoiceLine line)
     {
         line = null;
         CombatVoiceLine[] lines = group.Lines;
@@ -106,8 +106,17 @@ public sealed class CombatVoiceSO : ScriptableObject
         {
             return false;
         }
-        line = lines[UnityEngine.Random.Range(0, lines.Length)];
+        line = lines[Mathf.Min(lines.Length - 1, (int)(NextRandom(ref randomState) * lines.Length))];
         return line != null && !string.IsNullOrWhiteSpace(line.Subtitle);
+    }
+
+    private static float NextRandom(ref uint state)
+    {
+        if (state == 0) state = 1u;
+        state ^= state << 13;
+        state ^= state >> 17;
+        state ^= state << 5;
+        return (state & 0x00ffffffu) / 16777216f;
     }
 
     private void OnValidate()

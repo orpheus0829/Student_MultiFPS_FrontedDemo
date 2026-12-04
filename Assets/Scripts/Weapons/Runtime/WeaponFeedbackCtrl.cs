@@ -31,6 +31,18 @@ public sealed class WeaponFeedbackCtrl : MonoBehaviour
     private AudioClip _equipClip;
     private AudioClip _unequipClip;
     private int _loadVersion;
+    private Task _audioPreparationTask = Task.CompletedTask;
+    private Task _firstPersonPreparationTask = Task.CompletedTask;
+    private Task _thirdPersonPreparationTask = Task.CompletedTask;
+
+    public Task PreparationTask
+    {
+        get
+        {
+            return Task.WhenAll(_audioPreparationTask,
+                _firstPersonPreparationTask, _thirdPersonPreparationTask);
+        }
+    }
 
     private void Awake()
     {
@@ -129,7 +141,7 @@ public sealed class WeaponFeedbackCtrl : MonoBehaviour
     {
         ReleaseMuzzleFlash();
         _weaponData = weaponData;
-        _ = LoadAudioAsync(weaponData, ++_loadVersion);
+        _audioPreparationTask = LoadAudioAsync(weaponData, ++_loadVersion);
         if (weaponData && _weaponViewCtrl.FirstPersonWeapon)
         {
             ReceiveFirstPersonWeaponReady(weaponData, _weaponViewCtrl.MuzzlePoint);
@@ -147,33 +159,33 @@ public sealed class WeaponFeedbackCtrl : MonoBehaviour
 
         _resourceMgr = ResourceMgr.instance;
         IReadOnlyList<string> ids = weaponData.Audio.FireSoundResourceIds;
-        await LoadClipListAsync(ids, _fireClips, loadVersion);
+        await GameplaySimulation.AwaitAsync(this, LoadClipListAsync(ids, _fireClips, loadVersion), "WeaponFeedbackCtrl.await.1");
         if (loadVersion != _loadVersion || !this)
         {
             return;
         }
 
-        await LoadClipListAsync(
+        await GameplaySimulation.AwaitAsync(this, LoadClipListAsync(
             weaponData.Audio.WeaponEventSoundResourceIds,
             _weaponEventClips,
-            loadVersion);
-        _dryFireClip = await LoadClipAsync(
+            loadVersion), "WeaponFeedbackCtrl.await.2");
+        _dryFireClip = await GameplaySimulation.AwaitAsync(this, LoadClipAsync(
             weaponData.Audio.DryFireSoundResourceId,
-            loadVersion);
-        _equipClip = await LoadClipAsync(
+            loadVersion), "WeaponFeedbackCtrl.await.3");
+        _equipClip = await GameplaySimulation.AwaitAsync(this, LoadClipAsync(
             weaponData.Audio.EquipSoundResourceId,
-            loadVersion);
-        _unequipClip = await LoadClipAsync(
+            loadVersion), "WeaponFeedbackCtrl.await.4");
+        _unequipClip = await GameplaySimulation.AwaitAsync(this, LoadClipAsync(
             weaponData.Audio.UnequipSoundResourceId,
-            loadVersion);
-        await LoadClipListAsync(
+            loadVersion), "WeaponFeedbackCtrl.await.5");
+        await GameplaySimulation.AwaitAsync(this, LoadClipListAsync(
             weaponData.Audio.ReloadSoundResourceIds,
             _reloadClips,
-            loadVersion);
-        await LoadClipListAsync(
+            loadVersion), "WeaponFeedbackCtrl.await.6");
+        await GameplaySimulation.AwaitAsync(this, LoadClipListAsync(
             weaponData.Audio.MechanicalSoundResourceIds,
             _mechanicalClips,
-            loadVersion);
+            loadVersion), "WeaponFeedbackCtrl.await.7");
     }
 
     private async Task LoadClipListAsync(
@@ -183,7 +195,7 @@ public sealed class WeaponFeedbackCtrl : MonoBehaviour
     {
         for (int i = 0; i < resourceIds.Count; i++)
         {
-            AudioClip clip = await LoadClipAsync(resourceIds[i], loadVersion);
+            AudioClip clip = await GameplaySimulation.AwaitAsync(this, LoadClipAsync(resourceIds[i], loadVersion), "WeaponFeedbackCtrl.await.8");
             if (loadVersion != _loadVersion || !this)
             {
                 return;
@@ -202,7 +214,7 @@ public sealed class WeaponFeedbackCtrl : MonoBehaviour
             return null;
         }
 
-        AudioClip clip = await _resourceMgr.LoadAsync<AudioClip>(resourceId);
+        AudioClip clip = await GameplaySimulation.AwaitAsync(this, _resourceMgr.LoadAsync<AudioClip>(resourceId), "WeaponFeedbackCtrl.await.9", abandonedAsset => { if (abandonedAsset && _resourceMgr) _resourceMgr.Release<AudioClip>(resourceId); });
         if (loadVersion != _loadVersion || !this)
         {
             if (clip)
@@ -227,7 +239,7 @@ public sealed class WeaponFeedbackCtrl : MonoBehaviour
             return;
         }
 
-        _ = LoadMuzzleFlashAsync(
+        _firstPersonPreparationTask = LoadMuzzleFlashAsync(
             weaponData.Effects.MuzzleFlashResourceId,
             muzzlePoint,
             _loadVersion,
@@ -243,7 +255,7 @@ public sealed class WeaponFeedbackCtrl : MonoBehaviour
             return;
         }
 
-        _ = LoadMuzzleFlashAsync(
+        _thirdPersonPreparationTask = LoadMuzzleFlashAsync(
             weaponData.Effects.MuzzleFlashResourceId,
             muzzlePoint,
             _loadVersion,
@@ -262,7 +274,9 @@ public sealed class WeaponFeedbackCtrl : MonoBehaviour
         }
 
         _resourceMgr = ResourceMgr.instance;
-        GameObject instance = await _resourceMgr.InstantiateAsync(resourceId, muzzlePoint);
+        GameObject instance = await GameplaySimulation.AwaitAsync(this, _resourceMgr.InstantiateAsync(
+            resourceId, GameplaySimulation.GetPreparationRoot(this)), "WeaponFeedbackCtrl.await.10",
+            abandoned => { if (abandoned && _resourceMgr) _resourceMgr.ReleaseInstance(abandoned); });
         if (!instance || loadVersion != _loadVersion || !this)
         {
             if (instance)
@@ -272,6 +286,9 @@ public sealed class WeaponFeedbackCtrl : MonoBehaviour
             return;
         }
 
+        instance.SetActive(false);
+        instance.transform.SetParent(muzzlePoint, false);
+        GameplaySimulation.RegisterPresentation(this, instance);
         instance.transform.localPosition = Vector3.zero;
         instance.transform.localRotation = Quaternion.identity;
         SetLayerRecursively(instance.transform, thirdPerson ? 8 : 9);
@@ -308,9 +325,17 @@ public sealed class WeaponFeedbackCtrl : MonoBehaviour
 
         Vector2 pitchRange = audioData.FirePitchRange;
         Vector2 volumeRange = audioData.FireVolumeRange;
-        _audioSource.pitch = UnityEngine.Random.Range(pitchRange.x, pitchRange.y);
-        float volume = UnityEngine.Random.Range(volumeRange.x, volumeRange.y);
-        AudioClip clip = _fireClips[UnityEngine.Random.Range(0, _fireClips.Count)];
+        float pitch = GameplaySimulation.RangePresentation(this, pitchRange.x, pitchRange.y);
+        float volume = GameplaySimulation.RangePresentation(this, volumeRange.x, volumeRange.y);
+        int index = Mathf.Min(_fireClips.Count - 1, Mathf.FloorToInt(
+            GameplaySimulation.RangePresentation(this, 0f, _fireClips.Count)));
+        AudioClip clip = _fireClips[index];
+        GameplaySimulationContext simulation = GameplaySimulation.GetContext(this);
+        if (simulation != null && simulation.PresentationSuppressed)
+        {
+            return;
+        }
+        _audioSource.pitch = pitch;
         AudioMgr.instance.PlayOneShot(
             _audioSource, clip, GJAudioBus.CombatSfx, volume);
     }
@@ -419,6 +444,11 @@ public sealed class WeaponFeedbackCtrl : MonoBehaviour
 
     private void PlayOneShot(AudioClip clip)
     {
+        GameplaySimulationContext simulation = GameplaySimulation.GetContext(this);
+        if (simulation != null && simulation.PresentationSuppressed)
+        {
+            return;
+        }
         if (isActiveAndEnabled && _audioSource && clip)
         {
             AudioMgr.instance.PlayOneShot(

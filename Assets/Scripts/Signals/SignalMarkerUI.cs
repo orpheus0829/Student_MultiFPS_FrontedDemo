@@ -46,7 +46,7 @@ public sealed class SignalMarkerUI : MonoBehaviour
             _group.alpha = 0f;
             return;
         }
-        Refresh(camera, Message.Position, Time.unscaledTime - Message.CreatedAt, Message.Duration);
+        Refresh(camera, Message.Position, GameplaySimulation.UnscaledTime(Message.Sender) - Message.CreatedAt, Message.Duration);
     }
 
     public void Refresh(Camera camera, Vector3 position, float elapsed, float duration)

@@ -3,9 +3,44 @@ using System.Collections.Generic;
 using System.Threading.Tasks;
 using UnityEngine;
 
+[Serializable]
+public sealed class WeaponAmmoSimulationState
+{
+    public string WeaponId;
+    public int MagazineAmmo;
+    public int ReserveAmmo;
+    public int MagazineCapacity;
+    public int MaximumReserveAmmo;
+}
+
+[Serializable]
+public sealed class WeaponCombatSimulationState
+{
+    public List<WeaponAmmoSimulationState> Ammo = new List<WeaponAmmoSimulationState>();
+    public WeaponFireMode FireMode;
+    public bool IsFireHeld;
+    public int BurstShotsRemaining;
+    public float NextShotTime;
+    public bool HasLastShot;
+    public float LastShotTime;
+    public float SpreadFromShots;
+    public int RecoilShotIndex;
+    public bool HasLastRecoilShot;
+    public float LastRecoilShotTime;
+    public Vector2 LastPatternPoint;
+    public Vector2 RecoilTarget;
+    public Vector2 RecoilApplied;
+}
+
 [DisallowMultipleComponent]
 public sealed class WeaponCombatCtrl : MonoBehaviour
 {
+    private Task _projectilePreparationTask;
+
+    public Task ProjectilePreparationTask
+    {
+        get { return _projectilePreparationTask ?? Task.CompletedTask; }
+    }
     [Header("动作与瞄准")]
     [SerializeField, InspectorName("枪械动作")] private WeaponActionCtrl _actionCtrl;
     [SerializeField, InspectorName("玩家瞄准")] private PlayerAimCtrl _aimCtrl;
@@ -22,6 +57,8 @@ public sealed class WeaponCombatCtrl : MonoBehaviour
 
     private readonly Dictionary<WeaponDefinitionSO, WeaponAmmoState> _ammoStates =
         new Dictionary<WeaponDefinitionSO, WeaponAmmoState>();
+    private readonly Dictionary<string, WeaponAmmoSimulationState> _restoredAmmoStates =
+        new Dictionary<string, WeaponAmmoSimulationState>();
     private readonly RaycastHit[] _aimHits = new RaycastHit[128];
 
     private ResourceMgr _resourceMgr;
@@ -46,6 +83,84 @@ public sealed class WeaponCombatCtrl : MonoBehaviour
     public event Action<int, int> AmmoChanged;
     public event Action<WeaponDefinitionSO> ShotFired;
     public event Action<WeaponDefinitionSO, WeaponProjectileCtrl, Ray> ProjectileLaunched;
+
+    public WeaponCombatSimulationState CaptureSimulationState()
+    {
+        WeaponCombatSimulationState state = new WeaponCombatSimulationState
+        {
+            FireMode = _fireMode,
+            IsFireHeld = _isFireHeld,
+            BurstShotsRemaining = _burstShotsRemaining,
+            NextShotTime = _nextShotTime,
+            HasLastShot = !float.IsNegativeInfinity(_lastShotTime),
+            LastShotTime = float.IsNegativeInfinity(_lastShotTime) ? 0f : _lastShotTime,
+            SpreadFromShots = _spreadFromShots,
+            RecoilShotIndex = _recoilShotIndex,
+            HasLastRecoilShot = !float.IsNegativeInfinity(_lastRecoilShotTime),
+            LastRecoilShotTime = float.IsNegativeInfinity(_lastRecoilShotTime) ? 0f : _lastRecoilShotTime,
+            LastPatternPoint = _lastPatternPoint,
+            RecoilTarget = _recoilTarget,
+            RecoilApplied = _recoilApplied
+        };
+        foreach (KeyValuePair<WeaponDefinitionSO, WeaponAmmoState> entry in _ammoStates)
+        {
+            if (!entry.Key || entry.Value == null) continue;
+            state.Ammo.Add(new WeaponAmmoSimulationState
+            {
+                WeaponId = entry.Key.Basic.WeaponId,
+                MagazineAmmo = entry.Value.MagazineAmmo,
+                ReserveAmmo = entry.Value.ReserveAmmo,
+                MagazineCapacity = entry.Key.Ammo.MagazineCapacity,
+                MaximumReserveAmmo = entry.Key.Ammo.MaximumReserveAmmo
+            });
+        }
+        foreach (WeaponAmmoSimulationState pending in _restoredAmmoStates.Values)
+        {
+            state.Ammo.Add(CopyAmmoState(pending));
+        }
+        return state;
+    }
+
+    public void RestoreSimulationState(WeaponCombatSimulationState state)
+    {
+        if (state == null) return;
+        _ammoStates.Clear();
+        _restoredAmmoStates.Clear();
+        if (state.Ammo != null)
+        {
+            for (int i = 0; i < state.Ammo.Count; i++)
+            {
+                WeaponAmmoSimulationState ammo = state.Ammo[i];
+                if (ammo == null || ammo.WeaponId == null) continue;
+                _restoredAmmoStates[ammo.WeaponId] = CopyAmmoState(ammo);
+            }
+        }
+        _ammoState = GetOrCreateAmmoState(_weaponData);
+        _fireMode = state.FireMode;
+        _isFireHeld = state.IsFireHeld;
+        _burstShotsRemaining = state.BurstShotsRemaining;
+        _nextShotTime = state.NextShotTime;
+        _lastShotTime = state.HasLastShot ? state.LastShotTime : float.NegativeInfinity;
+        _spreadFromShots = state.SpreadFromShots;
+        _recoilShotIndex = state.RecoilShotIndex;
+        _lastRecoilShotTime = state.HasLastRecoilShot ? state.LastRecoilShotTime : float.NegativeInfinity;
+        _lastPatternPoint = state.LastPatternPoint;
+        _recoilTarget = state.RecoilTarget;
+        _recoilApplied = state.RecoilApplied;
+        NotifyAmmoChanged();
+    }
+
+    private static WeaponAmmoSimulationState CopyAmmoState(WeaponAmmoSimulationState state)
+    {
+        return new WeaponAmmoSimulationState
+        {
+            WeaponId = state.WeaponId,
+            MagazineAmmo = state.MagazineAmmo,
+            ReserveAmmo = state.ReserveAmmo,
+            MagazineCapacity = state.MagazineCapacity,
+            MaximumReserveAmmo = state.MaximumReserveAmmo
+        };
+    }
 
     public int MagazineAmmo
     {
@@ -88,6 +203,14 @@ public sealed class WeaponCombatCtrl : MonoBehaviour
         {
             magazineAmmo = state.MagazineAmmo;
             reserveAmmo = state.ReserveAmmo;
+            return true;
+        }
+        if (weaponData && !string.IsNullOrEmpty(weaponData.Basic.WeaponId) &&
+            _restoredAmmoStates.TryGetValue(
+            weaponData.Basic.WeaponId, out WeaponAmmoSimulationState restored))
+        {
+            magazineAmmo = restored.MagazineAmmo;
+            reserveAmmo = restored.ReserveAmmo;
             return true;
         }
 
@@ -209,6 +332,10 @@ public sealed class WeaponCombatCtrl : MonoBehaviour
 
     private void Update()
     {
+        if (!GameplaySimulation.BeginStep(this, nameof(Update)))
+        {
+            return;
+        }
         RecoverSpread();
         UpdateRecoil();
         ContinueFireInput();
@@ -256,7 +383,7 @@ public sealed class WeaponCombatCtrl : MonoBehaviour
     public bool TryFire()
     {
         if (!_weaponData || _ammoState == null || !_projectilePrefab ||
-            Time.time < _nextShotTime)
+            GameplaySimulation.Time(this) < _nextShotTime)
         {
             return false;
         }
@@ -332,6 +459,11 @@ public sealed class WeaponCombatCtrl : MonoBehaviour
 
     public void ResetAllAmmoToFull()
     {
+        foreach (WeaponAmmoSimulationState pending in _restoredAmmoStates.Values)
+        {
+            pending.MagazineAmmo = Mathf.Max(0, pending.MagazineCapacity);
+            pending.ReserveAmmo = Mathf.Max(0, pending.MaximumReserveAmmo);
+        }
         foreach (KeyValuePair<WeaponDefinitionSO, WeaponAmmoState> entry in _ammoStates)
         {
             WeaponDefinitionSO weaponData = entry.Key;
@@ -373,7 +505,7 @@ public sealed class WeaponCombatCtrl : MonoBehaviour
     {
         if (!_weaponData ||
             (_actionCtrl.IsBusy && !_actionCtrl.CanFireAfterReloadCommit) ||
-            Time.time < _nextShotTime)
+            GameplaySimulation.Time(this) < _nextShotTime)
         {
             return;
         }
@@ -395,7 +527,7 @@ public sealed class WeaponCombatCtrl : MonoBehaviour
             _cameraCtrl.ApplyRecoilAngles(-_recoilApplied);
         }
         _weaponData = weaponData;
-        _ = LoadProjectilePrefabAsync(weaponData, ++_projectileLoadVersion);
+        _projectilePreparationTask = LoadProjectilePrefabAsync(weaponData, ++_projectileLoadVersion);
         _ammoState = GetOrCreateAmmoState(weaponData);
         _fireMode = weaponData ? GetValidDefaultFireMode(weaponData.Fire) : WeaponFireMode.SemiAutomatic;
         _isFireHeld = false;
@@ -466,7 +598,7 @@ public sealed class WeaponCombatCtrl : MonoBehaviour
         }
 
         float shotInterval = 60f / Mathf.Max(1f, GetRoundsPerMinute());
-        _nextShotTime = Time.time + shotInterval;
+        _nextShotTime = GameplaySimulation.Time(this) + shotInterval;
         if (_fireMode == WeaponFireMode.Burst && _burstShotsRemaining <= 0)
         {
             _nextShotTime += Mathf.Max(0f, _weaponData.Fire.BurstCooldown);
@@ -486,7 +618,7 @@ public sealed class WeaponCombatCtrl : MonoBehaviour
         _spreadFromShots = Mathf.Min(
             _weaponData.Accuracy.MaximumSpread,
             _spreadFromShots + _weaponData.Accuracy.SpreadPerShot);
-        _lastShotTime = Time.time;
+        _lastShotTime = GameplaySimulation.Time(this);
         AddShotRecoil();
         NotifyAmmoChanged();
         ShotFired?.Invoke(_weaponData);
@@ -495,7 +627,7 @@ public sealed class WeaponCombatCtrl : MonoBehaviour
     private Ray CreateProjectileRay(Vector3 muzzlePosition, Ray aimRay, float maximumRange)
     {
         Vector3 aimPoint = aimRay.GetPoint(maximumRange);
-        int hitCount = Physics.RaycastNonAlloc(
+        int hitCount = GameplaySimulationPhysics.RaycastNonAlloc(this,
             aimRay, _aimHits, maximumRange, _hitMask, QueryTriggerInteraction.Collide);
         float nearestDistance = float.PositiveInfinity;
         for (int i = 0; i < hitCount; i++)
@@ -579,7 +711,7 @@ public sealed class WeaponCombatCtrl : MonoBehaviour
         _resourceMgr = ResourceMgr.instance;
         try
         {
-            GameObject prefab = await _resourceMgr.LoadAsync<GameObject>(resourceId);
+            GameObject prefab = await GameplaySimulation.AwaitAsync(this, _resourceMgr.LoadAsync<GameObject>(resourceId), "WeaponCombatCtrl.await.1", abandonedAsset => { if (abandonedAsset && _resourceMgr) _resourceMgr.Release<GameObject>(resourceId); });
             if (loadVersion != _projectileLoadVersion || !this)
             {
                 _resourceMgr.Release<GameObject>(resourceId);
@@ -715,7 +847,7 @@ public sealed class WeaponCombatCtrl : MonoBehaviour
 
         if (accuracy.FirstShotAccurate &&
             _spreadFromShots <= 0f &&
-            Time.time - _lastShotTime >= accuracy.SpreadRecoveryDelay)
+            GameplaySimulation.Time(this) - _lastShotTime >= accuracy.SpreadRecoveryDelay)
         {
             spread = Mathf.Lerp(spread, 0f, aimProgress);
         }
@@ -728,7 +860,7 @@ public sealed class WeaponCombatCtrl : MonoBehaviour
         float usedSpread = isPellet
             ? Mathf.Max(spread, _weaponData.Accuracy.PelletSpread)
             : spread;
-        Vector2 offset = UnityEngine.Random.insideUnitCircle * usedSpread;
+        Vector2 offset = GameplaySimulation.InsideUnitCircle(this) * usedSpread;
         Quaternion lookRotation = Quaternion.LookRotation(centerRay.direction, Vector3.up);
         Vector3 direction = lookRotation * Quaternion.Euler(-offset.y, offset.x, 0f) * Vector3.forward;
         return new Ray(centerRay.origin, direction.normalized);
@@ -737,7 +869,7 @@ public sealed class WeaponCombatCtrl : MonoBehaviour
     private void RecoverSpread()
     {
         if (!_weaponData || _spreadFromShots <= 0f ||
-            Time.time - _lastShotTime < _weaponData.Accuracy.SpreadRecoveryDelay)
+            GameplaySimulation.Time(this) - _lastShotTime < _weaponData.Accuracy.SpreadRecoveryDelay)
         {
             return;
         }
@@ -745,20 +877,20 @@ public sealed class WeaponCombatCtrl : MonoBehaviour
         _spreadFromShots = Mathf.MoveTowards(
             _spreadFromShots,
             0f,
-            _weaponData.Accuracy.SpreadRecoverySpeed * Time.deltaTime);
+            _weaponData.Accuracy.SpreadRecoverySpeed * GameplaySimulation.DeltaTime(this));
     }
 
     private void AddShotRecoil()
     {
         WeaponGameplayRecoilData recoil = _weaponData.GameplayRecoil;
-        if (Time.time - _lastRecoilShotTime > recoil.PatternResetTime)
+        if (GameplaySimulation.Time(this) - _lastRecoilShotTime > recoil.PatternResetTime)
         {
             _recoilShotIndex = 0;
             _lastPatternPoint = Vector2.zero;
         }
 
         _recoilShotIndex++;
-        _lastRecoilShotTime = Time.time;
+        _lastRecoilShotTime = GameplaySimulation.Time(this);
         Vector2 step;
         if (recoil.Pattern.Count >= 2)
         {
@@ -771,15 +903,15 @@ public sealed class WeaponCombatCtrl : MonoBehaviour
             step = point - _lastPatternPoint;
             _lastPatternPoint = point;
             step += new Vector2(
-                UnityEngine.Random.Range(recoil.HorizontalRecoil.x, recoil.HorizontalRecoil.y),
-                UnityEngine.Random.Range(-recoil.VerticalRecoil.y, recoil.VerticalRecoil.y)) *
+                GameplaySimulation.Range(this, recoil.HorizontalRecoil.x, recoil.HorizontalRecoil.y),
+                GameplaySimulation.Range(this, -recoil.VerticalRecoil.y, recoil.VerticalRecoil.y)) *
                 recoil.Randomness;
         }
         else
         {
             step = new Vector2(
-                UnityEngine.Random.Range(recoil.HorizontalRecoil.x, recoil.HorizontalRecoil.y),
-                UnityEngine.Random.Range(recoil.VerticalRecoil.x, recoil.VerticalRecoil.y));
+                GameplaySimulation.Range(this, recoil.HorizontalRecoil.x, recoil.HorizontalRecoil.y),
+                GameplaySimulation.Range(this, recoil.VerticalRecoil.x, recoil.VerticalRecoil.y));
         }
 
         if (_recoilShotIndex == 1)
@@ -802,16 +934,16 @@ public sealed class WeaponCombatCtrl : MonoBehaviour
         }
 
         WeaponGameplayRecoilData recoil = _weaponData.GameplayRecoil;
-        if (Time.time - _lastRecoilShotTime >= recoil.RecoveryDelay &&
+        if (GameplaySimulation.Time(this) - _lastRecoilShotTime >= recoil.RecoveryDelay &&
             (_fireMode == WeaponFireMode.SemiAutomatic || !_isFireHeld ||
              _ammoState == null || _ammoState.MagazineAmmo <= 0))
         {
             _recoilTarget = Vector2.MoveTowards(
-                _recoilTarget, Vector2.zero, recoil.RecoverySpeed * Time.deltaTime);
+                _recoilTarget, Vector2.zero, recoil.RecoverySpeed * GameplaySimulation.DeltaTime(this));
         }
 
         Vector2 next = Vector2.MoveTowards(
-            _recoilApplied, _recoilTarget, recoil.KickSpeed * Time.deltaTime);
+            _recoilApplied, _recoilTarget, recoil.KickSpeed * GameplaySimulation.DeltaTime(this));
         _cameraCtrl.ApplyRecoilAngles(next - _recoilApplied);
         _recoilApplied = next;
     }
@@ -837,6 +969,15 @@ public sealed class WeaponCombatCtrl : MonoBehaviour
         }
         if (_ammoStates.TryGetValue(weaponData, out WeaponAmmoState state))
         {
+            return state;
+        }
+        if (!string.IsNullOrEmpty(weaponData.Basic.WeaponId) &&
+            _restoredAmmoStates.TryGetValue(weaponData.Basic.WeaponId,
+            out WeaponAmmoSimulationState restored))
+        {
+            state = new WeaponAmmoState(restored.MagazineAmmo, restored.ReserveAmmo);
+            _restoredAmmoStates.Remove(weaponData.Basic.WeaponId);
+            _ammoStates.Add(weaponData, state);
             return state;
         }
 

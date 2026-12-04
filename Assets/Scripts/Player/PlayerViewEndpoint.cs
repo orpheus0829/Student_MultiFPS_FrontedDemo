@@ -17,6 +17,7 @@ public sealed class PlayerViewEndpoint : MonoBehaviour
     private static Camera _activeViewCamera;
 
     public Camera ViewCamera { get { return _viewCamera; } }
+    public bool IsObserved { get { return _observers.Count > 0; } }
     public bool IsThirdPerson { get { return _cameraController && _cameraController.IsThirdPerson; } }
     public static Camera ActiveViewCamera { get { return _activeViewCamera; } }
 
@@ -43,6 +44,7 @@ public sealed class PlayerViewEndpoint : MonoBehaviour
 
     private void LateUpdate()
     {
+        if (GameplaySimulation.IsReplay(this)) return;
         if (_observers.Count > 0 &&
             (!_authority || !_authority.IsLocallyControlled) &&
             _cameraController)
@@ -60,12 +62,26 @@ public sealed class PlayerViewEndpoint : MonoBehaviour
         RefreshPresentation();
     }
 
+    public void AcquireSimulationObservation(object owner)
+    {
+        if (owner == null) return;
+        CacheReferences();
+        _observers.Add(owner);
+        RefreshSimulationPresentation();
+    }
+
     public void ReleaseObservation(object owner)
     {
         if (owner != null) _observers.Remove(owner);
         CacheReferences();
+        bool replay = GameplaySimulation.IsReplay(this);
         bool local = _authority && _authority.IsLocallyControlled;
-        ApplyOutput(local || _observers.Count > 0);
+        ApplyOutput(!replay && (local || _observers.Count > 0));
+        if (replay)
+        {
+            RefreshSimulationPresentation();
+            return;
+        }
         RefreshPresentation();
     }
 
@@ -78,6 +94,12 @@ public sealed class PlayerViewEndpoint : MonoBehaviour
     public void RefreshAuthorityOutput()
     {
         CacheReferences();
+        if (GameplaySimulation.IsReplay(this))
+        {
+            ApplyOutput(false);
+            RefreshSimulationPresentation();
+            return;
+        }
         bool local = _authority && _authority.IsLocallyControlled;
         ApplyOutput(local || _observers.Count > 0);
         RefreshPresentation();
@@ -90,6 +112,13 @@ public sealed class PlayerViewEndpoint : MonoBehaviour
             _kinemationView.enabled = true;
         if (_weaponView) _weaponView.SetObservedPresentation(observed);
         if (_cameraController) _cameraController.RefreshExternalView();
+    }
+
+    private void RefreshSimulationPresentation()
+    {
+        if (_kinemationView) _kinemationView.enabled = true;
+        if (_weaponView) _weaponView.SetObservedPresentation(_observers.Count > 0);
+        if (_cameraController) _cameraController.RefreshCharacterVisibility();
     }
 
     private void ApplyOutput(bool visible)

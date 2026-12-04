@@ -35,6 +35,7 @@ public sealed class PlayerAnimationCtrl : MonoBehaviour
     private FirstPersonCameraCtrl _cameraCtrl;
     private Transform _firstPersonMeleeRoot;
     private CharacterHealth _health;
+    private PlayerThirdPersonGripCtrl _grip;
     private Animator _pitchAnimator;
     private Transform _spine;
     private Transform _chest;
@@ -104,6 +105,7 @@ public sealed class PlayerAnimationCtrl : MonoBehaviour
             TryGetComponent(out _meleeCombatCtrl);
         }
         TryGetComponent(out _health);
+        TryGetComponent(out _grip);
         _cameraCtrl = GetComponentInChildren<FirstPersonCameraCtrl>(true);
         Camera viewCamera = _cameraCtrl
             ? _cameraCtrl.GetComponentInChildren<Camera>(true)
@@ -143,6 +145,10 @@ public sealed class PlayerAnimationCtrl : MonoBehaviour
 
     private void LateUpdate()
     {
+        if (!GameplaySimulation.BeginStep(this, nameof(LateUpdate)))
+        {
+            return;
+        }
         PlayerAnimationFrame frame = CreateAnimationFrame();
         if (_thirdPersonView)
         {
@@ -193,6 +199,39 @@ public sealed class PlayerAnimationCtrl : MonoBehaviour
 
         _upperBodyPitch = 0f;
         _upperBodyPitchWeight = 0f;
+    }
+
+    public PlayerAnimationSimulationState CaptureSimulationState()
+    {
+        return new PlayerAnimationSimulationState
+        {
+            FirstPerson = _firstPersonView ? _firstPersonView.CaptureSimulationState() : null,
+            ThirdPerson = _thirdPersonView ? _thirdPersonView.CaptureSimulationState() : null,
+            Grip = _grip ? _grip.CaptureSimulationState() : null,
+            UpperBodyPitch = _upperBodyPitch,
+            UpperBodyPitchWeight = _upperBodyPitchWeight,
+            PresentationUpperBodyPitch = _presentationUpperBodyPitch
+        };
+    }
+
+    public void RestoreSimulationState(PlayerAnimationSimulationState state)
+    {
+        if (state == null)
+        {
+            return;
+        }
+        _firstPersonView?.RestoreSimulationState(state.FirstPerson);
+        _thirdPersonView?.RestoreSimulationState(state.ThirdPerson);
+        CachePitchBones(_thirdPersonView ? _thirdPersonView.CharacterAnimator : null);
+        _upperBodyPitch = state.UpperBodyPitch;
+        _upperBodyPitchWeight = state.UpperBodyPitchWeight;
+        _presentationUpperBodyPitch = state.PresentationUpperBodyPitch;
+        if (_pitchAnimator)
+        {
+            ApplyPresentationUpperBodyPitch(_pitchAnimator.transform, _spine, _chest,
+                _upperChest, _presentationUpperBodyPitch);
+        }
+        _grip?.RestoreSimulationState(state.Grip);
     }
 
     private PlayerAnimationFrame CreateAnimationFrame()
@@ -642,7 +681,7 @@ public sealed class PlayerAnimationCtrl : MonoBehaviour
         _upperBodyPitchWeight = Mathf.MoveTowards(
             _upperBodyPitchWeight,
             targetWeight,
-            _upperBodyPitchBlendSpeed * Time.deltaTime);
+            _upperBodyPitchBlendSpeed * GameplaySimulation.DeltaTime(this));
 
         if (!_pitchAnimator || _upperBodyPitchWeight <= 0f)
         {
@@ -659,7 +698,7 @@ public sealed class PlayerAnimationCtrl : MonoBehaviour
         _upperBodyPitch = Mathf.MoveTowardsAngle(
             _upperBodyPitch,
             targetPitch,
-            _upperBodyPitchSpeed * Time.deltaTime * 90f);
+            _upperBodyPitchSpeed * GameplaySimulation.DeltaTime(this) * 90f);
 
         float appliedPitch = -_upperBodyPitch * _upperBodyPitchWeight;
         _presentationUpperBodyPitch = appliedPitch;

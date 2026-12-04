@@ -31,6 +31,9 @@ public sealed class SignalViewUI : MonoBehaviour
     private bool _open;
     private float _openedAt;
     private float _closedAt;
+    private Camera _replayCamera;
+
+    public event Action<SignalMessage> ReplayPublished;
 
     public string SelectedId { get; private set; }
     public bool IsOpen { get { return _open; } }
@@ -71,7 +74,8 @@ public sealed class SignalViewUI : MonoBehaviour
         {
             return;
         }
-        Camera camera = _playerSignals ? _playerSignals.ViewCamera : PlayerViewEndpoint.ActiveViewCamera;
+        Camera camera = _replayCamera ? _replayCamera :
+            _playerSignals ? _playerSignals.ViewCamera : PlayerViewEndpoint.ActiveViewCamera;
         _active.Clear();
         IReadOnlyList<SignalMessage> messages = _manager.Messages;
         for (int i = 0; i < messages.Count; i++)
@@ -156,74 +160,32 @@ public sealed class SignalViewUI : MonoBehaviour
         }
     }
 
-    public async Task ConfigureReplayAsync(MatchReplayClip clip)
+    public async Task ConfigureSimulationReplayAsync(PlayerInfo viewer, Camera camera)
     {
-        _resources = new ResourceScope(ResourceMgr.instance);
-        SignalCatalogSO catalog = await _resources.LoadAsync<SignalCatalogSO>(SignalCatalogSO.ResourceId);
-        if (!this || _resources.IsDisposed)
+        _replayCamera = camera;
+        ResourceMgr resources = ResourceMgr.instance;
+        SignalCatalogSO catalog = await resources.LoadAsync<SignalCatalogSO>(SignalCatalogSO.ResourceId);
+        try
         {
-            return;
-        }
-        if (catalog && !string.IsNullOrWhiteSpace(catalog.PortraitCatalogId))
-        {
-            _portraits = await _resources.LoadAsync<MatchReplayPortraitCatalogSO>(catalog.PortraitCatalogId);
-        }
-        _resources.Release<SignalCatalogSO>(SignalCatalogSO.ResourceId);
-        for (int i = 0; this && !_resources.IsDisposed && i < clip.Frames.Count; i++)
-        {
-            MatchReplayFrame frame = clip.Frames[i];
-            MatchReplayActorFrame viewer = FindReplayViewer(frame, clip.HighlightSlot);
-            for (int j = 0; frame.Signals != null && j < frame.Signals.Count; j++)
+            if (this && catalog && viewer)
             {
-                MatchReplaySignalFrame signal = frame.Signals[j];
-                if (signal.CanObserve(viewer, frame.RoundIndex))
-                {
-                    await SetIconAsync(null, ResolveMarkerIconId(signal.IconResourceId, signal.EnemyModelId));
-                }
+                await ConfigureAsync(catalog, viewer);
+            }
+        }
+        finally
+        {
+            if (catalog)
+            {
+                resources.Release<SignalCatalogSO>(SignalCatalogSO.ResourceId);
             }
         }
     }
 
-    public void ApplyReplaySnapshot(MatchReplayFrame current, MatchReplayFrame next,
-        float blend, double replayTime, int viewerSlot, Camera camera)
+    public void SetReplayViewer(PlayerInfo viewer, Camera camera)
     {
-        _active.Clear();
-        MatchReplayActorFrame viewer = FindReplayViewer(current, viewerSlot);
-        for (int i = 0; current.Signals != null && i < current.Signals.Count; i++)
-        {
-            MatchReplaySignalFrame signal = current.Signals[i];
-            if (!signal.CanObserve(viewer, current.RoundIndex) || replayTime < signal.CreatedAt)
-            {
-                continue;
-            }
-            _active.Add(signal.Sequence);
-            if (!_markers.TryGetValue(signal.Sequence, out SignalMarkerUI marker))
-            {
-                marker = Instantiate(_markerTemplate, _markerTemplate.transform.parent);
-                marker.Configure(signal.Color, !string.IsNullOrWhiteSpace(signal.EnemyModelId));
-                marker.gameObject.SetActive(true);
-                _markers.Add(signal.Sequence, marker);
-                _ = SetIconAsync(marker.Icon, ResolveMarkerIconId(signal.IconResourceId, signal.EnemyModelId));
-            }
-            MatchReplaySignalFrame following = next != null && next.RoundIndex == current.RoundIndex &&
-                next.MatchState == current.MatchState ? MatchReplaySignalFrame.Find(next, signal.Sequence) : null;
-            Vector3 position = following != null
-                ? Vector3.Lerp(signal.Position, following.Position, blend) : signal.Position;
-            marker.Refresh(camera, position, (float)(replayTime - signal.CreatedAt), signal.Duration);
-        }
-        RemoveInactiveMarkers();
-    }
-
-    private static MatchReplayActorFrame FindReplayViewer(MatchReplayFrame frame, int slot)
-    {
-        for (int i = 0; frame != null && frame.Actors != null && i < frame.Actors.Count; i++)
-        {
-            if (frame.Actors[i].Slot == slot)
-            {
-                return frame.Actors[i];
-            }
-        }
-        return null;
+        _viewer = viewer;
+        _playerSignals = null;
+        _replayCamera = camera;
     }
 
     public void Open()
@@ -269,12 +231,13 @@ public sealed class SignalViewUI : MonoBehaviour
         {
             return;
         }
+        if (GameplaySimulation.IsReplay(message.Sender))
+        {
+            ReplayPublished?.Invoke(message);
+            return;
+        }
         string context = _viewer.gameObject.scene.name == "Lobby" ? "Lobby" : "Match";
         LocalChatService.PublishSignalNotice(context, message.Notice, message.SenderTeam);
-        if (message.Voice != null && message.Sender.TryGetComponent(out CombatVoiceCtrl voice))
-        {
-            voice.SpeakSignal(message.Voice.Text, message.Voice.AudioResourceId);
-        }
     }
 
     private async Task LoadMarkerIconAsync(SignalMarkerUI marker, SignalMessage message)

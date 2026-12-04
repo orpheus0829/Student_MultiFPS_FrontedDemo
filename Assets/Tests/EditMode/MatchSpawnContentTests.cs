@@ -91,7 +91,7 @@ namespace GunDemo.Tests
         [TestCase("BattleField5")]
         public void FormalMapKeepsOnlyTheAuthoredPlayerPrefab(string sceneName)
         {
-            string scenePath = $"Assets/Scenes/{sceneName}.unity";
+            string scenePath = $"Assets/A_Scenes/{sceneName}.unity";
             GameObject playerPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(
                 "Assets/Prefabs/Characters/Player.prefab");
             Assert.That(playerPrefab, Is.Not.Null);

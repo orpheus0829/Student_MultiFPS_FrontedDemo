@@ -21,6 +21,7 @@ public sealed class PlayerSignalCtrl : MonoBehaviour
     private SignalCatalogSO _catalog;
     private SignalViewUI _view;
     private ResourceScope _resources;
+    private PlayerOperationRouter _operations;
     private int _version;
     private bool _holding;
     private bool _started;
@@ -45,6 +46,7 @@ public sealed class PlayerSignalCtrl : MonoBehaviour
         TryGetComponent(out _input);
         TryGetComponent(out _lobbyInput);
         _lobbyCamera = GetComponentInChildren<LobbyPlayerCameraCtrl>(true);
+        _operations = PlayerOperationRouter.GetOrAdd(gameObject);
     }
 
     private void OnEnable()
@@ -79,6 +81,10 @@ public sealed class PlayerSignalCtrl : MonoBehaviour
 
     private void Update()
     {
+        if (GameplaySimulation.IsReplay(this) || !GameplaySimulation.BeginStep(this, nameof(Update)))
+        {
+            return;
+        }
         if (!_holding)
         {
             return;
@@ -90,7 +96,7 @@ public sealed class PlayerSignalCtrl : MonoBehaviour
             Cancel();
             return;
         }
-        if (!IsWheelOpen && Time.unscaledTime - _pressedAt >= _catalog.HoldSeconds)
+        if (!IsWheelOpen && GameplaySimulation.UnscaledTime(this) - _pressedAt >= _catalog.HoldSeconds)
         {
             _view.Open();
             CameraControlAuthority.Acquire(this);
@@ -162,7 +168,7 @@ public sealed class PlayerSignalCtrl : MonoBehaviour
             if (CanUse())
             {
                 _holding = true;
-                _pressedAt = Time.unscaledTime;
+                _pressedAt = GameplaySimulation.UnscaledTime(this);
             }
         }
         else if (command.Phase == PlayerInputPhase.Canceled && _holding)
@@ -181,7 +187,7 @@ public sealed class PlayerSignalCtrl : MonoBehaviour
         if (CanUse() && camera)
         {
             Ray ray = camera.ViewportPointToRay(new Vector3(0.5f, 0.5f));
-            TacticalSignalMgr.instance.TrySend(_catalog, _info, ray, selectedId);
+            _operations.SubmitSignal(_catalog, ray, selectedId);
         }
     }
 
@@ -205,12 +211,18 @@ public sealed class PlayerSignalCtrl : MonoBehaviour
 
     private async Task PrepareAsync()
     {
+        ReleaseView();
         int version = ++_version;
         ResourceScope resources = new ResourceScope(ResourceMgr.instance);
         _resources = resources;
         try
         {
             SignalCatalogSO catalog = await resources.LoadAsync<SignalCatalogSO>(_catalogId);
+            if (!this || version != _version || !isActiveAndEnabled || !catalog)
+            {
+                resources.Dispose();
+                return;
+            }
             GameObject instance = await resources.InstantiateAsync(_viewId);
             if (!this || version != _version || !isActiveAndEnabled || !instance)
             {
@@ -220,11 +232,15 @@ public sealed class PlayerSignalCtrl : MonoBehaviour
             _catalog = catalog;
             _view = instance.GetComponent<SignalViewUI>();
             await _view.ConfigureAsync(catalog, _info);
+            if (!this || version != _version || !isActiveAndEnabled)
+            {
+                resources.Dispose();
+            }
         }
         catch (Exception exception)
         {
             resources.Dispose();
-            Debug.LogError("信号系统加载失败：" + exception.Message);
+            Debug.LogError("信号系统加载失败：" + exception, this);
         }
     }
 

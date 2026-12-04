@@ -278,7 +278,7 @@ namespace GunDemo.Tests
                 object actuator = Activator.CreateInstance(
                     GetRuntimeType("AIFireActuator"),
                     CreateInputRecorder(recorder), combat, actions, inventory,
-                    null, CreateProfile("Normal"));
+                    null, CreateProfile("Normal"), CreateWeaponSelector(inventory));
                 object intent = Activator.CreateInstance(GetRuntimeType("AIIntent"));
                 SetField(intent, "Aim", true);
                 SetField(intent, "Fire", true);
@@ -348,7 +348,7 @@ namespace GunDemo.Tests
 
                 object actuator = Activator.CreateInstance(
                     GetRuntimeType("AIFireActuator"),
-                    null, combat, actions, inventory, null, CreateProfile("Normal"));
+                    null, combat, actions, inventory, null, CreateProfile("Normal"), CreateWeaponSelector(inventory));
                 MethodInfo remember = actuator.GetType().GetMethod(
                     "RememberCurrentAmmo", BindingFlags.Instance | BindingFlags.NonPublic);
                 Assert.That(remember, Is.Not.Null);
@@ -414,7 +414,7 @@ namespace GunDemo.Tests
                 object actuator = Activator.CreateInstance(
                     GetRuntimeType("AIFireActuator"),
                     CreateInputRecorder(recorder), combat, actions, inventory,
-                    null, CreateProfile("Normal"));
+                    null, CreateProfile("Normal"), CreateWeaponSelector(inventory));
                 object intent = Activator.CreateInstance(GetRuntimeType("AIIntent"));
                 SetField(intent, "Melee", true);
                 SetField(intent, "Fire", true);
@@ -706,11 +706,11 @@ namespace GunDemo.Tests
             }
         }
 
-        [TestCase("Assets/Scenes/BattleField1.unity")]
-        [TestCase("Assets/Scenes/BattleField2.unity")]
-        [TestCase("Assets/Scenes/BattleField3.unity")]
-        [TestCase("Assets/Scenes/BattleField4.unity")]
-        [TestCase("Assets/Scenes/BattleField5.unity")]
+        [TestCase("Assets/A_Scenes/BattleField1.unity")]
+        [TestCase("Assets/A_Scenes/BattleField2.unity")]
+        [TestCase("Assets/A_Scenes/BattleField3.unity")]
+        [TestCase("Assets/A_Scenes/BattleField4.unity")]
+        [TestCase("Assets/A_Scenes/BattleField5.unity")]
         public void BombMap_ContainsOneSiteAAndOneSiteB(string scenePath)
         {
             Scene currentScene = SceneManager.GetActiveScene();
@@ -756,6 +756,12 @@ namespace GunDemo.Tests
                 Assert.That(SceneManager.GetActiveScene().path, Is.EqualTo(currentPath));
                 Assert.That(SceneManager.GetActiveScene().isDirty, Is.EqualTo(wasDirty));
             }
+        }
+
+        private static Func<int, bool> CreateWeaponSelector(Component inventory)
+        {
+            object router = GetRuntimeType("PlayerOperationRouter").GetMethod("GetOrAdd").Invoke(null, new object[] { inventory.gameObject });
+            return (Func<int, bool>)Delegate.CreateDelegate(typeof(Func<int, bool>), router, router.GetType().GetMethod("SubmitWeaponSelection"));
         }
 
         private static object CreateProfile(string difficulty)

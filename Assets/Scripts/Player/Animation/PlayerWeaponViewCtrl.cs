@@ -50,6 +50,12 @@ public sealed class PlayerWeaponViewCtrl : MonoBehaviour
     private bool _isObserved;
     private bool _gameplayFirstPersonVisible = true;
     private bool _weaponModelsVisible = true;
+    private Task _viewPreparationTask = Task.CompletedTask;
+
+    public Task ViewPreparationTask
+    {
+        get { return _viewPreparationTask; }
+    }
 
     public event Action<WeaponDefinitionSO, Transform> FirstPersonWeaponReady;
     public event Action<WeaponDefinitionSO, Transform> ThirdPersonWeaponReady;
@@ -211,6 +217,10 @@ public sealed class PlayerWeaponViewCtrl : MonoBehaviour
 
     private void LateUpdate()
     {
+        if (!GameplaySimulation.BeginStep(this, nameof(LateUpdate)))
+        {
+            return;
+        }
         if (!ShouldShowFirstPersonPresentation())
         {
             RefreshFirstPersonRendererCache();
@@ -258,10 +268,10 @@ public sealed class PlayerWeaponViewCtrl : MonoBehaviour
                 controllerTask = _resourceMgr.LoadAsync<RuntimeAnimatorController>(controllerId);
             }
 
-            await Task.WhenAll(
+            await GameplaySimulation.AwaitAsync(this, Task.WhenAll(
                 firstPersonTask ?? Task.FromResult<GameObject>(null),
                 thirdPersonTask ?? Task.FromResult<GameObject>(null),
-                controllerTask ?? Task.FromResult<RuntimeAnimatorController>(null));
+                controllerTask ?? Task.FromResult<RuntimeAnimatorController>(null)), "PlayerWeaponViewCtrl.await.1");
             if (!this || !isActiveAndEnabled || prepareVersion != _prepareVersion ||
                 (firstPersonTask != null && !firstPersonTask.Result) ||
                 (thirdPersonTask != null && !thirdPersonTask.Result) ||
@@ -280,7 +290,7 @@ public sealed class PlayerWeaponViewCtrl : MonoBehaviour
                 firstPersonId, _firstPersonStagingRoot, weaponData.Ik, true);
             stagedThirdPersonTask = InstantiateWeaponAsync(
                 thirdPersonId, _thirdPersonStagingRoot, weaponData.Ik, false);
-            await Task.WhenAll(stagedFirstPersonTask, stagedThirdPersonTask);
+            await GameplaySimulation.AwaitAsync(this, Task.WhenAll(stagedFirstPersonTask, stagedThirdPersonTask), "PlayerWeaponViewCtrl.await.2");
             if (!this || !isActiveAndEnabled || prepareVersion != _prepareVersion ||
                 !stagedFirstPersonTask.Result || !stagedThirdPersonTask.Result)
             {
@@ -323,7 +333,8 @@ public sealed class PlayerWeaponViewCtrl : MonoBehaviour
                 GameObject discardedThird = stagedThirdPersonTask.Result;
                 ReleaseInstance(ref discardedThird);
             }
-            if (this && isActiveAndEnabled && prepareVersion == _prepareVersion)
+            if (!(exception is OperationCanceledException) &&
+                this && isActiveAndEnabled && prepareVersion == _prepareVersion)
             {
                 Debug.LogWarning($"{name} 预载双视角枪械表现失败：{exception.Message}", this);
             }
@@ -333,7 +344,7 @@ public sealed class PlayerWeaponViewCtrl : MonoBehaviour
 
     private void ReceiveWeaponChanged(WeaponDefinitionSO weaponData)
     {
-        _ = RefreshWeaponViewsAsync(weaponData);
+        _viewPreparationTask = RefreshWeaponViewsAsync(weaponData);
     }
 
     private async Task RefreshWeaponViewsAsync(WeaponDefinitionSO weaponData)
@@ -368,7 +379,7 @@ public sealed class PlayerWeaponViewCtrl : MonoBehaviour
                 ? Task.FromResult(_preparedThirdPersonWeapon)
                 : InstantiateWeaponAsync(
                     thirdPersonId, _thirdPersonView.WeaponRoot, weaponData.Ik, false);
-            await Task.WhenAll(controllerTask, firstPersonTask, thirdPersonTask);
+            await GameplaySimulation.AwaitAsync(this, Task.WhenAll(controllerTask, firstPersonTask, thirdPersonTask), "PlayerWeaponViewCtrl.await.3");
             firstPersonWeapon = firstPersonTask.Result;
             thirdPersonWeapon = thirdPersonTask.Result;
             if (usePrepared)
@@ -409,7 +420,10 @@ public sealed class PlayerWeaponViewCtrl : MonoBehaviour
         {
             if (IsLoadCurrent(loadVersion))
             {
-                Debug.LogWarning($"{name} 加载双视角枪械表现失败：{exception.Message}", this);
+                if (!(exception is OperationCanceledException))
+                {
+                    Debug.LogWarning($"{name} 加载双视角枪械表现失败：{exception.Message}", this);
+                }
                 ReleaseWeaponViews();
             }
         }
@@ -503,7 +517,7 @@ public sealed class PlayerWeaponViewCtrl : MonoBehaviour
         }
 
         RuntimeAnimatorController controller =
-            await _resourceMgr.LoadAsync<RuntimeAnimatorController>(resourceId);
+            await GameplaySimulation.AwaitAsync(this, _resourceMgr.LoadAsync<RuntimeAnimatorController>(resourceId), "PlayerWeaponViewCtrl.await.4", abandonedAsset => { if (abandonedAsset && _resourceMgr) _resourceMgr.Release<RuntimeAnimatorController>(resourceId); });
         if (!IsLoadCurrent(loadVersion))
         {
             if (controller)
@@ -543,9 +557,9 @@ public sealed class PlayerWeaponViewCtrl : MonoBehaviour
         Transform stagingRoot = usesProceduralPose
             ? _firstPersonStagingRoot
             : _thirdPersonStagingRoot;
-        GameObject instance = await _resourceMgr.InstantiateAsync(
+        GameObject instance = await GameplaySimulation.AwaitAsync(this, _resourceMgr.InstantiateAsync(
             resourceId,
-            stagingRoot ? stagingRoot : parent);
+            stagingRoot ? stagingRoot : parent), "PlayerWeaponViewCtrl.await.5", abandoned => { if (abandoned && _resourceMgr) _resourceMgr.ReleaseInstance(abandoned); });
         if (instance)
         {
             Transform instanceTransform = instance.transform;

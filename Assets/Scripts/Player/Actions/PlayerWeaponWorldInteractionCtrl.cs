@@ -21,8 +21,9 @@ public sealed class PlayerWeaponWorldInteractionCtrl : MonoBehaviour
     private PlayerWeaponViewCtrl _view;
     private PlayerLifeCtrl _life;
     private bool _transactionBusy;
+    private bool _deathDropPending;
 
-    public bool IsBusy { get { return _transactionBusy; } }
+    public bool IsBusy { get { return _transactionBusy || _deathDropPending; } }
 
     private void Awake()
     {
@@ -71,7 +72,7 @@ public sealed class PlayerWeaponWorldInteractionCtrl : MonoBehaviour
         int magazineAmmo = -1,
         int reserveAmmo = -1)
     {
-        if (_transactionBusy || string.IsNullOrWhiteSpace(weaponResourceId))
+        if (IsBusy || string.IsNullOrWhiteSpace(weaponResourceId))
         {
             return false;
         }
@@ -82,7 +83,7 @@ public sealed class PlayerWeaponWorldInteractionCtrl : MonoBehaviour
         DroppedWeaponEntity replacedDrop = null;
         try
         {
-            newWeapon = await resources.LoadAsync<WeaponDefinitionSO>(weaponResourceId);
+            newWeapon = await GameplaySimulation.AwaitAsync(this, resources.LoadAsync<WeaponDefinitionSO>(weaponResourceId), "PlayerWeaponWorldInteractionCtrl.await.1", abandonedAsset => { if (abandonedAsset && resources) resources.Release<WeaponDefinitionSO>(weaponResourceId); });
             if (!this || !newWeapon)
             {
                 return false;
@@ -96,24 +97,21 @@ public sealed class PlayerWeaponWorldInteractionCtrl : MonoBehaviour
                 !(isSidearm && _preventSidearmDrop);
             if (shouldDropReplaced)
             {
-                replacedDrop = await PrepareWeaponDropAsync(
+                replacedDrop = await GameplaySimulation.AwaitAsync(this, PrepareWeaponDropAsync(
                 replacedResourceId,
-                    GetWeaponDropPlacement(WorldDropMode.Throw, GetDropPosition()));
+                    GetWeaponDropPlacement(WorldDropMode.Throw, GetDropPosition())), "PlayerWeaponWorldInteractionCtrl.await.2", DiscardPreparedDrop);
                 if (!replacedDrop)
                 {
                     return false;
                 }
             }
 
-            bool loaded = await _inventory.AddOrReplaceWeaponAtAsync(
+            bool loaded = await GameplaySimulation.AwaitAsync(this, _inventory.AddOrReplaceWeaponAtAsync(
                 weaponResourceId,
-                slot);
+                slot), "PlayerWeaponWorldInteractionCtrl.await.3");
             if (!this || !loaded)
             {
-                if (replacedDrop)
-                {
-                    Destroy(replacedDrop.gameObject);
-                }
+                DiscardPreparedDrop(replacedDrop);
                 return false;
             }
 
@@ -131,11 +129,11 @@ public sealed class PlayerWeaponWorldInteractionCtrl : MonoBehaviour
         }
         catch (Exception exception)
         {
-            Debug.LogWarning($"取得武器 {weaponResourceId} 失败：{exception.Message}", this);
-            if (replacedDrop)
+            if (!(exception is OperationCanceledException))
             {
-                Destroy(replacedDrop.gameObject);
+                Debug.LogWarning($"取得武器 {weaponResourceId} 失败：{exception.Message}", this);
             }
+            DiscardPreparedDrop(replacedDrop);
             return false;
         }
         finally
@@ -150,7 +148,7 @@ public sealed class PlayerWeaponWorldInteractionCtrl : MonoBehaviour
 
     private void HandleCommand(PlayerInputCommand command)
     {
-        if (command.Phase != PlayerInputPhase.Started || _transactionBusy)
+        if (command.Phase != PlayerInputPhase.Started || IsBusy)
         {
             return;
         }
@@ -163,27 +161,31 @@ public sealed class PlayerWeaponWorldInteractionCtrl : MonoBehaviour
 
     public void DropPrimaryOnDeath(bool transferOwnership)
     {
-        if (!_inventory || !_combat || !_view || !_life || !_life.IsDead ||
+        if (_deathDropPending || !_inventory || !_combat || !_view || !_life || !_life.IsDead ||
             string.IsNullOrWhiteSpace(_inventory.PrimaryWeaponResourceId))
         {
             return;
         }
 
+        _deathDropPending = true;
         _ = DropPrimaryOnDeathAsync(transferOwnership);
     }
 
     private async Task DropPrimaryOnDeathAsync(bool transferOwnership)
     {
         string primaryId = _inventory.PrimaryWeaponResourceId;
+        GameplaySimulationContext sourceSimulation = GameplaySimulation.GetContext(this);
         DroppedWeaponEntity dropped = null;
         try
         {
-            dropped = await PrepareWeaponDropAsync(primaryId,
+            dropped = await GameplaySimulation.AwaitAsync(this, PrepareWeaponDropAsync(primaryId,
                 GetWeaponDropPlacement(WorldDropMode.Place,
-                    transform.position + Vector3.up * 0.35f));
-            if (!this || !_life || !_life.IsDead)
+                    transform.position + Vector3.up * 0.35f)), "PlayerWeaponWorldInteractionCtrl.await.4", DiscardPreparedDrop);
+            if (!this || !_life || !_life.IsDead ||
+                GameplaySimulation.GetContext(this) != sourceSimulation ||
+                !string.Equals(_inventory.PrimaryWeaponResourceId, primaryId, StringComparison.Ordinal))
             {
-                if (dropped) Destroy(dropped.gameObject);
+                DiscardPreparedDrop(dropped);
                 return;
             }
             if (dropped)
@@ -194,7 +196,15 @@ public sealed class PlayerWeaponWorldInteractionCtrl : MonoBehaviour
         }
         catch (Exception exception)
         {
-            Debug.LogWarning($"{name} 死亡掉落主武器失败：{exception.Message}", this);
+            DiscardPreparedDrop(dropped);
+            if (!(exception is OperationCanceledException))
+            {
+                Debug.LogWarning($"{name} 死亡掉落主武器失败：{exception.Message}", this);
+            }
+        }
+        finally
+        {
+            _deathDropPending = false;
         }
     }
 
@@ -219,9 +229,9 @@ public sealed class PlayerWeaponWorldInteractionCtrl : MonoBehaviour
         DroppedWeaponEntity dropped = null;
         try
         {
-            dropped = await PrepareWeaponDropAsync(
+            dropped = await GameplaySimulation.AwaitAsync(this, PrepareWeaponDropAsync(
                 resourceId,
-                GetWeaponDropPlacement(WorldDropMode.Throw, GetDropPosition()));
+                GetWeaponDropPlacement(WorldDropMode.Throw, GetDropPosition())), "PlayerWeaponWorldInteractionCtrl.await.5", DiscardPreparedDrop);
             if (!dropped)
             {
                 return;
@@ -229,14 +239,14 @@ public sealed class PlayerWeaponWorldInteractionCtrl : MonoBehaviour
 
             if (!this || _inventory.CurrentWeaponResourceId != resourceId)
             {
-                Destroy(dropped.gameObject);
+                DiscardPreparedDrop(dropped);
                 return;
             }
 
-            bool removed = await _inventory.RemoveCurrentWeaponAsync();
+            bool removed = await GameplaySimulation.AwaitAsync(this, _inventory.RemoveCurrentWeaponAsync(), "PlayerWeaponWorldInteractionCtrl.await.6");
             if (!this || !removed)
             {
-                if (dropped) Destroy(dropped.gameObject);
+                DiscardPreparedDrop(dropped);
                 return;
             }
 
@@ -244,9 +254,12 @@ public sealed class PlayerWeaponWorldInteractionCtrl : MonoBehaviour
         }
         catch (Exception exception)
         {
-            Debug.LogWarning($"丢弃武器 {resourceId} 失败：{exception.Message}", this);
+            if (!(exception is OperationCanceledException))
+            {
+                Debug.LogWarning($"丢弃武器 {resourceId} 失败：{exception.Message}", this);
+            }
             if (dropped && !dropped.gameObject.activeSelf)
-                Destroy(dropped.gameObject);
+                DiscardPreparedDrop(dropped);
         }
         finally
         {
@@ -262,16 +275,16 @@ public sealed class PlayerWeaponWorldInteractionCtrl : MonoBehaviour
         WeaponDefinitionSO weaponData = null;
         try
         {
-            weaponData = await resources.LoadAsync<WeaponDefinitionSO>(weaponResourceId);
+            weaponData = await GameplaySimulation.AwaitAsync(this, resources.LoadAsync<WeaponDefinitionSO>(weaponResourceId), "PlayerWeaponWorldInteractionCtrl.await.7", abandonedAsset => { if (abandonedAsset && resources) resources.Release<WeaponDefinitionSO>(weaponResourceId); });
             if (!weaponData)
             {
                 return null;
             }
 
             _combat.TryGetAmmo(weaponData, out int magazineAmmo, out int reserveAmmo);
-            return await DroppedWeaponEntity.CreateFromResourceAsync(
+            return await GameplaySimulation.AwaitAsync(this, DroppedWeaponEntity.CreateFromResourceAsync(
                 weaponResourceId, magazineAmmo, reserveAmmo,
-                placement, false);
+                placement, false, this), "PlayerWeaponWorldInteractionCtrl.await.8", DiscardPreparedDrop);
         }
         finally
         {
@@ -280,6 +293,13 @@ public sealed class PlayerWeaponWorldInteractionCtrl : MonoBehaviour
                 resources.Release<WeaponDefinitionSO>(weaponResourceId);
             }
         }
+    }
+
+    private static void DiscardPreparedDrop(DroppedWeaponEntity dropped)
+    {
+        if (!dropped) return;
+        dropped.gameObject.SetActive(false);
+        Destroy(dropped.gameObject);
     }
 
     private WorldDropPlacement GetWeaponDropPlacement(

@@ -39,6 +39,10 @@ public sealed class PlayerCollisionCtrl : MonoBehaviour
 
     private void Update()
     {
+        if (!GameplaySimulation.BeginStep(this, nameof(Update)))
+        {
+            return;
+        }
         RefreshCollisions();
     }
 
@@ -87,6 +91,13 @@ public sealed class PlayerCollisionCtrl : MonoBehaviour
 
     private bool AreTeammates(PlayerCollisionCtrl other)
     {
+        GameplaySimulationContext context = GameplaySimulation.GetContext(this);
+        if (context != null && context.IsReplay)
+        {
+            int team = context.GetTeam(_info);
+            return context.Mode != ModeKind.Solo && team >= 0 &&
+                team == context.GetTeam(other._info);
+        }
         MatchManager match = MatchManager.Current;
         if (match && match.Config != null && match.State != MatchState.Idle)
         {

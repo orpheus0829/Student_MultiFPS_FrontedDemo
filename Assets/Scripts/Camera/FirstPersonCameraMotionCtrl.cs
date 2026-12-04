@@ -187,7 +187,11 @@ public sealed class FirstPersonCameraMotionCtrl : MonoBehaviour
 
     private void LateUpdate()
     {
-        float deltaTime = Time.deltaTime;
+        if (!GameplaySimulation.BeginStep(this, nameof(LateUpdate)))
+        {
+            return;
+        }
+        float deltaTime = GameplaySimulation.DeltaTime(this);
         EvaluateMovementBob(deltaTime, out Vector3 bobPosition, out Vector3 bobRotation);
         EvaluatePendingFire(deltaTime);
         EvaluateImpulse(deltaTime);
@@ -222,6 +226,89 @@ public sealed class FirstPersonCameraMotionCtrl : MonoBehaviour
         _moveInput = Vector2.ClampMagnitude(moveInput, 1f);
         _isGrounded = isGrounded;
         _isSprinting = isSprinting;
+    }
+
+    public FirstPersonCameraMotionSimulationState CaptureSimulationState()
+    {
+        return new FirstPersonCameraMotionSimulationState
+        {
+            ViewOffset = _viewOffset,
+            CurrentPositionOffset = _currentPositionOffset,
+            CurrentRotationOffset = _currentRotationOffset,
+            BobPositionOffset = _bobPositionOffset,
+            BobRotationOffset = _bobRotationOffset,
+            ImpulseStartPosition = _impulseStartPosition,
+            ImpulseStartRotation = _impulseStartRotation,
+            ImpulsePosition = _impulsePosition,
+            ImpulseRotation = _impulseRotation,
+            ImpulseTargetPosition = _impulseTargetPosition,
+            ImpulseTargetRotation = _impulseTargetRotation,
+            MoveInput = _moveInput,
+            IsGrounded = _isGrounded,
+            IsSprinting = _isSprinting,
+            IsReturning = _isReturning,
+            HasImpulse = _hasImpulse,
+            BobPhase = _bobPhase,
+            BobWeight = _bobWeight,
+            ImpulseElapsed = _impulseElapsed,
+            KickDuration = _kickDuration,
+            ReturnDuration = _returnDuration,
+            PendingFireDelay = _pendingFireDelay,
+            PendingFireKickDuration = _pendingFireKickDuration,
+            PendingFireReturnDuration = _pendingFireReturnDuration,
+            PendingFirePosition = _pendingFirePosition,
+            PendingFireRotation = _pendingFireRotation,
+            HasPendingFire = _hasPendingFire,
+            HasWeaponAction = _cameraAction != null && _weaponActionCtrl,
+            WeaponActionPositionOffset = _weaponActionPositionOffset,
+            WeaponActionRotationOffset = _weaponActionRotationOffset,
+            MotionLocalPosition = _motionRoot ? _motionRoot.localPosition : Vector3.zero,
+            MotionLocalRotation = _motionRoot ? _motionRoot.localRotation : Quaternion.identity
+        };
+    }
+
+    public void RestoreSimulationState(FirstPersonCameraMotionSimulationState state)
+    {
+        if (state == null)
+        {
+            return;
+        }
+        _viewOffset = state.ViewOffset;
+        _currentPositionOffset = state.CurrentPositionOffset;
+        _currentRotationOffset = state.CurrentRotationOffset;
+        _bobPositionOffset = state.BobPositionOffset;
+        _bobRotationOffset = state.BobRotationOffset;
+        _impulseStartPosition = state.ImpulseStartPosition;
+        _impulseStartRotation = state.ImpulseStartRotation;
+        _impulsePosition = state.ImpulsePosition;
+        _impulseRotation = state.ImpulseRotation;
+        _impulseTargetPosition = state.ImpulseTargetPosition;
+        _impulseTargetRotation = state.ImpulseTargetRotation;
+        _moveInput = state.MoveInput;
+        _isGrounded = state.IsGrounded;
+        _isSprinting = state.IsSprinting;
+        _isReturning = state.IsReturning;
+        _hasImpulse = state.HasImpulse;
+        _bobPhase = state.BobPhase;
+        _bobWeight = state.BobWeight;
+        _impulseElapsed = state.ImpulseElapsed;
+        _kickDuration = state.KickDuration;
+        _returnDuration = state.ReturnDuration;
+        _pendingFireDelay = state.PendingFireDelay;
+        _pendingFireKickDuration = state.PendingFireKickDuration;
+        _pendingFireReturnDuration = state.PendingFireReturnDuration;
+        _pendingFirePosition = state.PendingFirePosition;
+        _pendingFireRotation = state.PendingFireRotation;
+        _hasPendingFire = state.HasPendingFire;
+        _weaponActionCtrl = state.HasWeaponAction ? GetComponentInParent<WeaponActionCtrl>() : null;
+        _cameraAction = _weaponActionCtrl ? _weaponActionCtrl.CurrentAction : null;
+        _weaponActionPositionOffset = state.WeaponActionPositionOffset;
+        _weaponActionRotationOffset = state.WeaponActionRotationOffset;
+        if (_motionRoot)
+        {
+            _motionRoot.localPosition = state.MotionLocalPosition;
+            _motionRoot.localRotation = state.MotionLocalRotation;
+        }
     }
 
     public void StopMovementFeedback()
@@ -295,9 +382,9 @@ public sealed class FirstPersonCameraMotionCtrl : MonoBehaviour
         float strength = Mathf.Max(0f, _damageShakeStrength) * damageScale;
         Vector3 position = _damagePositionKick;
         Vector3 rotation = _damageRotationKick;
-        position.x *= Random.value < 0.5f ? -1f : 1f;
-        rotation.y *= Random.value < 0.5f ? -1f : 1f;
-        rotation.z *= Random.value < 0.5f ? -1f : 1f;
+        position.x *= GameplaySimulation.RangePresentation(this, 0f, 1f) < 0.5f ? -1f : 1f;
+        rotation.y *= GameplaySimulation.RangePresentation(this, 0f, 1f) < 0.5f ? -1f : 1f;
+        rotation.z *= GameplaySimulation.RangePresentation(this, 0f, 1f) < 0.5f ? -1f : 1f;
 
         StartImpulse(
             position * strength,
@@ -589,11 +676,11 @@ public sealed class FirstPersonCameraMotionCtrl : MonoBehaviour
     {
         rotationKick.y *= Mathf.Lerp(
             1f,
-            Random.Range(-1f, 1f),
+            GameplaySimulation.RangePresentation(this, -1f, 1f),
             _fireHorizontalRandomness);
         rotationKick.z *= Mathf.Lerp(
             1f,
-            Random.Range(-1f, 1f),
+            GameplaySimulation.RangePresentation(this, -1f, 1f),
             _fireHorizontalRandomness);
         return rotationKick;
     }

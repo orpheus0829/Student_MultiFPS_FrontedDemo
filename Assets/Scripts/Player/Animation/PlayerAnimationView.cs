@@ -122,6 +122,70 @@ public sealed class PlayerAnimationView : MonoBehaviour
         _restLocalPosition = localPosition;
     }
 
+    public PlayerAnimationSimulationState.View CaptureSimulationState()
+    {
+        return new PlayerAnimationSimulationState.View
+        {
+            Character = AnimatorSimulationState.Capture(_characterAnimator),
+            Weapon = AnimatorSimulationState.Capture(_weaponAnimator),
+            LocalPosition = transform.localPosition,
+            LocalRotation = transform.localRotation,
+            LocalScale = transform.localScale,
+            RestLocalPosition = _restLocalPosition,
+            HasWeaponRoot = _weaponRoot,
+            WeaponRootPosition = _weaponRoot ? _weaponRoot.localPosition : Vector3.zero,
+            WeaponRootRotation = _weaponRoot ? _weaponRoot.localRotation : Quaternion.identity,
+            WeaponRootScale = _weaponRoot ? _weaponRoot.localScale : Vector3.one,
+            UpperBodyWeaponWeight = _upperBodyWeaponWeight,
+            IsUpperBodyWeaponActionActive = _isUpperBodyWeaponActionActive,
+            IsFullBodyMotion = _isFullBodyMotion,
+            UsesProceduralAutomaticFirePose = _usesProceduralAutomaticFirePose,
+            IsInspectActionActive = _isInspectActionActive,
+            UpperBodyActionType = _upperBodyActionType,
+            CullingModeBeforePunch = _cullingModeBeforePunch,
+            AnimatorSpeedBeforePunch = _animatorSpeedBeforePunch,
+            HasPunchCullingOverride = _hasPunchCullingOverride,
+            HasPunchSpeedOverride = _hasPunchSpeedOverride,
+            IsBombCarryActive = _isBombCarryActive,
+            IsBombPlanting = _isBombPlanting,
+            RestoreStandingPoseAfterPlant = _restoreStandingPoseAfterPlant
+        };
+    }
+
+    public void RestoreSimulationState(PlayerAnimationSimulationState.View state)
+    {
+        if (state == null)
+        {
+            return;
+        }
+        RefreshAnimatorBindings();
+        transform.localPosition = state.LocalPosition;
+        transform.localRotation = state.LocalRotation;
+        transform.localScale = state.LocalScale;
+        _restLocalPosition = state.RestLocalPosition;
+        _upperBodyWeaponWeight = state.UpperBodyWeaponWeight;
+        _isUpperBodyWeaponActionActive = state.IsUpperBodyWeaponActionActive;
+        _isFullBodyMotion = state.IsFullBodyMotion;
+        _usesProceduralAutomaticFirePose = state.UsesProceduralAutomaticFirePose;
+        _isInspectActionActive = state.IsInspectActionActive;
+        _upperBodyActionType = state.UpperBodyActionType;
+        _cullingModeBeforePunch = state.CullingModeBeforePunch;
+        _animatorSpeedBeforePunch = state.AnimatorSpeedBeforePunch;
+        _hasPunchCullingOverride = state.HasPunchCullingOverride;
+        _hasPunchSpeedOverride = state.HasPunchSpeedOverride;
+        _isBombCarryActive = state.IsBombCarryActive;
+        _isBombPlanting = state.IsBombPlanting;
+        _restoreStandingPoseAfterPlant = state.RestoreStandingPoseAfterPlant;
+        state.Character?.Restore(_characterAnimator);
+        state.Weapon?.Restore(_weaponAnimator);
+        if (state.HasWeaponRoot && _weaponRoot)
+        {
+            _weaponRoot.localPosition = state.WeaponRootPosition;
+            _weaponRoot.localRotation = state.WeaponRootRotation;
+            _weaponRoot.localScale = state.WeaponRootScale;
+        }
+    }
+
     public void StartPunch(float playbackSpeed = 1f)
     {
         EnsureAnimatorBindings();
@@ -1090,7 +1154,7 @@ public sealed class PlayerAnimationView : MonoBehaviour
         _upperBodyWeaponWeight = Mathf.MoveTowards(
             _upperBodyWeaponWeight,
             targetWeight,
-            Time.deltaTime / Mathf.Max(0.01f, duration));
+            GameplaySimulation.DeltaTime(this) / Mathf.Max(0.01f, duration));
         SetLayerWeight(_upperBodyWeaponLayerIndex, _upperBodyWeaponWeight);
     }
 
@@ -1148,7 +1212,7 @@ public sealed class PlayerAnimationView : MonoBehaviour
             return;
         }
 
-        animator.SetFloat(parameterHash, value, _parameterDampTime, Time.deltaTime);
+        animator.SetFloat(parameterHash, value, _parameterDampTime, GameplaySimulation.DeltaTime(this));
     }
 
     private static void ApplyBool(

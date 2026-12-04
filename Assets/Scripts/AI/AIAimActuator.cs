@@ -1,9 +1,11 @@
+using System;
 using UnityEngine;
 
 public sealed class AIAimActuator
 {
     private readonly FirstPersonCameraCtrl _camera;
     private readonly Transform _owner;
+    private readonly Action<Vector3> _submitAim;
     private AIDifficultyProfile _profile;
     private AITrackedTarget _target;
     private Vector3 _aimDirection;
@@ -19,11 +21,13 @@ public sealed class AIAimActuator
     public AIAimActuator(
         FirstPersonCameraCtrl camera,
         Transform owner,
-        AIDifficultyProfile profile)
+        AIDifficultyProfile profile,
+        Action<Vector3> submitAim)
     {
         _camera = camera;
         _owner = owner;
         _profile = profile;
+        _submitAim = submitAim;
         _aimDirection = owner.forward;
     }
 
@@ -54,7 +58,7 @@ public sealed class AIAimActuator
             {
                 _aimDirection = Vector3.RotateTowards(_camera.GetCenterAimRay().direction,
                     direction.normalized, _profile.TurnRate * Mathf.Deg2Rad * Time.deltaTime, 0f);
-                _camera.SetAimDirection(_aimDirection);
+                _submitAim(_aimDirection);
             }
             AngularError = 180f;
             return;
@@ -120,7 +124,7 @@ public sealed class AIAimActuator
         AngularError = Vector3.Angle(
             _aimDirection,
             (point - origin).normalized);
-        _camera.SetAimDirection(_aimDirection);
+        _submitAim(_aimDirection);
     }
 
     private void RefreshBurstOffset(AIIntent intent)

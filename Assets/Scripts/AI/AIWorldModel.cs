@@ -53,7 +53,7 @@ public sealed class AIWorldModel
     public AITrackedTarget CurrentTarget { get; private set; }
     public bool HasRecentNoise
     {
-        get { return Time.time - _noiseTime <= _profile.MemoryDuration; }
+        get { return GameplaySimulation.Time(_self) - _noiseTime <= _profile.MemoryDuration; }
     }
     public Vector3 SuspiciousPosition { get { return _noisePosition; } }
     public float NoiseConfidence
@@ -62,11 +62,11 @@ public sealed class AIWorldModel
         {
             if (!HasRecentNoise) return 0f;
             return 1f - Mathf.Clamp01(
-                (Time.time - _noiseTime) / Mathf.Max(0.1f, _profile.MemoryDuration));
+                (GameplaySimulation.Time(_self) - _noiseTime) / Mathf.Max(0.1f, _profile.MemoryDuration));
         }
     }
     public float RecentDamagePressure { get { return _damagePressure; } }
-    public float TimeSinceDamaged { get { return Time.time - _lastDamageTime; } }
+    public float TimeSinceDamaged { get { return GameplaySimulation.Time(_self) - _lastDamageTime; } }
 
     public AIWorldModel(
         CharacterHealth self,
@@ -98,13 +98,13 @@ public sealed class AIWorldModel
     public void Enable()
     {
         ResetMemory();
-        CombatDamage.DamageResolved += HandleDamageResolved;
+        GameplaySimulation.SubscribeDamage(_self, HandleDamageResolved);
         AINoiseBus.NoiseEmitted += HandleNoise;
     }
 
     public void Disable()
     {
-        CombatDamage.DamageResolved -= HandleDamageResolved;
+        GameplaySimulation.UnsubscribeDamage(_self, HandleDamageResolved);
         AINoiseBus.NoiseEmitted -= HandleNoise;
         ResetMemory();
     }
@@ -125,12 +125,12 @@ public sealed class AIWorldModel
 
     public void Sense()
     {
-        if (Time.time < _nextSenseTime)
+        if (GameplaySimulation.Time(_self) < _nextSenseTime)
         {
             DecayTracks();
             return;
         }
-        _nextSenseTime = Time.time + _profile.SenseInterval;
+        _nextSenseTime = GameplaySimulation.Time(_self) + _profile.SenseInterval;
         IReadOnlyList<CharacterHealth> actors = CharacterHealth.Actors;
         for (int i = 0; i < actors.Count; i++)
         {
@@ -148,6 +148,7 @@ public sealed class AIWorldModel
     public bool CanConsiderAsTarget(CharacterHealth actor)
     {
         if (!actor || actor.IsDead || actor == _self ||
+            !GameplaySimulation.SameWorld(actor, _self) ||
             actor.transform.IsChildOf(_transform))
         {
             return false;
@@ -193,7 +194,7 @@ public sealed class AIWorldModel
         track.LastKnownVelocity = source.LastKnownVelocity;
         track.Distance = Vector3.Distance(_transform.position, source.LastKnownPosition);
         track.Confidence = sharedConfidence;
-        track.LastSeenTime = Time.time -
+        track.LastSeenTime = GameplaySimulation.Time(_self) -
             (1f - sharedConfidence) * _profile.MemoryDuration;
         track.ThreatScore = Mathf.Max(track.ThreatScore, source.ThreatScore * 0.75f);
         track.Vulnerability = source.Vulnerability;
@@ -203,7 +204,7 @@ public sealed class AIWorldModel
     public void ReceiveSignalIntel(CharacterHealth actor, Vector3 position,
         float confidence, float expiresAt)
     {
-        if (!CanConsiderAsTarget(actor) || Time.unscaledTime >= expiresAt)
+        if (!CanConsiderAsTarget(actor) || GameplaySimulation.UnscaledTime(_self) >= expiresAt)
         {
             return;
         }
@@ -217,7 +218,7 @@ public sealed class AIWorldModel
         track.LastKnownVelocity = Vector3.zero;
         track.Distance = Vector3.Distance(_transform.position, position);
         track.Confidence = Mathf.Clamp01(confidence);
-        track.LastSeenTime = Time.time - (1f - track.Confidence) * _profile.MemoryDuration;
+        track.LastSeenTime = GameplaySimulation.Time(_self) - (1f - track.Confidence) * _profile.MemoryDuration;
         track.UncertaintyRadius = 1.5f;
         track.VisiblePoints = AIBodyPointMask.None;
         track.SignalExpiresAt = expiresAt;
@@ -284,11 +285,11 @@ public sealed class AIWorldModel
         track.VisiblePoints = points;
         if (track.Visible && !wasVisible)
         {
-            track.VisibleSince = Time.time;
+            track.VisibleSince = GameplaySimulation.Time(_self);
         }
         track.LastKnownPosition = actor.transform.position;
         track.LastKnownVelocity = Vector3.zero;
-        track.LastSeenTime = Time.time;
+        track.LastSeenTime = GameplaySimulation.Time(_self);
         track.Confidence = 1f;
         track.ThreatScore = 1f;
         track.Vulnerability = 1f;
@@ -326,10 +327,10 @@ public sealed class AIWorldModel
         track.Visible = true;
         track.IsSignalOnly = false;
         track.VisiblePoints = points;
-        float elapsed = Mathf.Max(0.02f, Time.time - track.LastSeenTime);
+        float elapsed = Mathf.Max(0.02f, GameplaySimulation.Time(_self) - track.LastSeenTime);
         if (!wasVisible)
         {
-            track.VisibleSince = Time.time;
+            track.VisibleSince = GameplaySimulation.Time(_self);
         }
         Vector3 position = actor.transform.position;
         track.LastKnownVelocity = track.LastSeenTime > 0f
@@ -337,7 +338,7 @@ public sealed class AIWorldModel
                 (position - track.LastKnownPosition) / elapsed, 12f)
             : Vector3.zero;
         track.LastKnownPosition = position;
-        track.LastSeenTime = Time.time;
+        track.LastSeenTime = GameplaySimulation.Time(_self);
         track.Confidence = 1f;
         WeaponActionCtrl actions = actor.GetComponent<WeaponActionCtrl>();
         PlayerActionCtrl playerActions = actor.GetComponent<PlayerActionCtrl>();
@@ -393,7 +394,7 @@ public sealed class AIWorldModel
         Vector3 origin = _transform.position + Vector3.up * 1.35f;
         Vector3 point = actor.transform.position + Vector3.up * height;
         Vector3 direction = point - origin;
-        int count = Physics.RaycastNonAlloc(origin, direction.normalized, _hits,
+        int count = GameplaySimulationPhysics.RaycastNonAlloc(_self, origin, direction.normalized, _hits,
             direction.magnitude, _sightMask, QueryTriggerInteraction.Collide);
         float nearest = float.PositiveInfinity;
         CharacterHealth seen = null;
@@ -433,7 +434,7 @@ public sealed class AIWorldModel
         foreach (AITrackedTarget own in _tracks.Values)
         {
             if (own.Visible || !_signalTracks.TryGetValue(own.Actor, out AITrackedTarget signal) ||
-                Time.unscaledTime >= signal.SignalExpiresAt)
+                GameplaySimulation.UnscaledTime(_self) >= signal.SignalExpiresAt)
             {
                 _selectionTracks.Add(own);
             }
@@ -448,7 +449,7 @@ public sealed class AIWorldModel
         foreach (AITrackedTarget track in _selectionTracks)
         {
             if (!CanConsiderAsTarget(track.Actor) || track.Confidence <= 0f ||
-                track.IsSignalOnly && Time.unscaledTime >= track.SignalExpiresAt)
+                track.IsSignalOnly && GameplaySimulation.UnscaledTime(_self) >= track.SignalExpiresAt)
             {
                 continue;
             }
@@ -490,7 +491,7 @@ public sealed class AIWorldModel
         _expiredActors.Clear();
         foreach (AITrackedTarget track in _signalTracks.Values)
         {
-            if (!CanConsiderAsTarget(track.Actor) || Time.unscaledTime >= track.SignalExpiresAt)
+            if (!CanConsiderAsTarget(track.Actor) || GameplaySimulation.UnscaledTime(_self) >= track.SignalExpiresAt)
             {
                 track.Confidence = 0f;
                 _expiredActors.Add(track.Actor);
@@ -503,7 +504,7 @@ public sealed class AIWorldModel
         _damagePressure = Mathf.MoveTowards(
             _damagePressure,
             0f,
-            Time.deltaTime * 0.22f);
+            GameplaySimulation.DeltaTime(_self) * 0.22f);
         _expiredActors.Clear();
         foreach (AITrackedTarget track in _tracks.Values)
         {
@@ -517,7 +518,7 @@ public sealed class AIWorldModel
             {
                 continue;
             }
-            float age = Time.time - track.LastSeenTime;
+            float age = GameplaySimulation.Time(_self) - track.LastSeenTime;
             track.Confidence = Mathf.Min(
                 track.Confidence,
                 1f - Mathf.Clamp01(age / Mathf.Max(0.1f, _profile.MemoryDuration)));
@@ -527,7 +528,7 @@ public sealed class AIWorldModel
                 continue;
             }
             track.UncertaintyRadius = Mathf.Lerp(0f, 7f, 1f - track.Confidence);
-            track.ThreatScore = Mathf.MoveTowards(track.ThreatScore, 0f, Time.deltaTime * 0.12f);
+            track.ThreatScore = Mathf.MoveTowards(track.ThreatScore, 0f, GameplaySimulation.DeltaTime(_self) * 0.12f);
         }
         for (int i = 0; i < _expiredActors.Count; i++)
         {
@@ -552,7 +553,7 @@ public sealed class AIWorldModel
         CharacterHealth attacker = result.Instigator
             ? result.Instigator.GetComponent<CharacterHealth>()
             : null;
-        _lastDamageTime = Time.time;
+        _lastDamageTime = GameplaySimulation.Time(_self);
         _damagePressure = Mathf.Clamp01(
             _damagePressure + result.AppliedDamage / Mathf.Max(1f, _self.MaxHealth));
         if (CanConsiderAsTarget(attacker))
@@ -574,7 +575,7 @@ public sealed class AIWorldModel
             {
                 if (!wasVisible)
                 {
-                    track.VisibleSince = Time.time;
+                    track.VisibleSince = GameplaySimulation.Time(_self);
                 }
                 track.LastKnownPosition = attacker.transform.position;
                 track.Confidence = 1f;
@@ -609,8 +610,8 @@ public sealed class AIWorldModel
             track.Distance = Vector3.Distance(
                 _transform.position, track.LastKnownPosition);
             track.LastSeenTime = track.Visible
-                ? Time.time
-                : Time.time -
+                ? GameplaySimulation.Time(_self)
+                : GameplaySimulation.Time(_self) -
                     (1f - track.Confidence) * _profile.MemoryDuration;
             track.ThreatScore = Mathf.Clamp01(
                 track.ThreatScore + result.AppliedDamage / Mathf.Max(1f, _self.MaxHealth));
@@ -619,12 +620,16 @@ public sealed class AIWorldModel
         else
         {
             _noisePosition = result.HitPoint - result.HitDirection * 4f;
-            _noiseTime = Time.time;
+            _noiseTime = GameplaySimulation.Time(_self);
         }
     }
 
     private void HandleNoise(AINoise noise)
     {
+        if (noise.Source && !GameplaySimulation.SameWorld(noise.Source, _self))
+        {
+            return;
+        }
         if (noise.Source && noise.Source.IsChildOf(_transform))
         {
             return;
@@ -648,7 +653,7 @@ public sealed class AIWorldModel
         Vector2 error = UnityEngine.Random.insideUnitCircle *
             noise.Uncertainty * Mathf.Lerp(0.45f, 1.35f, hearingFraction);
         _noisePosition = noise.Position + new Vector3(error.x, 0f, error.y);
-        _noiseTime = Time.time;
+        _noiseTime = GameplaySimulation.Time(_self);
 
         if (!noise.Source)
         {
@@ -675,7 +680,7 @@ public sealed class AIWorldModel
             ? 0.68f
             : _profile.Difficulty == AIDifficulty.Normal ? 0.52f : 0.38f;
         if (track.Confidence > confidence &&
-            Time.time - track.LastSeenTime < 1f)
+            GameplaySimulation.Time(_self) - track.LastSeenTime < 1f)
         {
             return;
         }
@@ -687,7 +692,7 @@ public sealed class AIWorldModel
         track.Distance = distance;
         track.Confidence = Mathf.Max(track.Confidence, confidence);
         track.UncertaintyRadius = Mathf.Max(1f, noise.Uncertainty);
-        track.LastSeenTime = Time.time - (1f - track.Confidence) * _profile.MemoryDuration;
+        track.LastSeenTime = GameplaySimulation.Time(_self) - (1f - track.Confidence) * _profile.MemoryDuration;
     }
 
     private static bool IsReloadAction(WeaponActionType actionType)

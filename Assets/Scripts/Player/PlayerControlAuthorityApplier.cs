@@ -51,13 +51,14 @@ public sealed class PlayerControlAuthorityApplier : MonoBehaviour
         CacheReferences();
         if (!_authority) return;
 
-        bool local = _authority.IsLocallyControlled;
-        bool ai = _authority.IsAIControlled;
+        bool replay = GameplaySimulation.IsReplay(this);
+        bool local = !replay && _authority.IsLocallyControlled;
+        bool ai = !replay && _authority.IsAIControlled;
         bool dead = _life && _life.IsDead;
 
         if (_ai) _ai.enabled = ai;
         if (_input) _input.enabled = local;
-        if (local && !dead)
+        if ((local || replay) && !dead)
         {
             if (_action) _action.enabled = true;
             if (_move) _move.enabled = true;

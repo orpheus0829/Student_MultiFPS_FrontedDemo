@@ -460,12 +460,13 @@ namespace GunDemo.Tests
 
         private int GetDamageResolvedSubscriberCount()
         {
-            FieldInfo eventField = GetRuntimeType("CombatDamage").GetField(
-                "DamageResolved",
+            FieldInfo subscriptionsField = GetRuntimeType("GameplaySimulation").GetField(
+                "DamageSubscriptions",
                 BindingFlags.NonPublic | BindingFlags.Static);
-            Assert.That(eventField, Is.Not.Null, "无法读取 DamageResolved 事件后端字段");
-            Delegate handlers = eventField.GetValue(null) as Delegate;
-            return handlers == null ? 0 : handlers.GetInvocationList().Length;
+            Assert.That(subscriptionsField, Is.Not.Null, "无法读取按模拟域分发的伤害订阅。");
+            System.Collections.ICollection subscriptions = subscriptionsField.GetValue(null) as System.Collections.ICollection;
+            Assert.That(subscriptions, Is.Not.Null);
+            return subscriptions.Count;
         }
 
         private Delegate CreateResultHandler(Type resultType, Action<object> callback)

@@ -32,10 +32,12 @@ public sealed class TacticalSignalMgr : BaseMgr<TacticalSignalMgr>
 {
     private readonly List<SignalMessage> _messages = new List<SignalMessage>();
     private readonly Dictionary<PlayerInfo, float> _nextSendTimes = new Dictionary<PlayerInfo, float>();
+    private readonly List<PlayerInfo> _expiredSenders = new List<PlayerInfo>();
     private long _sequence;
     private ResourceScope _resources;
 
     public IReadOnlyList<SignalMessage> Messages { get { return _messages; } }
+    public Task PendingPublication { get; private set; } = Task.CompletedTask;
     public event Action<SignalMessage> Published;
 
     protected override void Awake()
@@ -52,15 +54,64 @@ public sealed class TacticalSignalMgr : BaseMgr<TacticalSignalMgr>
 
     private void Update()
     {
+        RefreshSimulation(null);
+    }
+
+    public void RefreshSimulation(GameplaySimulationContext context)
+    {
         for (int i = _messages.Count - 1; i >= 0; i--)
         {
             SignalMessage message = _messages[i];
+            if (context != null && (!message.Sender || message.Sender.gameObject.scene != context.Scene))
+            {
+                continue;
+            }
             RefreshTarget(message);
-            if (Time.unscaledTime > message.CreatedAt + message.Duration + 0.6f ||
+            if (GameplaySimulation.UnscaledTime(message.Sender) > message.CreatedAt + message.Duration + 0.6f ||
                 !IsCurrent(message))
             {
                 _messages.RemoveAt(i);
             }
+        }
+        _expiredSenders.Clear();
+        foreach (KeyValuePair<PlayerInfo, float> pair in _nextSendTimes)
+        {
+            if (!pair.Key)
+            {
+                _expiredSenders.Add(pair.Key);
+            }
+        }
+        for (int i = 0; i < _expiredSenders.Count; i++)
+        {
+            _nextSendTimes.Remove(_expiredSenders[i]);
+        }
+    }
+
+    public void ClearSimulation(GameplaySimulationContext context)
+    {
+        if (context == null)
+        {
+            return;
+        }
+        for (int i = _messages.Count - 1; i >= 0; i--)
+        {
+            SignalMessage message = _messages[i];
+            if (!message.Sender || message.Sender.gameObject.scene == context.Scene)
+            {
+                _messages.RemoveAt(i);
+            }
+        }
+        _expiredSenders.Clear();
+        foreach (KeyValuePair<PlayerInfo, float> pair in _nextSendTimes)
+        {
+            if (!pair.Key || pair.Key.gameObject.scene == context.Scene)
+            {
+                _expiredSenders.Add(pair.Key);
+            }
+        }
+        for (int i = 0; i < _expiredSenders.Count; i++)
+        {
+            _nextSendTimes.Remove(_expiredSenders[i]);
         }
     }
 
@@ -68,8 +119,8 @@ public sealed class TacticalSignalMgr : BaseMgr<TacticalSignalMgr>
     {
         if (!catalog || !sender || !sender.isActiveAndEnabled ||
             !sender.TryGetComponent(out CharacterHealth health) || health.IsDead ||
-            _nextSendTimes.TryGetValue(sender, out float next) && Time.unscaledTime < next ||
-            !IsPlayable())
+            _nextSendTimes.TryGetValue(sender, out float next) && GameplaySimulation.UnscaledTime(sender) < next ||
+            !IsPlayable(sender))
         {
             return false;
         }
@@ -93,17 +144,19 @@ public sealed class TacticalSignalMgr : BaseMgr<TacticalSignalMgr>
             return false;
         }
         MatchManager match = MatchManager.Current;
-        MatchParticipant participant = match ? match.GetParticipant(sender) : null;
+        GameplaySimulationContext simulation = GameplaySimulation.GetContext(sender);
+        bool replay = simulation != null && simulation.IsReplay;
+        MatchParticipant participant = !replay && match ? match.GetParticipant(sender) : null;
         SignalMessage message = new SignalMessage
         {
             Sequence = ++_sequence,
             Sender = sender,
-            SenderTeam = participant != null ? participant.Team : -1,
-            RoundIndex = match ? match.RoundIndex : 0,
+            SenderTeam = replay ? simulation.GetTeam(sender) : participant != null ? participant.Team : -1,
+            RoundIndex = replay ? simulation.RoundIndex : match ? match.RoundIndex : 0,
             SignalId = definition.Id,
             Position = target.Position,
             Color = definition.Color,
-            CreatedAt = Time.unscaledTime,
+            CreatedAt = GameplaySimulation.UnscaledTime(sender),
             Duration = definition.Duration,
             IconResourceId = target.Recognized || string.IsNullOrWhiteSpace(definition.FallbackIconResourceId)
                 ? definition.IconResourceId : definition.FallbackIconResourceId,
@@ -121,8 +174,8 @@ public sealed class TacticalSignalMgr : BaseMgr<TacticalSignalMgr>
             message.TargetBomb = message.FollowTarget.GetComponent<BombEntity>();
             message.TargetWeapon = message.FollowTarget.GetComponent<DroppedWeaponEntity>();
         }
-        _nextSendTimes[sender] = Time.unscaledTime + catalog.Cooldown;
-        _ = PublishAsync(message, definition);
+        _nextSendTimes[sender] = GameplaySimulation.UnscaledTime(sender) + catalog.Cooldown;
+        PendingPublication = PublishAsync(message, definition);
         return true;
     }
 
@@ -132,7 +185,8 @@ public sealed class TacticalSignalMgr : BaseMgr<TacticalSignalMgr>
         {
             try
             {
-                WeaponDefinitionSO weapon = await _resources.LoadAsync<WeaponDefinitionSO>(message.WeaponResourceId);
+                WeaponDefinitionSO weapon = await GameplaySimulation.AwaitAsync(message.Sender,
+                    _resources.LoadAsync<WeaponDefinitionSO>(message.WeaponResourceId), "signal.weapon");
                 if (weapon)
                 {
                     message.Notice = definition.FormatNotice(message.Sender ? message.Sender.PlayerName : string.Empty,
@@ -142,6 +196,10 @@ public sealed class TacticalSignalMgr : BaseMgr<TacticalSignalMgr>
                         message.IconResourceId = weapon.Basic.SilhouetteResourceId;
                     }
                 }
+            }
+            catch (OperationCanceledException)
+            {
+                return;
             }
             catch (Exception exception)
             {
@@ -156,20 +214,41 @@ public sealed class TacticalSignalMgr : BaseMgr<TacticalSignalMgr>
         {
             return;
         }
-        message.CreatedAt = Time.unscaledTime;
+        message.CreatedAt = GameplaySimulation.UnscaledTime(message.Sender);
         RefreshTarget(message);
-        if (_messages.Count >= 16)
+        int sceneCount = 0;
+        int oldestIndex = -1;
+        for (int i = 0; i < _messages.Count; i++)
         {
-            _messages.RemoveAt(0);
+            if (_messages[i].Sender && _messages[i].Sender.gameObject.scene == message.Sender.gameObject.scene)
+            {
+                sceneCount++;
+                if (oldestIndex < 0)
+                {
+                    oldestIndex = i;
+                }
+            }
+        }
+        if (sceneCount >= 16 && oldestIndex >= 0)
+        {
+            _messages.RemoveAt(oldestIndex);
         }
         _messages.Add(message);
         MatchManager match = MatchManager.Current;
-        if (match && match.GetParticipant(message.Sender) != null)
+        bool replay = GameplaySimulation.IsReplay(message.Sender);
+        if (!replay && match && match.GetParticipant(message.Sender) != null)
         {
             message.MatchCreatedAt = match.MatchTimelineTime;
-            match.RecordSignal(message);
         }
-        SignalReactionDispatcher.React(message, definition);
+        if (!replay)
+        {
+            SignalReactionDispatcher.React(message, definition);
+        }
+        if (message.Sender && message.Voice != null &&
+            message.Sender.TryGetComponent(out CombatVoiceCtrl voice))
+        {
+            voice.SpeakSignal(message.Voice.Text, message.Voice.AudioResourceId);
+        }
         Published?.Invoke(message);
     }
 
@@ -213,12 +292,26 @@ public sealed class TacticalSignalMgr : BaseMgr<TacticalSignalMgr>
             return false;
         }
         MatchManager match = MatchManager.Current;
+        GameplaySimulationContext simulation = GameplaySimulation.GetContext(message.Sender);
+        if (simulation != null && simulation.IsReplay)
+        {
+            return simulation.GetTeam(message.Sender) == message.SenderTeam;
+        }
         MatchParticipant sender = match ? match.GetParticipant(message.Sender) : null;
         return sender == null ? message.SenderTeam < 0 : sender.Team == message.SenderTeam;
     }
 
     private static bool IsCurrent(SignalMessage message)
     {
+        if (!message.Sender)
+        {
+            return false;
+        }
+        GameplaySimulationContext simulation = GameplaySimulation.GetContext(message.Sender);
+        if (simulation != null && simulation.IsReplay)
+        {
+            return simulation.RoundIndex == message.RoundIndex && simulation.IsPlayable;
+        }
         MatchManager match = MatchManager.Current;
         return message.Sender && (!match || match.RoundIndex == message.RoundIndex) && IsPlayable();
     }
@@ -228,5 +321,11 @@ public sealed class TacticalSignalMgr : BaseMgr<TacticalSignalMgr>
         MatchManager match = MatchManager.Current;
         return !SceneTransitionService.IsLoading && (!match || match.State != MatchState.MatchOver &&
             match.State != MatchState.RoundOver);
+    }
+
+    public static bool IsPlayable(Component owner)
+    {
+        GameplaySimulationContext simulation = GameplaySimulation.GetContext(owner);
+        return simulation != null && simulation.IsReplay ? simulation.IsPlayable : IsPlayable();
     }
 }

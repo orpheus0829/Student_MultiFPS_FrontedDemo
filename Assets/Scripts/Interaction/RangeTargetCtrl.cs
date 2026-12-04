@@ -1,4 +1,4 @@
-using System.Collections;
+using System;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -9,11 +9,38 @@ public enum RangeTargetMoveAxis
     [InspectorName("前后")] LocalForward = 2
 }
 
+[Serializable]
+public sealed class RangeTargetSimulationState
+{
+    public Vector3 OriginPosition;
+    public Quaternion OriginRotation;
+    public Vector3 MoveAxis;
+    public float WanderDirection;
+    public bool IsDead;
+    public int RecoveryPhase;
+    public float RecoveryElapsed;
+    public Vector3 StandingPosition;
+    public Quaternion StandingRotation;
+    public Vector3 RecoveryPivot;
+    public Vector3 RecoveryStartOffset;
+    public Quaternion RecoveryStartRotation;
+    public Quaternion RecoveryTargetRotation;
+    public string MovementBoundsObjectId;
+    public bool RestoreActorCollisions;
+}
+
 [DisallowMultipleComponent]
 [RequireComponent(typeof(CharacterHealth))]
 [RequireComponent(typeof(PlayerInfo))]
 public sealed class RangeTargetCtrl : MonoBehaviour
 {
+    private enum RecoveryPhase
+    {
+        Falling,
+        Waiting,
+        Standing
+    }
+
     private sealed class IgnoredActor
     {
         public CharacterController Controller;
@@ -42,7 +69,14 @@ public sealed class RangeTargetCtrl : MonoBehaviour
     private Vector3 _localAxis;
     private float _wanderDirection = 1f;
     private bool _dead;
-    private Coroutine _deathRoutine;
+    private RecoveryPhase _recoveryPhase;
+    private float _recoveryElapsed;
+    private Vector3 _standingPosition;
+    private Quaternion _standingRotation;
+    private Vector3 _recoveryPivot;
+    private Vector3 _recoveryStartOffset;
+    private Quaternion _recoveryStartRotation;
+    private Quaternion _recoveryTargetRotation;
     private BoxCollider _movementBounds;
     private Collider[] _targetColliders;
     private readonly List<IgnoredActor> _ignoredActors = new List<IgnoredActor>();
@@ -111,6 +145,56 @@ public sealed class RangeTargetCtrl : MonoBehaviour
         _movementBounds = movementBounds;
     }
 
+    public RangeTargetSimulationState CaptureSimulationState(GameplaySimulationContext context)
+    {
+        return new RangeTargetSimulationState
+        {
+            OriginPosition = _originPosition,
+            OriginRotation = _originRotation,
+            MoveAxis = _localAxis,
+            WanderDirection = _wanderDirection,
+            IsDead = _dead,
+            RecoveryPhase = (int)_recoveryPhase,
+            RecoveryElapsed = _recoveryElapsed,
+            StandingPosition = _standingPosition,
+            StandingRotation = _standingRotation,
+            RecoveryPivot = _recoveryPivot,
+            RecoveryStartOffset = _recoveryStartOffset,
+            RecoveryStartRotation = _recoveryStartRotation,
+            RecoveryTargetRotation = _recoveryTargetRotation,
+            MovementBoundsObjectId = _movementBounds && context != null
+                ? context.GetObjectId(_movementBounds.gameObject) : string.Empty,
+            RestoreActorCollisions = _restoreActorCollisions
+        };
+    }
+
+    public void RestoreSimulationState(RangeTargetSimulationState state, GameplaySimulationContext context)
+    {
+        if (state == null) return;
+        RestoreAllActorCollisions();
+        _originPosition = state.OriginPosition;
+        _originRotation = state.OriginRotation;
+        _localAxis = state.MoveAxis;
+        _wanderDirection = state.WanderDirection;
+        _dead = state.IsDead;
+        _recoveryPhase = (RecoveryPhase)Mathf.Clamp(state.RecoveryPhase, 0, 2);
+        _recoveryElapsed = state.RecoveryElapsed;
+        _standingPosition = state.StandingPosition;
+        _standingRotation = state.StandingRotation;
+        _recoveryPivot = state.RecoveryPivot;
+        _recoveryStartOffset = state.RecoveryStartOffset;
+        _recoveryStartRotation = state.RecoveryStartRotation;
+        _recoveryTargetRotation = state.RecoveryTargetRotation;
+        GameObject movementBounds = context == null ? null : context.ResolveObject(state.MovementBoundsObjectId);
+        _movementBounds = movementBounds ? movementBounds.GetComponent<BoxCollider>() : null;
+        if (_dead || state.RestoreActorCollisions)
+        {
+            IgnoreActorCollisions();
+            _restoreActorCollisions = !_dead;
+            if (_restoreActorCollisions) RestoreClearedActorCollisions();
+        }
+    }
+
     private void Awake()
     {
         _health = GetComponent<CharacterHealth>();
@@ -137,13 +221,19 @@ public sealed class RangeTargetCtrl : MonoBehaviour
 
     private void Update()
     {
+        if (!GameplaySimulation.BeginStep(this, nameof(Update))) return;
         if (_restoreActorCollisions) RestoreClearedActorCollisions();
-        if (!_autoWander || _dead || _moveAxis == RangeTargetMoveAxis.Stationary ||
+        if (_dead)
+        {
+            AdvanceRecovery();
+            return;
+        }
+        if (!_autoWander || _moveAxis == RangeTargetMoveAxis.Stationary ||
             _moveDistance <= 0f || _moveSpeed <= 0f) return;
         float offset = Vector3.Dot(transform.position - _originPosition, _localAxis);
         if (offset >= _moveDistance) _wanderDirection = -1f;
         else if (offset <= -_moveDistance) _wanderDirection = 1f;
-        Vector3 step = _localAxis * (_wanderDirection * _moveSpeed * Time.deltaTime);
+        Vector3 step = _localAxis * (_wanderDirection * _moveSpeed * GameplaySimulation.DeltaTime(this));
         if (_reverseOnObstacle && MovementWouldHitObstacle(step))
         {
             _wanderDirection *= -1f;
@@ -157,27 +247,11 @@ public sealed class RangeTargetCtrl : MonoBehaviour
         if (_dead) return;
         _dead = true;
         IgnoreActorCollisions();
-        if (_deathRoutine != null) StopCoroutine(_deathRoutine);
-        _deathRoutine = StartCoroutine(DeathSequence());
-    }
-
-    private IEnumerator DeathSequence()
-    {
-        Vector3 standingPosition = transform.position;
-        Quaternion standingRotation = transform.rotation;
-        Vector3 pivot = ResolveBottomPivot();
-        Quaternion startRotation = standingRotation;
-        Quaternion targetRotation = Quaternion.AngleAxis(-_fallAngle, transform.right) * startRotation;
-        yield return RotateAroundPivot(pivot, startRotation, targetRotation, _fallDuration);
-        if (_deathDuration > 0f) yield return new WaitForSeconds(_deathDuration);
-        startRotation = transform.rotation;
-        yield return RotateAroundPivot(pivot, startRotation, standingRotation, _standUpDuration);
-        transform.SetPositionAndRotation(standingPosition, standingRotation);
-        _health.ResetHealth();
-        _dead = false;
-        _restoreActorCollisions = true;
-        RestoreClearedActorCollisions();
-        _deathRoutine = null;
+        _standingPosition = transform.position;
+        _standingRotation = transform.rotation;
+        _recoveryPivot = ResolveBottomPivot();
+        _recoveryPhase = RecoveryPhase.Falling;
+        BeginRecoveryRotation(Quaternion.AngleAxis(-_fallAngle, transform.right) * _standingRotation);
     }
 
     private void IgnoreActorCollisions()
@@ -190,7 +264,7 @@ public sealed class RangeTargetCtrl : MonoBehaviour
         for (int i = 0; i < actors.Count; i++)
         {
             CharacterHealth actor = actors[i];
-            if (!actor || actor == _health) continue;
+            if (!actor || actor == _health || !GameplaySimulation.SameWorld(this, actor)) continue;
             CharacterController controller = actor.GetComponent<CharacterController>();
             if (!controller) continue;
             Collider[] colliders = actor.GetComponentsInChildren<Collider>(true);
@@ -252,23 +326,45 @@ public sealed class RangeTargetCtrl : MonoBehaviour
         }
     }
 
-    private IEnumerator RotateAroundPivot(
-        Vector3 pivot,
-        Quaternion startRotation,
-        Quaternion targetRotation,
-        float duration)
+    private void BeginRecoveryRotation(Quaternion targetRotation)
     {
-        Vector3 startOffset = transform.position - pivot;
-        float elapsed = 0f;
-        while (elapsed < duration)
+        _recoveryElapsed = 0f;
+        _recoveryStartOffset = transform.position - _recoveryPivot;
+        _recoveryStartRotation = transform.rotation;
+        _recoveryTargetRotation = targetRotation;
+    }
+
+    private void AdvanceRecovery()
+    {
+        _recoveryElapsed += GameplaySimulation.DeltaTime(this);
+        if (_recoveryPhase == RecoveryPhase.Waiting)
         {
-            elapsed += Time.deltaTime;
-            float t = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(elapsed / duration));
-            Quaternion rotation = Quaternion.Slerp(startRotation, targetRotation, t);
-            Quaternion delta = rotation * Quaternion.Inverse(startRotation);
-            transform.SetPositionAndRotation(pivot + delta * startOffset, rotation);
-            yield return null;
+            if (_recoveryElapsed >= _deathDuration)
+            {
+                _recoveryPhase = RecoveryPhase.Standing;
+                BeginRecoveryRotation(_standingRotation);
+            }
+            return;
         }
+
+        float duration = _recoveryPhase == RecoveryPhase.Falling ? _fallDuration : _standUpDuration;
+        float t = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(_recoveryElapsed / duration));
+        Quaternion rotation = Quaternion.Slerp(_recoveryStartRotation, _recoveryTargetRotation, t);
+        Quaternion delta = rotation * Quaternion.Inverse(_recoveryStartRotation);
+        transform.SetPositionAndRotation(_recoveryPivot + delta * _recoveryStartOffset, rotation);
+        if (_recoveryElapsed < duration) return;
+        if (_recoveryPhase == RecoveryPhase.Falling)
+        {
+            _recoveryElapsed = 0f;
+            _recoveryPhase = _deathDuration > 0f ? RecoveryPhase.Waiting : RecoveryPhase.Standing;
+            if (_recoveryPhase == RecoveryPhase.Standing) BeginRecoveryRotation(_standingRotation);
+            return;
+        }
+        transform.SetPositionAndRotation(_standingPosition, _standingRotation);
+        _health.ResetHealth();
+        _dead = false;
+        _restoreActorCollisions = true;
+        RestoreClearedActorCollisions();
     }
 
     private Vector3 ResolveBottomPivot()
@@ -304,7 +400,7 @@ public sealed class RangeTargetCtrl : MonoBehaviour
         float leadingExtent = Mathf.Abs(direction.x) * targetBounds.extents.x +
             Mathf.Abs(direction.y) * targetBounds.extents.y +
             Mathf.Abs(direction.z) * targetBounds.extents.z;
-        RaycastHit[] hits = Physics.RaycastAll(targetBounds.center, direction,
+        RaycastHit[] hits = GameplaySimulationPhysics.RaycastAll(this, targetBounds.center, direction,
             leadingExtent + step.magnitude + _obstaclePadding, _obstacleMask,
             QueryTriggerInteraction.Ignore);
         for (int i = 0; i < hits.Length; i++)
@@ -373,7 +469,7 @@ public sealed class RangeTargetCtrl : MonoBehaviour
         float highestPoint = float.NegativeInfinity;
         for (int i = 0; i < colliders.Length; i++)
         {
-            if (!(colliders[i] is BoxCollider box)) continue;
+            if (!colliders[i].enabled || !(colliders[i] is BoxCollider box)) continue;
             float centerHeight = transform.InverseTransformPoint(
                 box.transform.TransformPoint(box.center)).y;
             if (centerHeight <= highestPoint) continue;
@@ -384,6 +480,7 @@ public sealed class RangeTargetCtrl : MonoBehaviour
         for (int i = 0; i < colliders.Length; i++)
         {
             Collider collider = colliders[i];
+            if (!collider.enabled) continue;
             GameObject owner = collider.gameObject;
             if (owner.GetComponents<Collider>().Length > 1 && collider is BoxCollider sourceBox)
             {

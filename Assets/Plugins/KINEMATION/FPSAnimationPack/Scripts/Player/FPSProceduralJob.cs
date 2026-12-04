@@ -1,4 +1,4 @@
-﻿using KINEMATION.FPSAnimationPack.Scripts.Weapon;
+using KINEMATION.FPSAnimationPack.Scripts.Weapon;
 using KINEMATION.KAnimationCore.Runtime.Core;
 using KINEMATION.ProceduralRecoilAnimationSystem.Runtime;
 using UnityEngine;
@@ -49,6 +49,11 @@ namespace KINEMATION.FPSAnimationPack.Scripts.Player
         private float _rightHandWeight;
         private float _tacSprintWeight;
         private float _grenadeWeight;
+        private RuntimeAnimatorController _parameterController;
+        private bool _parametersCached;
+        private bool _hasRightHandWeight;
+        private bool _hasTacSprintWeight;
+        private bool _hasGrenadeWeight;
 
         private KTransform _aimPoint;
         private KTransform _recoil;
@@ -59,6 +64,51 @@ namespace KINEMATION.FPSAnimationPack.Scripts.Player
         private IKMotion _activeMotion;
 
         private bool _hasValidSettingsAsset;
+
+        public FPSProceduralSimulationState CaptureSimulationState()
+        {
+            return new FPSProceduralSimulationState
+            {
+                IkWeight = ikWeight,
+                RightArmIkWeight = rightArmIkWeight,
+                AdsWeight = adsWeight,
+                AdditiveAdsPose = additiveAdsPose,
+                DefaultRightHandPose = defaultRightHandPose,
+                LockedWeaponRelativeRightHandPose = lockedWeaponRelativeRightHandPose,
+                RightHandLockWeight = rightHandLockWeight,
+                RightHandWeight = _rightHandWeight,
+                TacSprintWeight = _tacSprintWeight,
+                GrenadeWeight = _grenadeWeight,
+                AimPoint = _aimPoint,
+                Recoil = _recoil,
+                IkMotionPlayback = _ikMotionPlayBack,
+                IkMotion = _ikMotion,
+                CachedIkMotion = _cachedIkMotion,
+            };
+        }
+
+        public void RestoreSimulationState(FPSProceduralSimulationState state)
+        {
+            if (state == null)
+            {
+                return;
+            }
+            ikWeight = state.IkWeight;
+            rightArmIkWeight = state.RightArmIkWeight;
+            adsWeight = state.AdsWeight;
+            additiveAdsPose = state.AdditiveAdsPose;
+            defaultRightHandPose = state.DefaultRightHandPose;
+            lockedWeaponRelativeRightHandPose = state.LockedWeaponRelativeRightHandPose;
+            rightHandLockWeight = state.RightHandLockWeight;
+            _rightHandWeight = state.RightHandWeight;
+            _tacSprintWeight = state.TacSprintWeight;
+            _grenadeWeight = state.GrenadeWeight;
+            _aimPoint = state.AimPoint;
+            _recoil = state.Recoil;
+            _ikMotionPlayBack = state.IkMotionPlayback;
+            _ikMotion = state.IkMotion;
+            _cachedIkMotion = state.CachedIkMotion;
+        }
 
         public void Setup()
         {
@@ -102,9 +152,42 @@ namespace KINEMATION.FPSAnimationPack.Scripts.Player
             
             if (animator != null)
             {
-                _rightHandWeight = animator.GetFloat(RIGHT_HAND_WEIGHT);
-                _grenadeWeight = animator.GetFloat(GRENADE_WEIGHT);
-                _tacSprintWeight = animator.GetFloat(TAC_SPRINT_WEIGHT);
+                RefreshAnimatorParameterCache();
+                _rightHandWeight = _hasRightHandWeight ? animator.GetFloat(RIGHT_HAND_WEIGHT) : 0f;
+                _grenadeWeight = _hasGrenadeWeight ? animator.GetFloat(GRENADE_WEIGHT) : 0f;
+                _tacSprintWeight = _hasTacSprintWeight ? animator.GetFloat(TAC_SPRINT_WEIGHT) : 0f;
+            }
+        }
+
+        private void RefreshAnimatorParameterCache()
+        {
+            RuntimeAnimatorController controller = animator.runtimeAnimatorController;
+            if (_parametersCached && ReferenceEquals(_parameterController, controller))
+            {
+                return;
+            }
+
+            _parameterController = controller;
+            _parametersCached = true;
+            _hasRightHandWeight = false;
+            _hasTacSprintWeight = false;
+            _hasGrenadeWeight = false;
+            if (controller == null)
+            {
+                return;
+            }
+
+            for (int i = 0; i < animator.parameterCount; i++)
+            {
+                AnimatorControllerParameter parameter = animator.GetParameter(i);
+                if (parameter.type != AnimatorControllerParameterType.Float)
+                {
+                    continue;
+                }
+
+                _hasRightHandWeight |= parameter.nameHash == RIGHT_HAND_WEIGHT;
+                _hasGrenadeWeight |= parameter.nameHash == GRENADE_WEIGHT;
+                _hasTacSprintWeight |= parameter.nameHash == TAC_SPRINT_WEIGHT;
             }
         }
         
@@ -119,7 +202,7 @@ namespace KINEMATION.FPSAnimationPack.Scripts.Player
         {
             if (_activeMotion == null) return;
             
-            _ikMotionPlayBack = Mathf.Clamp(_ikMotionPlayBack + _activeMotion.playRate * Time.deltaTime, 0f, 
+            _ikMotionPlayBack = Mathf.Clamp(_ikMotionPlayBack + _activeMotion.playRate * KAnimationSimulationClock.DeltaTime(animator), 0f,
                 _activeMotion.GetLength());
 
             Vector3 positionTarget = _activeMotion.translationCurves.GetValue(_ikMotionPlayBack);

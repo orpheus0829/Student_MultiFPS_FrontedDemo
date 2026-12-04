@@ -97,6 +97,10 @@ public sealed class DoorRotationInteraction : MonoBehaviour, IWorldInteraction
 
     private void Update()
     {
+        if (!GameplaySimulation.BeginStep(this, nameof(Update)))
+        {
+            return;
+        }
         if (_rotationProgress >= 1f)
         {
             RestoreClearedPlayerCollisions();
@@ -105,7 +109,7 @@ public sealed class DoorRotationInteraction : MonoBehaviour, IWorldInteraction
 
         _rotationProgress = Mathf.Min(
             1f,
-            _rotationProgress + Time.deltaTime / Mathf.Max(0.01f, _rotationDuration));
+            _rotationProgress + GameplaySimulation.DeltaTime(this) / Mathf.Max(0.01f, _rotationDuration));
         float easedProgress = Mathf.SmoothStep(0f, 1f, _rotationProgress);
         Quaternion targetRotation = _isOpen ? _openedRotation : _closedRotation;
         _doorBody.localRotation = Quaternion.Slerp(
@@ -117,7 +121,39 @@ public sealed class DoorRotationInteraction : MonoBehaviour, IWorldInteraction
 
     public bool CanInteract(GameObject interactor)
     {
-        return enabled && _doorBody;
+        return enabled && _doorBody && interactor && interactor.scene == gameObject.scene;
+    }
+
+    public DoorSimulationState CaptureSimulationState()
+    {
+        return new DoorSimulationState
+        {
+            ClosedRotation = _closedRotation,
+            OpenedRotation = _openedRotation,
+            StartRotation = _startRotation,
+            RotationProgress = _rotationProgress,
+            IsOpen = _isOpen
+        };
+    }
+
+    public void RestoreSimulationState(DoorSimulationState state)
+    {
+        RestoreAllPlayerCollisions();
+        _closedRotation = state.ClosedRotation;
+        _openedRotation = state.OpenedRotation;
+        _startRotation = state.StartRotation;
+        _rotationProgress = Mathf.Clamp01(state.RotationProgress);
+        _isOpen = state.IsOpen;
+        if (_doorBody)
+        {
+            _doorBody.localRotation = Quaternion.Slerp(_startRotation,
+                _isOpen ? _openedRotation : _closedRotation,
+                Mathf.SmoothStep(0f, 1f, _rotationProgress));
+        }
+        if (_rotationProgress < 1f)
+        {
+            IgnorePlayerCollisionsDuringRotation();
+        }
     }
 
     public void Interact(GameObject interactor)
@@ -140,7 +176,7 @@ public sealed class DoorRotationInteraction : MonoBehaviour, IWorldInteraction
         for (int i = 0; i < actors.Count; i++)
         {
             CharacterHealth health = actors[i];
-            CharacterController controller = health
+            CharacterController controller = health && GameplaySimulation.SameWorld(this, health)
                 ? health.GetComponent<CharacterController>()
                 : null;
             if (!controller)
@@ -181,7 +217,11 @@ public sealed class DoorRotationInteraction : MonoBehaviour, IWorldInteraction
             float distance = Mathf.Min(
                 PlayerPushPerFrame,
                 MaximumPlayerPushDistance - player.PushedDistance);
-            player.Controller.Move(direction.normalized * distance);
+            Vector3 previousPosition = player.Controller.transform.position;
+            Vector3 displacement = direction.normalized * distance;
+            CollisionFlags flags = GameplaySimulationPhysics.MoveCharacter(player.Controller, displacement);
+            GameplaySimulation.MotionTrace?.Invoke(this, player.Controller, previousPosition,
+                displacement, player.Controller.transform.position, flags);
             player.PushedDistance += distance;
         }
     }
@@ -249,4 +289,14 @@ public sealed class DoorRotationInteraction : MonoBehaviour, IWorldInteraction
             }
         }
     }
+}
+
+[System.Serializable]
+public struct DoorSimulationState
+{
+    public Quaternion ClosedRotation;
+    public Quaternion OpenedRotation;
+    public Quaternion StartRotation;
+    public float RotationProgress;
+    public bool IsOpen;
 }

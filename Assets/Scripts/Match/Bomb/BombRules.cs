@@ -61,16 +61,19 @@ public sealed class BombRules : MonoBehaviour
     private bool _bombSpawnPending;
     private int _roundGeneration;
     private float _nextBindingRefreshTime;
+    private ResourceScope _bombAssets;
 
     public BombEntity Bomb { get { return _bomb; } }
     public PlayerInfo BombCarrier { get { return _bomb ? _bomb.Carrier : null; } }
     public bool IsRoundActive { get { return _roundActive; } }
+    public bool IsReadyForGameplay { get { return _bomb && !_bombSpawnPending; } }
     public float PlantDuration { get { return _plantDuration; } }
     public float DefuseDuration { get { return _defuseDuration; } }
     public float FuseDuration { get { return _fuseDuration; } }
     public int AttackerTeam { get { return _attackerTeam; } }
     public int DefenderTeam { get { return _defenderTeam; } }
     public PlayerInfo ActiveDefuser { get { return _activeDefuser; } }
+    public PlayerInfo Planter { get { return _bombPlanter; } }
 
     public event Action<BombEntity> BombSpawned;
     public event Action<PlayerInfo> BombCarrierChanged;
@@ -81,14 +84,18 @@ public sealed class BombRules : MonoBehaviour
 
     private void Update()
     {
+        if (!GameplaySimulation.BeginStep(this, nameof(Update)))
+        {
+            return;
+        }
         if (!_roundPrepared)
         {
             return;
         }
 
-        if (Time.unscaledTime >= _nextBindingRefreshTime)
+        if (GameplaySimulation.UnscaledTime(this) >= _nextBindingRefreshTime)
         {
-            _nextBindingRefreshTime = Time.unscaledTime + 0.5f;
+            _nextBindingRefreshTime = GameplaySimulation.UnscaledTime(this) + 0.5f;
             RefreshInteractionBindings();
         }
 
@@ -106,6 +113,13 @@ public sealed class BombRules : MonoBehaviour
         _roundPrepared = false;
         SetInteractionRules(null);
         ReleaseBomb();
+        _bombAssets?.Dispose();
+        _bombAssets = null;
+    }
+
+    private void OnDestroy()
+    {
+        GameplaySimulation.UnbindScene(this);
     }
 
     public void Configure(
@@ -118,6 +132,13 @@ public sealed class BombRules : MonoBehaviour
         {
             _attackerSpawn = attackerSpawn;
         }
+        UnityEngine.SceneManagement.Scene simulationScene = _attackerSpawn
+            ? _attackerSpawn.gameObject.scene : gameObject.scene;
+        if (simulationScene.name == "DontDestroyOnLoad")
+        {
+            simulationScene = UnityEngine.SceneManagement.SceneManager.GetActiveScene();
+        }
+        GameplaySimulation.BindScene(this, simulationScene);
         if (registry == null)
         {
             return;
@@ -154,6 +175,44 @@ public sealed class BombRules : MonoBehaviour
         }
     }
 
+    public async Task InitializeSimulationStateAsync(MatchReplayBombBootstrap state,
+        GameplaySimulationContext context)
+    {
+        if (state == null || context == null)
+        {
+            return;
+        }
+        ReleaseBomb();
+        int generation = ++_roundGeneration;
+        _roundActive = state.RoundActive;
+        _roundPrepared = state.RoundActive;
+        _attackerTeam = state.AttackerTeam;
+        _defenderTeam = state.DefenderTeam;
+        GameplaySimulation.BindScene(this, context.Scene);
+        context.RegisterObject(state.RulesObjectId, gameObject);
+        if (state.HasBomb)
+        {
+            BombEntity spawned = await GameplaySimulation.AwaitAsync(this,
+                SpawnBomb(state.Position), "bomb.bootstrap.spawn", ReleaseSpawned);
+            if (!this || generation != _roundGeneration || !spawned)
+            {
+                ReleaseSpawned(spawned);
+                return;
+            }
+            context.RegisterObject(state.BombObjectId, spawned.gameObject);
+            spawned.InitializeSimulationState(state, context);
+            SetBomb(spawned);
+            if (spawned.Carrier)
+            {
+                HandlePickedUp(spawned, spawned.Carrier);
+            }
+        }
+        GameObject planter = context.ResolveObject(state.PlanterObjectId);
+        _bombPlanter = planter ? planter.GetComponent<PlayerInfo>() : null;
+        RefreshInteractionBindings();
+        SetInteractionRules(_roundActive ? this : null);
+    }
+
     public async void OnRoundCountdownStarted()
     {
         ReleaseDefuser(null);
@@ -167,10 +226,19 @@ public sealed class BombRules : MonoBehaviour
 
         Vector3 spawnOrigin = _attackerSpawn ? _attackerSpawn.position : transform.position;
         Vector3 spawnPosition = FindAvailableBombSpawn(spawnOrigin);
-        BombEntity spawned = await SpawnBomb(spawnPosition);
-        if (generation == _roundGeneration)
+        BombEntity spawned;
+        try
         {
-            _bombSpawnPending = false;
+            spawned = await GameplaySimulation.AwaitAsync(this,
+                SpawnBomb(spawnPosition), "bomb.countdown.spawn", ReleaseSpawned);
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+        finally
+        {
+            if (generation == _roundGeneration) _bombSpawnPending = false;
         }
         if (generation != _roundGeneration || !this || !_roundPrepared)
         {
@@ -188,6 +256,14 @@ public sealed class BombRules : MonoBehaviour
         RefreshInteractionBindings();
         SetInteractionRules(this);
         if (!_bomb && !_bombSpawnPending)
+        {
+            SpawnMissingBomb();
+        }
+    }
+
+    public void PrepareGameplay()
+    {
+        if (_roundPrepared && !_bomb && !_bombSpawnPending)
         {
             SpawnMissingBomb();
         }
@@ -236,7 +312,8 @@ public sealed class BombRules : MonoBehaviour
         for (int i = 0; i < sites.Count; i++)
         {
             BombSite candidate = sites[i];
-            if (candidate && candidate.isActiveAndEnabled && IsTargetSite(candidate) &&
+            if (candidate && GameplaySimulation.SameWorld(this, candidate) &&
+                candidate.isActiveAndEnabled && IsTargetSite(candidate) &&
                 candidate.Contains(player.transform.position))
             {
                 site = candidate;
@@ -350,10 +427,24 @@ public sealed class BombRules : MonoBehaviour
         GameObject instance = null;
         try
         {
-            instance = await ResourceMgr.instance.InstantiateAsync(
-                _bombResourceId,
-                position,
-                Quaternion.identity);
+            if (_bombAssets == null)
+            {
+                _bombAssets = new ResourceScope(ResourceMgr.instance);
+            }
+            GameObject prefab = await GameplaySimulation.AwaitAsync(this,
+                _bombAssets.LoadAsync<GameObject>(_bombResourceId), "bomb.prefab.load");
+            if (!this)
+            {
+                return null;
+            }
+            if (prefab)
+            {
+                instance = Instantiate(prefab, position, Quaternion.identity);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            return null;
         }
         catch (Exception exception)
         {
@@ -362,15 +453,22 @@ public sealed class BombRules : MonoBehaviour
 
         if (instance && instance.TryGetComponent(out BombEntity entity))
         {
+            GameplaySimulation.RegisterSpawn(this, instance, "bomb");
             return entity;
         }
 
         if (instance)
         {
-            ResourceMgr.instance.ReleaseInstance(instance);
+            instance.SetActive(false);
+            if (!ResourceMgr.instance.ReleaseInstance(instance)) Destroy(instance);
         }
 
-        return CreateFallbackBomb(position);
+        BombEntity fallback = CreateFallbackBomb(position);
+        if (fallback)
+        {
+            GameplaySimulation.RegisterSpawn(this, fallback.gameObject, "bomb");
+        }
+        return fallback;
     }
 
     private async void SpawnMissingBomb()
@@ -378,10 +476,19 @@ public sealed class BombRules : MonoBehaviour
         int generation = _roundGeneration;
         _bombSpawnPending = true;
         Vector3 spawnOrigin = _attackerSpawn ? _attackerSpawn.position : transform.position;
-        BombEntity spawned = await SpawnBomb(FindAvailableBombSpawn(spawnOrigin));
-        if (generation == _roundGeneration)
+        BombEntity spawned;
+        try
         {
-            _bombSpawnPending = false;
+            spawned = await GameplaySimulation.AwaitAsync(this,
+                SpawnBomb(FindAvailableBombSpawn(spawnOrigin)), "bomb.missing.spawn", ReleaseSpawned);
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+        finally
+        {
+            if (generation == _roundGeneration) _bombSpawnPending = false;
         }
         if (generation != _roundGeneration || !this || !_roundPrepared || _bomb)
         {
@@ -429,14 +536,14 @@ public sealed class BombRules : MonoBehaviour
         return origin + Vector3.forward * BombPlayerClearance;
     }
 
-    private static bool IsBombSpawnClear(Vector3 position)
+    private bool IsBombSpawnClear(Vector3 position)
     {
         float clearanceSquared = BombPlayerClearance * BombPlayerClearance;
         IReadOnlyList<CharacterHealth> actors = CharacterHealth.Actors;
         for (int i = 0; i < actors.Count; i++)
         {
             CharacterHealth health = actors[i];
-            if (!health || health.IsDead)
+            if (!health || health.IsDead || !GameplaySimulation.SameWorld(this, health))
             {
                 continue;
             }
@@ -465,6 +572,7 @@ public sealed class BombRules : MonoBehaviour
         _bomb.Dropped += HandleDropped;
         _bomb.Defused += HandleDefused;
         _bomb.Exploded += HandleExploded;
+        _bomb.SetRules(this);
         _bomb.ConfigurePickupRadius(_pickupRadius);
         BombSpawned?.Invoke(_bomb);
     }
@@ -480,6 +588,7 @@ public sealed class BombRules : MonoBehaviour
         _bomb.Dropped -= HandleDropped;
         _bomb.Defused -= HandleDefused;
         _bomb.Exploded -= HandleExploded;
+        _bomb.SetRules(null);
     }
 
     private void TryAutoPickup()
@@ -491,7 +600,8 @@ public sealed class BombRules : MonoBehaviour
         {
             CharacterHealth health = actors[i];
             PlayerInfo player = health ? health.PlayerInfo : null;
-            if (!player || health.IsDead || GetTeam(player) != _attackerTeam ||
+            if (!player || health.IsDead || !GameplaySimulation.SameWorld(this, health) ||
+                GetTeam(player) != _attackerTeam ||
                 (player.transform.position - _bomb.transform.position).sqrMagnitude > radiusSquared)
             {
                 continue;
@@ -506,7 +616,8 @@ public sealed class BombRules : MonoBehaviour
 
     public void RegisterPlayer(PlayerInfo player)
     {
-        if (!player)
+        if (!player || !GameplaySimulation.SameWorld(this, player) ||
+            !player.TryGetComponent<PlayerMoveCtrl>(out _) || !player.TryGetComponent<PlayerActionCtrl>(out _))
         {
             return;
         }
@@ -546,7 +657,7 @@ public sealed class BombRules : MonoBehaviour
         for (int i = 0; i < actors.Count; i++)
         {
             CharacterHealth health = actors[i];
-            if (health && health.PlayerInfo)
+            if (health && health.PlayerInfo && GameplaySimulation.SameWorld(this, health))
             {
                 RegisterPlayer(health.PlayerInfo);
             }
@@ -581,7 +692,8 @@ public sealed class BombRules : MonoBehaviour
 
     private bool IsAlive(PlayerInfo player)
     {
-        return player && player.TryGetComponent(out CharacterHealth health) && !health.IsDead;
+        return player && GameplaySimulation.SameWorld(this, player) &&
+            player.TryGetComponent(out CharacterHealth health) && !health.IsDead;
     }
 
     private void ResolveGroundPose(
@@ -594,7 +706,7 @@ public sealed class BombRules : MonoBehaviour
         position = origin;
         rotation = Quaternion.Euler(0f, yaw, 0f);
         Vector3 rayOrigin = origin + Vector3.up * GroundProbeHeight;
-        int hitCount = Physics.RaycastNonAlloc(
+        int hitCount = GameplaySimulationPhysics.RaycastNonAlloc(this,
             rayOrigin,
             Vector3.down,
             _groundHits,
@@ -660,7 +772,7 @@ public sealed class BombRules : MonoBehaviour
     private void HandleExploded(BombEntity bomb)
     {
         Vector3 explosionPosition = bomb ? bomb.transform.position : transform.position;
-        BombExplosionEffect.Spawn(explosionPosition, _explosionVisualScale);
+        BombExplosionEffect.Spawn(explosionPosition, _explosionVisualScale, this);
         KillActorsInExplosion(explosionPosition);
         BombExploded?.Invoke();
         CompleteRound(_attackerTeam);
@@ -673,7 +785,7 @@ public sealed class BombRules : MonoBehaviour
         for (int i = actors.Count - 1; i >= 0; i--)
         {
             CharacterHealth health = actors[i];
-            if (!health || health.IsDead)
+            if (!health || health.IsDead || !GameplaySimulation.SameWorld(this, health))
             {
                 continue;
             }
@@ -753,6 +865,7 @@ public sealed class BombRules : MonoBehaviour
             return;
         }
 
+        entity.gameObject.SetActive(false);
         if (!ResourceMgr.instance.ReleaseInstance(entity.gameObject))
         {
             Destroy(entity.gameObject);

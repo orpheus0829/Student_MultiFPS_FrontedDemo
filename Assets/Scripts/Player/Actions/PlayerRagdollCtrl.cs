@@ -47,7 +47,10 @@ public sealed class PlayerRagdollCtrl : MonoBehaviour
         Collider[] ownColliders = GetComponentsInChildren<Collider>(true);
         for (int i = 0; i < ActiveRagdolls.Count; i++)
         {
-            ActiveRagdolls[i].IgnoreCharacterColliders(ownColliders);
+            if (GameplaySimulation.SameWorld(this, ActiveRagdolls[i]))
+            {
+                ActiveRagdolls[i].IgnoreCharacterColliders(ownColliders);
+            }
         }
     }
 
@@ -125,7 +128,10 @@ public sealed class PlayerRagdollCtrl : MonoBehaviour
         Collider[] ownColliders = GetComponentsInChildren<Collider>(true);
         for (int i = 0; i < ActiveRagdolls.Count; i++)
         {
-            ActiveRagdolls[i].IgnoreCharacterColliders(ownColliders);
+            if (GameplaySimulation.SameWorld(this, ActiveRagdolls[i]))
+            {
+                ActiveRagdolls[i].IgnoreCharacterColliders(ownColliders);
+            }
         }
     }
 
@@ -179,6 +185,7 @@ public sealed class PlayerRagdollCtrl : MonoBehaviour
         _bodyAnimator.enabled = false;
         for (int i = 0; i < _bodies.Count; i++)
         {
+            _bodies[i].interpolation = RigidbodyInterpolation.Interpolate;
             _bodies[i].isKinematic = false;
             _bodies[i].useGravity = true;
             _colliders[i].enabled = true;
@@ -187,7 +194,8 @@ public sealed class PlayerRagdollCtrl : MonoBehaviour
         CharacterHealth[] characters = FindObjectsByType<CharacterHealth>(FindObjectsSortMode.None);
         for (int i = 0; i < characters.Length; i++)
         {
-            if (characters[i].transform.IsChildOf(transform))
+            if (!GameplaySimulation.SameWorld(this, characters[i]) ||
+                characters[i].transform.IsChildOf(transform))
             {
                 continue;
             }
@@ -209,6 +217,7 @@ public sealed class PlayerRagdollCtrl : MonoBehaviour
             _bodies[i].linearVelocity = Vector3.zero;
             _bodies[i].angularVelocity = Vector3.zero;
             _bodies[i].isKinematic = true;
+            _bodies[i].interpolation = RigidbodyInterpolation.None;
             _bodies[i].useGravity = false;
             _colliders[i].enabled = false;
         }
@@ -260,7 +269,7 @@ public sealed class PlayerRagdollCtrl : MonoBehaviour
 
         Rigidbody body = bone.gameObject.AddComponent<Rigidbody>();
         body.mass = mass;
-        body.interpolation = RigidbodyInterpolation.Interpolate;
+        body.interpolation = RigidbodyInterpolation.None;
         body.linearDamping = 0.5f;
         body.angularDamping = 3f;
         body.solverIterations = 12;

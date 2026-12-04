@@ -44,6 +44,10 @@ public sealed class RoomPlayerIdentity : MonoBehaviour
 
     private void Start()
     {
+        if (GameplaySimulation.IsReplay(this))
+        {
+            return;
+        }
         RegisterActive();
         if (TryGetLocal(out RoomPlayerIdentity local) && local == this)
         {
@@ -125,6 +129,10 @@ public sealed class RoomPlayerIdentity : MonoBehaviour
 
     private void RegisterActive()
     {
+        if (GameplaySimulation.IsReplay(this))
+        {
+            return;
+        }
         if (ActivePlayers.Contains(this)) return;
         ActivePlayers.Add(this);
         RosterChanged?.Invoke();
@@ -153,7 +161,7 @@ public sealed class RoomPlayerIdentity : MonoBehaviour
         for (int i = 0; i < scenePlayers.Length; i++)
         {
             RoomPlayerIdentity player = scenePlayers[i];
-            if (player && player.gameObject.scene.IsValid() && !ActivePlayers.Contains(player))
+            if (player && player.gameObject.scene.IsValid() && !GameplaySimulation.IsReplay(player) && !ActivePlayers.Contains(player))
                 ActivePlayers.Add(player);
         }
     }

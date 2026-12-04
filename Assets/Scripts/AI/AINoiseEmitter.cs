@@ -32,24 +32,28 @@ public sealed class AINoiseEmitter : MonoBehaviour
 
     private void Update()
     {
-        if (!_move || Time.time < _nextMovementNoiseTime)
+        if (!GameplaySimulation.BeginStep(this, nameof(Update)))
+        {
+            return;
+        }
+        if (!_move || GameplaySimulation.Time(this) < _nextMovementNoiseTime)
         {
             return;
         }
         if (_move.IsSliding)
         {
             AINoiseBus.Emit(transform.position, SlideNoiseRadius, 1.8f, transform);
-            _nextMovementNoiseTime = Time.time + SlideNoiseInterval;
+            _nextMovementNoiseTime = GameplaySimulation.Time(this) + SlideNoiseInterval;
         }
         else if (_move.IsSprinting && _move.IsGrounded)
         {
             AINoiseBus.Emit(transform.position, SprintNoiseRadius, 1.25f, transform);
-            _nextMovementNoiseTime = Time.time + SprintStepInterval;
+            _nextMovementNoiseTime = GameplaySimulation.Time(this) + SprintStepInterval;
         }
         else if (_move.IsMoving && _move.IsGrounded)
         {
             AINoiseBus.Emit(transform.position, WalkNoiseRadius, 0.8f, transform);
-            _nextMovementNoiseTime = Time.time + WalkStepInterval;
+            _nextMovementNoiseTime = GameplaySimulation.Time(this) + WalkStepInterval;
         }
     }
 

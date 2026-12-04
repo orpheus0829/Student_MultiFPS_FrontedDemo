@@ -14,7 +14,6 @@ public sealed class BombDefuseWireView : MonoBehaviour
     [SerializeField, Min(0.001f)] private float _wireWidth = 0.009f;
 
     private PlayerInfo _defuser;
-    private Transform _replayDefuser;
     private Transform _leftHand;
     private Transform _rightHand;
 
@@ -28,15 +27,14 @@ public sealed class BombDefuseWireView : MonoBehaviour
 
     private void LateUpdate()
     {
-        if (!_defuser && !_replayDefuser)
+        if (!GameplaySimulation.BeginStep(this, nameof(LateUpdate)) || !_defuser)
         {
             return;
         }
 
         Vector3 handMidpoint = _leftHand && _rightHand
             ? (_leftHand.position + _rightHand.position) * 0.5f
-            : (_defuser ? _defuser.transform.position : _replayDefuser.position) +
-                Vector3.up * _handHeightFallback;
+            : _defuser.transform.position + Vector3.up * _handHeightFallback;
         Vector3 bombPoint = transform.position + transform.up * 0.12f;
         Vector3 side = Vector3.Cross(Vector3.up, bombPoint - handMidpoint).normalized;
         if (side.sqrMagnitude < 0.01f)
@@ -57,7 +55,6 @@ public sealed class BombDefuseWireView : MonoBehaviour
     public void SetDefuser(PlayerInfo defuser)
     {
         _defuser = defuser;
-        _replayDefuser = null;
         _leftHand = null;
         _rightHand = null;
         if (_defuser && _defuser.TryGetComponent(out PlayerAnimationCtrl animationCtrl))
@@ -72,15 +69,6 @@ public sealed class BombDefuseWireView : MonoBehaviour
             }
         }
         SetLinesVisible(_defuser);
-    }
-
-    public void SetReplayHands(Transform defuser, Transform leftHand, Transform rightHand)
-    {
-        _defuser = null;
-        _replayDefuser = defuser;
-        _leftHand = leftHand;
-        _rightHand = rightHand;
-        SetLinesVisible(_replayDefuser);
     }
 
     private void ConfigureLine(LineRenderer line, Color color)
@@ -119,7 +107,7 @@ public sealed class BombDefuseWireView : MonoBehaviour
         {
             float t = i / 8f;
             float arch = 4f * t * (1f - t);
-            float drift = Mathf.Sin(Time.time * _swaySpeed + t * 4f + phase) * _sway;
+            float drift = Mathf.Sin(GameplaySimulation.Time(this) * _swaySpeed + t * 4f + phase) * _sway;
             Vector3 point = Vector3.Lerp(start, end, t) - Vector3.up * (_sag * arch) +
                 side * ((lateralOffset + drift) * arch);
             line.SetPosition(i, point);

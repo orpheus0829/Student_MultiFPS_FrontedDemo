@@ -2,6 +2,36 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 
+[Serializable]
+public sealed class PlayerMoveSimulationState
+{
+    public Vector2 MoveInput;
+    public Vector3 LocalVelocity;
+    public Vector3 HorizontalVelocity;
+    public Vector3 AirSprintCarryVelocity;
+    public Vector3 QueuedDisplacement;
+    public Vector3 VaultStartPosition;
+    public Vector3 VaultTargetPosition;
+    public Vector3 SlideDirection;
+    public bool SprintRequested;
+    public bool IsSprinting;
+    public bool IsVaulting;
+    public bool IsSliding;
+    public bool IsGrounded;
+    public bool AirSlideEligible;
+    public float VerticalSpeed;
+    public float VaultElapsed;
+    public float SlideElapsed;
+    public float StandingHeight;
+    public Vector3 StandingCenter;
+    public float ExternalSpeedMultiplier;
+    public float GameplaySpeedMultiplier;
+    public float AirSprintCarryRemaining;
+    public float QueuedSlideRemaining;
+    public float ControllerHeight;
+    public Vector3 ControllerCenter;
+}
+
 [DisallowMultipleComponent]
 public sealed class PlayerMoveCtrl : MonoBehaviour
 {
@@ -47,6 +77,7 @@ public sealed class PlayerMoveCtrl : MonoBehaviour
     private bool _isVaulting;
     private bool _isSliding;
     private bool _isGrounded;
+    private bool _hasRestoredGroundedState;
     private bool _airSlideEligible;
     private bool _externalLock;
     private float _verticalSpeed;
@@ -145,11 +176,90 @@ public sealed class PlayerMoveCtrl : MonoBehaviour
         }
     }
 
+    public bool IsExternallyLocked { get { return _externalLock; } }
+    public bool IsSprintRequested { get { return _sprintRequested; } }
+
+    public PlayerMoveSimulationState CaptureSimulationState()
+    {
+        return new PlayerMoveSimulationState
+        {
+            MoveInput = _moveInput,
+            LocalVelocity = _localVelocity,
+            HorizontalVelocity = _horizontalVelocity,
+            AirSprintCarryVelocity = _airSprintCarryVelocity,
+            QueuedDisplacement = _queuedDisplacement,
+            VaultStartPosition = _vaultStartPosition,
+            VaultTargetPosition = _vaultTargetPosition,
+            SlideDirection = _slideDirection,
+            SprintRequested = _sprintRequested,
+            IsSprinting = _isSprinting,
+            IsVaulting = _isVaulting,
+            IsSliding = _isSliding,
+            IsGrounded = _isGrounded,
+            AirSlideEligible = _airSlideEligible,
+            VerticalSpeed = _verticalSpeed,
+            VaultElapsed = _vaultElapsed,
+            SlideElapsed = _slideElapsed,
+            StandingHeight = _standingHeight,
+            StandingCenter = _standingCenter,
+            ExternalSpeedMultiplier = _externalSpeedMultiplier,
+            GameplaySpeedMultiplier = _gameplaySpeedMultiplier,
+            AirSprintCarryRemaining = _airSprintCarryRemaining,
+            QueuedSlideRemaining = _queuedSlideRemaining,
+            ControllerHeight = _characterController ? _characterController.height : 0f,
+            ControllerCenter = _characterController ? _characterController.center : Vector3.zero
+        };
+    }
+
+    public void RestoreSimulationState(PlayerMoveSimulationState state)
+    {
+        if (state == null) return;
+        _moveInput = state.MoveInput;
+        _localVelocity = state.LocalVelocity;
+        _horizontalVelocity = state.HorizontalVelocity;
+        _airSprintCarryVelocity = state.AirSprintCarryVelocity;
+        _queuedDisplacement = state.QueuedDisplacement;
+        _vaultStartPosition = state.VaultStartPosition;
+        _vaultTargetPosition = state.VaultTargetPosition;
+        _slideDirection = state.SlideDirection;
+        _sprintRequested = state.SprintRequested;
+        _isSprinting = state.IsSprinting;
+        _isVaulting = state.IsVaulting;
+        _isSliding = state.IsSliding;
+        _isGrounded = state.IsGrounded;
+        _hasRestoredGroundedState = true;
+        _airSlideEligible = state.AirSlideEligible;
+        _verticalSpeed = state.VerticalSpeed;
+        _vaultElapsed = state.VaultElapsed;
+        _slideElapsed = state.SlideElapsed;
+        _standingHeight = state.StandingHeight;
+        _standingCenter = state.StandingCenter;
+        _externalSpeedMultiplier = state.ExternalSpeedMultiplier;
+        _gameplaySpeedMultiplier = state.GameplaySpeedMultiplier;
+        _airSprintCarryRemaining = state.AirSprintCarryRemaining;
+        _queuedSlideRemaining = state.QueuedSlideRemaining;
+        if (_characterController && state.ControllerHeight > 0f)
+        {
+            _characterController.height = state.ControllerHeight;
+            _characterController.center = state.ControllerCenter;
+        }
+    }
+
     public bool IsGrounded
     {
         get
         {
             return _isGrounded;
+        }
+    }
+
+    private bool HasGroundContact
+    {
+        get
+        {
+            return _hasRestoredGroundedState
+                ? _isGrounded
+                : _characterController && _characterController.isGrounded;
         }
     }
 
@@ -221,6 +331,10 @@ public sealed class PlayerMoveCtrl : MonoBehaviour
 
     private void Update()
     {
+        if (!GameplaySimulation.BeginStep(this, nameof(Update)))
+        {
+            return;
+        }
         if (_isVaulting)
         {
             UpdateVault();
@@ -257,7 +371,7 @@ public sealed class PlayerMoveCtrl : MonoBehaviour
     public bool TryJumpOrVault()
     {
         if (_externalLock || !_characterController || !_playerData || _isVaulting || _isSliding ||
-            !_characterController.isGrounded)
+            !HasGroundContact)
         {
             return false;
         }
@@ -280,7 +394,7 @@ public sealed class PlayerMoveCtrl : MonoBehaviour
             return false;
         }
 
-        if (!_characterController.isGrounded || _verticalSpeed > 0f)
+        if (!HasGroundContact || _verticalSpeed > 0f)
         {
             if (!_airSlideEligible)
             {
@@ -356,6 +470,11 @@ public sealed class PlayerMoveCtrl : MonoBehaviour
         bool isLocked = _externalLockOwners.Count > 0;
         if (_externalLock == isLocked) return;
         _externalLock = isLocked;
+        GameplaySimulation.RecordOperation(this, new GameplayOperation
+        {
+            Kind = GameplayOperationKind.MovementLock,
+            BoolValue = isLocked
+        });
         if (isLocked)
         {
             ResetInput();
@@ -375,7 +494,7 @@ public sealed class PlayerMoveCtrl : MonoBehaviour
 
     private void UpdateMovement()
     {
-        _isGrounded = _characterController.isGrounded;
+        _isGrounded = HasGroundContact;
         if (_isGrounded && _verticalSpeed < 0f)
         {
             _verticalSpeed = _playerData.GroundedForce;
@@ -388,7 +507,7 @@ public sealed class PlayerMoveCtrl : MonoBehaviour
         }
         if (_queuedSlideRemaining > 0f)
         {
-            _queuedSlideRemaining = Mathf.Max(0f, _queuedSlideRemaining - Time.deltaTime);
+            _queuedSlideRemaining = Mathf.Max(0f, _queuedSlideRemaining - GameplaySimulation.DeltaTime(this));
         }
 
         Vector3 horizontalDirection = _externalLock
@@ -404,7 +523,7 @@ public sealed class PlayerMoveCtrl : MonoBehaviour
             ? _playerData.SprintSpeed
             : _playerData.MoveSpeed;
         moveSpeed *= _externalSpeedMultiplier * _gameplaySpeedMultiplier;
-        _verticalSpeed += _playerData.Gravity * Time.deltaTime;
+        _verticalSpeed += _playerData.Gravity * GameplaySimulation.DeltaTime(this);
 
         Vector3 desiredVelocity = horizontalDirection * moveSpeed;
         bool airborne = !_isGrounded || _verticalSpeed > 0f;
@@ -416,7 +535,7 @@ public sealed class PlayerMoveCtrl : MonoBehaviour
         {
             _airSprintCarryRemaining = Mathf.Max(
                 0f,
-                _airSprintCarryRemaining - Time.deltaTime);
+                _airSprintCarryRemaining - GameplaySimulation.DeltaTime(this));
             float elapsed = _airSprintCarryDuration - _airSprintCarryRemaining;
             float holdTime = _airSprintCarryDuration * _airSprintCarryHoldFraction;
             float releaseProgress = Mathf.Clamp01(
@@ -435,14 +554,14 @@ public sealed class PlayerMoveCtrl : MonoBehaviour
         _horizontalVelocity = Vector3.MoveTowards(
             _horizontalVelocity,
             desiredVelocity,
-            acceleration * Time.deltaTime);
+            acceleration * GameplaySimulation.DeltaTime(this));
 
-        Vector3 displacement = _horizontalVelocity * Time.deltaTime;
-        displacement += Vector3.up * _verticalSpeed * Time.deltaTime;
+        Vector3 displacement = _horizontalVelocity * GameplaySimulation.DeltaTime(this);
+        displacement += Vector3.up * _verticalSpeed * GameplaySimulation.DeltaTime(this);
         displacement += ConsumeQueuedDisplacement();
         MoveCharacter(displacement);
 
-        _isGrounded = _characterController.isGrounded;
+        _isGrounded = HasGroundContact;
         if (_isGrounded)
         {
             bool startBufferedSlide = _queuedSlideRemaining > 0f && _airSlideEligible;
@@ -458,7 +577,7 @@ public sealed class PlayerMoveCtrl : MonoBehaviour
     private void UpdateVault()
     {
         _queuedDisplacement = Vector3.zero;
-        _vaultElapsed += Time.deltaTime;
+        _vaultElapsed += GameplaySimulation.DeltaTime(this);
         float progress = Mathf.Clamp01(_vaultElapsed / _actionSet.VaultDuration);
         Vector3 targetPosition = _actionSet.EvaluateVaultPosition(
             _vaultStartPosition,
@@ -467,7 +586,7 @@ public sealed class PlayerMoveCtrl : MonoBehaviour
         float pathLength = Vector3.Distance(_vaultStartPosition, _vaultTargetPosition) +
             _playerData.VaultHighHeight;
         float maxStep = Mathf.Max(1.5f, pathLength / _actionSet.VaultDuration * 1.8f) *
-            Time.deltaTime;
+            GameplaySimulation.DeltaTime(this);
         MoveCharacter(Vector3.ClampMagnitude(targetPosition - transform.position, maxStep));
 
         if (progress < 1f ||
@@ -482,15 +601,15 @@ public sealed class PlayerMoveCtrl : MonoBehaviour
 
     private void UpdateSlide()
     {
-        _slideElapsed += Time.deltaTime;
+        _slideElapsed += GameplaySimulation.DeltaTime(this);
         float progress = Mathf.Clamp01(_slideElapsed / _actionSet.SlideDuration);
         float speed = _actionSet.EvaluateSlideSpeed(progress) *
             _externalSpeedMultiplier * _gameplaySpeedMultiplier;
-        _verticalSpeed += _playerData.Gravity * Time.deltaTime;
-        Vector3 displacement = _slideDirection * speed * Time.deltaTime;
-        displacement += Vector3.up * _verticalSpeed * Time.deltaTime;
+        _verticalSpeed += _playerData.Gravity * GameplaySimulation.DeltaTime(this);
+        Vector3 displacement = _slideDirection * speed * GameplaySimulation.DeltaTime(this);
+        displacement += Vector3.up * _verticalSpeed * GameplaySimulation.DeltaTime(this);
         MoveCharacter(displacement);
-        _isGrounded = _characterController.isGrounded;
+        _isGrounded = HasGroundContact;
 
         if (progress >= 1f || !_isGrounded)
         {
@@ -555,7 +674,7 @@ public sealed class PlayerMoveCtrl : MonoBehaviour
             footHeight + _playerData.VaultLowHeight,
             controllerBounds.center.z);
 
-        if (!Physics.Raycast(
+        if (!GameplaySimulationPhysics.Raycast(this,
                 obstacleOrigin,
                 forward,
                 out RaycastHit obstacleHit,
@@ -573,7 +692,7 @@ public sealed class PlayerMoveCtrl : MonoBehaviour
         float topProbeDistance = _playerData.VaultHighHeight - _playerData.VaultLowHeight +
             _playerData.VaultClearancePadding * 2f;
 
-        if (!Physics.Raycast(
+        if (!GameplaySimulationPhysics.Raycast(this,
                 topProbeOrigin,
                 Vector3.down,
                 out RaycastHit topHit,
@@ -619,7 +738,7 @@ public sealed class PlayerMoveCtrl : MonoBehaviour
         Vector3 center = targetPosition + centerOffset;
         Vector3 capsuleOffset = Vector3.up * (halfHeight - radius);
 
-        int count = Physics.OverlapCapsuleNonAlloc(
+        int count = GameplaySimulationPhysics.OverlapCapsuleNonAlloc(this,
             center - capsuleOffset,
             center + capsuleOffset,
             radius,
@@ -671,7 +790,7 @@ public sealed class PlayerMoveCtrl : MonoBehaviour
         transform.rotation = Quaternion.RotateTowards(
             transform.rotation,
             targetRotation,
-            _thirdPersonTurnSpeed * Time.deltaTime);
+            _thirdPersonTurnSpeed * GameplaySimulation.DeltaTime(this));
         _cameraCtrl.KeepThirdPersonLookDirection();
     }
 
@@ -685,7 +804,7 @@ public sealed class PlayerMoveCtrl : MonoBehaviour
              (_cameraCtrl && _cameraCtrl.IsThirdPerson)) &&
             _moveInput.sqrMagnitude > InputThreshold * InputThreshold;
         if (wasSprinting && !_isSprinting &&
-            (!_characterController.isGrounded || _verticalSpeed > 0f))
+            (!HasGroundContact || _verticalSpeed > 0f))
         {
             _airSprintCarryVelocity = _horizontalVelocity;
             _airSprintCarryRemaining = _airSprintCarryDuration;
@@ -706,10 +825,18 @@ public sealed class PlayerMoveCtrl : MonoBehaviour
         {
             return;
         }
-        CollisionFlags collisionFlags = _characterController.Move(worldDisplacement);
-        _localVelocity = transform.InverseTransformDirection(_characterController.velocity);
+        Vector3 previousPosition = transform.position;
+        CollisionFlags collisionFlags = GameplaySimulationPhysics.MoveCharacter(_characterController, worldDisplacement);
+        GameplaySimulation.MotionTrace?.Invoke(this, _characterController, previousPosition,
+            worldDisplacement, transform.position, collisionFlags);
+        _hasRestoredGroundedState = false;
+        float deltaTime = GameplaySimulation.DeltaTime(this);
+        Vector3 velocity = deltaTime > 0f
+            ? (transform.position - previousPosition) / deltaTime
+            : Vector3.zero;
+        _localVelocity = transform.InverseTransformDirection(velocity);
         _horizontalVelocity = Vector3.ProjectOnPlane(
-            _characterController.velocity,
+            velocity,
             Vector3.up);
         if ((collisionFlags & CollisionFlags.Above) != 0 && _verticalSpeed > 0f)
         {
@@ -731,7 +858,7 @@ public sealed class PlayerMoveCtrl : MonoBehaviour
             _characterController.center = _standingCenter;
         }
         _isSliding = false;
-        _isGrounded = _characterController.isGrounded;
+        _isGrounded = HasGroundContact;
         _verticalSpeed = _playerData.GroundedForce;
         VaultFinished?.Invoke();
     }
@@ -751,6 +878,7 @@ public sealed class PlayerMoveCtrl : MonoBehaviour
         _airSprintCarryRemaining = 0f;
         _isVaulting = false;
         _isGrounded = false;
+        _hasRestoredGroundedState = false;
         _verticalSpeed = 0f;
         _vaultElapsed = 0f;
         _slideElapsed = 0f;

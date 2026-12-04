@@ -12,6 +12,53 @@ namespace GunDemo.Tests
     public sealed class CombatFeedbackPlayModeTests
     {
         [UnityTest]
+        public IEnumerator SuspendingDeathPresentation_ReleasesKillerOutlineAndPendingLoad()
+        {
+            yield return LoadExampleScene();
+            Type inputType = GetRuntimeType("PlayerInputCtrl");
+            Type lifeType = GetRuntimeType("PlayerLifeCtrl");
+            Type infoType = GetRuntimeType("PlayerInfo");
+            Type healthType = GetRuntimeType("CharacterHealth");
+            Component input = UnityEngine.Object.FindFirstObjectByType(inputType) as Component;
+            Assert.That(input, Is.Not.Null);
+            Behaviour life = input.GetComponent(lifeType) as Behaviour;
+            Assert.That(life, Is.Not.Null);
+            GameObject attacker = new GameObject("击杀者描边生命周期测试");
+            try
+            {
+                Component instigator = attacker.AddComponent(infoType);
+                FieldInfo outlineField = lifeType.GetField("_killerOutline",
+                    BindingFlags.Instance | BindingFlags.NonPublic);
+                FieldInfo targetField = lifeType.GetField("_killerLookTarget",
+                    BindingFlags.Instance | BindingFlags.NonPublic);
+                Assert.That(outlineField, Is.Not.Null);
+                Assert.That(targetField, Is.Not.Null);
+                lifeType.GetField("_autoRespawn", BindingFlags.Instance | BindingFlags.NonPublic)
+                    .SetValue(life, false);
+                GetRuntimeType("CombatDamage").GetMethod("Kill", new[] { healthType, infoType })
+                    .Invoke(null, new object[] { input.GetComponent(healthType), instigator });
+                Component outline = outlineField.GetValue(life) as Component;
+                Assert.That(outline, Is.Not.Null);
+                Assert.That(targetField.GetValue(life), Is.SameAs(attacker.transform));
+                life.enabled = false;
+                Assert.That(outlineField.GetValue(life), Is.Null);
+                Assert.That(targetField.GetValue(life), Is.Null);
+                Assert.That(outline.GetType().GetField("_commandBuffer",
+                    BindingFlags.Instance | BindingFlags.NonPublic).GetValue(outline), Is.Null);
+                yield return null;
+                yield return null;
+                Assert.That(attacker.GetComponent(GetRuntimeType("DeathKillerOutline")), Is.Null);
+                life.enabled = true;
+                Assert.That((bool)lifeType.GetMethod("TryRespawn").Invoke(life, null), Is.True);
+                Assert.That(outlineField.GetValue(life), Is.Null);
+            }
+            finally
+            {
+                UnityEngine.Object.Destroy(attacker);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator FeedbackComponentsRegisterAgainAfterReenable()
         {
             yield return LoadExampleScene();

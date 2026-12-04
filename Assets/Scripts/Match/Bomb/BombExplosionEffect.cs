@@ -8,15 +8,26 @@ public sealed class BombExplosionEffect : MonoBehaviour
     private Texture2D _particleTexture;
     private Light _flashLight;
     private float _flashRemaining;
+    private float _expiresAt;
 
     private void Update()
     {
+        if (!GameplaySimulation.BeginStep(this, nameof(Update)))
+        {
+            return;
+        }
+        if (GameplaySimulation.Time(this) >= _expiresAt)
+        {
+            gameObject.SetActive(false);
+            Destroy(gameObject);
+            return;
+        }
         if (!_flashLight || _flashRemaining <= 0f)
         {
             return;
         }
 
-        _flashRemaining = Mathf.Max(0f, _flashRemaining - Time.deltaTime);
+        _flashRemaining = Mathf.Max(0f, _flashRemaining - GameplaySimulation.DeltaTime(this));
         float normalized = _flashRemaining / 0.45f;
         _flashLight.intensity = 26000f * normalized * normalized;
         _flashLight.range = Mathf.Lerp(12f, 38f, normalized);
@@ -42,13 +53,21 @@ public sealed class BombExplosionEffect : MonoBehaviour
         }
     }
 
-    public static void Spawn(Vector3 worldPosition, float scale)
+    public static void Spawn(Vector3 worldPosition, float scale, Component owner = null)
     {
         GameObject root = new GameObject("C4_Explosion");
+        if (owner)
+        {
+            UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(root, GameplaySimulation.GetScene(owner));
+        }
         root.transform.position = worldPosition + Vector3.up * 0.3f;
         BombExplosionEffect effect = root.AddComponent<BombExplosionEffect>();
+        effect._expiresAt = GameplaySimulation.Time(effect) + 6f;
         effect.Build(Mathf.Max(1f, scale));
-        Destroy(root, 6f);
+        if (owner)
+        {
+            GameplaySimulation.RegisterSpawn(owner, root, "bomb_explosion");
+        }
     }
 
     private void Build(float scale)

@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using UnityEngine;
@@ -14,7 +15,7 @@ public sealed class DroppedWeaponEntity : MonoBehaviour, IWorldInteraction
     private float _lifetimeSeconds = 60f;
     private bool _isBeingPickedUp;
     private Vector3 _pendingVelocity;
-    private SmartTimer.TimerTask _lifetimeTask;
+    private float _expiresAt;
 
     public string WeaponResourceId { get { return _weaponResourceId; } }
     public int MagazineAmmo { get { return _magazineAmmo; } }
@@ -23,26 +24,31 @@ public sealed class DroppedWeaponEntity : MonoBehaviour, IWorldInteraction
     private void OnEnable()
     {
         if (!All.Contains(this)) All.Add(this);
-        _lifetimeTask = SmartTimer.instance.SetTimer(
-            this, SmartTimer.Mode.Realtime, _lifetimeSeconds,
-            onEnd: RemoveExpired);
+        _expiresAt = GameplaySimulation.UnscaledTime(this) + _lifetimeSeconds;
+    }
+
+    private void Update()
+    {
+        if (!GameplaySimulation.BeginStep(this, nameof(Update)))
+        {
+            return;
+        }
+        if (GameplaySimulation.UnscaledTime(this) >= _expiresAt)
+        {
+            RemoveExpired();
+        }
     }
 
     private void OnDisable()
     {
         All.Remove(this);
-        if (_lifetimeTask != null)
-        {
-            _lifetimeTask.OnEnd -= RemoveExpired;
-            _lifetimeTask.Stop();
-            _lifetimeTask = null;
-        }
     }
 
     private void RemoveExpired()
     {
         if (this)
         {
+            gameObject.SetActive(false);
             Destroy(gameObject);
         }
     }
@@ -51,14 +57,38 @@ public sealed class DroppedWeaponEntity : MonoBehaviour, IWorldInteraction
     {
         for (int i = All.Count - 1; i >= 0; i--)
         {
-            if (All[i]) Destroy(All[i].gameObject);
+            if (All[i] && !GameplaySimulation.IsReplay(All[i]))
+            {
+                DroppedWeaponEntity entity = All[i];
+                All.RemoveAt(i);
+                entity.gameObject.SetActive(false);
+                Destroy(entity.gameObject);
+            }
         }
-        All.Clear();
+    }
+
+    public static void ClearInScene(UnityEngine.SceneManagement.Scene scene)
+    {
+        if (!scene.IsValid())
+        {
+            return;
+        }
+        for (int i = All.Count - 1; i >= 0; i--)
+        {
+            DroppedWeaponEntity entity = All[i];
+            if (!entity || GameplaySimulation.GetScene(entity) != scene)
+            {
+                continue;
+            }
+            All.RemoveAt(i);
+            entity.gameObject.SetActive(false);
+            Destroy(entity.gameObject);
+        }
     }
 
     public bool CanInteract(GameObject interactor)
     {
-        return !_isBeingPickedUp && interactor &&
+        return !_isBeingPickedUp && interactor && interactor.scene == gameObject.scene &&
             interactor.TryGetComponent(out PlayerWeaponWorldInteractionCtrl interactionCtrl) &&
             !interactionCtrl.IsBusy;
     }
@@ -72,10 +102,18 @@ public sealed class DroppedWeaponEntity : MonoBehaviour, IWorldInteraction
         }
 
         _isBeingPickedUp = true;
-        bool acquired = await interactionCtrl.TryAcquireWeaponAsync(
-            _weaponResourceId,
-            _magazineAmmo,
-            _reserveAmmo);
+        bool acquired;
+        try
+        {
+            acquired = await GameplaySimulation.AwaitAsync(this,
+                interactionCtrl.TryAcquireWeaponAsync(_weaponResourceId, _magazineAmmo, _reserveAmmo),
+                "dropped_weapon.pickup");
+        }
+        catch (OperationCanceledException)
+        {
+            if (this) _isBeingPickedUp = false;
+            return;
+        }
         if (!this)
         {
             return;
@@ -83,6 +121,7 @@ public sealed class DroppedWeaponEntity : MonoBehaviour, IWorldInteraction
 
         if (acquired)
         {
+            gameObject.SetActive(false);
             Destroy(gameObject);
             return;
         }
@@ -136,10 +175,12 @@ public sealed class DroppedWeaponEntity : MonoBehaviour, IWorldInteraction
         Vector3 position,
         Quaternion rotation,
         Vector3 impulse,
-        bool publishImmediately)
+        bool publishImmediately,
+        Component owner = null)
     {
         if (!sourceModel || string.IsNullOrWhiteSpace(weaponResourceId)) return null;
         GameObject dropped = Instantiate(sourceModel, position, rotation);
+        GameplaySimulation.RegisterSpawn(owner ? owner : sourceModel.transform, dropped, "dropped_weapon");
         if (!publishImmediately) dropped.SetActive(false);
         dropped.name = "掉落武器";
         dropped.transform.SetParent(null, true);
@@ -173,6 +214,7 @@ public sealed class DroppedWeaponEntity : MonoBehaviour, IWorldInteraction
 
         if (!hasModelBounds)
         {
+            dropped.SetActive(false);
             Destroy(dropped);
             return null;
         }
@@ -209,9 +251,16 @@ public sealed class DroppedWeaponEntity : MonoBehaviour, IWorldInteraction
         return entity;
     }
 
-    public void Publish()
+    public bool Publish()
     {
-        if (this && !gameObject.activeSelf)
+        if (!this) return false;
+        GameplaySimulationContext simulation = GameplaySimulation.GetContext(this);
+        if (simulation != null && !simulation.IsPlayable && !simulation.IsBootstrapping)
+        {
+            RemoveExpired();
+            return false;
+        }
+        if (!gameObject.activeSelf)
         {
             gameObject.SetActive(true);
             if (TryGetComponent(out Rigidbody body))
@@ -220,6 +269,7 @@ public sealed class DroppedWeaponEntity : MonoBehaviour, IWorldInteraction
             }
             _pendingVelocity = Vector3.zero;
         }
+        return true;
     }
 
     private static void EncapsulateRendererBounds(
@@ -267,7 +317,7 @@ public sealed class DroppedWeaponEntity : MonoBehaviour, IWorldInteraction
         for (int actorIndex = 0; actorIndex < actors.Count; actorIndex++)
         {
             CharacterHealth health = actors[actorIndex];
-            if (!health)
+            if (!health || health.gameObject.scene != droppedWeapon.scene)
             {
                 continue;
             }
@@ -305,6 +355,17 @@ public sealed class DroppedWeaponEntity : MonoBehaviour, IWorldInteraction
         return renderer is MeshRenderer || renderer is SkinnedMeshRenderer;
     }
 
+    public static Task<DroppedWeaponEntity> CreateFromResourceAsync(
+        string weaponResourceId,
+        int magazineAmmo,
+        int reserveAmmo,
+        WorldDropPlacement placement,
+        bool publishImmediately = true)
+    {
+        return CreateFromResourceAsync(weaponResourceId, magazineAmmo, reserveAmmo,
+            placement, publishImmediately, null);
+    }
+
     public static async Task<DroppedWeaponEntity> CreateFromResourceAsync(
         string weaponResourceId,
         int magazineAmmo,
@@ -323,7 +384,8 @@ public sealed class DroppedWeaponEntity : MonoBehaviour, IWorldInteraction
         int magazineAmmo,
         int reserveAmmo,
         WorldDropPlacement placement,
-        bool publishImmediately = true)
+        bool publishImmediately,
+        Component owner)
     {
         if (string.IsNullOrWhiteSpace(weaponResourceId))
         {
@@ -336,14 +398,24 @@ public sealed class DroppedWeaponEntity : MonoBehaviour, IWorldInteraction
         string modelResourceId = string.Empty;
         try
         {
-            weaponData = await resources.LoadAsync<WeaponDefinitionSO>(weaponResourceId);
+            weaponData = await GameplaySimulation.AwaitAsync(owner,
+                resources.LoadAsync<WeaponDefinitionSO>(weaponResourceId), "dropped_weapon.data",
+                abandoned =>
+                {
+                    if (abandoned) resources.Release<WeaponDefinitionSO>(weaponResourceId);
+                });
             if (!weaponData)
             {
                 return null;
             }
 
             modelResourceId = weaponData.Resources.WorldModelPrefabResourceId;
-            modelPrefab = await resources.LoadAsync<GameObject>(modelResourceId);
+            modelPrefab = await GameplaySimulation.AwaitAsync(owner,
+                resources.LoadAsync<GameObject>(modelResourceId), "dropped_weapon.model",
+                abandoned =>
+                {
+                    if (abandoned) resources.Release<GameObject>(modelResourceId);
+                });
             if (!modelPrefab)
             {
                 return null;
@@ -358,7 +430,8 @@ public sealed class DroppedWeaponEntity : MonoBehaviour, IWorldInteraction
                 placement.Position,
                 modelRotation,
                 placement.Velocity,
-                publishImmediately);
+                publishImmediately,
+                owner);
         }
         finally
         {

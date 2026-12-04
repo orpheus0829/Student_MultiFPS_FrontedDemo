@@ -12,8 +12,7 @@ public sealed class MatchPostGameStage : MonoBehaviour
 {
     private const string RifleIdleState = "Rifle_Idle_GunDown";
     private const string Kar98kResourceId = "weapon.kar98k.data";
-    private const string ReplayMeleeWeaponId = "weapon.melee-fist.data";
-    private const string ReplayMeleeBladeId = "weapon.melee-fist.blade";
+    private const float ReplayWhiteFadeDuration = 0.65f;
 
     [Header("胜利队伍展示")]
     [SerializeField, InspectorName("胜利展示根节点")] private GameObject _victoryRoot;
@@ -35,9 +34,6 @@ public sealed class MatchPostGameStage : MonoBehaviour
     [Header("历史回放")]
     [SerializeField, InspectorName("历史回放根节点")] private GameObject _replayRoot;
     [SerializeField, InspectorName("回放镜头")] private Camera _replayCamera;
-    [SerializeField, InspectorName("回放枪声音源")] private AudioSource _replayShotAudioSource;
-    [SerializeField, InspectorName("回放角色根节点")] private Transform _replayActorRoot;
-    [SerializeField, InspectorName("回放C4表现")] private MatchReplayBombView _replayBombView;
     [SerializeField, InspectorName("最终结算清屏相机")] private Camera _resultCamera;
     [SerializeField, InspectorName("赛后资源预热缓存")] private Transform _prewarmRoot;
 
@@ -58,37 +54,18 @@ public sealed class MatchPostGameStage : MonoBehaviour
     [SerializeField, Min(0.01f), InspectorName("胜败字幕退场时长")] private float _endTitleExitDuration = 0.18f;
     [SerializeField, Min(0.01f), InspectorName("快速黑屏时间")] private float _fastFadeDuration = 0.2f;
     [SerializeField, Min(0.01f), InspectorName("快速睁眼时间")] private float _fastRevealDuration = 0.3f;
+    [SerializeField, Min(0.01f), InspectorName("回放结束闭眼时间")] private float _replayCloseDuration = 1f;
+    [SerializeField, Min(1f), InspectorName("回放准备总时限")] private float _replayPreparationTimeout = 30f;
 
     private readonly List<GameObject> _spawnedVisuals = new List<GameObject>();
     private ResourceScope _visualResources;
     private ResourceScope _prewarmResources;
     private bool _stopping;
-    private readonly Dictionary<int, GameObject> _replayVisuals =
-        new Dictionary<int, GameObject>();
-    private readonly Dictionary<int, Transform> _replayTrajectoryRoots =
-        new Dictionary<int, Transform>();
-    private readonly Dictionary<int, Animator> _replayBodyAnimators =
-        new Dictionary<int, Animator>();
-    private readonly Dictionary<int, PlayerAnimationView> _replayAnimationViews =
-        new Dictionary<int, PlayerAnimationView>();
-    private readonly Dictionary<int, ReplayUpperBodyBones> _replayUpperBodyBones =
-        new Dictionary<int, ReplayUpperBodyBones>();
-    private readonly Dictionary<int, float> _pendingReplayUpperBodyPitch =
-        new Dictionary<int, float>();
-    private readonly Dictionary<string, ReplayFirstPersonWeaponVisual>
-        _replayFirstPersonWeapons =
-            new Dictionary<string, ReplayFirstPersonWeaponVisual>(StringComparer.Ordinal);
-    private readonly Dictionary<int, GameObject> _replayThirdPersonWeapons =
-        new Dictionary<int, GameObject>();
-    private readonly Dictionary<int, ReplayMeleeVisual> _replayMeleeVisuals =
-        new Dictionary<int, ReplayMeleeVisual>();
-    private readonly Dictionary<string, ReplayShotAudio> _replayShotAudio =
-        new Dictionary<string, ReplayShotAudio>(StringComparer.Ordinal);
-    private readonly Dictionary<string, ReplayShotVisual> _replayShotVisuals =
-        new Dictionary<string, ReplayShotVisual>(StringComparer.Ordinal);
-    private readonly Dictionary<string, GameObject> _replayTracerPrefabs =
-        new Dictionary<string, GameObject>(StringComparer.Ordinal);
-    private readonly HashSet<int> _replayDeadSlots = new HashSet<int>();
+    private MatchInputReplayRunner _replayRunner;
+    private Task _replayPreparation;
+    private float _replayPreparationStartedAt;
+    private ResourceScope _replayCardResources;
+    private float _replayRevealStartedAt = -1f;
     private readonly List<GameObject> _victoryPresentationActors = new List<GameObject>();
     private readonly Dictionary<string, GameObject> _prewarmedInstances =
         new Dictionary<string, GameObject>(StringComparer.Ordinal);
@@ -101,32 +78,12 @@ public sealed class MatchPostGameStage : MonoBehaviour
     private GameplayModalSession _resultModal;
     private MatchHudPresentationGate _hudGate;
     private ScoreboardUI _scoreboard;
-    private GameObject _replayFirstPersonRig;
     private PlayerCombatHudUI _replayCombatHud;
     private PlayerCrosshairUI _replayCrosshair;
-    private CombatFeedbackCtrl _replayCombatFeedback;
     private PlayerAliveCountUI _replayAliveCount;
     private CombatVoiceSubtitleUI _replaySubtitle;
-    private SignalViewUI _replaySignals;
+    private CombatFeedbackCtrl _replayCombatFeedback;
     private GameplayChatUI _replayChat;
-    private Animator _replayFirstPersonAnimator;
-    private Animator _replayFirstPersonWeaponAnimator;
-    private Transform _replayFirstPersonWeaponMount;
-    private Transform _replayFirstPersonWeaponHand;
-    private Transform _replayFirstPersonWeaponIkRoot;
-    private Transform _replayFirstPersonWeaponModel;
-    private bool _replayFirstPersonWeaponUsesCameraPose;
-    private Pdw90ScopeView _replayScopeView;
-    private string _activeReplayFirstPersonWeaponId = string.Empty;
-    private WeaponDefinitionSO _replayMeleeWeapon;
-    private bool _replayHighlightMeleeActive;
-    private Transform _replayFirstPersonAnimatorTransform;
-    private PlayerAnimationView _replayFirstPersonView;
-    private Transform[] _replayFirstPersonProceduralBones = Array.Empty<Transform>();
-    private MatchReplayActorFrame _pendingFirstPersonBoneFrame;
-    private MatchReplayActorFrame _pendingFirstPersonBoneNextFrame;
-    private float _pendingFirstPersonBoneBlend;
-    private int _replayHighlightSlot = -1;
     private string _prewarmSignature = string.Empty;
     private Coroutine _prewarmRoutine;
     private RoomTeammateStatusUI _teammateStatus;
@@ -143,45 +100,6 @@ public sealed class MatchPostGameStage : MonoBehaviour
         public bool CameraEnabled;
         public AudioListener Listener;
         public bool ListenerEnabled;
-    }
-
-    private sealed class ReplayUpperBodyBones
-    {
-        public Transform AnimatorRoot;
-        public Transform Spine;
-        public Transform Chest;
-        public Transform UpperChest;
-    }
-
-    private sealed class ReplayFirstPersonWeaponVisual
-    {
-        public Transform Model;
-        public Animator WeaponAnimator;
-        public RuntimeAnimatorController CharacterController;
-        public Pdw90ScopeView ScopeView;
-    }
-
-    private sealed class ReplayMeleeVisual
-    {
-        public GameObject FirstPersonBlade;
-        public GameObject ThirdPersonBlade;
-        public bool WasActive;
-    }
-
-    private sealed class ReplayShotAudio
-    {
-        public readonly List<AudioClip> Clips = new List<AudioClip>();
-        public Vector2 PitchRange;
-        public Vector2 VolumeRange;
-    }
-
-    private sealed class ReplayShotVisual
-    {
-        public string MuzzleFlashResourceId;
-        public string MuzzleSmokeResourceId;
-        public GameObject TracerPrefab;
-        public float ProjectileSpeed;
-        public float MaximumDistance;
     }
 
     private void OnEnable()
@@ -215,7 +133,6 @@ public sealed class MatchPostGameStage : MonoBehaviour
         EndSlowMotion();
         if (_match) _match.SetPostMatchTransitionMovement(false);
         _ui?.SetMatchEndVisible(false);
-        if (_replayBombView) _replayBombView.Hide();
         if (_match)
         {
             _match.MatchFinished -= HandleMatchFinished;
@@ -251,6 +168,16 @@ public sealed class MatchPostGameStage : MonoBehaviour
 
     private void Update()
     {
+        if (_replayRevealStartedAt >= 0f && _ui)
+        {
+            float progress = (Time.unscaledTime - _replayRevealStartedAt) /
+                ReplayWhiteFadeDuration;
+            _ui.WhiteAlpha = 1f - Mathf.Clamp01(progress);
+            if (progress >= 1f)
+            {
+                _replayRevealStartedAt = -1f;
+            }
+        }
         if (!_match)
         {
             BindMatch();
@@ -268,32 +195,6 @@ public sealed class MatchPostGameStage : MonoBehaviour
                 if (_prewarmRoutine != null) StopCoroutine(_prewarmRoutine);
                 _prewarmRoutine = StartCoroutine(RefreshPrewarmCache());
             }
-        }
-    }
-
-    private void LateUpdate()
-    {
-        if (_pendingFirstPersonBoneFrame != null)
-        {
-            ApplyReplayFirstPersonProceduralBones(
-                _pendingFirstPersonBoneFrame,
-                _pendingFirstPersonBoneNextFrame,
-                _pendingFirstPersonBoneBlend);
-        }
-        foreach (KeyValuePair<int, float> pair in _pendingReplayUpperBodyPitch)
-        {
-            if (!_replayUpperBodyBones.TryGetValue(
-                pair.Key,
-                out ReplayUpperBodyBones bones) || bones == null)
-            {
-                continue;
-            }
-            PlayerAnimationCtrl.ApplyPresentationUpperBodyPitch(
-                bones.AnimatorRoot,
-                bones.Spine,
-                bones.Chest,
-                bones.UpperChest,
-                pair.Value);
         }
     }
 
@@ -406,6 +307,13 @@ public sealed class MatchPostGameStage : MonoBehaviour
 
     private IEnumerator RunSequence(int winningTeam)
     {
+        CleanupVisuals();
+        MatchReplayClip clip = _match ? _match.BestReplayClip : null;
+        if (clip != null && clip.IsValid)
+        {
+            _replayPreparationStartedAt = Time.realtimeSinceStartup;
+            _replayPreparation = PrepareReplayAsync(clip);
+        }
         if (_ui)
         {
             _ui.SetResultVisible(false);
@@ -461,7 +369,6 @@ public sealed class MatchPostGameStage : MonoBehaviour
         _match?.SuspendLiveGameplayForPostMatch();
         _match?.PublishPostMatchReplay();
         HideLiveParticipantVisuals();
-        CleanupVisuals();
         SetStageVisible(true, false, false);
         yield return SpawnVictoryTeam(winningTeam);
         ActivateExclusiveCamera(_victoryCamera);
@@ -469,11 +376,10 @@ public sealed class MatchPostGameStage : MonoBehaviour
         yield return FadeBlack(0f, _fastRevealDuration);
         yield return WaitForDirector(_victoryDirector, 5f);
 
-        MatchReplayClip clip = _match ? _match.BestReplayClip : null;
         if (clip != null && clip.IsValid)
         {
             yield return FadeBlack(1f, _fastFadeDuration);
-            CleanupVisuals();
+            CleanupStageActors();
             SetStageVisible(false, true, false);
             SpawnHighlightHero(clip.HighlightOwnerSlot);
             ActivateExclusiveCamera(_highlightIntroCamera);
@@ -487,7 +393,11 @@ public sealed class MatchPostGameStage : MonoBehaviour
             yield return PlayReplay(clip);
         }
 
-        yield return FadeBlack(1f, _fastFadeDuration);
+        float closeDuration = clip != null && clip.IsValid
+            ? _replayCloseDuration
+            : _fastFadeDuration;
+        yield return FadeBlack(1f, closeDuration);
+        EndReplayPresentation();
         SetStageVisible(false, false, false);
         if (_resultCamera)
         {
@@ -854,296 +764,214 @@ public sealed class MatchPostGameStage : MonoBehaviour
         _spawnedVisuals.Add(nameplate);
     }
 
-    private IEnumerator PlayReplay(MatchReplayClip clip)
+    private async Task PrepareReplayAsync(MatchReplayClip clip)
     {
-        CleanupVisuals();
-        yield return BuildReplayVisuals(clip);
-        yield return PreloadReplayShotAudio(clip);
-        yield return LoadReplayPlayerCard(clip);
-        yield return LoadReplaySignals(clip);
-        InitializeReplayDeadActors(clip.Frames[0]);
-        ActivateExclusiveCamera(_replayCamera);
-        if (_scoreboard) _scoreboard.SetPostMatchVisible(false);
-        if (_hudGate) _hudGate.SetPostMatchMode(false);
-        PlayerRequiredEnvironmentCtrl localEnvironment =
-            FindFirstObjectByType<PlayerRequiredEnvironmentCtrl>(FindObjectsInactive.Include);
-        _replayCombatHud = localEnvironment
-            ? localEnvironment.GetComponentInChildren<PlayerCombatHudUI>(true) : null;
-        _replayCrosshair = localEnvironment
-            ? localEnvironment.GetComponentInChildren<PlayerCrosshairUI>(true) : null;
-        _replayCombatFeedback = localEnvironment
-            ? localEnvironment.GetComponentInChildren<CombatFeedbackCtrl>(true) : null;
-        _replayAliveCount = localEnvironment
-            ? localEnvironment.GetComponentInChildren<PlayerAliveCountUI>(true) : null;
-        if (!_replaySubtitle)
+        MatchInputReplayRunner runner = new MatchInputReplayRunner();
+        ResourceScope cards = new ResourceScope(ResourceMgr.instance);
+        _replayRunner = runner;
+        _replayCardResources = cards;
+        await Task.Yield();
+        if (_stopping || _replayRunner != runner)
         {
-            _replaySubtitle = FindFirstObjectByType<CombatVoiceSubtitleUI>(
-                FindObjectsInactive.Include);
+            return;
         }
-        _replaySubtitle?.BeginReplayOverride();
-        _replayChat = localEnvironment
-            ? localEnvironment.GetComponentInChildren<GameplayChatUI>(true) : null;
-        _replayChat?.BeginReplayOverride();
-        MatchReplayFrame firstFrame = clip.Frames[0];
-        MatchReplayActorFrame firstViewer = FindActor(firstFrame, clip.HighlightSlot);
-        for (int i = 0; firstFrame.Signals != null && i < firstFrame.Signals.Count; i++)
+        Task world = runner.PrepareAsync(clip, _match, _replayCamera);
+        Task card = PrepareReplayPlayerCardAsync(clip, cards);
+        try
         {
-            MatchReplaySignalFrame signal = firstFrame.Signals[i];
-            if (signal.CreatedAt < clip.StartTime && signal.CanObserve(firstViewer, firstFrame.RoundIndex))
+            await Task.WhenAll(world, card);
+        }
+        catch
+        {
+            runner.Dispose();
+            cards.Dispose();
+            if (!_stopping && _replayRunner == runner)
             {
-                _replayChat?.ShowReplaySignalNotice(signal.Notice, signal.CreatedAt);
+                throw;
             }
         }
+    }
+
+    private async Task PrepareReplayPlayerCardAsync(MatchReplayClip clip, ResourceScope resources)
+    {
+        try
+        {
+            await LoadReplayPlayerCardAsync(clip, resources);
+        }
+        catch (Exception exception)
+        {
+            if (!_stopping && resources == _replayCardResources)
+            {
+                Debug.LogWarning("回放名牌资源加载失败：" + exception.Message, this);
+            }
+        }
+    }
+
+    private IEnumerator PlayReplay(MatchReplayClip clip)
+    {
+        CleanupStageActors();
+        if (_replayPreparation == null)
+        {
+            _replayPreparationStartedAt = Time.realtimeSinceStartup;
+            _replayPreparation = PrepareReplayAsync(clip);
+        }
+        while (!_replayPreparation.IsCompleted &&
+            Time.realtimeSinceStartup - _replayPreparationStartedAt < _replayPreparationTimeout)
+        {
+            yield return null;
+        }
+        if (!_replayPreparation.IsCompleted)
+        {
+            Debug.LogWarning("操作回放准备超时，跳过回放并进入结算。", this);
+            CleanupVisuals();
+            yield break;
+        }
+        if (_replayPreparation.IsFaulted || _replayPreparation.IsCanceled ||
+            _replayRunner == null || !_replayRunner.IsReady)
+        {
+            Debug.LogWarning("操作回放初始化失败：" + _replayPreparation.Exception, this);
+            _replayRunner?.Dispose();
+            _replayRunner = null;
+            yield break;
+        }
+        ActivateExclusiveCamera(_replayRunner.ViewCamera);
+        _replayRunner.ActivateView();
+        if (_scoreboard)
+        {
+            _scoreboard.SetPostMatchVisible(false);
+        }
+        if (_hudGate)
+        {
+            _hudGate.SetPostMatchMode(false);
+        }
+        PlayerRequiredEnvironmentCtrl environment =
+            FindFirstObjectByType<PlayerRequiredEnvironmentCtrl>(FindObjectsInactive.Include);
+        _replayCombatHud = environment
+            ? environment.GetComponentInChildren<PlayerCombatHudUI>(true) : null;
+        _replayCrosshair = environment
+            ? environment.GetComponentInChildren<PlayerCrosshairUI>(true) : null;
+        _replayAliveCount = environment
+            ? environment.GetComponentInChildren<PlayerAliveCountUI>(true) : null;
+        _replayCombatFeedback = environment
+            ? environment.GetComponentInChildren<CombatFeedbackCtrl>(true) : null;
+        _replayChat = environment
+            ? environment.GetComponentInChildren<GameplayChatUI>(true) : null;
+        _replayRunner.DamageResolved += HandleReplayDamage;
+        _replayRunner.VoicePublished += HandleReplayVoice;
+        _replayRunner.SignalPublished += HandleReplaySignal;
+        _replaySubtitle?.BeginReplayOverride();
+        _replayChat?.BeginReplayOverride();
         _replayCombatHud?.BeginReplayOverride();
         _replayCrosshair?.BeginReplayOverride();
         _replayAliveCount?.BeginReplayOverride();
         _scoreboard?.BeginReplayOverride();
+        _replayRunner.PublishCurrentPresentation();
         _ui?.SetReplayHud(false);
         _ui?.SetReplayHeader(true);
         if (_ui)
         {
             _ui.WhiteAlpha = 1f;
             _ui.BlackAlpha = 0f;
+            _replayRevealStartedAt = Time.unscaledTime;
         }
 
         float elapsed = 0f;
-        float duration = Mathf.Min(
-            MatchHighlightConfig.FixedReplayDuration,
-            Mathf.Max(0f, clip.Duration));
-        int frameIndex = 0;
-        int lastFrameIndex = -1;
-        int eventIndex = 0;
-        while (elapsed < duration)
+        float duration = Mathf.Min(MatchHighlightConfig.FixedReplayDuration, clip.Duration);
+        while (elapsed < duration && _replayRunner != null && _replayRunner.IsReady)
         {
             elapsed += Mathf.Min(Time.unscaledDeltaTime, 0.1f);
-            double replayTime = Math.Min(clip.StartTime + elapsed, clip.EndTime);
-            while (frameIndex + 1 < clip.Frames.Count &&
-                clip.Frames[frameIndex + 1].Time <= replayTime)
+            Task advance = _replayRunner.AdvanceToAsync(
+                Math.Min(clip.StartTime + elapsed, clip.EndTime));
+            while (!advance.IsCompleted)
             {
-                frameIndex++;
+                yield return null;
             }
-            MatchReplayFrame current = clip.Frames[frameIndex];
-            MatchReplayFrame next = clip.Frames[Mathf.Min(frameIndex + 1, clip.Frames.Count - 1)];
-            float blend = next.Time > current.Time
-                ? Mathf.Clamp01((float)((replayTime - current.Time) / (next.Time - current.Time)))
-                : 0f;
-            MatchReplayActorFrame currentActor = FindActor(current, clip.HighlightSlot);
-            MatchReplayActorFrame nextActor = FindActor(next, clip.HighlightSlot) ?? currentActor;
-            if (frameIndex != lastFrameIndex)
+            if (advance.IsFaulted || advance.IsCanceled)
             {
-                RestoreReplayRespawnedActors(current);
-                lastFrameIndex = frameIndex;
+                Debug.LogWarning("操作回放执行失败：" + advance.Exception, this);
+                break;
             }
-            ApplyReplayActorFrames(current, next, blend);
-            ApplyReplayBomb(current, next, blend, clip.HighlightSlot);
-            while (eventIndex < clip.Events.Count && clip.Events[eventIndex].Time <= replayTime)
+            MatchReplayFrame view = _replayRunner.CaptureView();
+            MatchReplayActorFrame actor = null;
+            for (int i = 0; i < view.Actors.Count; i++)
             {
-                MatchReplayEvent replayEvent = clip.Events[eventIndex++];
-                if (replayEvent.Type == MatchReplayEventType.Shot)
+                if (view.Actors[i].Slot == clip.HighlightSlot)
                 {
-                    PlayReplayShotSound(replayEvent);
-                    PlayReplayShot(replayEvent);
-                }
-                if (replayEvent.Type == MatchReplayEventType.Projectile)
-                {
-                    StartCoroutine(PlayReplayProjectile(replayEvent));
-                }
-                if (replayEvent.Type == MatchReplayEventType.Damage)
-                {
-                    StartCoroutine(PlayReplayImpact(replayEvent));
-                    if (replayEvent.WasKill) TriggerReplayDeath(replayEvent);
-                    MatchReplayActorFrame attacker = FindActor(current, replayEvent.AttackerSlot);
-                    MatchReplayActorFrame victimActor = FindActor(current, replayEvent.VictimSlot);
-                    if (_replayCombatFeedback)
-                    {
-                        _replayCombatFeedback.PlayReplayDamage(
-                            attacker != null ? attacker.PlayerName : string.Empty,
-                            victimActor != null ? victimActor.PlayerName : "敌人",
-                            replayEvent.WeaponSpriteToken,
-                            replayEvent.WasHeadshot,
-                            replayEvent.WasKill,
-                            replayEvent.AttackerSlot == clip.HighlightSlot,
-                            ResolveReplayNameRelation(replayEvent.AttackerSlot, clip),
-                            ResolveReplayNameRelation(replayEvent.VictimSlot, clip));
-                    }
-                }
-                if (replayEvent.Type == MatchReplayEventType.Respawn)
-                {
-                    RestoreReplayActor(replayEvent.VictimSlot);
-                }
-                if (replayEvent.Type == MatchReplayEventType.Subtitle)
-                {
-                    MatchParticipant listener = _match
-                        ? _match.GetParticipantBySlot(clip.HighlightSlot) : null;
-                    MatchParticipant speaker = _match
-                        ? _match.GetParticipantBySlot(replayEvent.AttackerSlot) : null;
-                    if (_match && _match.AreFriendlyParticipants(listener, speaker))
-                    {
-                        _replaySubtitle?.ShowReplay(
-                            replayEvent.SpeakerName,
-                            replayEvent.SubtitleText,
-                            replayEvent.AttackerSlot == clip.HighlightSlot,
-                            replayEvent.SubtitleDuration);
-                    }
-                }
-                if (replayEvent.Type == MatchReplayEventType.Signal && replayEvent.Signal != null &&
-                    replayEvent.Signal.CanObserve(currentActor, current.RoundIndex))
-                {
-                    _replayChat?.ShowReplaySignalNotice(replayEvent.Signal.Notice, replayEvent.Time);
+                    actor = view.Actors[i];
+                    break;
                 }
             }
-            if (currentActor != null && nextActor != null && _replayCamera)
+            if (actor != null)
             {
-                float cameraBlend = MatchReplayPoseUtility.CanInterpolate(
-                    currentActor,
-                    nextActor,
-                    next.Time - current.Time,
-                    current.MatchState == next.MatchState)
-                    ? blend
-                    : 0f;
-                _replayCamera.transform.SetPositionAndRotation(
-                    Vector3.Lerp(
-                        currentActor.CameraPosition,
-                        nextActor.CameraPosition,
-                        cameraBlend),
-                    Quaternion.Slerp(
-                        currentActor.CameraRotation,
-                        nextActor.CameraRotation,
-                        cameraBlend));
-                _replayCamera.fieldOfView = Mathf.Lerp(
-                    currentActor.CameraFieldOfView,
-                    nextActor.CameraFieldOfView,
-                    cameraBlend);
-                _ui?.UpdateReplayHud(currentActor, current, clip.HighlightPlayerName);
-                _replayCombatHud?.ApplyReplaySnapshot(currentActor);
-                _replayCrosshair?.ApplyReplaySnapshot(currentActor, _replayCamera);
-                _replayAliveCount?.ApplyReplaySnapshot(
-                    current.FriendlyAlive,
-                    current.HostileAlive);
-                _scoreboard?.ApplyReplaySnapshot(current);
-                bool highlightDead = !currentActor.IsAlive ||
-                    _replayDeadSlots.Contains(clip.HighlightSlot);
-                bool showFirstPerson = !highlightDead && !currentActor.IsThirdPerson &&
-                    !_replayHighlightMeleeActive && !currentActor.IsBombSelected;
-                if (_replayFirstPersonRig)
-                {
-                    _replayFirstPersonRig.SetActive(showFirstPerson);
-                }
-                if (_replayFirstPersonWeaponUsesCameraPose &&
-                    _replayFirstPersonWeaponModel)
-                {
-                    _replayFirstPersonWeaponModel.gameObject.SetActive(
-                        showFirstPerson);
-                }
-                _replayScopeView?.SetReplayState(
-                    currentActor.AimProgress,
-                    showFirstPerson);
-                if (_replayVisuals.TryGetValue(
-                    clip.HighlightSlot,
-                    out GameObject highlightBody) && highlightBody)
-                {
-                    highlightBody.SetActive(highlightDead || currentActor.IsThirdPerson);
-                }
+                _ui?.UpdateReplayHud(actor, view, clip.HighlightPlayerName);
+                _replayCombatHud?.ApplyReplaySnapshot(actor);
+                _replayCrosshair?.ApplyReplaySnapshot(actor, _replayRunner.ViewCamera);
             }
-            _replaySignals?.ApplyReplaySnapshot(current, next, blend, replayTime,
-                clip.HighlightSlot, _replayCamera);
-            _replayChat?.ApplyReplayTime(replayTime);
-            if (_ui && _ui.WhiteAlpha > 0f)
-            {
-                _ui.WhiteAlpha = Mathf.MoveTowards(
-                    _ui.WhiteAlpha,
-                    0f,
-                    Time.unscaledDeltaTime / 0.65f);
-            }
+            _replayAliveCount?.ApplyReplaySnapshot(view.FriendlyAlive, view.HostileAlive);
+            _scoreboard?.ApplyReplaySnapshot(view);
+            _replayChat?.ApplyReplayTime(_replayRunner.Time);
             yield return null;
         }
+    }
+
+    private void EndReplayPresentation()
+    {
         _replayCombatHud?.EndReplayOverride();
         _replayCrosshair?.EndReplayOverride();
         _replayAliveCount?.EndReplayOverride();
         _scoreboard?.EndReplayOverride();
         _replayChat?.EndReplayOverride();
         _replayChat = null;
-        if (_replaySignals) _replaySignals.gameObject.SetActive(false);
-        _replayCombatHud = null;
-        _replayCrosshair = null;
-        _replayAliveCount = null;
-        _replayCombatFeedback = null;
         if (_replaySubtitle)
         {
             _replaySubtitle.EndReplayOverride();
             _replaySubtitle.SetPostMatchSuppressed(true);
         }
-        if (_hudGate) _hudGate.SetPostMatchMode(true);
+        _replayCombatHud = null;
+        _replayCrosshair = null;
+        _replayAliveCount = null;
+        _replayCombatFeedback = null;
+        if (_replayRunner != null)
+        {
+            _replayRunner.DamageResolved -= HandleReplayDamage;
+            _replayRunner.VoicePublished -= HandleReplayVoice;
+            _replayRunner.SignalPublished -= HandleReplaySignal;
+        }
+        _replayRunner?.Dispose();
+        _replayRunner = null;
+        if (_hudGate)
+        {
+            _hudGate.SetPostMatchMode(true);
+        }
         _ui?.SetReplayHeader(false);
     }
 
-    private IEnumerator LoadReplaySignals(MatchReplayClip clip)
+    private void HandleReplayDamage(DamageResult result)
     {
-        bool hasSignals = false;
-        for (int i = 0; i < clip.Frames.Count; i++)
+        if (_replayRunner != null && _replayCombatFeedback)
         {
-            if (clip.Frames[i].Signals != null && clip.Frames[i].Signals.Count > 0)
-            {
-                hasSignals = true;
-                break;
-            }
-        }
-        if (!hasSignals)
-        {
-            yield break;
-        }
-        Task<GameObject> load = _visualResources.InstantiateAsync(SignalViewUI.ResourceId, _replayRoot.transform);
-        while (!load.IsCompleted)
-        {
-            yield return null;
-        }
-        if (load.IsFaulted || !load.Result)
-        {
-            Debug.LogWarning("回放信号界面加载失败：" + load.Exception);
-            yield break;
-        }
-        _spawnedVisuals.Add(load.Result);
-        _replaySignals = load.Result.GetComponent<SignalViewUI>();
-        if (!_replaySignals)
-        {
-            yield break;
-        }
-        Task configure = _replaySignals.ConfigureReplayAsync(clip);
-        while (!configure.IsCompleted)
-        {
-            yield return null;
-        }
-        if (configure.IsFaulted)
-        {
-            Debug.LogWarning("回放信号资源预加载失败：" + configure.Exception);
+            _replayCombatFeedback.PresentSimulationDamage(result, _replayRunner.Viewer);
         }
     }
 
-    private KillFeedNameRelation ResolveReplayNameRelation(
-        int slot,
-        MatchReplayClip clip)
+    private void HandleReplayVoice(PlayerInfo speaker, string text, float duration)
     {
-        MatchParticipant local = _match ? _match.LocalParticipant : null;
-        MatchParticipant actor = _match ? _match.GetParticipantBySlot(slot) : null;
-        if (local == null || actor == null)
+        if (_replayRunner != null && speaker)
         {
-            return KillFeedNameRelation.Neutral;
+            _replaySubtitle?.ShowReplay(speaker.PlayerName, text,
+                speaker == _replayRunner.Viewer, duration);
         }
-
-        bool ownedHighlight = clip != null &&
-            clip.HighlightOwnerSlot == local.Slot &&
-            slot == clip.HighlightSlot;
-        if (actor == local || ownedHighlight)
-        {
-            return KillFeedNameRelation.Self;
-        }
-
-        return _match.AreFriendlyParticipants(local, actor)
-            ? KillFeedNameRelation.Friendly
-            : KillFeedNameRelation.Hostile;
     }
 
-    private IEnumerator LoadReplayPlayerCard(MatchReplayClip clip)
+    private void HandleReplaySignal(SignalMessage message)
+    {
+        if (_replayRunner != null && message != null)
+        {
+            _replayChat?.ShowReplaySignalNotice(message.Notice, message.MatchCreatedAt);
+        }
+    }
+
+    private async Task LoadReplayPlayerCardAsync(MatchReplayClip clip, ResourceScope resources)
     {
         MatchParticipant owner = FindParticipant(clip.HighlightOwnerSlot);
         PlayerCharacterModelCtrl ownerModels = owner != null && owner.Info
@@ -1159,1537 +987,31 @@ public sealed class MatchPostGameStage : MonoBehaviour
             null,
             fallback);
 
-        Task<MatchReplayPortraitCatalogSO> catalogTask = _visualResources
+        MatchReplayPortraitCatalogSO catalog = await resources
             .LoadAsync<MatchReplayPortraitCatalogSO>(_replayPortraitCatalogResourceId);
-        while (!catalogTask.IsCompleted)
+        if (_stopping || resources != _replayCardResources || !catalog)
         {
-            yield return null;
+            return;
         }
-        if (catalogTask.IsFaulted || !catalogTask.Result)
-        {
-            yield break;
-        }
-        string portraitId = catalogTask.Result.FindResourceId(modelId);
-        _visualResources.Release<MatchReplayPortraitCatalogSO>(
+        string portraitId = catalog.FindResourceId(modelId);
+        resources.Release<MatchReplayPortraitCatalogSO>(
             _replayPortraitCatalogResourceId);
         if (string.IsNullOrWhiteSpace(portraitId))
         {
-            yield break;
+            return;
         }
-        Task<Sprite> portraitTask = _visualResources.LoadAsync<Sprite>(portraitId);
-        while (!portraitTask.IsCompleted)
+        Sprite portrait = await resources.LoadAsync<Sprite>(portraitId);
+        if (_stopping || resources != _replayCardResources || !portrait)
         {
-            yield return null;
-        }
-        if (portraitTask.IsFaulted || !portraitTask.Result)
-        {
-            yield break;
+            return;
         }
         _ui?.SetReplayPlayerCard(
             clip.HighlightPlayerName,
             clip.FinalKills,
             clip.FinalDeaths,
             clip.FinalAssists,
-            portraitTask.Result,
+            portrait,
             fallback);
-    }
-
-    private IEnumerator BuildReplayVisuals(MatchReplayClip clip)
-    {
-        _replayVisuals.Clear();
-        _replayTrajectoryRoots.Clear();
-        _replayBodyAnimators.Clear();
-        _replayAnimationViews.Clear();
-        _replayThirdPersonWeapons.Clear();
-        _replayMeleeVisuals.Clear();
-        _replayMeleeWeapon = null;
-        _replayHighlightMeleeActive = false;
-        _replayDeadSlots.Clear();
-        if (clip == null || clip.Frames == null || clip.Frames.Count == 0)
-        {
-            yield break;
-        }
-        MatchReplayFrame frame = clip.Frames[0];
-        _replayHighlightSlot = clip.HighlightSlot;
-        for (int i = 0; i < frame.Actors.Count; i++)
-        {
-            MatchReplayActorFrame actorFrame = frame.Actors[i];
-            GameObject trajectoryObject = new GameObject(
-                (actorFrame.PlayerName ?? "回放玩家") + "_历史轨迹根");
-            trajectoryObject.transform.SetParent(_replayActorRoot, false);
-            trajectoryObject.transform.SetPositionAndRotation(
-                actorFrame.Position,
-                actorFrame.Rotation);
-            _spawnedVisuals.Add(trajectoryObject);
-            _replayTrajectoryRoots[actorFrame.Slot] = trajectoryObject.transform;
-            GameObject visual = null;
-            bool loadedFromResource = false;
-            MatchParticipant participant = FindParticipant(actorFrame.Slot);
-            PlayerPresentationRig runtimeRig = participant != null && participant.Info
-                ? PlayerPresentationFacade.CreateThirdPersonRig(
-                    participant.Info,
-                    trajectoryObject.transform,
-                    (actorFrame.PlayerName ?? "回放玩家") + "_历史替身")
-                : null;
-            if (runtimeRig != null && runtimeRig.Root)
-            {
-                visual = runtimeRig.Root;
-                _spawnedVisuals.Add(visual);
-                if (runtimeRig.Animator)
-                {
-                    _replayBodyAnimators[actorFrame.Slot] = runtimeRig.Animator;
-                }
-                if (runtimeRig.AnimationView)
-                {
-                    _replayAnimationViews[actorFrame.Slot] = runtimeRig.AnimationView;
-                }
-            }
-            if (!visual && !string.IsNullOrWhiteSpace(actorFrame.BodyResourceId))
-            {
-                Task<GameObject> load = _visualResources.InstantiateAsync(
-                    actorFrame.BodyResourceId,
-                    trajectoryObject.transform);
-                while (!load.IsCompleted) yield return null;
-                if (load.IsCompletedSuccessfully)
-                {
-                    visual = load.Result;
-                    loadedFromResource = visual;
-                }
-            }
-            if (!visual)
-            {
-                visual = SpawnPresentationClone(
-                    participant,
-                    trajectoryObject.transform,
-                    trajectoryObject.transform,
-                    null,
-                    false,
-                    false);
-            }
-            if (!visual)
-            {
-                continue;
-            }
-            if (loadedFromResource)
-                PlayerPresentationFacade.PrepareExternalVisual(visual);
-            visual.name = (actorFrame.PlayerName ?? "回放玩家") + "_历史替身";
-            Vector3 bodyLocalPosition = actorFrame.HasBodyRootPose
-                ? actorFrame.BodyRootLocalPosition : Vector3.zero;
-            Quaternion bodyLocalRotation = actorFrame.HasBodyRootPose
-                ? actorFrame.BodyRootLocalRotation : Quaternion.identity;
-            Vector3 bodyLocalScale = actorFrame.HasBodyRootPose
-                ? actorFrame.BodyRootLocalScale : Vector3.one;
-            visual.transform.localPosition = bodyLocalPosition;
-            visual.transform.localRotation = bodyLocalRotation;
-            visual.transform.localScale = bodyLocalScale;
-            if (loadedFromResource) _spawnedVisuals.Add(visual);
-            _replayVisuals[actorFrame.Slot] = visual;
-            Animator bodyAnimator = visual.GetComponentInChildren<Animator>(true);
-            if (bodyAnimator && !_replayBodyAnimators.ContainsKey(actorFrame.Slot))
-                _replayBodyAnimators[actorFrame.Slot] = bodyAnimator;
-            if (bodyAnimator && bodyAnimator.isHuman)
-            {
-                _replayUpperBodyBones[actorFrame.Slot] = new ReplayUpperBodyBones
-                {
-                    AnimatorRoot = bodyAnimator.transform,
-                    Spine = bodyAnimator.GetBoneTransform(HumanBodyBones.Spine),
-                    Chest = bodyAnimator.GetBoneTransform(HumanBodyBones.Chest),
-                    UpperChest = bodyAnimator.GetBoneTransform(HumanBodyBones.UpperChest)
-                };
-            }
-            if (bodyAnimator && !_replayAnimationViews.ContainsKey(actorFrame.Slot))
-            {
-                PlayerAnimationView animationView =
-                    PlayerPresentationFacade.EnsureAnimationView(
-                        visual,
-                        PlayerViewType.ThirdPerson,
-                        bodyAnimator,
-                        true);
-                if (animationView)
-                    _replayAnimationViews[actorFrame.Slot] = animationView;
-            }
-            if (_replayAnimationViews.TryGetValue(
-                actorFrame.Slot,
-                out PlayerAnimationView replayView) && replayView)
-            {
-                replayView.ConfigurePresentationRootLocalPose(
-                    bodyLocalPosition,
-                    bodyLocalRotation,
-                    bodyLocalScale);
-            }
-            yield return ConfigureReplayThirdPersonWeapon(actorFrame, participant, visual);
-            if (actorFrame.Slot == clip.HighlightSlot &&
-                ReplayNeedsFirstPersonRig(clip, actorFrame.Slot))
-            {
-                yield return BuildReplayFirstPersonRig(clip, actorFrame, participant);
-            }
-        }
-        yield return BuildReplayMeleeVisuals(clip);
-    }
-
-    private IEnumerator BuildReplayMeleeVisuals(MatchReplayClip clip)
-    {
-        HashSet<int> meleeSlots = new HashSet<int>();
-        for (int frameIndex = 0; clip != null && clip.Frames != null &&
-            frameIndex < clip.Frames.Count; frameIndex++)
-        {
-            List<MatchReplayActorFrame> actors = clip.Frames[frameIndex].Actors;
-            for (int actorIndex = 0; actors != null && actorIndex < actors.Count; actorIndex++)
-            {
-                if (actors[actorIndex].IsMeleeActive)
-                    meleeSlots.Add(actors[actorIndex].Slot);
-            }
-        }
-        if (meleeSlots.Count == 0)
-        {
-            yield break;
-        }
-
-        Task<WeaponDefinitionSO> dataTask =
-            _visualResources.LoadAsync<WeaponDefinitionSO>(ReplayMeleeWeaponId);
-        while (!dataTask.IsCompleted) yield return null;
-        if (!dataTask.IsCompletedSuccessfully || !dataTask.Result ||
-            dataTask.Result.Melee == null)
-        {
-            yield break;
-        }
-        _replayMeleeWeapon = dataTask.Result;
-
-        foreach (int slot in meleeSlots)
-        {
-            ReplayMeleeVisual meleeVisual = new ReplayMeleeVisual();
-            if (_replayBodyAnimators.TryGetValue(slot, out Animator bodyAnimator) &&
-                bodyAnimator && bodyAnimator.isHuman)
-            {
-                Transform leftHand = bodyAnimator.GetBoneTransform(HumanBodyBones.LeftHand);
-                if (leftHand)
-                {
-                    Task<GameObject> thirdTask = _visualResources.InstantiateAsync(
-                        ReplayMeleeBladeId,
-                        leftHand);
-                    while (!thirdTask.IsCompleted) yield return null;
-                    if (thirdTask.IsCompletedSuccessfully && thirdTask.Result)
-                    {
-                        meleeVisual.ThirdPersonBlade = thirdTask.Result;
-                        PrepareReplayMeleeBlade(
-                            meleeVisual.ThirdPersonBlade,
-                            leftHand.gameObject.layer);
-                        PlayerAnimationCtrl.ConfigureThirdPersonMeleeBlade(
-                            meleeVisual.ThirdPersonBlade.transform,
-                            _replayMeleeWeapon.Melee);
-                    }
-                }
-            }
-
-            if (slot == clip.HighlightSlot && _replayCamera)
-            {
-                Task<GameObject> firstTask = _visualResources.InstantiateAsync(
-                    ReplayMeleeBladeId,
-                    _replayCamera.transform);
-                while (!firstTask.IsCompleted) yield return null;
-                if (firstTask.IsCompletedSuccessfully && firstTask.Result)
-                {
-                    meleeVisual.FirstPersonBlade = firstTask.Result;
-                    int firstPersonLayer = _replayFirstPersonWeaponModel
-                        ? _replayFirstPersonWeaponModel.gameObject.layer
-                        : 8;
-                    PrepareReplayMeleeBlade(
-                        meleeVisual.FirstPersonBlade,
-                        firstPersonLayer);
-                    PlayerAnimationCtrl.ApplyFirstPersonMeleePose(
-                        meleeVisual.FirstPersonBlade.transform,
-                        _replayMeleeWeapon.Melee,
-                        0f);
-                }
-            }
-            _replayMeleeVisuals[slot] = meleeVisual;
-        }
-    }
-
-    private void PrepareReplayMeleeBlade(GameObject blade, int layer)
-    {
-        if (!blade) return;
-        blade.name = "全场最佳历史近战刀";
-        PlayerPresentationFacade.PrepareExternalVisual(blade);
-        SetLayerRecursively(blade.transform, layer);
-        blade.SetActive(false);
-        _spawnedVisuals.Add(blade);
-    }
-
-    private static bool ReplayNeedsFirstPersonRig(MatchReplayClip clip, int slot)
-    {
-        if (clip == null || clip.Frames == null)
-        {
-            return false;
-        }
-        for (int i = 0; i < clip.Frames.Count; i++)
-        {
-            MatchReplayActorFrame actor = FindActor(clip.Frames[i], slot);
-            if (actor != null && !actor.IsThirdPerson)
-            {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    private IEnumerator BuildReplayFirstPersonRig(
-        MatchReplayClip clip,
-        MatchReplayActorFrame actorFrame,
-        MatchParticipant participant)
-    {
-        if (!_replayCamera)
-        {
-            yield break;
-        }
-        Transform sourceRoot = null;
-        Camera sourceCamera = null;
-        PlayerCharacterModelCtrl sourceModels = null;
-        PlayerWeaponViewCtrl sourceWeaponView = null;
-        PlayerAnimationView sourceView = null;
-        if (participant != null && participant.Info)
-        {
-            sourceModels = participant.Info.GetComponent<PlayerCharacterModelCtrl>();
-            sourceWeaponView = participant.Info.GetComponent<PlayerWeaponViewCtrl>();
-            PlayerViewEndpoint endpoint = participant.Info.GetComponent<PlayerViewEndpoint>();
-            sourceRoot = sourceModels ? sourceModels.FirstPersonVisualRoot : null;
-            sourceCamera = endpoint ? endpoint.ViewCamera : null;
-            sourceView = sourceRoot ? sourceRoot.GetComponent<PlayerAnimationView>() : null;
-        }
-        if (!sourceRoot || !sourceView)
-        {
-            yield break;
-        }
-
-        string characterAnimatorPath = PlayerPresentationFacade.CalculatePath(
-            sourceView.CharacterAnimator ? sourceView.CharacterAnimator.transform : null,
-            sourceRoot);
-        string weaponRootPath = PlayerPresentationFacade.CalculatePath(
-            sourceView.WeaponRoot,
-            sourceRoot);
-        string currentWeaponPath = PlayerPresentationFacade.CalculatePath(
-            sourceWeaponView && sourceWeaponView.FirstPersonWeapon
-                ? sourceWeaponView.FirstPersonWeapon.transform : null,
-            sourceRoot);
-        PlayerPresentationRig presentationRig = PlayerPresentationFacade.CreateFirstPersonRig(
-            participant.Info,
-            _replayCamera.transform,
-            "全场最佳第一人称手臂与枪械");
-        _replayFirstPersonRig = presentationRig != null ? presentationRig.Root : null;
-        if (!_replayFirstPersonRig)
-        {
-            yield break;
-        }
-        if (!string.IsNullOrEmpty(currentWeaponPath))
-        {
-            Transform clonedCurrentWeapon = _replayFirstPersonRig.transform.Find(currentWeaponPath);
-            if (clonedCurrentWeapon)
-            {
-                clonedCurrentWeapon.gameObject.SetActive(false);
-                Destroy(clonedCurrentWeapon.gameObject);
-            }
-        }
-        _replayFirstPersonAnimator = presentationRig.Animator
-            ? presentationRig.Animator
-            : FindRelativeComponent<Animator>(
-                _replayFirstPersonRig.transform,
-                characterAnimatorPath);
-        _replayFirstPersonView = presentationRig.AnimationView;
-        _replayFirstPersonAnimatorTransform = _replayFirstPersonAnimator
-            ? _replayFirstPersonAnimator.transform
-            : null;
-        CacheReplayFirstPersonProceduralBones(actorFrame);
-        _replayFirstPersonWeaponAnimator = null;
-        _replayFirstPersonWeaponMount = weaponRootPath == "."
-            ? _replayFirstPersonRig.transform
-            : _replayFirstPersonRig.transform.Find(weaponRootPath);
-        _replayFirstPersonWeaponHand = _replayFirstPersonWeaponMount
-            ? _replayFirstPersonWeaponMount.parent : null;
-        _replayFirstPersonWeaponIkRoot = _replayFirstPersonWeaponHand
-            ? _replayFirstPersonWeaponHand.parent : null;
-        _replayFirstPersonRig.name = "全场最佳第一人称手臂与枪械";
-        _replayFirstPersonRig.transform.localPosition =
-            actorFrame.HasFirstPersonRootCameraPose
-                ? actorFrame.FirstPersonRootCameraLocalPosition
-                : sourceRoot && sourceCamera
-                    ? sourceCamera.transform.InverseTransformPoint(sourceRoot.position)
-                    : Vector3.zero;
-        _replayFirstPersonRig.transform.localRotation =
-            actorFrame.HasFirstPersonRootCameraPose
-                ? actorFrame.FirstPersonRootCameraLocalRotation
-                : sourceRoot && sourceCamera
-                    ? Quaternion.Inverse(sourceCamera.transform.rotation) * sourceRoot.rotation
-                    : Quaternion.identity;
-        _replayFirstPersonRig.transform.localScale =
-            actorFrame.HasFirstPersonRootCameraPose
-                ? actorFrame.FirstPersonRootCameraLocalScale
-                : Vector3.one;
-        _spawnedVisuals.Add(_replayFirstPersonRig);
-        Dictionary<string, MatchReplayActorFrame> weaponFrames =
-            new Dictionary<string, MatchReplayActorFrame>(StringComparer.Ordinal);
-        for (int i = 0; clip != null && clip.Frames != null && i < clip.Frames.Count; i++)
-        {
-            MatchReplayActorFrame recorded = FindActor(clip.Frames[i], actorFrame.Slot);
-            if (recorded == null || string.IsNullOrWhiteSpace(recorded.WeaponResourceId) ||
-                weaponFrames.ContainsKey(recorded.WeaponResourceId))
-            {
-                continue;
-            }
-            weaponFrames.Add(recorded.WeaponResourceId, recorded);
-        }
-        foreach (KeyValuePair<string, MatchReplayActorFrame> pair in weaponFrames)
-        {
-            yield return BuildReplayFirstPersonWeaponVisual(
-                pair.Value,
-                _replayFirstPersonRig.transform,
-                weaponRootPath);
-        }
-        SelectReplayFirstPersonWeapon(actorFrame.WeaponResourceId);
-    }
-
-    private IEnumerator BuildReplayFirstPersonWeaponVisual(
-        MatchReplayActorFrame frame,
-        Transform rigRoot,
-        string weaponRootPath)
-    {
-        if (frame == null || !rigRoot || string.IsNullOrWhiteSpace(frame.WeaponResourceId) ||
-            _replayFirstPersonWeapons.ContainsKey(frame.WeaponResourceId))
-        {
-            yield break;
-        }
-        Transform weaponRoot = weaponRootPath == "."
-            ? rigRoot : rigRoot.Find(weaponRootPath);
-        if (!weaponRoot) yield break;
-
-        ResourceScope resources = _visualResources;
-        Task<WeaponDefinitionSO> dataTask =
-            resources.LoadAsync<WeaponDefinitionSO>(frame.WeaponResourceId);
-        while (!dataTask.IsCompleted) yield return null;
-        if (!dataTask.IsCompletedSuccessfully || !dataTask.Result) yield break;
-        WeaponDefinitionSO weapon = dataTask.Result;
-        string prefabId = weapon.Resources.FirstPersonPrefabResourceId;
-        string controllerId = weapon.Animation.CharacterAnimatorControllerResourceId;
-        Vector3 aimPoint = weapon.Ik.AimPointLocalPosition;
-        resources.Release<WeaponDefinitionSO>(frame.WeaponResourceId);
-        if (string.IsNullOrWhiteSpace(prefabId)) yield break;
-
-        Task<GameObject> modelTask = resources.InstantiateAsync(prefabId, weaponRoot);
-        Task<RuntimeAnimatorController> controllerTask = string.IsNullOrWhiteSpace(controllerId)
-            ? null
-            : resources.LoadAsync<RuntimeAnimatorController>(controllerId);
-        while (!modelTask.IsCompleted || (controllerTask != null && !controllerTask.IsCompleted))
-        {
-            yield return null;
-        }
-        if (!modelTask.IsCompletedSuccessfully || !modelTask.Result)
-        {
-            if (controllerTask != null && controllerTask.IsCompletedSuccessfully &&
-                controllerTask.Result)
-            {
-                resources.Release<RuntimeAnimatorController>(controllerId);
-            }
-            yield break;
-        }
-
-        GameObject model = modelTask.Result;
-        model.name = "全场最佳历史第一人称枪械_" + frame.WeaponResourceId;
-        PlayerPresentationFacade.PrepareExternalVisual(model);
-        PlayerPresentationFacade.SetRenderersVisible(model, true);
-        model.transform.SetParent(_replayCamera.transform, false);
-        model.transform.localPosition = frame.HasFirstPersonWeaponCameraPose
-            ? frame.FirstPersonWeaponCameraLocalPosition : Vector3.zero;
-        model.transform.localRotation = frame.HasFirstPersonWeaponCameraPose
-            ? frame.FirstPersonWeaponCameraLocalRotation : Quaternion.identity;
-        model.transform.localScale = frame.HasFirstPersonWeaponCameraPose
-            ? frame.FirstPersonWeaponCameraLocalScale : Vector3.one;
-
-        RuntimeAnimatorController controller = controllerTask != null &&
-            controllerTask.IsCompletedSuccessfully ? controllerTask.Result : null;
-        Pdw90ScopeView scope = model.GetComponent<Pdw90ScopeView>();
-        if (scope) scope.InitializeReplay(_replayCamera, aimPoint);
-        _replayFirstPersonWeapons.Add(
-            frame.WeaponResourceId,
-            new ReplayFirstPersonWeaponVisual
-            {
-                Model = model.transform,
-                WeaponAnimator = model.GetComponentInChildren<Animator>(true),
-                CharacterController = controller,
-                ScopeView = scope
-            });
-        model.SetActive(false);
-        _spawnedVisuals.Add(model);
-    }
-
-    private void SelectReplayFirstPersonWeapon(string weaponResourceId)
-    {
-        if (string.Equals(
-            _activeReplayFirstPersonWeaponId,
-            weaponResourceId,
-            StringComparison.Ordinal) && _replayFirstPersonWeaponModel)
-        {
-            return;
-        }
-        if (_replayFirstPersonWeaponModel)
-        {
-            _replayFirstPersonWeaponModel.gameObject.SetActive(false);
-        }
-        _replayScopeView?.SetReplayState(0f, false);
-        _replayFirstPersonWeaponModel = null;
-        _replayFirstPersonWeaponAnimator = null;
-        _replayFirstPersonWeaponUsesCameraPose = false;
-        _replayScopeView = null;
-        _activeReplayFirstPersonWeaponId = string.Empty;
-        if (string.IsNullOrWhiteSpace(weaponResourceId) ||
-            !_replayFirstPersonWeapons.TryGetValue(
-                weaponResourceId,
-                out ReplayFirstPersonWeaponVisual visual) || visual == null || !visual.Model)
-        {
-            return;
-        }
-
-        _activeReplayFirstPersonWeaponId = weaponResourceId;
-        _replayFirstPersonWeaponModel = visual.Model;
-        _replayFirstPersonWeaponAnimator = visual.WeaponAnimator;
-        _replayScopeView = visual.ScopeView;
-        _replayFirstPersonWeaponUsesCameraPose = true;
-        if (_replayFirstPersonAnimator && visual.CharacterController &&
-            _replayFirstPersonAnimator.runtimeAnimatorController != visual.CharacterController)
-        {
-            _replayFirstPersonAnimator.runtimeAnimatorController = visual.CharacterController;
-            _replayFirstPersonAnimator.Rebind();
-            _replayFirstPersonAnimator.Update(0f);
-        }
-        _replayFirstPersonWeaponModel.gameObject.SetActive(true);
-    }
-
-    private IEnumerator ConfigureReplayFirstPersonOptic(MatchReplayActorFrame actorFrame)
-    {
-        _replayScopeView = _replayFirstPersonWeaponModel
-            ? _replayFirstPersonWeaponModel.GetComponent<Pdw90ScopeView>()
-            : null;
-        if (!_replayScopeView || actorFrame == null ||
-            string.IsNullOrWhiteSpace(actorFrame.WeaponResourceId))
-        {
-            yield break;
-        }
-
-        Task<WeaponDefinitionSO> dataTask = _visualResources.LoadAsync<WeaponDefinitionSO>(
-            actorFrame.WeaponResourceId);
-        while (!dataTask.IsCompleted) yield return null;
-        if (!dataTask.IsCompletedSuccessfully || !dataTask.Result) yield break;
-        WeaponDefinitionSO weapon = dataTask.Result;
-        _replayScopeView.InitializeReplay(
-            _replayCamera,
-            weapon.Ik.AimPointLocalPosition);
-        _visualResources.Release<WeaponDefinitionSO>(actorFrame.WeaponResourceId);
-    }
-
-    private void ConfigureReplayFirstPersonWeaponCameraPose(
-        MatchReplayActorFrame actorFrame)
-    {
-        _replayFirstPersonWeaponUsesCameraPose = false;
-        if (actorFrame == null || !_replayCamera || !_replayFirstPersonWeaponModel ||
-            !actorFrame.HasFirstPersonWeaponCameraPose)
-        {
-            return;
-        }
-        _replayFirstPersonWeaponModel.SetParent(_replayCamera.transform, false);
-        _replayFirstPersonWeaponModel.localPosition =
-            actorFrame.FirstPersonWeaponCameraLocalPosition;
-        _replayFirstPersonWeaponModel.localRotation =
-            actorFrame.FirstPersonWeaponCameraLocalRotation;
-        _replayFirstPersonWeaponModel.localScale =
-            actorFrame.FirstPersonWeaponCameraLocalScale;
-        if (!_spawnedVisuals.Contains(_replayFirstPersonWeaponModel.gameObject))
-        {
-            _spawnedVisuals.Add(_replayFirstPersonWeaponModel.gameObject);
-        }
-        _replayFirstPersonWeaponUsesCameraPose = true;
-    }
-
-    private IEnumerator ConfigureReplayThirdPersonWeapon(
-        MatchReplayActorFrame frame,
-        MatchParticipant participant,
-        GameObject actor)
-    {
-        if (frame == null || !actor || !frame.HasThirdPersonWeaponPose ||
-            string.IsNullOrWhiteSpace(frame.WeaponResourceId)) yield break;
-        PlayerWeaponInventoryCtrl inventory = participant != null && participant.Info
-            ? participant.Info.GetComponent<PlayerWeaponInventoryCtrl>() : null;
-        if (inventory && string.Equals(
-            inventory.CurrentWeaponResourceId,
-            frame.WeaponResourceId,
-            StringComparison.Ordinal))
-        {
-            GameObject cloned = CloneCurrentThirdPersonWeapon(
-                participant,
-                actor,
-                "回放枪械");
-            if (cloned)
-            {
-                cloned.transform.localPosition = frame.ThirdPersonWeaponHandLocalPosition;
-                cloned.transform.localRotation = frame.ThirdPersonWeaponHandLocalRotation;
-                cloned.transform.localScale = frame.ThirdPersonWeaponHandLocalScale;
-                _replayThirdPersonWeapons[frame.Slot] = cloned;
-            }
-            yield break;
-        }
-        Animator animator = actor.GetComponentInChildren<Animator>(true);
-        Transform hand = animator && animator.isHuman
-            ? animator.GetBoneTransform(HumanBodyBones.RightHand) : null;
-        if (!hand) yield break;
-        Task<WeaponDefinitionSO> dataTask = _visualResources.LoadAsync<WeaponDefinitionSO>(
-            frame.WeaponResourceId);
-        while (!dataTask.IsCompleted) yield return null;
-        if (!dataTask.IsCompletedSuccessfully || !dataTask.Result) yield break;
-        WeaponDefinitionSO weapon = dataTask.Result;
-        string prefabId = weapon.Resources.WorldModelPrefabResourceId;
-        _visualResources.Release<WeaponDefinitionSO>(frame.WeaponResourceId);
-        if (string.IsNullOrWhiteSpace(prefabId)) yield break;
-        Task<GameObject> modelTask = _visualResources.InstantiateAsync(prefabId, hand);
-        while (!modelTask.IsCompleted) yield return null;
-        if (!modelTask.IsCompletedSuccessfully || !modelTask.Result) yield break;
-        GameObject model = modelTask.Result;
-        model.name = "回放枪械_" + model.name;
-        model.transform.localPosition = frame.ThirdPersonWeaponHandLocalPosition;
-        model.transform.localRotation = frame.ThirdPersonWeaponHandLocalRotation;
-        model.transform.localScale = frame.ThirdPersonWeaponHandLocalScale;
-        PlayerPresentationFacade.PrepareExternalVisual(model);
-        PlayerPresentationFacade.SetRenderersVisible(model, true);
-        _replayThirdPersonWeapons[frame.Slot] = model;
-        _spawnedVisuals.Add(model);
-    }
-
-    private IEnumerator ConfigureReplayFirstPersonWeapon(
-        MatchReplayActorFrame frame,
-        Transform rigRoot,
-        string weaponRootPath)
-    {
-        if (frame == null || !rigRoot || !frame.HasFirstPersonWeaponPose ||
-            string.IsNullOrWhiteSpace(frame.WeaponResourceId)) yield break;
-        Transform weaponRoot = weaponRootPath == "."
-            ? rigRoot : rigRoot.Find(weaponRootPath);
-        if (!weaponRoot) yield break;
-        Task<WeaponDefinitionSO> dataTask = _visualResources.LoadAsync<WeaponDefinitionSO>(
-            frame.WeaponResourceId);
-        while (!dataTask.IsCompleted) yield return null;
-        if (!dataTask.IsCompletedSuccessfully || !dataTask.Result) yield break;
-        WeaponDefinitionSO weapon = dataTask.Result;
-        string prefabId = weapon.Resources.FirstPersonPrefabResourceId;
-        _visualResources.Release<WeaponDefinitionSO>(frame.WeaponResourceId);
-        if (string.IsNullOrWhiteSpace(prefabId)) yield break;
-        Task<GameObject> modelTask = _visualResources.InstantiateAsync(prefabId, weaponRoot);
-        while (!modelTask.IsCompleted) yield return null;
-        if (!modelTask.IsCompletedSuccessfully || !modelTask.Result) yield break;
-        GameObject model = modelTask.Result;
-        model.name = "全场最佳历史第一人称枪械";
-        model.transform.localPosition = frame.FirstPersonWeaponLocalPosition;
-        model.transform.localRotation = frame.FirstPersonWeaponLocalRotation;
-        model.transform.localScale = frame.FirstPersonWeaponLocalScale;
-        PlayerPresentationFacade.PrepareExternalVisual(model);
-        PlayerPresentationFacade.SetRenderersVisible(model, true);
-        _replayFirstPersonWeaponAnimator = model.GetComponentInChildren<Animator>(true);
-        _replayFirstPersonWeaponModel = model.transform;
-        _spawnedVisuals.Add(model);
-    }
-
-    private static T FindRelativeComponent<T>(Transform root, string path)
-        where T : Component
-    {
-        if (!root || string.IsNullOrEmpty(path)) return null;
-        Transform target = path == "." ? root : root.Find(path);
-        return target ? target.GetComponent<T>() : null;
-    }
-
-    private void ApplyReplayBomb(
-        MatchReplayFrame current,
-        MatchReplayFrame next,
-        float blend,
-        int highlightSlot)
-    {
-        if (!_replayBombView)
-        {
-            return;
-        }
-
-        MatchReplayBombFrame bomb = current.Bomb;
-        MatchReplayActorFrame carrier = bomb != null && bomb.CarrierSlot >= 0
-            ? FindActor(current, bomb.CarrierSlot) : null;
-        bool selected = carrier != null && carrier.IsBombSelected;
-        bool firstPerson = selected && bomb.CarrierSlot == highlightSlot &&
-            !carrier.IsThirdPerson;
-        Animator defuserAnimator = null;
-        Transform defuserRoot = null;
-        if (bomb != null && bomb.DefuserSlot >= 0)
-        {
-            _replayBodyAnimators.TryGetValue(bomb.DefuserSlot, out defuserAnimator);
-            if (_replayVisuals.TryGetValue(
-                bomb.DefuserSlot, out GameObject defuserVisual) && defuserVisual)
-            {
-                defuserRoot = defuserVisual.transform;
-            }
-            MatchReplayActorFrame defuser = FindActor(current, bomb.DefuserSlot);
-            if (bomb.DefuserSlot == highlightSlot && defuser != null &&
-                !defuser.IsThirdPerson && _replayFirstPersonAnimator &&
-                _replayFirstPersonRig)
-            {
-                defuserAnimator = _replayFirstPersonAnimator;
-                defuserRoot = _replayFirstPersonRig.transform;
-            }
-        }
-        _replayBombView.Apply(
-            bomb, next.Bomb, blend, selected, firstPerson,
-            defuserAnimator, defuserRoot);
-    }
-
-    private void ApplyReplayActorFrames(
-        MatchReplayFrame current,
-        MatchReplayFrame next,
-        float blend)
-    {
-        _pendingReplayUpperBodyPitch.Clear();
-        _replayHighlightMeleeActive = false;
-        for (int i = 0; i < current.Actors.Count; i++)
-        {
-            MatchReplayActorFrame currentActor = current.Actors[i];
-            if (!_replayVisuals.TryGetValue(currentActor.Slot, out GameObject visual) || !visual)
-            {
-                continue;
-            }
-            MatchReplayActorFrame nextActor = FindActor(next, currentActor.Slot) ?? currentActor;
-            float poseBlend = MatchReplayPoseUtility.CanInterpolate(
-                currentActor,
-                nextActor,
-                next.Time - current.Time,
-                current.MatchState == next.MatchState)
-                ? blend
-                : 0f;
-            Transform trajectoryRoot = _replayTrajectoryRoots.TryGetValue(
-                currentActor.Slot,
-                out Transform recordedTrajectoryRoot)
-                ? recordedTrajectoryRoot
-                : visual.transform;
-            trajectoryRoot.SetPositionAndRotation(
-                Vector3.Lerp(currentActor.Position, nextActor.Position, poseBlend),
-                Quaternion.Slerp(currentActor.Rotation, nextActor.Rotation, poseBlend));
-            visual.SetActive(true);
-            if (_replayThirdPersonWeapons.TryGetValue(
-                currentActor.Slot, out GameObject thirdPersonWeapon) && thirdPersonWeapon)
-            {
-                thirdPersonWeapon.SetActive(!currentActor.IsBombSelected);
-            }
-            if (_replayDeadSlots.Contains(currentActor.Slot)) continue;
-            Animator animator = _replayBodyAnimators.TryGetValue(
-                currentActor.Slot,
-                out Animator recordedAnimator)
-                ? recordedAnimator
-                : visual.GetComponentInChildren<Animator>(true);
-            PlayerAnimationFrame animationFrame = new PlayerAnimationFrame(
-                Vector2.Lerp(currentActor.Move, nextActor.Move, blend),
-                Mathf.Lerp(currentActor.MoveSpeed, nextActor.MoveSpeed, blend),
-                currentActor.IsGrounded,
-                Mathf.Lerp(currentActor.VerticalSpeed, nextActor.VerticalSpeed, blend),
-                currentActor.IsSprinting,
-                Mathf.Lerp(currentActor.AimProgress, nextActor.AimProgress, blend),
-                currentActor.IsVaulting,
-                currentActor.IsSliding);
-            if (_replayAnimationViews.TryGetValue(
-                currentActor.Slot,
-                out PlayerAnimationView animationView) && animationView)
-            {
-                animationView.SetBombCarryPresentation(
-                    currentActor.IsBombSelected,
-                    currentActor.IsBombPlanting);
-                animationView.ApplyFrame(animationFrame);
-            }
-            ApplyAnimatorLayersInterpolated(
-                animator,
-                currentActor.AnimatorLayerStateHashes,
-                currentActor.AnimatorLayerNormalizedTimes,
-                nextActor.AnimatorLayerStateHashes,
-                nextActor.AnimatorLayerNormalizedTimes,
-                blend);
-            _pendingReplayUpperBodyPitch[currentActor.Slot] = Mathf.LerpAngle(
-                currentActor.ThirdPersonUpperBodyPitch,
-                nextActor.ThirdPersonUpperBodyPitch,
-                poseBlend);
-            ApplyReplayMeleePresentation(currentActor, nextActor, poseBlend);
-            if (currentActor.Slot == _replayHighlightSlot && _replayFirstPersonRig)
-            {
-                SelectReplayFirstPersonWeapon(currentActor.WeaponResourceId);
-                bool sameFirstPersonWeapon = string.Equals(
-                    currentActor.WeaponResourceId,
-                    nextActor.WeaponResourceId,
-                    StringComparison.Ordinal);
-                MatchReplayActorFrame nextWeaponActor = sameFirstPersonWeapon
-                    ? nextActor
-                    : currentActor;
-                float weaponBlend = sameFirstPersonWeapon ? blend : 0f;
-                if (currentActor.HasFirstPersonRootCameraPose)
-                {
-                    Vector3 nextRootPosition = nextActor.HasFirstPersonRootCameraPose
-                        ? nextActor.FirstPersonRootCameraLocalPosition
-                        : currentActor.FirstPersonRootCameraLocalPosition;
-                    Quaternion nextRootRotation = nextActor.HasFirstPersonRootCameraPose
-                        ? nextActor.FirstPersonRootCameraLocalRotation
-                        : currentActor.FirstPersonRootCameraLocalRotation;
-                    Vector3 nextRootScale = nextActor.HasFirstPersonRootCameraPose
-                        ? nextActor.FirstPersonRootCameraLocalScale
-                        : currentActor.FirstPersonRootCameraLocalScale;
-                    _replayFirstPersonRig.transform.localPosition = Vector3.Lerp(
-                        currentActor.FirstPersonRootCameraLocalPosition,
-                        nextRootPosition,
-                        blend);
-                    _replayFirstPersonRig.transform.localRotation = Quaternion.Slerp(
-                        currentActor.FirstPersonRootCameraLocalRotation,
-                        nextRootRotation,
-                        blend);
-                    _replayFirstPersonRig.transform.localScale = Vector3.Lerp(
-                        currentActor.FirstPersonRootCameraLocalScale,
-                        nextRootScale,
-                        blend);
-                }
-                if (_replayFirstPersonAnimator &&
-                    _replayFirstPersonAnimator.gameObject.activeInHierarchy)
-                {
-                    _replayFirstPersonView?.ApplyFrame(animationFrame);
-                    ApplyAnimatorLayersInterpolated(
-                        _replayFirstPersonAnimator,
-                        currentActor.FirstPersonLayerStateHashes,
-                        currentActor.FirstPersonLayerNormalizedTimes,
-                        nextWeaponActor.FirstPersonLayerStateHashes,
-                        nextWeaponActor.FirstPersonLayerNormalizedTimes,
-                        weaponBlend);
-                }
-                if (_replayFirstPersonWeaponAnimator &&
-                    _replayFirstPersonWeaponAnimator.gameObject.activeInHierarchy)
-                    ApplyAnimatorStateInterpolated(
-                        _replayFirstPersonWeaponAnimator,
-                        currentActor.FirstPersonWeaponStateHash,
-                        currentActor.FirstPersonWeaponNormalizedTime,
-                        nextWeaponActor.FirstPersonWeaponStateHash,
-                        nextWeaponActor.FirstPersonWeaponNormalizedTime,
-                        weaponBlend);
-                if (_replayFirstPersonWeaponMount &&
-                    currentActor.HasFirstPersonWeaponMountPose)
-                {
-                    if (_replayFirstPersonAnimatorTransform &&
-                        currentActor.HasFirstPersonAnimatorPose)
-                    {
-                        ApplyInterpolatedLocalPose(
-                            _replayFirstPersonAnimatorTransform,
-                            currentActor.FirstPersonAnimatorLocalPosition,
-                            currentActor.FirstPersonAnimatorLocalRotation,
-                            currentActor.FirstPersonAnimatorLocalScale,
-                            nextWeaponActor.HasFirstPersonAnimatorPose
-                                ? nextWeaponActor.FirstPersonAnimatorLocalPosition
-                                : currentActor.FirstPersonAnimatorLocalPosition,
-                            nextWeaponActor.HasFirstPersonAnimatorPose
-                                ? nextWeaponActor.FirstPersonAnimatorLocalRotation
-                                : currentActor.FirstPersonAnimatorLocalRotation,
-                            nextWeaponActor.HasFirstPersonAnimatorPose
-                                ? nextWeaponActor.FirstPersonAnimatorLocalScale
-                                : currentActor.FirstPersonAnimatorLocalScale,
-                            weaponBlend);
-                    }
-                    ApplyInterpolatedLocalPose(
-                        _replayFirstPersonWeaponMount,
-                        currentActor.FirstPersonWeaponMountLocalPosition,
-                        currentActor.FirstPersonWeaponMountLocalRotation,
-                        currentActor.FirstPersonWeaponMountLocalScale,
-                        nextWeaponActor.HasFirstPersonWeaponMountPose
-                            ? nextWeaponActor.FirstPersonWeaponMountLocalPosition
-                            : currentActor.FirstPersonWeaponMountLocalPosition,
-                        nextWeaponActor.HasFirstPersonWeaponMountPose
-                            ? nextWeaponActor.FirstPersonWeaponMountLocalRotation
-                            : currentActor.FirstPersonWeaponMountLocalRotation,
-                        nextWeaponActor.HasFirstPersonWeaponMountPose
-                            ? nextWeaponActor.FirstPersonWeaponMountLocalScale
-                            : currentActor.FirstPersonWeaponMountLocalScale,
-                        weaponBlend);
-                    if (!_replayFirstPersonWeaponUsesCameraPose &&
-                        _replayFirstPersonWeaponModel &&
-                        currentActor.HasFirstPersonWeaponPose)
-                    {
-                        ApplyInterpolatedLocalPose(
-                            _replayFirstPersonWeaponModel,
-                            currentActor.FirstPersonWeaponLocalPosition,
-                            currentActor.FirstPersonWeaponLocalRotation,
-                            currentActor.FirstPersonWeaponLocalScale,
-                            nextWeaponActor.HasFirstPersonWeaponPose
-                                ? nextWeaponActor.FirstPersonWeaponLocalPosition
-                                : currentActor.FirstPersonWeaponLocalPosition,
-                            nextWeaponActor.HasFirstPersonWeaponPose
-                                ? nextWeaponActor.FirstPersonWeaponLocalRotation
-                                : currentActor.FirstPersonWeaponLocalRotation,
-                            nextWeaponActor.HasFirstPersonWeaponPose
-                                ? nextWeaponActor.FirstPersonWeaponLocalScale
-                                : currentActor.FirstPersonWeaponLocalScale,
-                            weaponBlend);
-                    }
-                    if (_replayFirstPersonWeaponHand)
-                    {
-                        ApplyInterpolatedLocalPose(
-                            _replayFirstPersonWeaponHand,
-                            currentActor.FirstPersonWeaponHandLocalPosition,
-                            currentActor.FirstPersonWeaponHandLocalRotation,
-                            currentActor.FirstPersonWeaponHandLocalScale,
-                            nextWeaponActor.HasFirstPersonWeaponMountPose
-                                ? nextWeaponActor.FirstPersonWeaponHandLocalPosition
-                                : currentActor.FirstPersonWeaponHandLocalPosition,
-                            nextWeaponActor.HasFirstPersonWeaponMountPose
-                                ? nextWeaponActor.FirstPersonWeaponHandLocalRotation
-                                : currentActor.FirstPersonWeaponHandLocalRotation,
-                            nextWeaponActor.HasFirstPersonWeaponMountPose
-                                ? nextWeaponActor.FirstPersonWeaponHandLocalScale
-                                : currentActor.FirstPersonWeaponHandLocalScale,
-                            weaponBlend);
-                    }
-                    if (_replayFirstPersonWeaponIkRoot)
-                    {
-                        ApplyInterpolatedLocalPose(
-                            _replayFirstPersonWeaponIkRoot,
-                            currentActor.FirstPersonWeaponIkRootLocalPosition,
-                            currentActor.FirstPersonWeaponIkRootLocalRotation,
-                            currentActor.FirstPersonWeaponIkRootLocalScale,
-                            nextWeaponActor.HasFirstPersonWeaponMountPose
-                                ? nextWeaponActor.FirstPersonWeaponIkRootLocalPosition
-                                : currentActor.FirstPersonWeaponIkRootLocalPosition,
-                            nextWeaponActor.HasFirstPersonWeaponMountPose
-                                ? nextWeaponActor.FirstPersonWeaponIkRootLocalRotation
-                                : currentActor.FirstPersonWeaponIkRootLocalRotation,
-                            nextWeaponActor.HasFirstPersonWeaponMountPose
-                                ? nextWeaponActor.FirstPersonWeaponIkRootLocalScale
-                                : currentActor.FirstPersonWeaponIkRootLocalScale,
-                            weaponBlend);
-                    }
-                }
-                if (_replayFirstPersonWeaponUsesCameraPose &&
-                    _replayFirstPersonWeaponModel &&
-                    currentActor.HasFirstPersonWeaponCameraPose)
-                {
-                    Vector3 nextPosition = nextWeaponActor.HasFirstPersonWeaponCameraPose
-                        ? nextWeaponActor.FirstPersonWeaponCameraLocalPosition
-                        : currentActor.FirstPersonWeaponCameraLocalPosition;
-                    Quaternion nextRotation = nextWeaponActor.HasFirstPersonWeaponCameraPose
-                        ? nextWeaponActor.FirstPersonWeaponCameraLocalRotation
-                        : currentActor.FirstPersonWeaponCameraLocalRotation;
-                    Vector3 nextScale = nextWeaponActor.HasFirstPersonWeaponCameraPose
-                        ? nextWeaponActor.FirstPersonWeaponCameraLocalScale
-                        : currentActor.FirstPersonWeaponCameraLocalScale;
-                    ApplyInterpolatedLocalPose(
-                        _replayFirstPersonWeaponModel,
-                        currentActor.FirstPersonWeaponCameraLocalPosition,
-                        currentActor.FirstPersonWeaponCameraLocalRotation,
-                        currentActor.FirstPersonWeaponCameraLocalScale,
-                        nextPosition,
-                        nextRotation,
-                        nextScale,
-                        weaponBlend);
-                }
-                _pendingFirstPersonBoneFrame = currentActor;
-                _pendingFirstPersonBoneNextFrame = nextWeaponActor;
-                _pendingFirstPersonBoneBlend = sameFirstPersonWeapon ? poseBlend : 0f;
-            }
-        }
-    }
-
-    private void ApplyReplayMeleePresentation(
-        MatchReplayActorFrame current,
-        MatchReplayActorFrame next,
-        float blend)
-    {
-        if (current == null || !_replayMeleeVisuals.TryGetValue(
-            current.Slot,
-            out ReplayMeleeVisual visual) || visual == null)
-        {
-            return;
-        }
-
-        bool active = current.IsAlive && !_replayDeadSlots.Contains(current.Slot) &&
-            current.IsMeleeActive;
-        float progress = current.MeleeProgress;
-        if (active && next != null && next.IsMeleeActive && next.IsAlive)
-        {
-            progress = Mathf.Lerp(current.MeleeProgress, next.MeleeProgress, blend);
-        }
-        progress = Mathf.Clamp01(progress);
-
-        if (active && !visual.WasActive && _replayAnimationViews.TryGetValue(
-            current.Slot,
-            out PlayerAnimationView animationView) && animationView)
-        {
-            float speed = _replayMeleeWeapon && _replayMeleeWeapon.Melee != null
-                ? _replayMeleeWeapon.Melee.ThirdPersonAnimationSpeed
-                : 1f;
-            animationView.StartPunch(speed);
-        }
-        else if (!active && visual.WasActive && _replayAnimationViews.TryGetValue(
-            current.Slot,
-            out PlayerAnimationView finishedView) && finishedView)
-        {
-            finishedView.FinishPunch();
-        }
-
-        bool highlight = current.Slot == _replayHighlightSlot;
-        bool firstPersonMelee = active && highlight && !current.IsThirdPerson;
-        bool thirdPersonMelee = active && (!highlight || current.IsThirdPerson);
-        if (visual.FirstPersonBlade)
-        {
-            visual.FirstPersonBlade.SetActive(firstPersonMelee);
-            if (firstPersonMelee && _replayMeleeWeapon &&
-                _replayMeleeWeapon.Melee != null)
-            {
-                PlayerAnimationCtrl.ApplyFirstPersonMeleePose(
-                    visual.FirstPersonBlade.transform,
-                    _replayMeleeWeapon.Melee,
-                    progress * _replayMeleeWeapon.Melee.ActionDuration);
-            }
-        }
-        if (visual.ThirdPersonBlade)
-        {
-            bool delayElapsed = !_replayMeleeWeapon || _replayMeleeWeapon.Melee == null ||
-                progress * _replayMeleeWeapon.Melee.ActionDuration >=
-                _replayMeleeWeapon.Melee.ThirdPersonWeaponShowDelay;
-            visual.ThirdPersonBlade.SetActive(thirdPersonMelee && delayElapsed);
-        }
-        if (_replayThirdPersonWeapons.TryGetValue(
-            current.Slot,
-            out GameObject thirdPersonWeapon) && thirdPersonWeapon)
-        {
-            thirdPersonWeapon.SetActive(!active);
-        }
-        if (highlight)
-        {
-            _replayHighlightMeleeActive = active;
-        }
-        visual.WasActive = active;
-    }
-
-    private void HideReplayMeleePresentation(int slot)
-    {
-        if (!_replayMeleeVisuals.TryGetValue(slot, out ReplayMeleeVisual visual) ||
-            visual == null)
-        {
-            return;
-        }
-        if (visual.FirstPersonBlade) visual.FirstPersonBlade.SetActive(false);
-        if (visual.ThirdPersonBlade) visual.ThirdPersonBlade.SetActive(false);
-        visual.WasActive = false;
-        if (slot == _replayHighlightSlot) _replayHighlightMeleeActive = false;
-    }
-
-    private void CacheReplayFirstPersonProceduralBones(MatchReplayActorFrame frame)
-    {
-        _replayFirstPersonProceduralBones = Array.Empty<Transform>();
-        if (!_replayFirstPersonAnimatorTransform || frame == null ||
-            frame.FirstPersonProceduralBonePaths == null)
-        {
-            return;
-        }
-
-        string[] paths = frame.FirstPersonProceduralBonePaths;
-        _replayFirstPersonProceduralBones = new Transform[paths.Length];
-        for (int i = 0; i < paths.Length; i++)
-        {
-            _replayFirstPersonProceduralBones[i] = string.IsNullOrEmpty(paths[i])
-                ? _replayFirstPersonAnimatorTransform
-                : _replayFirstPersonAnimatorTransform.Find(paths[i]);
-        }
-    }
-
-    private void ApplyReplayFirstPersonProceduralBones(
-        MatchReplayActorFrame current,
-        MatchReplayActorFrame next,
-        float blend)
-    {
-        if ((_replayFirstPersonProceduralBones == null ||
-            _replayFirstPersonProceduralBones.Length == 0) &&
-            current != null && current.FirstPersonProceduralBonePaths != null &&
-            current.FirstPersonProceduralBonePaths.Length > 0)
-        {
-            CacheReplayFirstPersonProceduralBones(current);
-        }
-        if (current == null || _replayFirstPersonProceduralBones == null ||
-            current.FirstPersonProceduralBoneLocalPositions == null ||
-            current.FirstPersonProceduralBoneLocalRotations == null ||
-            current.FirstPersonProceduralBoneLocalScales == null)
-        {
-            return;
-        }
-
-        int count = Mathf.Min(
-            _replayFirstPersonProceduralBones.Length,
-            Mathf.Min(
-                current.FirstPersonProceduralBoneLocalPositions.Length,
-                Mathf.Min(
-                    current.FirstPersonProceduralBoneLocalRotations.Length,
-                    current.FirstPersonProceduralBoneLocalScales.Length)));
-        bool nextCompatible = HasCompatibleProceduralBones(current, next, count);
-        for (int i = 0; i < count; i++)
-        {
-            Transform bone = _replayFirstPersonProceduralBones[i];
-            if (!bone) continue;
-            Vector3 nextPosition = nextCompatible
-                ? next.FirstPersonProceduralBoneLocalPositions[i]
-                : current.FirstPersonProceduralBoneLocalPositions[i];
-            Quaternion nextRotation = nextCompatible
-                ? next.FirstPersonProceduralBoneLocalRotations[i]
-                : current.FirstPersonProceduralBoneLocalRotations[i];
-            Vector3 nextScale = nextCompatible
-                ? next.FirstPersonProceduralBoneLocalScales[i]
-                : current.FirstPersonProceduralBoneLocalScales[i];
-            ApplyInterpolatedLocalPose(
-                bone,
-                current.FirstPersonProceduralBoneLocalPositions[i],
-                current.FirstPersonProceduralBoneLocalRotations[i],
-                current.FirstPersonProceduralBoneLocalScales[i],
-                nextPosition,
-                nextRotation,
-                nextScale,
-                blend);
-        }
-    }
-
-    private static bool HasCompatibleProceduralBones(
-        MatchReplayActorFrame current,
-        MatchReplayActorFrame next,
-        int count)
-    {
-        if (next == null || next.FirstPersonProceduralBonePaths == null ||
-            next.FirstPersonProceduralBoneLocalPositions == null ||
-            next.FirstPersonProceduralBoneLocalRotations == null ||
-            next.FirstPersonProceduralBoneLocalScales == null ||
-            next.FirstPersonProceduralBonePaths.Length < count ||
-            next.FirstPersonProceduralBoneLocalPositions.Length < count ||
-            next.FirstPersonProceduralBoneLocalRotations.Length < count ||
-            next.FirstPersonProceduralBoneLocalScales.Length < count)
-        {
-            return false;
-        }
-        for (int i = 0; i < count; i++)
-        {
-            if (!string.Equals(
-                current.FirstPersonProceduralBonePaths[i],
-                next.FirstPersonProceduralBonePaths[i],
-                StringComparison.Ordinal))
-            {
-                return false;
-            }
-        }
-        return true;
-    }
-
-    private static void ApplyAnimatorLayersInterpolated(
-        Animator animator,
-        int[] currentHashes,
-        float[] currentTimes,
-        int[] nextHashes,
-        float[] nextTimes,
-        float blend)
-    {
-        if (!animator || currentHashes == null || currentTimes == null) return;
-        int count = Mathf.Min(
-            animator.layerCount,
-            Mathf.Min(currentHashes.Length, currentTimes.Length));
-        for (int layer = 0; layer < count; layer++)
-        {
-            int currentHash = currentHashes[layer];
-            float currentTime = currentTimes[layer];
-            int nextHash = nextHashes != null && layer < nextHashes.Length
-                ? nextHashes[layer]
-                : currentHash;
-            float nextTime = nextTimes != null && layer < nextTimes.Length
-                ? nextTimes[layer]
-                : currentTime;
-            int hash = currentHash == nextHash || blend < 0.5f
-                ? currentHash
-                : nextHash;
-            float time = currentHash == nextHash
-                ? Mathf.LerpUnclamped(currentTime, nextTime, blend)
-                : blend < 0.5f ? currentTime : nextTime;
-            ApplyAnimatorState(animator, hash, time, layer, false);
-        }
-        animator.Update(0f);
-    }
-
-    private static void ApplyInterpolatedLocalPose(
-        Transform target,
-        Vector3 currentPosition,
-        Quaternion currentRotation,
-        Vector3 currentScale,
-        Vector3 nextPosition,
-        Quaternion nextRotation,
-        Vector3 nextScale,
-        float blend)
-    {
-        if (!target) return;
-        target.localPosition = Vector3.Lerp(currentPosition, nextPosition, blend);
-        target.localRotation = Quaternion.Slerp(currentRotation, nextRotation, blend);
-        target.localScale = Vector3.Lerp(currentScale, nextScale, blend);
-    }
-
-    private static void ApplyAnimatorStateInterpolated(
-        Animator animator,
-        int currentHash,
-        float currentTime,
-        int nextHash,
-        float nextTime,
-        float blend)
-    {
-        int hash = currentHash == nextHash || blend < 0.5f
-            ? currentHash
-            : nextHash;
-        float time = currentHash == nextHash
-            ? Mathf.LerpUnclamped(currentTime, nextTime, blend)
-            : blend < 0.5f ? currentTime : nextTime;
-        ApplyAnimatorState(animator, hash, time);
-    }
-
-    private static void ApplyAnimatorState(
-        Animator animator,
-        int hash,
-        float normalizedTime,
-        int layer = 0,
-        bool update = true)
-    {
-        if (!animator || hash == 0 || layer >= animator.layerCount ||
-            !animator.HasState(layer, hash)) return;
-        animator.Play(hash, layer, normalizedTime);
-        if (update) animator.Update(0f);
-    }
-
-    private GameObject CloneCurrentThirdPersonWeapon(
-        MatchParticipant participant,
-        GameObject actor,
-        string namePrefix)
-    {
-        if (participant == null || !participant.Info || !actor) return null;
-        GameObject model = PlayerPresentationFacade.CloneCurrentThirdPersonWeapon(
-            participant.Info,
-            actor,
-            namePrefix);
-        if (!model) return null;
-        _spawnedVisuals.Add(model);
-        return model;
-    }
-
-    private void InitializeReplayDeadActors(MatchReplayFrame firstFrame)
-    {
-        if (firstFrame == null || firstFrame.Actors == null) return;
-        for (int i = 0; i < firstFrame.Actors.Count; i++)
-        {
-            MatchReplayActorFrame actor = firstFrame.Actors[i];
-            if (actor != null && !actor.IsAlive)
-                ActivateReplayRagdoll(actor.Slot, false, Vector3.zero, Vector3.zero, 0f);
-        }
-    }
-
-    private void TriggerReplayDeath(MatchReplayEvent replayEvent)
-    {
-        ActivateReplayRagdoll(
-            replayEvent.VictimSlot,
-            true,
-            replayEvent.HitPoint,
-            replayEvent.HitDirection,
-            replayEvent.Damage);
-    }
-
-    private void RestoreReplayRespawnedActors(MatchReplayFrame frame)
-    {
-        for (int i = 0; frame.Actors != null && i < frame.Actors.Count; i++)
-        {
-            MatchReplayActorFrame actor = frame.Actors[i];
-            if (actor != null && actor.IsAlive && _replayDeadSlots.Contains(actor.Slot))
-            {
-                RestoreReplayActor(actor.Slot);
-            }
-        }
-    }
-
-    private void RestoreReplayActor(int slot)
-    {
-        if (!_replayDeadSlots.Remove(slot) ||
-            !_replayVisuals.TryGetValue(slot, out GameObject visual) || !visual)
-        {
-            return;
-        }
-
-        PlayerRagdollCtrl ragdoll = visual.GetComponent<PlayerRagdollCtrl>();
-        if (ragdoll)
-        {
-            ragdoll.StandUp();
-        }
-        if (_replayBodyAnimators.TryGetValue(slot, out Animator animator) && animator)
-        {
-            animator.enabled = true;
-            animator.Rebind();
-            animator.Update(0f);
-        }
-    }
-
-    private void ActivateReplayRagdoll(
-        int victimSlot,
-        bool applyImpulse,
-        Vector3 hitPoint,
-        Vector3 hitDirection,
-        float damage)
-    {
-        if (victimSlot == _replayHighlightSlot)
-        {
-            if (_replayFirstPersonRig) _replayFirstPersonRig.SetActive(false);
-            if (_replayFirstPersonWeaponModel)
-                _replayFirstPersonWeaponModel.gameObject.SetActive(false);
-            _replayScopeView?.SetReplayState(0f, false);
-        }
-        HideReplayMeleePresentation(victimSlot);
-        if (!_replayVisuals.TryGetValue(victimSlot, out GameObject visual) ||
-            !visual || !_replayDeadSlots.Add(victimSlot)) return;
-        Animator animator = visual.GetComponentInChildren<Animator>(true);
-        if (!animator || !animator.isHuman)
-        {
-            _replayDeadSlots.Remove(victimSlot);
-            return;
-        }
-        PlayerRagdollCtrl ragdoll = visual.GetComponent<PlayerRagdollCtrl>();
-        if (!ragdoll)
-        {
-            bool wasActive = visual.activeSelf;
-            visual.SetActive(false);
-            ragdoll = visual.AddComponent<PlayerRagdollCtrl>();
-            ragdoll.ConfigureBodyAnimatorBeforeActivation(animator);
-            visual.SetActive(wasActive);
-        }
-        if (applyImpulse) ragdoll.Fall(hitPoint, hitDirection, damage);
-        else ragdoll.FallWithoutImpulse();
-    }
-
-    private IEnumerator PreloadReplayShotAudio(MatchReplayClip clip)
-    {
-        if (clip == null || clip.Events == null)
-        {
-            yield break;
-        }
-
-        ResourceScope resources = _visualResources;
-        for (int eventIndex = 0; eventIndex < clip.Events.Count; eventIndex++)
-        {
-            MatchReplayEvent replayEvent = clip.Events[eventIndex];
-            string weaponId = replayEvent.WeaponResourceId;
-            if (replayEvent.Type != MatchReplayEventType.Shot ||
-                string.IsNullOrWhiteSpace(weaponId) ||
-                _replayShotAudio.ContainsKey(weaponId))
-            {
-                continue;
-            }
-
-            ReplayShotAudio shotAudio = new ReplayShotAudio();
-            _replayShotAudio.Add(weaponId, shotAudio);
-            Task<WeaponDefinitionSO> weaponTask =
-                resources.LoadAsync<WeaponDefinitionSO>(weaponId);
-            while (!weaponTask.IsCompleted) yield return null;
-            if (!weaponTask.IsCompletedSuccessfully || !weaponTask.Result)
-            {
-                continue;
-            }
-
-            WeaponDefinitionSO weapon = weaponTask.Result;
-            ReplayShotVisual shotVisual = new ReplayShotVisual
-            {
-                MuzzleFlashResourceId = weapon.Effects.MuzzleFlashResourceId,
-                MuzzleSmokeResourceId = weapon.Effects.MuzzleSmokeResourceId,
-                ProjectileSpeed = Mathf.Max(0.01f, weapon.Damage.ProjectileSpeed),
-                MaximumDistance = Mathf.Max(0f, weapon.Damage.MaximumHitRange)
-            };
-            _replayShotVisuals.Add(weaponId, shotVisual);
-            string tracerId = weapon.Effects.TracerResourceId;
-            if (!string.IsNullOrWhiteSpace(tracerId))
-            {
-                if (!_replayTracerPrefabs.TryGetValue(tracerId, out GameObject tracerPrefab))
-                {
-                    Task<GameObject> tracerTask = resources.LoadAsync<GameObject>(tracerId);
-                    while (!tracerTask.IsCompleted) yield return null;
-                    tracerPrefab = tracerTask.IsCompletedSuccessfully
-                        ? tracerTask.Result : null;
-                    _replayTracerPrefabs.Add(tracerId, tracerPrefab);
-                }
-                shotVisual.TracerPrefab = tracerPrefab;
-            }
-
-            WeaponAudioData audio = weapon.Audio;
-            shotAudio.PitchRange = audio.FirePitchRange;
-            shotAudio.VolumeRange = audio.FireVolumeRange;
-            IReadOnlyList<string> soundIds = audio.FireSoundResourceIds;
-            for (int soundIndex = 0; soundIds != null &&
-                soundIndex < soundIds.Count; soundIndex++)
-            {
-                string soundId = soundIds[soundIndex];
-                if (string.IsNullOrWhiteSpace(soundId)) continue;
-                Task<AudioClip> clipTask = resources.LoadAsync<AudioClip>(soundId);
-                while (!clipTask.IsCompleted) yield return null;
-                if (!clipTask.IsCompletedSuccessfully || !clipTask.Result) continue;
-                shotAudio.Clips.Add(clipTask.Result);
-            }
-            resources.Release<WeaponDefinitionSO>(weaponId);
-        }
-    }
-
-    private void PlayReplayShotSound(MatchReplayEvent replayEvent)
-    {
-        if (!_replayShotAudioSource || replayEvent == null ||
-            !_replayShotAudio.TryGetValue(
-                replayEvent.WeaponResourceId ?? string.Empty,
-                out ReplayShotAudio shotAudio) || shotAudio.Clips.Count == 0)
-        {
-            return;
-        }
-
-        _replayShotAudioSource.pitch = UnityEngine.Random.Range(
-            shotAudio.PitchRange.x, shotAudio.PitchRange.y);
-        float volume = UnityEngine.Random.Range(
-            shotAudio.VolumeRange.x, shotAudio.VolumeRange.y);
-        AudioClip clip = shotAudio.Clips[
-            UnityEngine.Random.Range(0, shotAudio.Clips.Count)];
-        AudioMgr.instance.PlayOneShot(
-            _replayShotAudioSource, clip, GJAudioBus.CombatSfx, volume);
-    }
-
-    private void PlayReplayShot(MatchReplayEvent replayEvent)
-    {
-        if (replayEvent == null || !_replayShotVisuals.TryGetValue(
-            replayEvent.WeaponResourceId ?? string.Empty, out ReplayShotVisual visual))
-        {
-            return;
-        }
-
-        StartCoroutine(SpawnTimedReplayEffect(
-            visual.MuzzleFlashResourceId,
-            replayEvent.Origin,
-            replayEvent.Direction,
-            1f));
-        StartCoroutine(SpawnTimedReplayEffect(
-            visual.MuzzleSmokeResourceId,
-            replayEvent.Origin,
-            replayEvent.Direction,
-            1.5f));
-    }
-
-    private IEnumerator PlayReplayProjectile(MatchReplayEvent replayEvent)
-    {
-        if (replayEvent == null || !_replayRoot ||
-            !_replayShotVisuals.TryGetValue(
-                replayEvent.WeaponResourceId ?? string.Empty,
-                out ReplayShotVisual visual) || !visual.TracerPrefab)
-        {
-            yield break;
-        }
-
-        Vector3 direction = replayEvent.Direction.sqrMagnitude > 0.0001f
-            ? replayEvent.Direction.normalized : Vector3.forward;
-        int generation = _visualGeneration;
-        GameObject effect = Instantiate(
-            visual.TracerPrefab,
-            replayEvent.Origin,
-            Quaternion.LookRotation(direction, Vector3.up),
-            _replayRoot.transform);
-        if (!effect.TryGetComponent(out WeaponProjectileCtrl tracer))
-        {
-            Destroy(effect);
-            yield break;
-        }
-
-        _spawnedVisuals.Add(effect);
-        float speed = replayEvent.ProjectileSpeed > 0f
-            ? replayEvent.ProjectileSpeed : visual.ProjectileSpeed;
-        float distance = Mathf.Clamp(
-            replayEvent.ProjectileTravelDistance, 0f, visual.MaximumDistance);
-        float travelled = 0f;
-        while (travelled < distance && generation == _visualGeneration && effect)
-        {
-            yield return null;
-            if (generation != _visualGeneration || !effect) yield break;
-            travelled = Mathf.Min(
-                distance,
-                travelled + speed * Mathf.Min(Time.unscaledDeltaTime, 0.1f));
-            effect.transform.position = replayEvent.Origin + direction * travelled;
-            tracer.ShowReplayTravel(travelled);
-        }
-        if (generation != _visualGeneration || !effect) yield break;
-
-        tracer.FinishReplayTravel();
-        float fadeDuration = tracer.ReplayTracerFadeDuration;
-        if (fadeDuration > 0f)
-        {
-            yield return new WaitForSecondsRealtime(fadeDuration);
-        }
-        _spawnedVisuals.Remove(effect);
-        if (effect) Destroy(effect);
-    }
-
-    private IEnumerator PlayReplayImpact(MatchReplayEvent replayEvent)
-    {
-        if (replayEvent.HasHitPoint)
-        {
-            yield return SpawnTimedReplayEffect(
-                BloodMistVisual.ResourceId,
-                replayEvent.HitPoint,
-                -replayEvent.HitDirection,
-                1f);
-            yield break;
-        }
-        if (string.IsNullOrWhiteSpace(replayEvent.WeaponResourceId)) yield break;
-        Task<WeaponDefinitionSO> load = _visualResources.LoadAsync<WeaponDefinitionSO>(
-            replayEvent.WeaponResourceId);
-        while (!load.IsCompleted) yield return null;
-        if (!load.IsCompletedSuccessfully || !load.Result) yield break;
-        WeaponDefinitionSO weapon = load.Result;
-        yield return SpawnTimedReplayEffect(
-            weapon.Effects.ImpactEffectResourceId,
-            replayEvent.HitPoint,
-            replayEvent.HitDirection.sqrMagnitude > 0.001f
-                ? -replayEvent.HitDirection : Vector3.up,
-            2f);
-        _visualResources.Release<WeaponDefinitionSO>(replayEvent.WeaponResourceId);
-    }
-
-    private IEnumerator SpawnTimedReplayEffect(
-        string resourceId,
-        Vector3 origin,
-        Vector3 direction,
-        float lifetime)
-    {
-        if (string.IsNullOrWhiteSpace(resourceId)) yield break;
-        int generation = _visualGeneration;
-        Task<GameObject> task = _visualResources.InstantiateAsync(resourceId, _replayRoot.transform);
-        while (!task.IsCompleted) yield return null;
-        if (!task.IsCompletedSuccessfully || !task.Result) yield break;
-        GameObject effect = task.Result;
-        if (!this || generation != _visualGeneration)
-        {
-            ResourceScope resources = _visualResources;
-            if (resources == null || !resources.ReleaseInstance(effect)) Destroy(effect);
-            yield break;
-        }
-        effect.transform.SetPositionAndRotation(
-            origin,
-            Quaternion.LookRotation(direction.sqrMagnitude > 0.001f ? direction : Vector3.forward));
-        _spawnedVisuals.Add(effect);
-        if (effect.TryGetComponent(out BloodMistVisual bloodMist))
-        {
-            bloodMist.Play(origin);
-        }
-        ParticleSystem[] particles = effect.GetComponentsInChildren<ParticleSystem>(true);
-        for (int i = 0; i < particles.Length; i++)
-        {
-            particles[i].Play(true);
-        }
-        yield return new WaitForSecondsRealtime(lifetime);
-        _spawnedVisuals.Remove(effect);
-        if (effect)
-        {
-            ResourceScope resources = _visualResources;
-            if (resources == null || !resources.ReleaseInstance(effect)) Destroy(effect);
-        }
     }
 
     private IEnumerator ShowHighlightTitle(
@@ -2840,28 +1162,11 @@ public sealed class MatchPostGameStage : MonoBehaviour
         return null;
     }
 
-    private static MatchReplayActorFrame FindActor(MatchReplayFrame frame, int slot)
-    {
-        if (frame == null || frame.Actors == null)
-        {
-            return null;
-        }
-        for (int i = 0; i < frame.Actors.Count; i++)
-        {
-            if (frame.Actors[i].Slot == slot)
-            {
-                return frame.Actors[i];
-            }
-        }
-        return null;
-    }
-
     private void SetStageVisible(bool victory, bool intro, bool replay)
     {
         if (_victoryRoot) _victoryRoot.SetActive(victory);
         if (_highlightIntroRoot) _highlightIntroRoot.SetActive(intro);
         if (_replayRoot) _replayRoot.SetActive(replay);
-        else if (_replayActorRoot) _replayActorRoot.gameObject.SetActive(replay);
         if (_victoryCamera) _victoryCamera.enabled = false;
         if (_highlightIntroCamera) _highlightIntroCamera.enabled = false;
         if (_replayCamera) _replayCamera.enabled = false;
@@ -3106,18 +1411,27 @@ public sealed class MatchPostGameStage : MonoBehaviour
 
     private void CleanupVisuals()
     {
-        _visualGeneration++;
+        _replayRevealStartedAt = -1f;
+        if (_ui) _ui.WhiteAlpha = 0f;
         _replayChat?.EndReplayOverride();
         _replayChat = null;
-        if (_replaySignals) _replaySignals.gameObject.SetActive(false);
-        _replaySignals = null;
-        if (_replayBombView) _replayBombView.Hide();
-        if (_replayShotAudioSource)
+        if (_replayRunner != null)
         {
-            _replayShotAudioSource.Stop();
-            if (AudioMgr.Existing)
-                AudioMgr.Existing.UnregisterSource(_replayShotAudioSource);
+            _replayRunner.DamageResolved -= HandleReplayDamage;
+            _replayRunner.VoicePublished -= HandleReplayVoice;
+            _replayRunner.SignalPublished -= HandleReplaySignal;
         }
+        _replayRunner?.Dispose();
+        _replayRunner = null;
+        _replayPreparation = null;
+        _replayCardResources?.Dispose();
+        _replayCardResources = null;
+        CleanupStageActors();
+    }
+
+    private void CleanupStageActors()
+    {
+        _visualGeneration++;
         for (int i = _spawnedVisuals.Count - 1; i >= 0; i--)
         {
             GameObject visual = _spawnedVisuals[i];
@@ -3125,39 +1439,13 @@ public sealed class MatchPostGameStage : MonoBehaviour
             {
                 continue;
             }
-            ResourceScope resourceManager = _visualResources;
-            if (resourceManager == null || !resourceManager.ReleaseInstance(visual))
+            if (_visualResources == null || !_visualResources.ReleaseInstance(visual))
             {
                 Destroy(visual);
             }
         }
         _spawnedVisuals.Clear();
-        _replayVisuals.Clear();
-        _replayTrajectoryRoots.Clear();
-        _replayBodyAnimators.Clear();
-        _replayAnimationViews.Clear();
-        _replayThirdPersonWeapons.Clear();
-        _replayMeleeVisuals.Clear();
-        _replayShotAudio.Clear();
-        _replayShotVisuals.Clear();
-        _replayTracerPrefabs.Clear();
-        _replayMeleeWeapon = null;
-        _replayHighlightMeleeActive = false;
-        _replayUpperBodyBones.Clear();
-        _pendingReplayUpperBodyPitch.Clear();
         _victoryPresentationActors.Clear();
-        _replayFirstPersonRig = null;
-        _replayFirstPersonWeapons.Clear();
-        _activeReplayFirstPersonWeaponId = string.Empty;
-        _replayFirstPersonWeaponModel = null;
-        _replayFirstPersonWeaponUsesCameraPose = false;
-        _replayScopeView = null;
-        _replayFirstPersonAnimatorTransform = null;
-        _replayFirstPersonView = null;
-        _replayFirstPersonProceduralBones = Array.Empty<Transform>();
-        _pendingFirstPersonBoneFrame = null;
-        _pendingFirstPersonBoneNextFrame = null;
-        _pendingFirstPersonBoneBlend = 0f;
         _visualResources?.Dispose();
         if (!_stopping)
         {

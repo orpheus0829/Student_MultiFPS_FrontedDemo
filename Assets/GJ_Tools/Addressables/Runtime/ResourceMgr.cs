@@ -8,12 +8,17 @@ using UnityEngine.SceneManagement;
 
 public sealed class ResourceMgr : BaseMgr<ResourceMgr>
 {
+    private const float DestroyedInstanceCleanupInterval = 0.5f;
+
     private readonly Dictionary<ResourceKey, ResourceRecord> _resources = new Dictionary<ResourceKey, ResourceRecord>();
     private readonly Dictionary<string, LabelRecord> _labels = new Dictionary<string, LabelRecord>();
-    private readonly Dictionary<GameObject, AsyncOperationHandle<GameObject>> _instances = new Dictionary<GameObject, AsyncOperationHandle<GameObject>>();
+    private readonly Dictionary<GameObject, string> _instances = new Dictionary<GameObject, string>();
     private readonly Dictionary<int, AsyncOperationHandle<SceneInstance>> _scenes = new Dictionary<int, AsyncOperationHandle<SceneInstance>>();
+    private readonly List<GameObject> _destroyedInstances = new List<GameObject>();
 
     private Task _initializationTask;
+    private bool _destroyed;
+    private float _nextInstanceCleanupTime;
 
     protected override bool Ddol
     {
@@ -21,6 +26,26 @@ public sealed class ResourceMgr : BaseMgr<ResourceMgr>
         {
             return true;
         }
+    }
+
+    private void OnEnable()
+    {
+        SceneManager.sceneUnloaded += HandleSceneUnloaded;
+    }
+
+    private void LateUpdate()
+    {
+        if (Time.realtimeSinceStartup < _nextInstanceCleanupTime)
+        {
+            return;
+        }
+        _nextInstanceCleanupTime = Time.realtimeSinceStartup + DestroyedInstanceCleanupInterval;
+        ReleaseDestroyedInstances();
+    }
+
+    private void OnDisable()
+    {
+        SceneManager.sceneUnloaded -= HandleSceneUnloaded;
     }
 
     public Task InitializeAsync()
@@ -35,12 +60,16 @@ public sealed class ResourceMgr : BaseMgr<ResourceMgr>
 
     public async Task<T> LoadAsync<T>(string resourceId) where T : Object
     {
-        if (string.IsNullOrWhiteSpace(resourceId))
+        if (_destroyed || string.IsNullOrWhiteSpace(resourceId))
         {
             return null;
         }
 
         await InitializeAsync();
+        if (_destroyed)
+        {
+            return null;
+        }
 
         ResourceKey key = new ResourceKey(resourceId, typeof(T));
         if (_resources.TryGetValue(key, out ResourceRecord existing))
@@ -55,8 +84,8 @@ public sealed class ResourceMgr : BaseMgr<ResourceMgr>
             Handle = handle,
             ReferenceCount = 1
         };
-        record.Task = CompleteLoadAsync(key, record);
         _resources.Add(key, record);
+        record.Task = CompleteLoadAsync(key, record);
         return await record.Task as T;
     }
 
@@ -82,7 +111,7 @@ public sealed class ResourceMgr : BaseMgr<ResourceMgr>
 
     public void Release(string resourceId)
     {
-        if (string.IsNullOrWhiteSpace(resourceId))
+        if (_destroyed || string.IsNullOrWhiteSpace(resourceId))
         {
             return;
         }
@@ -112,24 +141,25 @@ public sealed class ResourceMgr : BaseMgr<ResourceMgr>
             return null;
         }
 
-        await InitializeAsync();
-        AsyncOperationHandle<GameObject> handle = Addressables.InstantiateAsync(
-            resourceId,
-            parent,
-            instantiateInWorldSpace,
-            true);
-
-        GameObject instance = await handle.Task;
-        if (handle.Status != AsyncOperationStatus.Succeeded || !instance)
+        bool hadParent = parent;
+        GameObject prefab = await LoadAsync<GameObject>(resourceId);
+        if (_destroyed || !prefab || hadParent && !parent)
         {
-            if (CanRelease(handle))
-            {
-                Addressables.Release(handle);
-            }
+            Release<GameObject>(resourceId);
             return null;
         }
 
-        _instances[instance] = handle;
+        GameObject instance;
+        try
+        {
+            instance = Instantiate(prefab, parent, instantiateInWorldSpace);
+        }
+        catch
+        {
+            Release<GameObject>(resourceId);
+            throw;
+        }
+        _instances.Add(instance, resourceId);
         return instance;
     }
 
@@ -139,57 +169,61 @@ public sealed class ResourceMgr : BaseMgr<ResourceMgr>
         Quaternion rotation,
         Transform parent = null)
     {
-        if (string.IsNullOrWhiteSpace(resourceId))
+        if (_destroyed || string.IsNullOrWhiteSpace(resourceId))
         {
             return null;
         }
 
-        await InitializeAsync();
-        AsyncOperationHandle<GameObject> handle = Addressables.InstantiateAsync(
-            resourceId,
-            position,
-            rotation,
-            parent,
-            true);
-
-        GameObject instance = await handle.Task;
-        if (handle.Status != AsyncOperationStatus.Succeeded || !instance)
+        bool hadParent = parent;
+        GameObject prefab = await LoadAsync<GameObject>(resourceId);
+        if (_destroyed || !prefab || hadParent && !parent)
         {
-            if (CanRelease(handle))
-            {
-                Addressables.Release(handle);
-            }
+            Release<GameObject>(resourceId);
             return null;
         }
 
-        _instances[instance] = handle;
+        GameObject instance;
+        try
+        {
+            instance = Instantiate(prefab, position, rotation, parent);
+        }
+        catch
+        {
+            Release<GameObject>(resourceId);
+            throw;
+        }
+        _instances.Add(instance, resourceId);
         return instance;
     }
 
     public bool ReleaseInstance(GameObject instance)
     {
-        if (ReferenceEquals(instance, null) || !_instances.TryGetValue(instance, out AsyncOperationHandle<GameObject> handle))
+        if (ReferenceEquals(instance, null) || !_instances.TryGetValue(instance, out string resourceId))
         {
             return false;
         }
 
         _instances.Remove(instance);
-        if (!CanRelease(handle))
+        if (instance)
         {
-            return false;
+            Destroy(instance);
         }
-
-        return Addressables.ReleaseInstance(handle);
+        Release<GameObject>(resourceId);
+        return true;
     }
 
     public async Task<IReadOnlyList<Object>> PreloadLabelAsync(string label)
     {
-        if (string.IsNullOrWhiteSpace(label))
+        if (_destroyed || string.IsNullOrWhiteSpace(label))
         {
             return System.Array.Empty<Object>();
         }
 
         await InitializeAsync();
+        if (_destroyed)
+        {
+            return System.Array.Empty<Object>();
+        }
         if (_labels.TryGetValue(label, out LabelRecord existing))
         {
             existing.ReferenceCount++;
@@ -202,8 +236,8 @@ public sealed class ResourceMgr : BaseMgr<ResourceMgr>
             Handle = handle,
             ReferenceCount = 1
         };
-        record.Task = CompleteLabelLoadAsync(label, record);
         _labels.Add(label, record);
+        record.Task = CompleteLabelLoadAsync(label, record);
         return await record.Task;
     }
 
@@ -221,7 +255,7 @@ public sealed class ResourceMgr : BaseMgr<ResourceMgr>
         }
 
         _labels.Remove(label);
-        if (CanRelease(record.Handle))
+        if (record.Task.IsCompleted && CanRelease(record.Handle))
         {
             Addressables.Release(record.Handle);
         }
@@ -281,36 +315,61 @@ public sealed class ResourceMgr : BaseMgr<ResourceMgr>
 
     private async Task<Object> CompleteLoadAsync(ResourceKey key, ResourceRecord record)
     {
-        await record.Handle.Task;
-        if (record.Handle.Status == AsyncOperationStatus.Succeeded)
+        try
         {
-            return record.Handle.Result as Object;
-        }
+            await record.Handle.Task;
+            if (record.Handle.Status == AsyncOperationStatus.Succeeded)
+            {
+                return record.ReferenceCount > 0 && !_destroyed
+                    ? record.Handle.Result as Object : null;
+            }
 
-        _resources.Remove(key);
-        System.Exception exception = record.Handle.OperationException;
-        if (CanRelease(record.Handle))
-        {
-            Addressables.Release(record.Handle);
+            throw record.Handle.OperationException;
         }
-        throw exception;
+        catch
+        {
+            RemoveResourceRecord(key, record);
+            record.ReferenceCount = 0;
+            throw;
+        }
+        finally
+        {
+            if (record.ReferenceCount <= 0 && CanRelease(record.Handle))
+            {
+                Addressables.Release(record.Handle);
+            }
+        }
     }
 
     private async Task<IReadOnlyList<Object>> CompleteLabelLoadAsync(string label, LabelRecord record)
     {
-        await record.Handle.Task;
-        if (record.Handle.Status == AsyncOperationStatus.Succeeded)
+        try
         {
-            return new List<Object>(record.Handle.Result);
-        }
+            await record.Handle.Task;
+            if (record.Handle.Status == AsyncOperationStatus.Succeeded)
+            {
+                return record.ReferenceCount > 0 && !_destroyed
+                    ? new List<Object>(record.Handle.Result) : System.Array.Empty<Object>();
+            }
 
-        _labels.Remove(label);
-        System.Exception exception = record.Handle.OperationException;
-        if (CanRelease(record.Handle))
-        {
-            Addressables.Release(record.Handle);
+            throw record.Handle.OperationException;
         }
-        throw exception;
+        catch
+        {
+            if (_labels.TryGetValue(label, out LabelRecord current) && ReferenceEquals(current, record))
+            {
+                _labels.Remove(label);
+            }
+            record.ReferenceCount = 0;
+            throw;
+        }
+        finally
+        {
+            if (record.ReferenceCount <= 0 && CanRelease(record.Handle))
+            {
+                Addressables.Release(record.Handle);
+            }
+        }
     }
 
     private void Release(ResourceKey key)
@@ -327,7 +386,7 @@ public sealed class ResourceMgr : BaseMgr<ResourceMgr>
         }
 
         _resources.Remove(key);
-        if (CanRelease(record.Handle))
+        if (record.Task.IsCompleted && CanRelease(record.Handle))
         {
             Addressables.Release(record.Handle);
         }
@@ -335,26 +394,28 @@ public sealed class ResourceMgr : BaseMgr<ResourceMgr>
 
     private void OnDestroy()
     {
-        List<AsyncOperationHandle<GameObject>> instances =
-            new List<AsyncOperationHandle<GameObject>>(_instances.Values);
+        _destroyed = true;
+        List<GameObject> instances = new List<GameObject>(_instances.Keys);
         List<ResourceRecord> resources = new List<ResourceRecord>(_resources.Values);
         List<LabelRecord> labels = new List<LabelRecord>(_labels.Values);
         _instances.Clear();
+        _destroyedInstances.Clear();
         _resources.Clear();
         _labels.Clear();
         _scenes.Clear();
 
-        foreach (AsyncOperationHandle<GameObject> handle in instances)
+        foreach (GameObject instance in instances)
         {
-            if (CanRelease(handle))
+            if (instance)
             {
-                Addressables.ReleaseInstance(handle);
+                Destroy(instance);
             }
         }
 
         foreach (ResourceRecord record in resources)
         {
-            if (CanRelease(record.Handle))
+            record.ReferenceCount = 0;
+            if (record.Task.IsCompleted && CanRelease(record.Handle))
             {
                 Addressables.Release(record.Handle);
             }
@@ -362,10 +423,41 @@ public sealed class ResourceMgr : BaseMgr<ResourceMgr>
 
         foreach (LabelRecord record in labels)
         {
-            if (CanRelease(record.Handle))
+            record.ReferenceCount = 0;
+            if (record.Task.IsCompleted && CanRelease(record.Handle))
             {
                 Addressables.Release(record.Handle);
             }
+        }
+    }
+
+    private void HandleSceneUnloaded(Scene scene)
+    {
+        ReleaseDestroyedInstances();
+    }
+
+    private void ReleaseDestroyedInstances()
+    {
+        _destroyedInstances.Clear();
+        foreach (GameObject instance in _instances.Keys)
+        {
+            if (!instance)
+            {
+                _destroyedInstances.Add(instance);
+            }
+        }
+        for (int i = 0; i < _destroyedInstances.Count; i++)
+        {
+            ReleaseInstance(_destroyedInstances[i]);
+        }
+        _destroyedInstances.Clear();
+    }
+
+    private void RemoveResourceRecord(ResourceKey key, ResourceRecord record)
+    {
+        if (_resources.TryGetValue(key, out ResourceRecord current) && ReferenceEquals(current, record))
+        {
+            _resources.Remove(key);
         }
     }
 

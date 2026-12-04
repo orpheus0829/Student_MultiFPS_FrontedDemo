@@ -27,6 +27,10 @@ public static class AINoiseBus
         float uncertainty = 1.5f,
         Transform source = null)
     {
+        if (GameplaySimulation.IsReplay(source))
+        {
+            return;
+        }
         NoiseEmitted?.Invoke(new AINoise(position, radius, uncertainty, source));
     }
 

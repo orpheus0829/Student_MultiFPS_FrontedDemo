@@ -11,6 +11,7 @@ public sealed class AIFireActuator
     }
 
     private readonly Action<GJInputAction, PlayerInputPhase, Vector2> _send;
+    private readonly Func<int, bool> _selectWeapon;
     private readonly WeaponCombatCtrl _combat;
     private readonly WeaponActionCtrl _actions;
     private readonly PlayerWeaponInventoryCtrl _inventory;
@@ -38,9 +39,11 @@ public sealed class AIFireActuator
         WeaponActionCtrl actions,
         PlayerWeaponInventoryCtrl inventory,
         PlayerMoveCtrl move,
-        AIDifficultyProfile profile)
+        AIDifficultyProfile profile,
+        Func<int, bool> selectWeapon)
     {
         _send = send;
+        _selectWeapon = selectWeapon;
         _combat = combat;
         _actions = actions;
         _inventory = inventory;
@@ -239,7 +242,7 @@ public sealed class AIFireActuator
             }
             SetFiring(false);
             SetAiming(false);
-            if (_inventory.TryEquipIndex(index))
+            if (_selectWeapon(index))
             {
                 _isSwitching = true;
                 _switchTimeout = Time.time + 1.5f;

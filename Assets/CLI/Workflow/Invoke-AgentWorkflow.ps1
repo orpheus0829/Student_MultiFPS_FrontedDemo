@@ -88,7 +88,7 @@ try
     } -Required | Out-Null
 
     Invoke-CapturedStep "打开验收场景" "open-scene.json" {
-        & $unityCli command --project-path=$ProjectPath scene open --path "Assets/Scenes/example.unity" --format json
+        & $unityCli command --project-path=$ProjectPath scene open --path "Assets/A_Scenes/example.unity" --format json
     } -Required | Out-Null
 
     Invoke-CapturedStep "修改前项目快照" "before.json" {
@@ -131,7 +131,85 @@ try
 
     $compiled = Invoke-CapturedStep "Unity编译" "compile.json" {
         & $unityCli recompile --project-path=$ProjectPath --timeout 300 --format json
-    } -Required
+    }
+
+    if (!$compiled)
+    {
+        $compileText = Get-Content -LiteralPath (Join-Path $runFolder "compile.json") -Raw
+        $connectionFailure = $compileText -match '(?i)(\bHTTP(?:/\d(?:\.\d)?)?\s*400\b|\b400\s*\(?Bad Request\)?|status\s*code[^\r\n]{0,20}\b400\b|ECONNREFUSED|ECONNRESET|connection\s+(?:refused|reset|closed)|failed\s+to\s+connect|unable\s+to\s+connect|无法连接|连接被拒绝|连接已关闭)'
+        $compilerFailure = $compileText -match '(?i)(\berror\s+CS\d{4}\b|"compilationFailed"\s*:\s*true)'
+        if ($connectionFailure -and !$compilerFailure)
+        {
+            $compiled = Invoke-CapturedStep "Unity编译结果重连核对" "compile-recovery.json" {
+                $attempts = [System.Collections.Generic.List[object]]::new()
+                $deadline = (Get-Date).AddSeconds(90)
+                while ((Get-Date) -lt $deadline)
+                {
+                    $statusText = & $unityCli command --project-path=$ProjectPath script recompile_status --format json 2>&1 | Out-String
+                    $statusExitCode = $LASTEXITCODE
+                    $attempts.Add([PSCustomObject]@{
+                        RecordedAt = (Get-Date).ToString("o")
+                        ExitCode = $statusExitCode
+                        Response = $statusText
+                    })
+
+                    if ($statusExitCode -eq 0)
+                    {
+                        try
+                        {
+                            $status = $statusText | ConvertFrom-Json
+                            $result = $status.data.result
+                            $resultFields = @($result.PSObject.Properties.Name)
+                            $resultHasErrors = ($resultFields -contains "failed" -and $result.failed -eq $true) -or
+                                ($resultFields -contains "compilationFailed" -and $result.compilationFailed -eq $true) -or
+                                ($resultFields -contains "errors" -and @($result.errors).Count -gt 0)
+                            if ($resultHasErrors)
+                            {
+                                [PSCustomObject]@{
+                                    success = $false
+                                    error = "重连后确认 Unity 编译失败"
+                                    attempts = $attempts.ToArray()
+                                } | ConvertTo-Json -Depth 12
+                                $global:LASTEXITCODE = 1
+                                return
+                            }
+
+                            if ($status.success -eq $true -and $result.status -eq "completed" -and
+                                $resultFields -contains "failed" -and $result.failed -eq $false -and
+                                $resultFields -contains "compilationFailed" -and $result.compilationFailed -eq $false -and
+                                $resultFields -contains "errors" -and $null -ne $result.errors -and @($result.errors).Count -eq 0)
+                            {
+                                [PSCustomObject]@{
+                                    success = $true
+                                    recoveredFrom = "compile.json"
+                                    result = $result
+                                    attempts = $attempts.ToArray()
+                                } | ConvertTo-Json -Depth 12
+                                $global:LASTEXITCODE = 0
+                                return
+                            }
+                        }
+                        catch
+                        {
+                        }
+                    }
+
+                    Start-Sleep -Seconds 1
+                }
+
+                [PSCustomObject]@{
+                    success = $false
+                    error = "未在 90 秒内重连并确认 Unity 编译完成且无错误"
+                    attempts = $attempts.ToArray()
+                } | ConvertTo-Json -Depth 12
+                $global:LASTEXITCODE = 1
+            } -Required
+        }
+        else
+        {
+            $hasFailure = $true
+        }
+    }
 
     if ($compiled)
     {

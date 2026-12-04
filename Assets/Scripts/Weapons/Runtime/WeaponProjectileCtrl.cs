@@ -49,14 +49,6 @@ public sealed class WeaponProjectileCtrl : MonoBehaviour
 
     public event Action<WeaponProjectileCtrl, Vector3> FlightFinished;
 
-    public float ReplayTracerFadeDuration
-    {
-        get
-        {
-            return _tracerFadeDuration;
-        }
-    }
-
     private void Awake()
     {
         _particleSystems = GetComponentsInChildren<ParticleSystem>(true);
@@ -76,6 +68,10 @@ public sealed class WeaponProjectileCtrl : MonoBehaviour
 
     private void Update()
     {
+        if (!GameplaySimulation.BeginStep(this, nameof(Update)))
+        {
+            return;
+        }
         if (!_isFlying)
         {
             UpdateTracerFade();
@@ -90,7 +86,7 @@ public sealed class WeaponProjectileCtrl : MonoBehaviour
         }
 
         float remainingDistance = _maximumDistance - _travelledDistance;
-        float stepDistance = Mathf.Min(_speed * Time.deltaTime, remainingDistance);
+        float stepDistance = Mathf.Min(_speed * GameplaySimulation.DeltaTime(this), remainingDistance);
         if (stepDistance <= 0f)
         {
             FinishFlight();
@@ -142,6 +138,12 @@ public sealed class WeaponProjectileCtrl : MonoBehaviour
         }
 
         WeaponDamageData damage = weaponData.Damage;
+        if (ownerRoot)
+        {
+            transform.SetParent(null, true);
+            UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(gameObject, ownerRoot.gameObject.scene);
+            GameplaySimulation.GetContext(ownerRoot)?.RegisterSpawn(gameObject, ownerRoot, "projectile");
+        }
         _ownerRoot = ownerRoot;
         _instigator = instigator;
         _impactCtrl = impactCtrl;
@@ -177,44 +179,13 @@ public sealed class WeaponProjectileCtrl : MonoBehaviour
         }
     }
 
-    public void ShowReplayTravel(float travelledDistance)
-    {
-        if (_isFlying)
-        {
-            return;
-        }
-
-        _travelledDistance = Mathf.Max(0f, travelledDistance);
-        RefreshTracer();
-    }
-
-    public void FinishReplayTravel()
-    {
-        if (_isFlying)
-        {
-            return;
-        }
-
-        if (_particleSystems != null)
-        {
-            for (int i = 0; i < _particleSystems.Length; i++)
-            {
-                _particleSystems[i].Stop(true, ParticleSystemStopBehavior.StopEmitting);
-            }
-        }
-        if (_tracer && _tracer.enabled && _tracerFadeDuration > 0f)
-        {
-            _tracerFadeRemaining = _tracerFadeDuration;
-        }
-    }
-
     private bool TryFindNearestHit(float distance, out RaycastHit nearestHit)
     {
         int hitCount = _radius > 0f
-            ? Physics.SphereCastNonAlloc(
+            ? GameplaySimulationPhysics.SphereCastNonAlloc(this,
                 transform.position, _radius, _direction, _hitBuffer, distance,
                 _hitMask, QueryTriggerInteraction.Collide)
-            : Physics.RaycastNonAlloc(
+            : GameplaySimulationPhysics.RaycastNonAlloc(this,
                 transform.position, _direction, _hitBuffer, distance,
                 _hitMask, QueryTriggerInteraction.Collide);
         int bodyIndex = -1;
@@ -291,7 +262,7 @@ public sealed class WeaponProjectileCtrl : MonoBehaviour
 
     private bool TryFindInitialOverlap(out Collider overlappingCollider)
     {
-        int count = Physics.OverlapSphereNonAlloc(
+        int count = GameplaySimulationPhysics.OverlapSphereNonAlloc(this,
             transform.position, Mathf.Max(0.001f, _radius), _overlapBuffer,
             _hitMask, QueryTriggerInteraction.Collide);
         Collider body = null;
@@ -528,7 +499,7 @@ public sealed class WeaponProjectileCtrl : MonoBehaviour
             return;
         }
 
-        _tracerFadeRemaining = Mathf.Max(0f, _tracerFadeRemaining - Time.deltaTime);
+        _tracerFadeRemaining = Mathf.Max(0f, _tracerFadeRemaining - GameplaySimulation.DeltaTime(this));
         float alpha = _tracerFadeRemaining / _tracerFadeDuration;
         _tracer.widthMultiplier = _tracerWidth * alpha;
         if (_tracerFadeRemaining <= 0f)

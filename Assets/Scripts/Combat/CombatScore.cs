@@ -73,11 +73,11 @@ public sealed class CombatScore : MonoBehaviour
 
     private void StopListening()
     {
-        CombatDamage.DamageResolved -= ReceiveDamageResult;
+        GameplaySimulation.UnsubscribeDamage(this, ReceiveDamageResult);
     }
 
     private void StartListening()
     {
-        CombatDamage.DamageResolved += ReceiveDamageResult;
+        GameplaySimulation.SubscribeDamage(this, ReceiveDamageResult);
     }
 }

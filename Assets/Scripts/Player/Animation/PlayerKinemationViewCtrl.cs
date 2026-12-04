@@ -191,16 +191,14 @@ public sealed class PlayerKinemationViewCtrl : MonoBehaviour
         }
         if (_hasStarted)
         {
-            InitializeKinemation();
-            TryConfigureCurrentWeapon();
+            PrepareSimulationState();
         }
     }
 
     private void Start()
     {
         _hasStarted = true;
-        InitializeKinemation();
-        TryConfigureCurrentWeapon();
+        PrepareSimulationState();
     }
 
     private void TryConfigureCurrentWeapon()
@@ -216,10 +214,13 @@ public sealed class PlayerKinemationViewCtrl : MonoBehaviour
 
     private void Update()
     {
+        if (!GameplaySimulation.BeginStep(this, nameof(Update)))
+        {
+            return;
+        }
         if (!_isReady)
         {
-            InitializeKinemation();
-            TryConfigureCurrentWeapon();
+            PrepareSimulationState();
         }
         if (!_hasWeaponConfigured || !EnsureProceduralPlayable())
         {
@@ -235,8 +236,125 @@ public sealed class PlayerKinemationViewCtrl : MonoBehaviour
         RefreshRecoilPlayback();
     }
 
+    public void PrepareSimulationState()
+    {
+        if (!_animator || !_animator.isActiveAndEnabled)
+        {
+            return;
+        }
+        if (!_animator.playableGraph.IsValid())
+        {
+            bool fireEvents = _animator.fireEvents;
+            _animator.fireEvents = false;
+            _animator.Update(0f);
+            _animator.fireEvents = fireEvents;
+        }
+        if (!_isReady || !EnsureProceduralPlayable())
+        {
+            InitializeKinemation();
+        }
+        if (!_hasWeaponConfigured)
+        {
+            TryConfigureCurrentWeapon();
+        }
+    }
+
+    public PlayerKinemationSimulationState CaptureSimulationState()
+    {
+        return new PlayerKinemationSimulationState
+        {
+            RestLocalPosition = _restLocalPosition,
+            RestLocalRotation = _restLocalRotation,
+            LocalCameraPoint = _localCameraPoint,
+            SmoothGait = _smoothGait,
+            SprintLayerWeight = _sprintLayerWeight,
+            SprintActionOverrides = _sprintActionOverrides,
+            LaggedCameraPosition = _laggedCameraPosition,
+            LaggedCameraRotation = _laggedCameraRotation,
+            HolsterWeight = _holsterWeight,
+            EquipImpactPlayed = _equipImpactPlayed,
+            ShowWeaponNextFrame = _showWeaponNextFrame,
+            ShowWeaponFrame = _showWeaponFrame,
+            IsRecoilActive = _isRecoilActive,
+            RightHandLockRequested = _rightHandLockRequested,
+            RightHandLockWeight = _rightHandLockWeight,
+            NeutralWeaponRelativeRightHandPose = _neutralWeaponRelativeRightHandPose,
+            CurrentIkWeight = _currentIkWeight,
+            AkReloadRightArmSmoothingActive = _akReloadRightArmSmoothingActive,
+            AkReloadSmoothedRightArmPositions = _akReloadSmoothedRightArmPositions == null ? null : (Vector3[])_akReloadSmoothedRightArmPositions.Clone(),
+            AkReloadSmoothedRightArmRotations = _akReloadSmoothedRightArmRotations == null ? null : (Quaternion[])_akReloadSmoothedRightArmRotations.Clone(),
+            AnimatorLocalPosition = _animator ? _animator.transform.localPosition : Vector3.zero,
+            AnimatorLocalRotation = _animator ? _animator.transform.localRotation : Quaternion.identity,
+            Procedural = _job.CaptureSimulationState(),
+            Recoil = _recoilAnimation ? _recoilAnimation.CaptureSimulationState() : null
+        };
+    }
+
+    public void RestoreSimulationState(PlayerKinemationSimulationState state)
+    {
+        if (state == null)
+        {
+            return;
+        }
+        _restLocalPosition = state.RestLocalPosition;
+        _restLocalRotation = state.RestLocalRotation;
+        _localCameraPoint = state.LocalCameraPoint;
+        _smoothGait = state.SmoothGait;
+        _sprintLayerWeight = state.SprintLayerWeight;
+        _sprintActionOverrides = state.SprintActionOverrides;
+        _laggedCameraPosition = state.LaggedCameraPosition;
+        _laggedCameraRotation = state.LaggedCameraRotation;
+        _holsterWeight = state.HolsterWeight;
+        _equipImpactPlayed = state.EquipImpactPlayed;
+        _showWeaponNextFrame = state.ShowWeaponNextFrame;
+        _showWeaponFrame = state.ShowWeaponFrame;
+        _isRecoilActive = state.IsRecoilActive;
+        _rightHandLockRequested = state.RightHandLockRequested;
+        _rightHandLockWeight = state.RightHandLockWeight;
+        _neutralWeaponRelativeRightHandPose = state.NeutralWeaponRelativeRightHandPose;
+        _currentIkWeight = state.CurrentIkWeight;
+        _akReloadRightArmSmoothingActive = state.AkReloadRightArmSmoothingActive;
+        _akReloadSmoothedRightArmPositions = state.AkReloadSmoothedRightArmPositions == null ? null : (Vector3[])state.AkReloadSmoothedRightArmPositions.Clone();
+        _akReloadSmoothedRightArmRotations = state.AkReloadSmoothedRightArmRotations == null ? null : (Quaternion[])state.AkReloadSmoothedRightArmRotations.Clone();
+        if (_animator)
+        {
+            _animator.transform.localPosition = state.AnimatorLocalPosition;
+            _animator.transform.localRotation = state.AnimatorLocalRotation;
+        }
+        _recoilAnimation?.RestoreSimulationState(state.Recoil);
+        _job.RestoreSimulationState(state.Procedural);
+        if (_playable.IsValid())
+        {
+            _playable.SetJobData(_job);
+        }
+        EvaluateSimulationAnimation(0f);
+    }
+
+    public Animator SimulationAnimator
+    {
+        get { return _animator; }
+    }
+
+    public Task RecoilPreparationTask { get; private set; } = Task.CompletedTask;
+
+    public bool EvaluateSimulationAnimation(float deltaTime)
+    {
+        if (!GameplaySimulation.IsReplay(this) || !_proceduralGraph.IsValid() ||
+            !_animator || !_animator.gameObject.activeInHierarchy)
+        {
+            return false;
+        }
+        _proceduralGraph.SetTimeUpdateMode(DirectorUpdateMode.Manual);
+        _proceduralGraph.Evaluate(deltaTime);
+        return true;
+    }
+
     private void LateUpdate()
     {
+        if (!GameplaySimulation.BeginStep(this, nameof(LateUpdate)))
+        {
+            return;
+        }
         if (!_animator)
         {
             return;
@@ -268,7 +386,7 @@ public sealed class PlayerKinemationViewCtrl : MonoBehaviour
         Vector3 motionRotation = _cameraMotionCtrl
             ? _cameraMotionCtrl.CurrentMovementRotationOffset
             : Vector3.zero;
-        float follow = 1f - Mathf.Exp(-Time.deltaTime / Mathf.Max(0.001f, _cameraMotionLag));
+        float follow = 1f - Mathf.Exp(-GameplaySimulation.DeltaTime(this) / Mathf.Max(0.001f, _cameraMotionLag));
         _laggedCameraPosition = Vector3.Lerp(_laggedCameraPosition, motionPosition, follow);
         _laggedCameraRotation = Vector3.Lerp(_laggedCameraRotation, motionRotation, follow);
         float inspectWeight = 0f;
@@ -289,7 +407,7 @@ public sealed class PlayerKinemationViewCtrl : MonoBehaviour
         bool equipIsSettling = action != null &&
             action.ActionType == WeaponActionType.Equip &&
             _weaponActionCtrl.Progress < 0.22f;
-        if (_showWeaponNextFrame && Time.frameCount >= _showWeaponFrame &&
+        if (_showWeaponNextFrame && GameplaySimulation.FrameCount(this) >= _showWeaponFrame &&
             !equipIsSettling)
         {
             SetFirstPersonRenderersHidden(false);
@@ -572,6 +690,10 @@ public sealed class PlayerKinemationViewCtrl : MonoBehaviour
         ReleaseProceduralPlayable();
         _job.Setup();
         _proceduralGraph = _animator.playableGraph;
+        if (GameplaySimulation.IsReplay(this))
+        {
+            _proceduralGraph.SetTimeUpdateMode(DirectorUpdateMode.Manual);
+        }
         _playable = AnimationScriptPlayable.Create(_proceduralGraph, _job);
         _proceduralOutput = AnimationPlayableOutput.Create(
             _proceduralGraph, "GunDemo KINEMATION Output", _animator);
@@ -618,7 +740,7 @@ public sealed class PlayerKinemationViewCtrl : MonoBehaviour
         _smoothGait = Mathf.Lerp(
             _smoothGait,
             desiredGait,
-            KMath.ExpDecayAlpha(GaitSmoothing, Time.deltaTime));
+            KMath.ExpDecayAlpha(GaitSmoothing, GameplaySimulation.DeltaTime(this)));
         if (_hasGaitParameter)
             _animator.SetFloat(PlayerAnimatorContract.Gait, _smoothGait);
         float targetSprintWeight = _sprintActionOverrides || !_moveCtrl || !_moveCtrl.IsSprinting
@@ -626,7 +748,7 @@ public sealed class PlayerKinemationViewCtrl : MonoBehaviour
             : 1f;
         _sprintLayerWeight = _sprintActionOverrides
             ? 0f
-            : Mathf.MoveTowards(_sprintLayerWeight, targetSprintWeight, Time.deltaTime / 0.14f);
+            : Mathf.MoveTowards(_sprintLayerWeight, targetSprintWeight, GameplaySimulation.DeltaTime(this) / 0.14f);
         SetLayerWeight(_tacSprintLayerIndex, _sprintLayerWeight);
 
         float triggerWeight = _runtimeWeaponSettings &&
@@ -754,9 +876,9 @@ public sealed class PlayerKinemationViewCtrl : MonoBehaviour
         _playable.SetJobData(_job);
         _hasWeaponConfigured = true;
         _configuredWeaponData = weaponData;
-        _showWeaponFrame = Time.frameCount + 2;
+        _showWeaponFrame = GameplaySimulation.FrameCount(this) + 2;
         _showWeaponNextFrame = true;
-        _ = LoadWeaponRecoilAsync(weaponData, loadVersion);
+        RecoilPreparationTask = LoadWeaponRecoilAsync(weaponData, loadVersion);
     }
 
     private async Task LoadWeaponRecoilAsync(WeaponDefinitionSO weaponData, int loadVersion)
@@ -975,7 +1097,7 @@ public sealed class PlayerKinemationViewCtrl : MonoBehaviour
             _rightHandLockWeight = Mathf.MoveTowards(
                 _rightHandLockWeight,
                 0f,
-                Time.deltaTime / RightHandUnlockBlendDuration);
+                GameplaySimulation.DeltaTime(this) / RightHandUnlockBlendDuration);
         }
         _job.rightHandLockWeight = _rightHandLockWeight;
     }
@@ -997,14 +1119,14 @@ public sealed class PlayerKinemationViewCtrl : MonoBehaviour
             _currentIkWeight = Mathf.MoveTowards(
                 _currentIkWeight,
                 0f,
-                Time.deltaTime / ReloadIkDisableBlendDuration);
+                GameplaySimulation.DeltaTime(this) / ReloadIkDisableBlendDuration);
         }
         else
         {
             _currentIkWeight = Mathf.MoveTowards(
                 _currentIkWeight,
                 _ikWeight,
-                Time.deltaTime / ReloadIkRestoreDuration);
+                GameplaySimulation.DeltaTime(this) / ReloadIkRestoreDuration);
         }
         _job.ikWeight = _currentIkWeight;
         _job.rightArmIkWeight = ShouldPreserveAkRightHandGrip(action)
@@ -1117,7 +1239,7 @@ public sealed class PlayerKinemationViewCtrl : MonoBehaviour
         }
 
         float follow = 1f - Mathf.Exp(
-            -Time.deltaTime / AkReloadRightArmSmoothingTime);
+            -GameplaySimulation.DeltaTime(this) / AkReloadRightArmSmoothingTime);
         float maximumRemainingDistance = 0f;
         float maximumRemainingAngle = 0f;
         for (int i = 0; i < bones.Length; i++)

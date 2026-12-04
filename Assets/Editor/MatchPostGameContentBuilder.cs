@@ -205,7 +205,6 @@ public static class MatchPostGameContentBuilder
 
         GameObject replayRoot = Child(root.transform, "历史第一人称回放");
         Camera replayCamera = CreateCamera(replayRoot.transform, "回放镜头");
-        Transform replayActorRoot = Child(replayRoot.transform, "回放替身世界").transform;
 
         Camera resultCamera = CreateCamera(root.transform, "最终结算清屏相机");
         resultCamera.clearFlags = CameraClearFlags.SolidColor;
@@ -232,7 +231,6 @@ public static class MatchPostGameContentBuilder
         serialized.FindProperty("_highlightActorRoot").objectReferenceValue = introActorRoot;
         serialized.FindProperty("_replayRoot").objectReferenceValue = replayRoot;
         serialized.FindProperty("_replayCamera").objectReferenceValue = replayCamera;
-        serialized.FindProperty("_replayActorRoot").objectReferenceValue = replayActorRoot;
         serialized.FindProperty("_resultCamera").objectReferenceValue = resultCamera;
         serialized.FindProperty("_prewarmRoot").objectReferenceValue = prewarmRoot;
         serialized.FindProperty("_ui").objectReferenceValue = ui;
@@ -299,7 +297,7 @@ public static class MatchPostGameContentBuilder
                 (!map.SupportsMode(ModeKind.Bomb) &&
                  !map.SupportsMode(ModeKind.TeamDeathmatch)) ||
                 string.IsNullOrWhiteSpace(map.SceneName)) continue;
-            string scenePath = $"Assets/Scenes/{map.SceneName}.unity";
+            string scenePath = $"Assets/A_Scenes/{map.SceneName}.unity";
             if (!System.IO.File.Exists(scenePath)) continue;
             Scene scene = EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Single);
             PlayerSpawnZone[] zones = UnityEngine.Object.FindObjectsByType<PlayerSpawnZone>(
@@ -719,7 +717,7 @@ public static class MatchPostGameContentBuilder
             settings.DefaultGroup;
         Register(settings, group, StagePrefabPath, StageAddress);
         Register(settings, group, NameplatePrefabPath, NameplateAddress);
-        Register(settings, group, "Assets/Scenes/Lobby.unity", LobbySceneAddress);
+        Register(settings, group, "Assets/A_Scenes/Lobby.unity", LobbySceneAddress);
         EditorUtility.SetDirty(settings);
     }
 

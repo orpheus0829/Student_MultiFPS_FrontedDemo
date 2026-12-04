@@ -7,6 +7,24 @@ using UnityEngine;
 public sealed class CombatFeedbackCtrl : MonoBehaviour
 {
     private const string FeedbackAudioDataId = "audio.combat-feedback.data";
+    private PlayerInfo _simulationViewer;
+
+    public void PresentSimulationDamage(DamageResult result, PlayerInfo viewer)
+    {
+        if (!viewer || !GameplaySimulation.SameWorld(viewer, result != null ? result.Victim : null))
+        {
+            return;
+        }
+        _simulationViewer = viewer;
+        try
+        {
+            ReceiveDamageResult(result);
+        }
+        finally
+        {
+            _simulationViewer = null;
+        }
+    }
 
     [Header("本地玩家")]
     [SerializeField, InspectorName("本地玩家身份")] private PlayerInfo _localPlayer;
@@ -100,43 +118,6 @@ public sealed class CombatFeedbackCtrl : MonoBehaviour
     public void SetLocalPlayer(PlayerInfo playerInfo)
     {
         _localPlayer = playerInfo;
-    }
-
-    public void PlayReplayDamage(
-        string killerName,
-        string victimName,
-        string weaponToken,
-        bool isHeadshot,
-        bool wasKill,
-        bool isHighlightAttacker,
-        KillFeedNameRelation killerRelation,
-        KillFeedNameRelation victimRelation)
-    {
-        if (wasKill && _killFeedUI)
-        {
-            _killFeedUI.ShowKill(new KillFeedMessage(
-                killerName,
-                victimName,
-                weaponToken,
-                isHeadshot,
-                killerRelation,
-                victimRelation));
-        }
-        if (!isHighlightAttacker) return;
-        ShowCrosshairFeedback(isHeadshot);
-        if (wasKill && _scoreFeedbackUI)
-            _scoreFeedbackUI.AddKillScore(0, victimName, isHeadshot);
-        PlayReplayFeedbackAudio(wasKill, isHeadshot);
-    }
-
-    private void PlayReplayFeedbackAudio(bool wasKill, bool isHeadshot)
-    {
-        if (!_feedbackAudioData || !_feedbackAudioSource || !_audioMgr) return;
-        AudioClip clip = wasKill
-            ? isHeadshot ? _headshotKillAudioClip : _killAudioClip
-            : _hitAudioClip;
-        if (!clip) return;
-        PlayFeedbackClip(clip, 1f, wasKill && isHeadshot);
     }
 
     private async Task LoadSpriteAssetAsync()
@@ -269,6 +250,16 @@ public sealed class CombatFeedbackCtrl : MonoBehaviour
 
     private void ShowKillFeed(DamageResult result)
     {
+        if (_simulationViewer)
+        {
+            _killFeedUI.ShowKill(new KillFeedMessage(
+                result.Instigator ? result.Instigator.PlayerName : string.Empty,
+                result.Victim ? result.Victim.PlayerName : string.Empty,
+                result.SourceIconId, result.WasHeadshot,
+                ResolveSimulationRelation(result.Instigator),
+                ResolveSimulationRelation(result.Victim)));
+            return;
+        }
         _killFeedUI.ShowKill(new KillFeedMessage(
             result.Instigator && result.Instigator != result.Victim
                 ? result.Instigator
@@ -408,6 +399,10 @@ public sealed class CombatFeedbackCtrl : MonoBehaviour
 
     private bool ShouldShowLocalFeedback(DamageResult result)
     {
+        if (_simulationViewer)
+        {
+            return result.Instigator == _simulationViewer;
+        }
         if (!result.Instigator)
         {
             return false;
@@ -430,5 +425,20 @@ public sealed class CombatFeedbackCtrl : MonoBehaviour
         }
 
         return _acceptAnyInstigator;
+    }
+
+    private KillFeedNameRelation ResolveSimulationRelation(PlayerInfo actor)
+    {
+        if (!actor)
+        {
+            return KillFeedNameRelation.Neutral;
+        }
+        if (actor == _simulationViewer)
+        {
+            return KillFeedNameRelation.Self;
+        }
+        GameplaySimulationContext simulation = GameplaySimulation.GetContext(_simulationViewer);
+        return simulation != null && simulation.GetTeam(actor) == simulation.GetTeam(_simulationViewer)
+            ? KillFeedNameRelation.Friendly : KillFeedNameRelation.Hostile;
     }
 }

@@ -2,33 +2,16 @@ using System.Collections.Generic;
 
 public sealed class SoloRules : ModeRulesBase
 {
-    private float _remainingTime;
-    private bool _hasTimeLimit;
-
     public SoloRules(MatchManager match, MatchConfig config) : base(match, config)
     {
     }
 
-    public override float RemainingTime
-    {
-        get { return UnityEngine.Mathf.Max(0f, _remainingTime); }
-    }
-    public override bool HasTimeLimit { get { return _hasTimeLimit; } }
-
     public override void OnRoundStart()
     {
-        _remainingTime = Config.Registry.GetFloat(
+        float duration = Config.Registry.GetFloat(
             "solo.roundTimeLimit",
             Config.Mode ? Config.Mode.RoundTimeLimit : 300f);
-        _hasTimeLimit = _remainingTime > 0f;
-    }
-
-    public override void Tick(float deltaTime)
-    {
-        if (_hasTimeLimit && _remainingTime > 0f)
-        {
-            _remainingTime = UnityEngine.Mathf.Max(0f, _remainingTime - deltaTime);
-        }
+        Match.SimulationLifecycle.ConfigureRoundTimer(duration);
     }
 
     public override bool IsRoundFinished(out int winningTeam)
@@ -50,7 +33,7 @@ public sealed class SoloRules : ModeRulesBase
             return true;
         }
 
-        if (_hasTimeLimit && _remainingTime <= 0f)
+        if (HasTimeLimit && RemainingTime <= 0f)
         {
             return Match.TryGetLeadingSoloPlayer(out winningTeam);
         }

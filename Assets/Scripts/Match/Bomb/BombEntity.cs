@@ -45,6 +45,7 @@ public sealed class BombEntity : MonoBehaviour
     private CharacterHealth _carrierHealth;
     private BombEntityState _state = BombEntityState.OnGround;
     private PlayerInfo _carrier;
+    private BombRules _rules;
     private BombSite _plantedSite;
     private float _fuseRemaining;
     private float _lightPulsePhase;
@@ -57,6 +58,7 @@ public sealed class BombEntity : MonoBehaviour
     private Vector3 _defaultWorldScale;
 
     public BombEntityState State { get { return _state; } }
+    public BombRules Rules { get { return _rules; } }
     public PlayerInfo Carrier { get { return _carrier; } }
     public BombSite PlantedSite { get { return _plantedSite; } }
     public float FuseRemaining { get { return _fuseRemaining; } }
@@ -96,13 +98,17 @@ public sealed class BombEntity : MonoBehaviour
 
     private void Update()
     {
+        if (!GameplaySimulation.BeginStep(this, nameof(Update)))
+        {
+            return;
+        }
         UpdateFirstPersonPlantPresentation();
         if (_state != BombEntityState.Planted || !_fuseRunning)
         {
             return;
         }
 
-        _fuseRemaining = Mathf.Max(0f, _fuseRemaining - Time.deltaTime);
+        _fuseRemaining = Mathf.Max(0f, _fuseRemaining - GameplaySimulation.DeltaTime(this));
         UpdateArmedLight();
         FuseChanged?.Invoke(this, _fuseRemaining);
         if (_fuseRemaining <= 0f)
@@ -120,7 +126,8 @@ public sealed class BombEntity : MonoBehaviour
 
     public bool TryPickUp(PlayerInfo carrier)
     {
-        if (_state != BombEntityState.OnGround || !carrier)
+        if (_state != BombEntityState.OnGround || !carrier ||
+            !GameplaySimulation.SameWorld(this, carrier))
         {
             return false;
         }
@@ -190,7 +197,8 @@ public sealed class BombEntity : MonoBehaviour
         Quaternion worldRotation,
         float fuseDuration)
     {
-        if (_state != BombEntityState.Carried || _carrier != planter || !site)
+        if (_state != BombEntityState.Carried || _carrier != planter || !site ||
+            !GameplaySimulation.SameWorld(this, planter) || !GameplaySimulation.SameWorld(this, site))
         {
             return false;
         }
@@ -217,7 +225,7 @@ public sealed class BombEntity : MonoBehaviour
 
     public bool TryDefuse(PlayerInfo defuser)
     {
-        if (_state != BombEntityState.Planted || !defuser)
+        if (_state != BombEntityState.Planted || !defuser || !GameplaySimulation.SameWorld(this, defuser))
         {
             return false;
         }
@@ -259,6 +267,61 @@ public sealed class BombEntity : MonoBehaviour
     public void ConfigurePickupRadius(float radius)
     {
         _pickupRadius = Mathf.Max(0.1f, radius);
+    }
+
+    internal void SetRules(BombRules rules)
+    {
+        _rules = rules && GameplaySimulation.SameWorld(this, rules) ? rules : null;
+    }
+
+    public void CaptureSimulationState(MatchReplayBombBootstrap state, GameplaySimulationContext context)
+    {
+        state.State = _state;
+        state.CarrierObjectId = _carrier ? context.GetObjectId(_carrier.gameObject) : string.Empty;
+        state.SiteObjectId = _plantedSite ? context.GetObjectId(_plantedSite.gameObject) : string.Empty;
+        state.Position = transform.position;
+        state.Rotation = transform.rotation;
+        state.WorldScale = transform.lossyScale;
+        state.Velocity = _rigidbody && !_rigidbody.isKinematic ? _rigidbody.linearVelocity : Vector3.zero;
+        state.AngularVelocity = _rigidbody && !_rigidbody.isKinematic ? _rigidbody.angularVelocity : Vector3.zero;
+        state.FuseRemaining = _fuseRemaining;
+        state.LightPulsePhase = _lightPulsePhase;
+        state.FuseRunning = _fuseRunning;
+        state.HasBeenDropped = _hasBeenDropped;
+    }
+
+    public void InitializeSimulationState(MatchReplayBombBootstrap state, GameplaySimulationContext context)
+    {
+        UnsubscribeCarrier();
+        _state = state.State;
+        _fuseRemaining = state.FuseRemaining;
+        _lightPulsePhase = state.LightPulsePhase;
+        _fuseRunning = state.FuseRunning;
+        _hasBeenDropped = state.HasBeenDropped;
+        GameObject carrier = context.ResolveObject(state.CarrierObjectId);
+        _carrier = carrier ? carrier.GetComponent<PlayerInfo>() : null;
+        GameObject site = context.ResolveObject(state.SiteObjectId);
+        _plantedSite = site ? site.GetComponent<BombSite>() : null;
+        transform.SetParent(null, true);
+        transform.SetPositionAndRotation(state.Position, state.Rotation);
+        _defaultWorldScale = state.WorldScale;
+        transform.localScale = state.WorldScale;
+        _firstPersonPlantPresentationActive = false;
+        bool carried = _state == BombEntityState.Carried && _carrier;
+        ApplyPhysicsState(_state == BombEntityState.OnGround);
+        if (carried)
+        {
+            transform.SetParent(_carrier.transform, true);
+            SubscribeCarrier(_carrier);
+        }
+        if (_rigidbody && !_rigidbody.isKinematic)
+        {
+            _rigidbody.linearVelocity = state.Velocity;
+            _rigidbody.angularVelocity = state.AngularVelocity;
+        }
+        ApplyWorldState(true, !carried);
+        SetLayerRecursively(gameObject, WorldLayer);
+        SetArmedLightActive(_state == BombEntityState.Planted && _fuseRunning);
     }
 
     public void SetDefuser(PlayerInfo defuser)
@@ -418,7 +481,7 @@ public sealed class BombEntity : MonoBehaviour
                 urgency * urgency);
         }
 
-        _lightPulsePhase += Time.deltaTime * frequency * Mathf.PI * 2f;
+        _lightPulsePhase += GameplaySimulation.DeltaTime(this) * frequency * Mathf.PI * 2f;
         float pulse = (Mathf.Sin(_lightPulsePhase) + 1f) * 0.5f;
         _armedLight.intensity = Mathf.Lerp(
             _minimumLightIntensity,
@@ -434,7 +497,7 @@ public sealed class BombEntity : MonoBehaviour
             return;
         }
 
-        float weight = 1f - Mathf.Exp(-_plantPresentationSpeed * Time.deltaTime);
+        float weight = 1f - Mathf.Exp(-_plantPresentationSpeed * GameplaySimulation.DeltaTime(this));
         transform.localPosition = Vector3.Lerp(
             transform.localPosition,
             _plantPresentationTargetPosition,

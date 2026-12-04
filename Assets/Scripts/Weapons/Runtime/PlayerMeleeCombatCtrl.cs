@@ -24,12 +24,15 @@ public sealed class PlayerMeleeCombatCtrl : MonoBehaviour
 
     private readonly Collider[] _hitBuffer = new Collider[HitBufferSize];
     private readonly HashSet<CharacterHealth> _seenTargets = new HashSet<CharacterHealth>();
+    private readonly Queue<ActiveHitEffect> _hitEffects = new Queue<ActiveHitEffect>();
     private ResourceMgr _resources;
     private WeaponDefinitionSO _weaponData;
     private float _elapsed;
     private bool _isPunching;
     private bool _impactResolved;
     private int _loadVersion;
+    private Task _preparationTask;
+    private bool _weaponDataLoaded;
 
     public event Action PunchStarted;
     public event Action<DamageResult> ImpactResolved;
@@ -46,6 +49,10 @@ public sealed class PlayerMeleeCombatCtrl : MonoBehaviour
         }
     }
     public WeaponDefinitionSO WeaponData { get { return _weaponData; } }
+    public Task PreparationTask
+    {
+        get { return _preparationTask ?? (_preparationTask = LoadWeaponDataAsync()); }
+    }
 
     private void Awake()
     {
@@ -63,17 +70,27 @@ public sealed class PlayerMeleeCombatCtrl : MonoBehaviour
 
     private void Start()
     {
-        _ = LoadWeaponDataAsync();
+        _ = PreparationTask;
     }
 
     private void Update()
     {
+        if (!GameplaySimulation.BeginStep(this, nameof(Update)))
+        {
+            return;
+        }
+        float now = GameplaySimulation.Time(this);
+        while (_hitEffects.Count > 0 &&
+            (!_hitEffects.Peek().Instance || _hitEffects.Peek().ExpireTime <= now))
+        {
+            ReleaseOldestHitEffect();
+        }
         if (!_isPunching)
         {
             return;
         }
 
-        _elapsed += Time.deltaTime;
+        _elapsed += GameplaySimulation.DeltaTime(this);
         WeaponMeleeData melee = _weaponData.Melee;
         if (!_impactResolved && _elapsed >= melee.ImpactDelay)
         {
@@ -89,16 +106,21 @@ public sealed class PlayerMeleeCombatCtrl : MonoBehaviour
     private void OnDisable()
     {
         CancelPunch();
+        while (_hitEffects.Count > 0)
+        {
+            ReleaseOldestHitEffect();
+        }
     }
 
     private void OnDestroy()
     {
         _loadVersion++;
-        if (_resources && _weaponData && !string.IsNullOrWhiteSpace(_weaponResourceId))
+        if (_resources && _weaponDataLoaded && !string.IsNullOrWhiteSpace(_weaponResourceId))
         {
             _resources.Release<WeaponDefinitionSO>(_weaponResourceId);
         }
         _weaponData = null;
+        _weaponDataLoaded = false;
     }
 
     public bool TryPunch()
@@ -163,8 +185,12 @@ public sealed class PlayerMeleeCombatCtrl : MonoBehaviour
         _resources = ResourceMgr.instance;
         try
         {
-            WeaponDefinitionSO loaded = await _resources.LoadAsync<WeaponDefinitionSO>(
-                _weaponResourceId);
+            WeaponDefinitionSO loaded = await GameplaySimulation.AwaitAsync(this,
+                _resources.LoadAsync<WeaponDefinitionSO>(_weaponResourceId), "melee.weapon_data",
+                abandoned =>
+                {
+                    if (abandoned) _resources.Release<WeaponDefinitionSO>(_weaponResourceId);
+                });
             if (!this || version != _loadVersion)
             {
                 if (loaded)
@@ -176,7 +202,11 @@ public sealed class PlayerMeleeCombatCtrl : MonoBehaviour
             if (loaded)
             {
                 _weaponData = loaded;
+                _weaponDataLoaded = true;
             }
+        }
+        catch (OperationCanceledException)
+        {
         }
         catch (Exception exception)
         {
@@ -195,7 +225,7 @@ public sealed class PlayerMeleeCombatCtrl : MonoBehaviour
         WeaponMeleeData melee = _weaponData.Melee;
         Vector3 start = origin + direction * Mathf.Min(0.2f, melee.Range * 0.25f);
         Vector3 end = origin + direction * melee.Range;
-        int count = Physics.OverlapCapsuleNonAlloc(
+        int count = GameplaySimulationPhysics.OverlapCapsuleNonAlloc(this,
             start, end, melee.Radius, _hitBuffer, ~0, QueryTriggerInteraction.Collide);
 
         _seenTargets.Clear();
@@ -264,8 +294,9 @@ public sealed class PlayerMeleeCombatCtrl : MonoBehaviour
                 _hitEffectPrefab,
                 bestPoint,
                 Quaternion.LookRotation(-direction, Vector3.up));
+            GameplaySimulation.RegisterPresentation(this, effect);
             effect.transform.localScale = Vector3.one * _hitEffectScale;
-            Destroy(effect, 1.25f);
+            _hitEffects.Enqueue(new ActiveHitEffect(effect, GameplaySimulation.Time(this) + 1.25f));
         }
         ImpactResolved?.Invoke(result);
     }
@@ -279,7 +310,7 @@ public sealed class PlayerMeleeCombatCtrl : MonoBehaviour
             return true;
         }
 
-        RaycastHit[] hits = Physics.RaycastAll(
+        RaycastHit[] hits = GameplaySimulationPhysics.RaycastAll(this,
             origin, delta / distance, distance, ~0, QueryTriggerInteraction.Collide);
         Array.Sort(hits, (left, right) => left.distance.CompareTo(right.distance));
         for (int i = 0; i < hits.Length; i++)
@@ -323,5 +354,27 @@ public sealed class PlayerMeleeCombatCtrl : MonoBehaviour
         if (!_playerInfo) TryGetComponent(out _playerInfo);
         if (!_health) TryGetComponent(out _health);
         if (!_cameraCtrl) _cameraCtrl = GetComponentInChildren<FirstPersonCameraCtrl>(true);
+    }
+
+    private void ReleaseOldestHitEffect()
+    {
+        GameObject effect = _hitEffects.Dequeue().Instance;
+        if (effect)
+        {
+            effect.SetActive(false);
+            Destroy(effect);
+        }
+    }
+
+    private readonly struct ActiveHitEffect
+    {
+        public GameObject Instance { get; }
+        public float ExpireTime { get; }
+
+        public ActiveHitEffect(GameObject instance, float expireTime)
+        {
+            Instance = instance;
+            ExpireTime = expireTime;
+        }
     }
 }

@@ -10,12 +10,18 @@ public class PlayerInputCtrl : MonoBehaviour
 
     private readonly HashSet<GJInputAction> _activeStates = new HashSet<GJInputAction>();
     private readonly HashSet<object> _gameplayInputBlockers = new HashSet<object>();
+    private PlayerOperationRouter _operations;
 
     public event Action<PlayerInputCommand> CommandIssued;
 
     public bool IsGameplayInputBlocked
     {
         get { return _gameplayInputBlockers.Count > 0; }
+    }
+
+    private void Awake()
+    {
+        _operations = PlayerOperationRouter.GetOrAdd(gameObject);
     }
 
     private void OnEnable()
@@ -25,6 +31,10 @@ public class PlayerInputCtrl : MonoBehaviour
 
     private void Update()
     {
+        if (GameplaySimulation.IsReplay(this))
+        {
+            return;
+        }
         if (_gameplayInputBlockers.Count > 0)
         {
             EmitButton(GJInputAction.Scoreboard);
@@ -62,7 +72,7 @@ public class PlayerInputCtrl : MonoBehaviour
     {
         foreach (GJInputAction action in _activeStates)
         {
-            CommandIssued?.Invoke(new PlayerInputCommand(action, PlayerInputPhase.Canceled));
+            Issue(new PlayerInputCommand(action, PlayerInputPhase.Canceled));
         }
 
         _activeStates.Clear();
@@ -84,16 +94,22 @@ public class PlayerInputCtrl : MonoBehaviour
             return;
         }
         foreach (GJInputAction action in _activeStates)
-            CommandIssued?.Invoke(new PlayerInputCommand(action, PlayerInputPhase.Canceled));
+            Issue(new PlayerInputCommand(action, PlayerInputPhase.Canceled));
         _activeStates.Clear();
-        CommandIssued?.Invoke(new PlayerInputCommand(GJInputAction.Fire, PlayerInputPhase.Canceled));
-        CommandIssued?.Invoke(new PlayerInputCommand(GJInputAction.Aim, PlayerInputPhase.Canceled));
-        CommandIssued?.Invoke(new PlayerInputCommand(GJInputAction.Sprint, PlayerInputPhase.Canceled));
+        Issue(new PlayerInputCommand(GJInputAction.Fire, PlayerInputPhase.Canceled));
+        Issue(new PlayerInputCommand(GJInputAction.Aim, PlayerInputPhase.Canceled));
+        Issue(new PlayerInputCommand(GJInputAction.Sprint, PlayerInputPhase.Canceled));
     }
 
     private void EmitContinuous(GJInputAction action, Vector2 value)
     {
-        CommandIssued?.Invoke(new PlayerInputCommand(action, PlayerInputPhase.Performed, value));
+        Issue(new PlayerInputCommand(action, PlayerInputPhase.Performed, value));
+    }
+
+    private void Issue(PlayerInputCommand command)
+    {
+        _operations?.SubmitInput(command);
+        CommandIssued?.Invoke(command);
     }
 
     private void EmitButton(GJInputAction action)
@@ -111,13 +127,13 @@ public class PlayerInputCtrl : MonoBehaviour
             {
                 _activeStates.Add(action);
             }
-            CommandIssued?.Invoke(new PlayerInputCommand(action, PlayerInputPhase.Started));
+            Issue(new PlayerInputCommand(action, PlayerInputPhase.Started));
         }
 
         if (activationMode == InputActivationMode.Hold && InputMgr.instance.WasReleasedThisFrame(action))
         {
             _activeStates.Remove(action);
-            CommandIssued?.Invoke(new PlayerInputCommand(action, PlayerInputPhase.Canceled));
+            Issue(new PlayerInputCommand(action, PlayerInputPhase.Canceled));
         }
     }
 
@@ -130,12 +146,12 @@ public class PlayerInputCtrl : MonoBehaviour
 
         if (_activeStates.Remove(action))
         {
-            CommandIssued?.Invoke(new PlayerInputCommand(action, PlayerInputPhase.Canceled));
+            Issue(new PlayerInputCommand(action, PlayerInputPhase.Canceled));
         }
         else
         {
             _activeStates.Add(action);
-            CommandIssued?.Invoke(new PlayerInputCommand(action, PlayerInputPhase.Started));
+            Issue(new PlayerInputCommand(action, PlayerInputPhase.Started));
         }
     }
 }

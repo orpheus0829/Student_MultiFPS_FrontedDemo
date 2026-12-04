@@ -33,6 +33,13 @@ public static class SignalTargetResolver
         {
             return true;
         }
+        GameplaySimulationContext simulation = GameplaySimulation.GetContext(sender);
+        if (simulation != null && simulation.IsReplay)
+        {
+            int senderTeam = simulation.GetTeam(sender);
+            return simulation.Mode != ModeKind.Solo && senderTeam >= 0 &&
+                senderTeam == simulation.GetTeam(viewer);
+        }
         MatchManager match = MatchManager.Current;
         if (match && match.Config != null && match.State != MatchState.Idle)
         {
@@ -52,7 +59,7 @@ public static class SignalTargetResolver
         {
             return new SignalTarget(fallback, true);
         }
-        RaycastHit[] hits = Physics.SphereCastAll(ray, Mathf.Max(0.01f, definition.RecognitionRadius),
+        RaycastHit[] hits = GameplaySimulationPhysics.SphereCastAll(sender, ray, Mathf.Max(0.01f, definition.RecognitionRadius),
             definition.Range, DetectionMask, QueryTriggerInteraction.Collide);
         float nearest = float.PositiveInfinity;
         SignalTarget target = new SignalTarget(fallback);
@@ -163,7 +170,7 @@ public static class SignalTargetResolver
 
     private static Vector3 FindSurface(PlayerInfo sender, Ray ray, float range)
     {
-        RaycastHit[] hits = Physics.RaycastAll(ray, range, DetectionMask, QueryTriggerInteraction.Ignore);
+        RaycastHit[] hits = GameplaySimulationPhysics.RaycastAll(sender, ray, range, DetectionMask, QueryTriggerInteraction.Ignore);
         float nearest = range;
         for (int i = 0; i < hits.Length; i++)
         {
@@ -178,7 +185,7 @@ public static class SignalTargetResolver
     private static bool IsVisible(PlayerInfo sender, Transform target, Vector3 origin, Vector3 point)
     {
         Vector3 delta = point - origin;
-        RaycastHit[] hits = Physics.RaycastAll(origin, delta.normalized, delta.magnitude - 0.015f,
+        RaycastHit[] hits = GameplaySimulationPhysics.RaycastAll(sender, origin, delta.normalized, delta.magnitude - 0.015f,
             DetectionMask, QueryTriggerInteraction.Ignore);
         for (int i = 0; i < hits.Length; i++)
         {

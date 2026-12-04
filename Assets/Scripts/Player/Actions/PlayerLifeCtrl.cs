@@ -182,11 +182,15 @@ public sealed class PlayerLifeCtrl : MonoBehaviour
     private void OnEnable()
     {
         _isClosing = false;
-        CombatDamage.DamageResolved += HandleDamageResolved;
+        GameplaySimulation.SubscribeDamage(this, HandleDamageResolved);
     }
 
     private void LateUpdate()
     {
+        if (!GameplaySimulation.BeginStep(this, nameof(LateUpdate)))
+        {
+            return;
+        }
         if (!_isDead || !_hasCameraPose || !_camera)
         {
             return;
@@ -197,7 +201,7 @@ public sealed class PlayerLifeCtrl : MonoBehaviour
         Vector3 desired = focus - transform.forward * _cameraBackDistance +
             Vector3.up * _cameraRise;
         desired = ResolveDeathCameraPosition(focus, desired);
-        float blend = 1f - Mathf.Exp(-_cameraFollowSpeed * Time.deltaTime);
+        float blend = 1f - Mathf.Exp(-_cameraFollowSpeed * GameplaySimulation.DeltaTime(this));
         _camera.transform.position = Vector3.Lerp(_camera.transform.position, desired, blend);
         Vector3 lookPoint = _killerLookTarget
             ? _killerLookTarget.position + Vector3.up * _killerLookHeight
@@ -206,7 +210,7 @@ public sealed class PlayerLifeCtrl : MonoBehaviour
         if (lookDirection.sqrMagnitude > 0.0001f)
         {
             Quaternion look = Quaternion.LookRotation(lookDirection, Vector3.up);
-            float lookBlend = 1f - Mathf.Exp(-_killerLookSpeed * Time.deltaTime);
+            float lookBlend = 1f - Mathf.Exp(-_killerLookSpeed * GameplaySimulation.DeltaTime(this));
             _camera.transform.rotation = Quaternion.Slerp(
                 _camera.transform.rotation, look, lookBlend);
         }
@@ -221,7 +225,7 @@ public sealed class PlayerLifeCtrl : MonoBehaviour
             return desired;
         }
 
-        int hitCount = Physics.SphereCastNonAlloc(
+        int hitCount = GameplaySimulationPhysics.SphereCastNonAlloc(this,
             focus,
             _deathCameraCollisionRadius,
             offset / distance,
@@ -246,8 +250,9 @@ public sealed class PlayerLifeCtrl : MonoBehaviour
     private void OnDisable()
     {
         _isClosing = true;
-        CombatDamage.DamageResolved -= HandleDamageResolved;
+        GameplaySimulation.UnsubscribeDamage(this, HandleDamageResolved);
         CancelRespawnTask();
+        ClearKillerTracking();
     }
 
     private void OnDestroy()
@@ -266,6 +271,22 @@ public sealed class PlayerLifeCtrl : MonoBehaviour
         TryRespawn();
     }
 
+    private bool _hasRecordedSpawn;
+    private Vector3 _recordedSpawnPosition;
+    private Quaternion _recordedSpawnRotation;
+
+    public bool ApplyRespawnOperation(Vector3 position, Quaternion rotation, bool roundReset)
+    {
+        if (!GameplaySimulation.IsReplay(this))
+        {
+            return false;
+        }
+        _hasRecordedSpawn = true;
+        _recordedSpawnPosition = position;
+        _recordedSpawnRotation = rotation;
+        return roundReset ? ResetForRound() : TryRespawn();
+    }
+
     public bool TryRespawn()
     {
         if (_isClosing || !_isDead || !_health)
@@ -279,7 +300,7 @@ public sealed class PlayerLifeCtrl : MonoBehaviour
             _characterController.enabled = false;
         }
         _ragdoll?.StandUp();
-        MoveToSpawnPoint();
+        MoveToSpawnPoint(false);
         _weaponActionCtrl?.CancelCurrentAction(
             WeaponActionCancelReason.Disabled, true);
 
@@ -321,7 +342,7 @@ public sealed class PlayerLifeCtrl : MonoBehaviour
         {
             _characterController.enabled = false;
         }
-        MoveToSpawnPoint();
+        MoveToSpawnPoint(true);
         _weaponActionCtrl?.CancelCurrentAction(WeaponActionCancelReason.Disabled, true);
         _health.ResetHealth();
         _combatCtrl?.ResetAllAmmoToFull();
@@ -342,13 +363,15 @@ public sealed class PlayerLifeCtrl : MonoBehaviour
 
         _isDead = true;
         BeginKillerTracking(result.Instigator);
-        bool isBombEconomyActive = TryGetComponent(
-            out BombEconomyPlayerCtrl economyPlayer) && economyPlayer.IsActive;
-        if (isBombEconomyActive)
+        GameplaySimulationContext simulation = GameplaySimulation.GetContext(this);
+        bool clearsEquipmentOnDeath = simulation != null
+            ? simulation.Mode == ModeKind.Bomb
+            : TryGetComponent(out BombEconomyPlayerCtrl economyPlayer) && economyPlayer.IsActive;
+        if (clearsEquipmentOnDeath && TryGetComponent(out PlayerArmorCtrl armor))
         {
-            economyPlayer.ClearEquipmentOnDeath();
+            armor.ClearEquipment();
         }
-        _weaponWorldInteraction?.DropPrimaryOnDeath(isBombEconomyActive);
+        _weaponWorldInteraction?.DropPrimaryOnDeath(clearsEquipmentOnDeath);
         _weaponViewCtrl?.SetWeaponModelsVisible(false);
         PrepareDeathCamera();
         CaptureAndDisableControls();
@@ -422,7 +445,7 @@ public sealed class PlayerLifeCtrl : MonoBehaviour
 
     private void RestoreControls()
     {
-        if (_inputCtrl) _inputCtrl.enabled = _inputCtrlWasEnabled;
+        if (_inputCtrl) _inputCtrl.enabled = !GameplaySimulation.IsReplay(this) && _inputCtrlWasEnabled;
         if (_actionCtrl) _actionCtrl.enabled = _actionCtrlWasEnabled;
         if (_moveCtrl) _moveCtrl.enabled = _moveCtrlWasEnabled;
         if (_aimCtrl) _aimCtrl.enabled = _aimCtrlWasEnabled;
@@ -434,17 +457,35 @@ public sealed class PlayerLifeCtrl : MonoBehaviour
         if (_cameraMotionCtrl) _cameraMotionCtrl.enabled = _cameraMotionCtrlWasEnabled;
     }
 
-    private void MoveToSpawnPoint()
+    private void MoveToSpawnPoint(bool roundReset)
     {
+        if (_hasRecordedSpawn)
+        {
+            _hasRecordedSpawn = false;
+            transform.SetPositionAndRotation(_recordedSpawnPosition, _recordedSpawnRotation);
+            return;
+        }
+        if (GameplaySimulation.IsReplay(this))
+        {
+            throw new InvalidOperationException("回放复活缺少出生操作。");
+        }
         if (_spawnZone && _spawnZone.TryGetRandomPosition(out Vector3 position))
         {
             transform.position = position;
             transform.rotation = _spawnZone.transform.rotation;
-            return;
         }
-
-        transform.position = _initialPosition;
-        transform.rotation = _initialRotation;
+        else
+        {
+            transform.position = _initialPosition;
+            transform.rotation = _initialRotation;
+        }
+        GameplaySimulation.RecordOperation(this, new GameplayOperation
+        {
+            Kind = GameplayOperationKind.Respawn,
+            Origin = transform.position,
+            Direction = transform.rotation.eulerAngles,
+            IntValue = roundReset ? 1 : 0
+        });
     }
 
     private void CancelRespawnTask()
@@ -462,6 +503,10 @@ public sealed class PlayerLifeCtrl : MonoBehaviour
     private void ScheduleRespawn(float delay)
     {
         CancelRespawnTask();
+        if (GameplaySimulation.IsReplay(this))
+        {
+            return;
+        }
         _respawnTask = SmartTimer.instance.SetTimer(
             this,
             Mathf.Max(0f, delay),

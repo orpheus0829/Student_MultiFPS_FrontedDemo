@@ -113,7 +113,7 @@ namespace GunDemo.Tests
         [UnityTest]
         public IEnumerator CameraCanSwitchToThirdPersonAndBack()
         {
-            yield return null;
+            yield return LoadValidationSceneAsync();
 
             GameObject player = GameObject.FindWithTag("Player");
             Assert.That(player, Is.Not.Null);
@@ -263,8 +263,7 @@ namespace GunDemo.Tests
         [UnityTest]
         public IEnumerator AkPdw90AndM1911NeverOverlapInEitherWeaponRoot()
         {
-            LoadValidationScene();
-            yield return new WaitForSeconds(1f);
+            yield return LoadValidationSceneAsync();
 
             GameObject player = GameObject.FindWithTag("Player");
             Assert.That(player, Is.Not.Null);
@@ -293,16 +292,20 @@ namespace GunDemo.Tests
                     resources[index] + " 数据加载失败");
 
                 GameObject firstPersonWeapon = null;
+                GameObject thirdPersonWeapon = null;
                 deadline = Time.realtimeSinceStartup + 8f;
                 while (Time.realtimeSinceStartup < deadline)
                 {
                     firstPersonWeapon = GetProperty<GameObject>(view, "FirstPersonWeapon");
+                    thirdPersonWeapon = GetProperty<GameObject>(view, "ThirdPersonWeapon");
+                    Task preparation = GetProperty<Task>(view, "ViewPreparationTask");
                     object weaponData = GetProperty<object>(actions, "CurrentWeaponData");
                     object basic = weaponData != null
                         ? GetProperty<object>(weaponData, "Basic") : null;
                     string currentId = basic != null
                         ? GetProperty<string>(basic, "WeaponId") : string.Empty;
-                    if (firstPersonWeapon && currentId == weaponIds[index])
+                    if (firstPersonWeapon && thirdPersonWeapon &&
+                        preparation.IsCompletedSuccessfully && currentId == weaponIds[index])
                     {
                         break;
                     }
@@ -310,8 +313,6 @@ namespace GunDemo.Tests
                 }
                 yield return null;
 
-                GameObject thirdPersonWeapon =
-                    GetProperty<GameObject>(view, "ThirdPersonWeapon");
                 Assert.That(firstPersonWeapon, Is.Not.Null,
                     weaponIds[index] + " 缺少第一人称模型");
                 Assert.That(thirdPersonWeapon, Is.Not.Null,
@@ -377,10 +378,11 @@ namespace GunDemo.Tests
         [UnityTest]
         public IEnumerator SpawnedAiStandsOnGroundInIdlePose()
         {
-            LoadValidationScene();
+            yield return LoadValidationSceneAsync(true);
             Type spawnZoneType = GetRuntimeType("PlayerSpawnZone");
             UnityEngine.Object[] spawnZones = UnityEngine.Object.FindObjectsByType(
                 spawnZoneType, FindObjectsInactive.Include, FindObjectsSortMode.None);
+            var expectedAiByZone = new Dictionary<Component, int>();
             foreach (UnityEngine.Object spawnZoneObject in spawnZones)
             {
                 Component spawnZone = (Component)spawnZoneObject;
@@ -388,16 +390,39 @@ namespace GunDemo.Tests
                     "Ai", StringComparison.Ordinal))
                 {
                     spawnZone.gameObject.SetActive(true);
+                    if (string.Equals(GetProperty<object>(spawnZone, "ControlMode").ToString(),
+                        "TestLocal", StringComparison.Ordinal))
+                    {
+                        expectedAiByZone.Add(spawnZone, GetField<int>(spawnZone, "_aiCount"));
+                    }
                 }
             }
-            yield return null;
             Type aiType = GetRuntimeType("AIPlayerCtrl");
-            UnityEngine.Object[] spawnedAi = UnityEngine.Object.FindObjectsByType(
-                aiType, FindObjectsInactive.Exclude, FindObjectsSortMode.None);
-            foreach (UnityEngine.Object aiObject in spawnedAi)
+            float spawnDeadline = Time.realtimeSinceStartup + 20f;
+            int stableFrames = 0;
+            while (Time.realtimeSinceStartup < spawnDeadline && stableFrames < 2)
             {
-                if (aiObject is Behaviour aiBehaviour) aiBehaviour.enabled = false;
+                bool ready = expectedAiByZone.Count > 0;
+                foreach (KeyValuePair<Component, int> zone in expectedAiByZone)
+                {
+                    IDictionary living = GetField<IDictionary>(zone.Key, "_living");
+                    ready &= living.Count >= zone.Value;
+                }
+                UnityEngine.Object[] spawnedAi = UnityEngine.Object.FindObjectsByType(
+                    aiType, FindObjectsInactive.Exclude, FindObjectsSortMode.None);
+                foreach (UnityEngine.Object aiObject in spawnedAi)
+                {
+                    if (aiObject is Behaviour aiBehaviour && aiBehaviour.enabled)
+                    {
+                        aiBehaviour.enabled = false;
+                        ready = false;
+                    }
+                }
+                stableFrames = ready ? stableFrames + 1 : 0;
+                yield return null;
             }
+            Assert.That(stableFrames, Is.GreaterThanOrEqualTo(2),
+                "AI 异步出生与控制权 Start 未在时限内稳定完成。");
             yield return new WaitForSeconds(2f);
 
             UnityEngine.Object[] lives = UnityEngine.Object.FindObjectsByType(
@@ -459,7 +484,7 @@ namespace GunDemo.Tests
             bool loaded = false;
             void HandleLoaded(Scene scene, LoadSceneMode mode)
             {
-                if (scene.path != "Assets/Scenes/example.unity") return;
+                if (scene.path != "Assets/A_Scenes/example.unity") return;
                 loaded = true;
                 if (allowTestAi) return;
                 foreach (GameObject root in scene.GetRootGameObjects())
@@ -528,7 +553,7 @@ namespace GunDemo.Tests
         private static void LoadValidationScene()
         {
 #if UNITY_EDITOR
-            EditorSceneManager.LoadSceneInPlayMode("Assets/Scenes/example.unity",
+            EditorSceneManager.LoadSceneInPlayMode("Assets/A_Scenes/example.unity",
                 new LoadSceneParameters(LoadSceneMode.Single));
 #else
             SceneManager.LoadScene("example");

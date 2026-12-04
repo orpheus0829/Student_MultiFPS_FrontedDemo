@@ -20,8 +20,14 @@ public abstract class ModeRulesBase : IModeRules
         Config = config;
     }
 
-    public virtual float RemainingTime { get { return 0f; } }
-    public virtual bool HasTimeLimit { get { return false; } }
+    public virtual float RemainingTime
+    {
+        get { return Match ? Match.SimulationLifecycle.RuleTimeRemaining : 0f; }
+    }
+    public virtual bool HasTimeLimit
+    {
+        get { return Match && Match.SimulationLifecycle.HasTimeLimit; }
+    }
 
     public virtual void OnMatchStart()
     {

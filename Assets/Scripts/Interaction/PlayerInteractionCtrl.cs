@@ -76,6 +76,10 @@ public sealed class PlayerInteractionCtrl : MonoBehaviour
 
     private void LateUpdate()
     {
+        if (!GameplaySimulation.BeginStep(this, nameof(LateUpdate)))
+        {
+            return;
+        }
         if ((_controlAuthority && !_controlAuthority.IsLocallyControlled) ||
             IsPlayerDead() || !_camera || !_camera.gameObject.activeInHierarchy)
         {
@@ -121,7 +125,7 @@ public sealed class PlayerInteractionCtrl : MonoBehaviour
         }
 
         WorldInteractable target = _commandTarget;
-        if (!target && _camera && _camera.gameObject.activeInHierarchy)
+        if (!target && !GameplaySimulation.IsReplay(this) && _camera && _camera.gameObject.activeInHierarchy)
         {
             target = FindPromptTarget();
         }
@@ -147,6 +151,16 @@ public sealed class PlayerInteractionCtrl : MonoBehaviour
     public void SetCommandTarget(WorldInteractable target)
     {
         _commandTarget = target;
+    }
+
+    public WorldInteractable ResolveOperationTarget(GJInputAction action)
+    {
+        WorldInteractable target = _commandTarget;
+        if (!target && _camera && _camera.gameObject.activeInHierarchy)
+        {
+            target = FindPromptTarget();
+        }
+        return target && target.InputAction == action && IsStillValid(target) ? target : null;
     }
 
     public void ClearCommandTarget(WorldInteractable target = null)
@@ -225,7 +239,7 @@ public sealed class PlayerInteractionCtrl : MonoBehaviour
             return true;
         }
 
-        int hitCount = Physics.RaycastNonAlloc(
+        int hitCount = GameplaySimulationPhysics.RaycastNonAlloc(this,
             _camera.transform.position,
             offset / distance,
             _hits,

@@ -3,6 +3,18 @@ using System.Collections.Generic;
 using System.Threading.Tasks;
 using UnityEngine;
 
+[Serializable]
+public sealed class WeaponActionSimulationState
+{
+    public bool HasAction;
+    public WeaponActionType ActionType;
+    public bool[] TriggeredMarkers;
+    public float Elapsed;
+    public float Progress;
+    public bool StartedWhileAiming;
+    public bool PerRoundSessionActive;
+}
+
 [DisallowMultipleComponent]
 public sealed class WeaponActionCtrl : MonoBehaviour
 {
@@ -30,6 +42,43 @@ public sealed class WeaponActionCtrl : MonoBehaviour
     public event Action<WeaponActionType, WeaponActionMarkerType> MarkerReached;
     public event Action<WeaponActionType> ActionCompleted;
     public event Action<WeaponActionType, WeaponActionCancelReason> ActionCanceled;
+
+    public WeaponActionSimulationState CaptureSimulationState()
+    {
+        return new WeaponActionSimulationState
+        {
+            HasAction = _currentAction != null,
+            ActionType = _currentAction != null ? _currentAction.ActionType : default,
+            TriggeredMarkers = (bool[])_triggeredMarkers.Clone(),
+            Elapsed = _elapsed,
+            Progress = _progress,
+            StartedWhileAiming = _startedWhileAiming,
+            PerRoundSessionActive = _perRoundSessionActive
+        };
+    }
+
+    public void RestoreSimulationState(WeaponActionSimulationState state)
+    {
+        if (state == null) return;
+        ClearCurrentAction();
+        _perRoundSessionActive = state.PerRoundSessionActive;
+        if (!state.HasAction || !_currentActionSet ||
+            !_currentActionSet.TryGetAction(state.ActionType, out WeaponActionDefinition action))
+        {
+            return;
+        }
+        _currentAction = action;
+        _elapsed = state.Elapsed;
+        _progress = state.Progress;
+        _startedWhileAiming = state.StartedWhileAiming;
+        _triggeredMarkers = new bool[action.Markers.Count];
+        if (state.TriggeredMarkers != null)
+        {
+            Array.Copy(state.TriggeredMarkers, _triggeredMarkers,
+                Math.Min(state.TriggeredMarkers.Length, _triggeredMarkers.Length));
+        }
+        ActionProgressSkipped?.Invoke(action, _startedWhileAiming, _progress);
+    }
 
     public string StartingWeaponResourceId
     {
@@ -155,12 +204,21 @@ public sealed class WeaponActionCtrl : MonoBehaviour
 
     private void Update()
     {
-        TickAction(Time.deltaTime);
+        if (!GameplaySimulation.BeginStep(this, nameof(Update)))
+        {
+            return;
+        }
+        TickAction(GameplaySimulation.DeltaTime(this));
     }
 
     private void Start()
     {
-        if (!string.IsNullOrWhiteSpace(_startingWeaponResourceId))
+        if (GameplaySimulation.IsReplay(this))
+        {
+            return;
+        }
+        if (_loadVersion == 0 && !_currentWeaponData &&
+            !string.IsNullOrWhiteSpace(_startingWeaponResourceId))
         {
             _ = LoadWeaponAsync(_startingWeaponResourceId);
         }
@@ -191,7 +249,7 @@ public sealed class WeaponActionCtrl : MonoBehaviour
 
         try
         {
-            weaponData = await _resourceMgr.LoadAsync<WeaponDefinitionSO>(weaponResourceId);
+            weaponData = await GameplaySimulation.AwaitAsync(this, _resourceMgr.LoadAsync<WeaponDefinitionSO>(weaponResourceId), "WeaponActionCtrl.await.1", abandonedAsset => { if (abandonedAsset && _resourceMgr) _resourceMgr.Release<WeaponDefinitionSO>(weaponResourceId); });
             if (!weaponData || loadVersion != _loadVersion || !this)
             {
                 ReleaseLoadedWeapon(weaponResourceId);
@@ -199,7 +257,7 @@ public sealed class WeaponActionCtrl : MonoBehaviour
             }
 
             string actionSetResourceId = weaponData.ActionSetResourceId;
-            actionSet = await _resourceMgr.LoadAsync<WeaponActionSetSO>(actionSetResourceId);
+            actionSet = await GameplaySimulation.AwaitAsync(this, _resourceMgr.LoadAsync<WeaponActionSetSO>(actionSetResourceId), "WeaponActionCtrl.await.2", abandonedAsset => { if (abandonedAsset && _resourceMgr) _resourceMgr.Release<WeaponActionSetSO>(actionSetResourceId); });
             if (!actionSet || loadVersion != _loadVersion || !this)
             {
                 ReleaseLoadedActionSet(actionSetResourceId);

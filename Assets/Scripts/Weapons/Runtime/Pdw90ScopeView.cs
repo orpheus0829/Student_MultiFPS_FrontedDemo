@@ -22,9 +22,6 @@ public sealed class Pdw90ScopeView : MonoBehaviour, IPlayerPresentationCloneComp
     private RenderTexture _scopeTexture;
     private Material _runtimeLensMaterial;
     private bool _initialized;
-    private bool _usesReplayState;
-    private float _replayAimProgress;
-    private bool _replayFirstPersonVisible = true;
 
     public Camera ScopeCamera => _scopeCamera;
     public MeshRenderer LensRenderer => _lensRenderer;
@@ -51,32 +48,6 @@ public sealed class Pdw90ScopeView : MonoBehaviour, IPlayerPresentationCloneComp
         RefreshVisibility();
     }
 
-    public void InitializeReplay(Camera worldCamera, Vector3 lensCenter)
-    {
-        if (_initialized || !worldCamera || !_lensMaterial)
-        {
-            return;
-        }
-
-        _initialized = true;
-        _usesReplayState = true;
-        _worldCamera = worldCamera;
-        CreateScopeTexture();
-        CreateScopeCamera();
-        CreateLens(lensCenter);
-        RefreshVisibility();
-    }
-
-    public void SetReplayState(float aimProgress, bool firstPersonVisible)
-    {
-        _replayAimProgress = Mathf.Clamp01(aimProgress);
-        _replayFirstPersonVisible = firstPersonVisible;
-        if (_usesReplayState)
-        {
-            RefreshVisibility();
-        }
-    }
-
     public void PreparePresentationClone()
     {
         Transform oldLens = transform.Find("PDW90 真实瞄具镜片");
@@ -92,9 +63,6 @@ public sealed class Pdw90ScopeView : MonoBehaviour, IPlayerPresentationCloneComp
         _scopeTexture = null;
         _runtimeLensMaterial = null;
         _initialized = false;
-        _usesReplayState = false;
-        _replayAimProgress = 0f;
-        _replayFirstPersonVisible = true;
     }
 
     private void LateUpdate()
@@ -211,13 +179,10 @@ public sealed class Pdw90ScopeView : MonoBehaviour, IPlayerPresentationCloneComp
 
     private void RefreshVisibility()
     {
-        float progress = _usesReplayState
-            ? _replayAimProgress
-            : _aimCtrl ? _aimCtrl.AimProgress : 0f;
-        bool firstPerson = _usesReplayState
-            ? _replayFirstPersonVisible
-            : !_cameraCtrl || !_cameraCtrl.IsThirdPerson;
-        bool canRender = isActiveAndEnabled && firstPerson && progress > 0.02f;
+        float progress = _aimCtrl ? _aimCtrl.AimProgress : 0f;
+        bool firstPerson = !_cameraCtrl || !_cameraCtrl.IsThirdPerson;
+        bool canRender = isActiveAndEnabled && _worldCamera &&
+            _worldCamera.enabled && firstPerson && progress > 0.02f;
         if (_scopeCamera)
         {
             _scopeCamera.enabled = canRender;

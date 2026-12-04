@@ -86,25 +86,22 @@ public static class GunDemoSignalCliCommands
             }
         }
         MatchReplayClip clip = MatchManager.Current ? MatchManager.Current.BestReplayClip : null;
-        int signalSamples = 0;
-        int signalEvents = 0;
+        int signalOperations = 0;
         if (clip != null)
         {
-            for (int i = 0; i < clip.Frames.Count; i++)
+            for (int i = 0; i < clip.Instructions.Count; i++)
             {
-                signalSamples += clip.Frames[i].Signals != null ? clip.Frames[i].Signals.Count : 0;
-            }
-            for (int i = 0; i < clip.Events.Count; i++)
-            {
-                if (clip.Events[i].Type == MatchReplayEventType.Signal)
+                MatchReplayInstruction instruction = clip.Instructions[i];
+                if (instruction.Kind == MatchReplayInstructionKind.Operation &&
+                    instruction.Operation.Kind == GameplayOperationKind.Signal)
                 {
-                    signalEvents++;
+                    signalOperations++;
                 }
             }
         }
         return new { Passed = problems.Count == 0, WheelCount = wheelCount, Options = options,
             AIReceivers = receivers,
             Replay = new { Version = MatchReplayClip.CurrentVersion, HasClip = clip != null,
-                SignalSamples = signalSamples, SignalEvents = signalEvents }, Problems = problems };
+                SignalOperations = signalOperations }, Problems = problems };
     }
 }

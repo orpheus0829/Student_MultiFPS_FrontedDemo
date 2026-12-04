@@ -32,6 +32,38 @@ public sealed class PlayerSpawnProtectionCtrl : MonoBehaviour
     public GameObject VisualInstance { get { return _visualInstance; } }
     public PlayerSpawnZone SourceZone { get { return _sourceZone; } }
 
+    public MatchReplaySpawnProtection CaptureSimulationState()
+    {
+        return new MatchReplaySpawnProtection
+        {
+            Enabled = IsProtected,
+            ZoneId = _sourceZone ? GameplaySimulation.GetObjectId(_sourceZone.gameObject) : string.Empty,
+            HoldWhileInside = _policy.HoldWhileInsideSpawnZone,
+            Duration = _policy.Duration,
+            ExitGraceDuration = _policy.ExitGraceDuration,
+            RemainingTime = float.IsPositiveInfinity(_expiresAt) ? -1f :
+                Mathf.Max(0f, _expiresAt - GameplaySimulation.Time(this))
+        };
+    }
+
+    public void RestoreSimulationState(MatchReplaySpawnProtection state)
+    {
+        if (state == null || !state.Enabled)
+        {
+            Revoke();
+            return;
+        }
+        GameObject zoneObject = GameplaySimulation.ResolveObject(this, state.ZoneId);
+        PlayerSpawnZone zone = zoneObject ? zoneObject.GetComponent<PlayerSpawnZone>() : null;
+        if (!zone || !Grant(zone, new SpawnProtectionPolicy(true, state.HoldWhileInside,
+            state.Duration, state.ExitGraceDuration), zone.SpawnProtectionVisualPrefab))
+        {
+            throw new System.InvalidOperationException("回放缺少出生保护区域或资源。");
+        }
+        _expiresAt = state.RemainingTime < 0f ? float.PositiveInfinity :
+            GameplaySimulation.Time(this) + state.RemainingTime;
+    }
+
     private void Awake()
     {
         TryGetComponent(out _health);
@@ -57,6 +89,10 @@ public sealed class PlayerSpawnProtectionCtrl : MonoBehaviour
 
     private void Update()
     {
+        if (!GameplaySimulation.BeginStep(this, nameof(Update)))
+        {
+            return;
+        }
         if (!_isProtected)
         {
             return;
@@ -78,11 +114,11 @@ public sealed class PlayerSpawnProtectionCtrl : MonoBehaviour
             else if (_wasInsideZone)
             {
                 _wasInsideZone = false;
-                _expiresAt = Time.time + _policy.ExitGraceDuration;
+                _expiresAt = GameplaySimulation.Time(this) + _policy.ExitGraceDuration;
             }
         }
 
-        if (Time.time >= _expiresAt)
+        if (GameplaySimulation.Time(this) >= _expiresAt)
         {
             Revoke();
             return;
@@ -109,7 +145,7 @@ public sealed class PlayerSpawnProtectionCtrl : MonoBehaviour
             sourceZone.Contains(transform.position);
         _expiresAt = _wasInsideZone
             ? float.PositiveInfinity
-            : Time.time + (policy.HoldWhileInsideSpawnZone
+            : GameplaySimulation.Time(this) + (policy.HoldWhileInsideSpawnZone
                 ? policy.ExitGraceDuration
                 : policy.Duration);
 
@@ -118,6 +154,11 @@ public sealed class PlayerSpawnProtectionCtrl : MonoBehaviour
         _visualInstance.name = visualPrefab.name;
         _bubbleRenderer = _visualInstance.GetComponentInChildren<Renderer>(true);
         ClearHitRipples();
+        GameplaySimulation.RecordOperation(this, new GameplayOperation
+        {
+            Kind = GameplayOperationKind.SpawnProtection,
+            Protection = CaptureSimulationState()
+        });
         return true;
     }
 
@@ -159,7 +200,7 @@ public sealed class PlayerSpawnProtectionCtrl : MonoBehaviour
 
         int slot = FindRippleSlot();
         _rippleDirections[slot] = localDirection;
-        _rippleStartedAt[slot] = Time.time;
+        _rippleStartedAt[slot] = GameplaySimulation.Time(this);
         UploadHitRipples();
     }
 
@@ -241,7 +282,7 @@ public sealed class PlayerSpawnProtectionCtrl : MonoBehaviour
         {
             float startedAt = _rippleStartedAt[i];
             if (float.IsNegativeInfinity(startedAt) ||
-                Time.time - startedAt >= HitRippleDuration)
+                GameplaySimulation.Time(this) - startedAt >= HitRippleDuration)
             {
                 return i;
             }
@@ -263,7 +304,7 @@ public sealed class PlayerSpawnProtectionCtrl : MonoBehaviour
         }
 
         int activeCount = 0;
-        float now = Time.time;
+        float now = GameplaySimulation.Time(this);
         for (int i = 0; i < MaxConcurrentRipples; i++)
         {
             float startedAt = _rippleStartedAt[i];

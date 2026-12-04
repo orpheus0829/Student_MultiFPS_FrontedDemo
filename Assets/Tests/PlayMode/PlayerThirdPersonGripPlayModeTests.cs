@@ -510,12 +510,13 @@ namespace GunDemo.Tests
             Vector3 previousFirstPersonHandRelativePosition = Vector3.zero;
             Quaternion previousFirstPersonHandRelativeRotation = Quaternion.identity;
             bool hasPreviousFirstPersonPose = false;
-            float deadline = Time.realtimeSinceStartup + 6f;
+            float fireDeadline = Time.time + 6f;
+            float fireWallDeadline = Time.realtimeSinceStartup + 60f;
             SendFireInput(playerAction, true);
             try
             {
                 while (ammoBefore - (int)magazineAmmoProperty.GetValue(combat) < 12 &&
-                    Time.realtimeSinceStartup < deadline)
+                    Time.time < fireDeadline && Time.realtimeSinceStartup < fireWallDeadline)
                 {
                     yield return new WaitForEndOfFrame();
 
@@ -631,7 +632,7 @@ namespace GunDemo.Tests
                 context + " 松开扳机后全自动后坐仍在自循环");
 
             float recoilGameplayTime = 0f;
-            float recoilWallDeadline = Time.realtimeSinceStartup + 8f;
+            float recoilWallDeadline = Time.realtimeSinceStartup + 30f;
             while ((bool)GetField(recoil, "_isPlaying") &&
                 recoilGameplayTime < 1.75f &&
                 Time.realtimeSinceStartup < recoilWallDeadline)

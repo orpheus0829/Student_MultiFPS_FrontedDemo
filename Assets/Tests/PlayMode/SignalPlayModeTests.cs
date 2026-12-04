@@ -325,158 +325,151 @@ namespace GunDemo.Tests
         }
 
         [UnityTest]
-        public IEnumerator ReplayRecordsPublishedSignalsAndKeepsMovingSnapshotsAcrossClipCuts()
+        public IEnumerator ReplayRecordsResolvedSignalOperationsBeforeClipCuts()
         {
             Component sender = Actor(0, Vector3.one * 3100f);
             Component enemy = Actor(1, sender.transform.position + Vector3.forward * 7f);
             IDictionary participants = (IDictionary)Field(_match, "_participantsByInfo");
-            IList roster = (IList)Activator.CreateInstance(typeof(List<>).MakeGenericType(TypeOf("MatchParticipant")));
+            IList roster = (IList)Field(_match, "_roster");
+            object[] previousRoster = new object[roster.Count];
+            roster.CopyTo(previousRoster, 0);
+            roster.Clear();
             roster.Add(participants[sender]);
             roster.Add(participants[enemy]);
             object config = Activator.CreateInstance(TypeOf("MatchHighlightConfig"), new object[] { null });
             object recorder = Activator.CreateInstance(TypeOf("MatchReplayRecorder"), new[] { config });
-            object previousRecorder = Field(_match, "_replayRecorder");
             object previousTime = Field(_match, "_matchTimelineTime");
-            Set(_match, "_replayRecorder", recorder);
             Set(_match, "_matchTimelineTime", 100d);
             try
             {
+                recorder.GetType().GetMethod("BeginRound").Invoke(recorder, new object[] { _match });
+                Component router = (Component)TypeOf("PlayerOperationRouter").GetMethod("GetOrAdd").Invoke(null, new object[] { sender.gameObject });
                 Physics.SyncTransforms();
-                object manager = SignalManager();
-                Assert.That(manager.GetType().GetMethod("TrySend").Invoke(manager,
-                    new object[] { _catalog, sender, new Ray(sender.transform.position, Vector3.forward), "enemy" }), Is.True);
-                IList events = (IList)Field(recorder, "_eventBuffer");
-                Assert.That(events.Count, Is.EqualTo(1));
-                object recordedEvent = PublicField(events[0], "Signal");
-                Assert.That(PublicField(recordedEvent, "CreatedAt"), Is.EqualTo(100d));
-                recorder.GetType().GetMethod("Tick").Invoke(recorder, new object[] { 100d, roster, _match });
-                IList frames = (IList)Field(recorder, "_frameBuffer");
-                object firstSignal = ((IList)PublicField(frames[0], "Signals"))[0];
-                Vector3 firstPosition = (Vector3)PublicField(firstSignal, "Position");
-                enemy.transform.position += Vector3.right * 3f;
-                yield return null;
-                recorder.GetType().GetMethod("Tick").Invoke(recorder, new object[] { 100.1d, roster, _match });
-                object movedSignal = ((IList)PublicField(frames[1], "Signals"))[0];
-                Vector3 movedPosition = (Vector3)PublicField(movedSignal, "Position");
-                Assert.That(Vector3.Distance(movedPosition, firstPosition + Vector3.right * 3f), Is.LessThan(0.01f));
-                Assert.That(PublicField(recordedEvent, "Position"), Is.EqualTo(firstPosition));
-                Assert.That(PublicField(firstSignal, "Position"), Is.EqualTo(firstPosition));
-                enemy.gameObject.SetActive(false);
-                yield return null;
-                enemy.transform.position += Vector3.right * 8f;
-                enemy.gameObject.SetActive(true);
-                yield return null;
-                recorder.GetType().GetMethod("Tick").Invoke(recorder, new object[] { 100.2d, roster, _match });
-                Assert.That(PublicField(((IList)PublicField(frames[2], "Signals"))[0], "Position"), Is.EqualTo(movedPosition));
+                router.GetType().GetMethod("SubmitSignal").Invoke(router,
+                    new object[] { _catalog, new Ray(sender.transform.position, Vector3.forward), null });
+                IList instructions = (IList)Field(recorder, "_instructions");
+                Assert.That(instructions.Count, Is.EqualTo(2));
+                object signal = PublicField(instructions[1], "Operation");
+                Assert.That(PublicField(signal, "Kind").ToString(), Is.EqualTo("Signal"));
+                Assert.That(PublicField(signal, "ResourceId"), Is.EqualTo("enemy"), "快捷识别只录最终已有选项。");
+                Assert.That(PublicField(instructions[1], "ActorSlot"), Is.EqualTo(500));
+                object stamp = PublicField(instructions[1], "Stamp");
+                Assert.That(PublicField(stamp, "MatchTime"), Is.EqualTo(100d));
+                Set(_match, "_matchTimelineTime", 100.2d);
+                router.GetType().GetMethod("SubmitAimDirection").Invoke(router, new object[] { Vector3.right });
+                Assert.That((long)PublicField(PublicField(instructions[2], "Stamp"), "Sequence"), Is.GreaterThan((long)PublicField(stamp, "Sequence")));
+                Set(_match, "_matchTimelineTime", 106.2d);
+                recorder.GetType().GetMethod("Tick").Invoke(recorder, new object[] { 106.2d, roster, _match });
                 object peak = Activator.CreateInstance(TypeOf("MatchHighlightPeak"), new object[]
                 {
-                    participants[sender], 100f, 106.05d, 106.05d, 1, 0, "weapon.ak", false, null
+                    participants[sender], 100f, 106.1d, 106.1d, 1, 0, "weapon.ak", false, null
                 });
                 recorder.GetType().GetMethod("SelectPeak").Invoke(recorder, new[] { peak });
                 object clip = recorder.GetType().GetMethod("BuildClip").Invoke(recorder,
                     new object[] { Field(_match, "_config"), roster });
                 Assert.That(clip, Is.Not.Null);
-                Assert.That(PublicField(clip, "StartTime"), Is.EqualTo(100.1d));
-                Assert.That(((IList)PublicField(clip, "Events")).Count, Is.Zero);
-                IList clipFrames = (IList)PublicField(clip, "Frames");
-                Assert.That(((IList)PublicField(clipFrames[0], "Signals")).Count, Is.EqualTo(1), "切入前发出的信号不能丢失");
+                Assert.That((double)PublicField(clip, "StartTime"), Is.EqualTo(100.1d).Within(0.001d));
                 object restored = JsonUtility.FromJson(JsonUtility.ToJson(clip), TypeOf("MatchReplayClip"));
-                object restoredSignal = ((IList)PublicField(((IList)PublicField(restored, "Frames"))[0], "Signals"))[0];
-                Assert.That(PublicField(restoredSignal, "CreatedAt"), Is.EqualTo(100d));
-                Assert.That(PublicField(restoredSignal, "Position"), Is.EqualTo(movedPosition));
-                Set(_match, "_roundIndex", (int)Field(_match, "_roundIndex") + 1);
-                try
-                {
-                    recorder.GetType().GetMethod("Tick").Invoke(recorder, new object[] { 100.3d, roster, _match });
-                    Assert.That(((IList)PublicField(frames[3], "Signals")).Count, Is.Zero);
-                }
-                finally
-                {
-                    Set(_match, "_roundIndex", (int)Field(_match, "_roundIndex") - 1);
-                }
-                config.GetType().GetProperty("Enabled").SetValue(config, false);
-                recorder.GetType().GetMethod("RecordSignal").Invoke(recorder, new object[]
-                {
-                    100.3d, ((IList)Field(manager, "_messages"))[((IList)Field(manager, "_messages")).Count - 1], _match
-                });
-                recorder.GetType().GetMethod("Tick").Invoke(recorder, new object[] { 100.4d, roster, _match });
-                Assert.That(events.Count, Is.EqualTo(1));
-                Assert.That(frames.Count, Is.EqualTo(4));
+                IList restoredInstructions = (IList)PublicField(restored, "Instructions");
+                Assert.That(restoredInstructions.Count, Is.EqualTo(3));
+                Assert.That(PublicField(PublicField(restoredInstructions[1], "Operation"), "ResourceId"), Is.EqualTo("enemy"));
+                Assert.That((double)PublicField(PublicField(restoredInstructions[1], "Stamp"), "MatchTime"), Is.LessThan((double)PublicField(restored, "StartTime")), "切入前的信号操作必须保留供隐藏预演。");
+                Assert.That(restored.GetType().GetField("Frames"), Is.Null);
+                Assert.That(restored.GetType().GetField("Events"), Is.Null);
+                yield return null;
             }
             finally
             {
-                Set(_match, "_replayRecorder", previousRecorder);
-                Set(_match, "_matchTimelineTime", previousTime);
                 recorder.GetType().GetMethod("Reset").Invoke(recorder, null);
+                Set(_match, "_matchTimelineTime", previousTime);
+                roster.Clear();
+                foreach (object participant in previousRoster) roster.Add(participant);
             }
         }
 
         [UnityTest]
-        public IEnumerator ReplayMarkersUseRecordedTeamPositionAgeAndReleaseTheirResources()
+        public IEnumerator ReplaySignalsFollowSimulatedTargetsAndRespectTeamClockAndCleanup()
         {
             Set(_match, "_state", Enum.Parse(TypeOf("MatchState"), "MatchOver"));
+            Vector3 origin = new Vector3(3200f, 3200f, 3200f);
+            Component sender = Actor(0, origin);
+            Component friend = Actor(0, origin + Vector3.left * 2f);
+            Component enemy = Actor(1, origin + Vector3.forward * 10f);
+            object simulation = Activator.CreateInstance(TypeOf("GameplaySimulationContext"), _scene, true, 123u);
+            PropertyInfo replayMode = simulation.GetType().GetProperty("Mode");
+            replayMode.SetValue(simulation, Enum.Parse(TypeOf("ModeKind"), "TeamDeathmatch"));
+            TypeOf("GameplaySimulation").GetMethod("Register").Invoke(null, new[] { simulation });
+            simulation.GetType().GetMethod("RegisterActor").Invoke(simulation, new object[] { 500, sender.gameObject, 0 });
+            simulation.GetType().GetMethod("RegisterActor").Invoke(simulation, new object[] { 501, friend.gameObject, 0 });
+            simulation.GetType().GetMethod("RegisterActor").Invoke(simulation, new object[] { 502, enemy.gameObject, 1 });
+            MethodInfo clock = simulation.GetType().GetMethod("SetClock", new[] { typeof(float), typeof(float), typeof(float), typeof(double), typeof(double) });
+            clock.Invoke(simulation, new object[] { 0.02f, 0.02f, 1f, 10d, 10d });
+            object manager = SignalManager();
             GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/UI/Signals/SignalView.prefab");
             GameObject instance = UnityEngine.Object.Instantiate(prefab);
             _objects.Add(instance);
             Component view = instance.GetComponent(TypeOf("SignalViewUI"));
-            object current = Activator.CreateInstance(TypeOf("MatchReplayFrame"));
-            object next = Activator.CreateInstance(TypeOf("MatchReplayFrame"));
-            object viewer = Activator.CreateInstance(TypeOf("MatchReplayActorFrame"));
-            PublicSet(viewer, "Slot", 501);
-            PublicSet(viewer, "Team", 0);
-            ((IList)PublicField(current, "Actors")).Add(viewer);
-            object signal = Activator.CreateInstance(TypeOf("MatchReplaySignalFrame"));
-            PublicSet(signal, "Sequence", 9001L);
-            PublicSet(signal, "SenderSlot", 500);
-            PublicSet(signal, "SenderTeam", 0);
-            PublicSet(signal, "AllowsTeamObservers", true);
-            PublicSet(signal, "CreatedAt", 10d);
-            PublicSet(signal, "Duration", 6f);
-            PublicSet(signal, "Color", Color.cyan);
-            PublicSet(signal, "Position", new Vector3(0f, 0f, 10f));
-            PublicSet(signal, "IconResourceId", "ui.signal.icon.enemy");
-            PublicSet(signal, "EnemyModelId", "character.anbi");
-            ((IList)PublicField(current, "Signals")).Add(signal);
-            object following = JsonUtility.FromJson(JsonUtility.ToJson(signal), TypeOf("MatchReplaySignalFrame"));
-            PublicSet(following, "Position", new Vector3(2f, 0f, 10f));
-            ((IList)PublicField(next, "Signals")).Add(following);
-            object clip = Activator.CreateInstance(TypeOf("MatchReplayClip"));
-            PublicSet(clip, "HighlightSlot", 501);
-            ((IList)PublicField(clip, "Frames")).Add(current);
-            ((IList)PublicField(clip, "Frames")).Add(next);
-            Task loading = (Task)view.GetType().GetMethod("ConfigureReplayAsync").Invoke(view, new[] { clip });
-            float deadline = Time.realtimeSinceStartup + 12f;
-            while (!loading.IsCompleted && Time.realtimeSinceStartup < deadline) yield return null;
-            Assert.That(loading.IsCompleted && !loading.IsFaulted, Is.True, loading.Exception?.ToString());
-            Camera camera = NewObject("SignalReplayCamera", Vector3.zero).AddComponent<Camera>();
+            Camera camera = NewObject("SignalReplayCamera", origin).AddComponent<Camera>();
             camera.enabled = false;
-            MethodInfo apply = view.GetType().GetMethod("ApplyReplaySnapshot");
-            apply.Invoke(view, new object[] { current, next, 0.5f, 12d, 501, camera });
-            IDictionary markers = (IDictionary)Field(view, "_markers");
-            Assert.That(markers.Count, Is.EqualTo(1), "赛后实时权限不能屏蔽历史信号");
-            Component marker = (Component)markers[9001L];
-            CanvasGroup group = (CanvasGroup)Field(marker, "_group");
-            Assert.That(group.alpha, Is.EqualTo(1f));
-            RectTransform line = (RectTransform)Field(marker, "_line");
-            RectTransformUtility.ScreenPointToLocalPointInRectangle((RectTransform)line.parent,
-                camera.WorldToScreenPoint(new Vector3(1f, 0f, 10f)), null, out Vector2 expected);
-            Assert.That(Vector2.Distance(line.anchoredPosition, expected), Is.LessThan(0.01f));
-            Assert.That(((UnityEngine.UI.Image)marker.GetType().GetProperty("Icon").GetValue(marker)).sprite, Is.Not.Null);
-            apply.Invoke(view, new object[] { current, next, 1f, 16.3d, 501, camera });
-            Assert.That(group.alpha, Is.EqualTo(0.5f).Within(0.01f));
-            PublicSet(viewer, "Team", 1);
-            apply.Invoke(view, new object[] { current, next, 0f, 12d, 501, camera });
-            Assert.That(markers.Count, Is.Zero, "敌方标记不得泄漏");
-            PublicSet(signal, "AllowsTeamObservers", false);
-            PublicSet(signal, "SenderSlot", 501);
-            apply.Invoke(view, new object[] { current, next, 0f, 12d, 501, camera });
-            Assert.That(markers.Count, Is.EqualTo(1), "个人战仍能看见自己发出的信号");
-            PublicSet(current, "RoundIndex", 1);
-            apply.Invoke(view, new object[] { current, next, 0f, 12d, 501, camera });
-            Assert.That(markers.Count, Is.Zero, "标记不能跨回合显示");
-            object resources = Field(view, "_resources");
-            UnityEngine.Object.DestroyImmediate(instance);
-            Assert.That(resources.GetType().GetProperty("IsDisposed").GetValue(resources), Is.True);
+            try
+            {
+                Task loading = (Task)view.GetType().GetMethod("ConfigureSimulationReplayAsync").Invoke(view, new object[] { friend, camera });
+                float deadline = Time.realtimeSinceStartup + 12f;
+                while (!loading.IsCompleted && Time.realtimeSinceStartup < deadline) yield return null;
+                Assert.That(loading.IsCompletedSuccessfully, Is.True, loading.Exception?.ToString());
+                Physics.SyncTransforms();
+                Assert.That(manager.GetType().GetMethod("TrySend").Invoke(manager, new object[]
+                    { _catalog, sender, new Ray(origin, Vector3.forward), "enemy" }), Is.True);
+                IList messages = (IList)Field(manager, "_messages");
+                object message = messages[messages.Count - 1];
+                long sequence = (long)message.GetType().GetProperty("Sequence").GetValue(message);
+                Vector3 initial = (Vector3)message.GetType().GetProperty("Position").GetValue(message);
+                enemy.transform.position += Vector3.right * 2f;
+                clock.Invoke(simulation, new object[] { 0.02f, 0.02f, 1f, 12d, 12d });
+                manager.GetType().GetMethod("RefreshSimulation").Invoke(manager, new[] { simulation });
+                MethodInfo refresh = view.GetType().GetMethod("LateUpdate", Private);
+                refresh.Invoke(view, null);
+                IDictionary markers = (IDictionary)Field(view, "_markers");
+                Assert.That(markers.Count, Is.EqualTo(1), "赛后现场状态不能屏蔽回放域信号。");
+                Assert.That(message.GetType().GetProperty("Position").GetValue(message), Is.EqualTo(initial + Vector3.right * 2f));
+                Component marker = (Component)markers[sequence];
+                CanvasGroup group = (CanvasGroup)Field(marker, "_group");
+                Assert.That(group.alpha, Is.EqualTo(1f));
+                RectTransform line = (RectTransform)Field(marker, "_line");
+                RectTransformUtility.ScreenPointToLocalPointInRectangle((RectTransform)line.parent,
+                    camera.WorldToScreenPoint(initial + Vector3.right * 2f), null, out Vector2 expected);
+                Assert.That(Vector2.Distance(line.anchoredPosition, expected), Is.LessThan(0.01f));
+                float duration = (float)message.GetType().GetProperty("Duration").GetValue(message);
+                clock.Invoke(simulation, new object[] { 0.02f, 0.02f, 1f, 10d + duration + 0.3d, 10d + duration + 0.3d });
+                refresh.Invoke(view, null);
+                Assert.That(group.alpha, Is.EqualTo(0.5f).Within(0.01f));
+                view.GetType().GetMethod("SetReplayViewer").Invoke(view, new object[] { enemy, camera });
+                refresh.Invoke(view, null);
+                Assert.That(markers.Count, Is.Zero, "敌方标记不得泄漏。");
+                view.GetType().GetMethod("SetReplayViewer").Invoke(view, new object[] { sender, camera });
+                refresh.Invoke(view, null);
+                Assert.That(markers.Count, Is.EqualTo(1), "发起者可见自身信号。");
+                replayMode.SetValue(simulation, Enum.Parse(TypeOf("ModeKind"), "Solo"));
+                refresh.Invoke(view, null);
+                Assert.That(markers.Count, Is.EqualTo(1), "个人战回放发起者仍可见自身信号。");
+                view.GetType().GetMethod("SetReplayViewer").Invoke(view, new object[] { friend, camera });
+                refresh.Invoke(view, null);
+                Assert.That(markers.Count, Is.Zero, "个人战回放同队号的其他人不能看到信号。");
+                replayMode.SetValue(simulation, Enum.Parse(TypeOf("ModeKind"), "TeamDeathmatch"));
+                refresh.Invoke(view, null);
+                Assert.That(markers.Count, Is.EqualTo(1), "恢复团队模式后队友可见信号。");
+                simulation.GetType().GetProperty("RoundIndex").SetValue(simulation, 1);
+                refresh.Invoke(view, null);
+                Assert.That(markers.Count, Is.Zero, "信号不能跨回合显示。");
+                object resources = Field(view, "_resources");
+                UnityEngine.Object.DestroyImmediate(instance);
+                Assert.That(resources.GetType().GetProperty("IsDisposed").GetValue(resources), Is.True);
+            }
+            finally
+            {
+                manager.GetType().GetMethod("ClearSimulation").Invoke(manager, new[] { simulation });
+                TypeOf("GameplaySimulation").GetMethod("Unregister").Invoke(null, new[] { simulation });
+            }
         }
 
         [UnityTest]

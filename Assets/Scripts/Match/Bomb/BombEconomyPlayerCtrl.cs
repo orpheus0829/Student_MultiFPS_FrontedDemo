@@ -148,6 +148,10 @@ public sealed class BombEconomyPlayerCtrl : MonoBehaviour
 
     public void AutoBuyForRound()
     {
+        if (GameplaySimulation.IsReplay(this))
+        {
+            return;
+        }
         if (!_initialized || _participant == null || !_participant.IsAI ||
             !_service || !_service.IsBuyWindowOpen || _account == null)
         {
@@ -552,6 +556,8 @@ public sealed class BombEconomyPlayerCtrl : MonoBehaviour
             return false;
         }
 
+        RecordPurchase(item);
+
         _transactionBusy = true;
         try
         {
@@ -601,29 +607,18 @@ public sealed class BombEconomyPlayerCtrl : MonoBehaviour
             return false;
         }
 
+        RecordPurchase(item);
+
         _transactionBusy = true;
-        ResourceMgr resources = ResourceMgr.instance;
-        BombEquipmentDefinitionSO equipment = null;
         try
         {
-            equipment = await resources.LoadAsync<BombEquipmentDefinitionSO>(
-                item.ResourceId);
-            if (!this || !equipment)
+            bool acquired = await PlayerOperationRouter.GetOrAdd(gameObject).AcquireEquipmentAsync(item.ResourceId);
+            if (!this || !acquired)
             {
                 _service.Refund(_playerInfo, item.Price);
                 return false;
             }
 
-            if (equipment.Kind == BombEquipmentKind.Armor)
-            {
-                _armor.EquipArmor(
-                    equipment.ArmorCapacity,
-                    equipment.BodyAbsorption);
-            }
-            else
-            {
-                _armor.EquipHelmet(equipment.HeadAbsorption);
-            }
             _previewStage?.RefreshDefault();
             return true;
         }
@@ -635,10 +630,6 @@ public sealed class BombEconomyPlayerCtrl : MonoBehaviour
         }
         finally
         {
-            if (equipment)
-            {
-                resources.Release<BombEquipmentDefinitionSO>(item.ResourceId);
-            }
             _transactionBusy = false;
         }
     }
@@ -649,6 +640,17 @@ public sealed class BombEconomyPlayerCtrl : MonoBehaviour
         {
             _armor.ClearEquipment();
         }
+    }
+
+    private void RecordPurchase(BombEconomyService.ShopItem item)
+    {
+        GameplaySimulation.RecordOperation(this, new GameplayOperation
+        {
+            Kind = GameplayOperationKind.Purchase,
+            ResourceId = item.ResourceId,
+            TargetId = item.ItemId,
+            IntValue = (int)item.Kind
+        });
     }
 
     public void PrepareForRound()

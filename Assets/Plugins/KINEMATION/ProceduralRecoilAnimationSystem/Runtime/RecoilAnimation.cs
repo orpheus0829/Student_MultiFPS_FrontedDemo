@@ -4,7 +4,6 @@ using System;
 using System.Collections.Generic;
 using KINEMATION.KAnimationCore.Runtime.Core;
 using UnityEngine;
-using Random = UnityEngine.Random;
 
 namespace KINEMATION.ProceduralRecoilAnimationSystem.Runtime
 {
@@ -15,6 +14,7 @@ namespace KINEMATION.ProceduralRecoilAnimationSystem.Runtime
         Auto
     }
     
+    [Serializable]
     public struct StartRest
     {
         public StartRest(bool x, bool y, bool z)
@@ -127,6 +127,100 @@ namespace KINEMATION.ProceduralRecoilAnimationSystem.Runtime
         private Vector2 _recoilDelta;
         private bool _isFiring;
         
+        public RecoilAnimationSimulationState CaptureSimulationState()
+        {
+            return new RecoilAnimationSimulationState
+            {
+                IsAiming = isAiming,
+                FireMode = fireMode,
+                OutRot = OutRot,
+                OutLoc = OutLoc,
+                FireRate = _fireRate,
+                StateIndex = _stateIndex,
+                TargetRot = _targetRot,
+                TargetLoc = _targetLoc,
+                TempRotCurve = _tempRotCurve,
+                TempLocCurve = _tempLocCurve,
+                StartValRot = _startValRot,
+                StartValLoc = _startValLoc,
+                CanRestRot = _canRestRot,
+                CanRestLoc = _canRestLoc,
+                RawRotOut = _rawRotOut,
+                RawLocOut = _rawLocOut,
+                SmoothRotOut = _smoothRotOut,
+                SmoothLocOut = _smoothLocOut,
+                NoiseTarget = _noiseTarget,
+                NoiseOut = _noiseOut,
+                PushTarget = _pushTarget,
+                PushOut = _pushOut,
+                LastFrameTime = _lastFrameTime,
+                PlayBack = _playBack,
+                LastTimeShot = _lastTimeShot,
+                IsPlaying = _isPlaying,
+                IsLooping = _isLooping,
+                EnableSmoothing = _enableSmoothing,
+                PitchSway = _pitchSway,
+                YawSway = _yawSway,
+                PitchProgress = _pitchProgress,
+                UpProgress = _upProgress,
+                DeltaInput = _deltaInput,
+                Compensation = _compensation,
+                TargetRecoil = _targetRecoil,
+                Recoil = _recoil,
+                CachedRecoil = _cachedRecoil,
+                RecoilDelta = _recoilDelta,
+                IsFiring = _isFiring,
+            };
+        }
+
+        public void RestoreSimulationState(RecoilAnimationSimulationState state)
+        {
+            if (state == null)
+            {
+                return;
+            }
+            isAiming = state.IsAiming;
+            fireMode = state.FireMode;
+            OutRot = state.OutRot;
+            OutLoc = state.OutLoc;
+            _fireRate = state.FireRate;
+            _stateIndex = state.StateIndex;
+            _targetRot = state.TargetRot;
+            _targetLoc = state.TargetLoc;
+            _tempRotCurve = state.TempRotCurve;
+            _tempLocCurve = state.TempLocCurve;
+            _startValRot = state.StartValRot;
+            _startValLoc = state.StartValLoc;
+            _canRestRot = state.CanRestRot;
+            _canRestLoc = state.CanRestLoc;
+            _rawRotOut = state.RawRotOut;
+            _rawLocOut = state.RawLocOut;
+            _smoothRotOut = state.SmoothRotOut;
+            _smoothLocOut = state.SmoothLocOut;
+            _noiseTarget = state.NoiseTarget;
+            _noiseOut = state.NoiseOut;
+            _pushTarget = state.PushTarget;
+            _pushOut = state.PushOut;
+            _lastFrameTime = state.LastFrameTime;
+            _playBack = state.PlayBack;
+            _lastTimeShot = state.LastTimeShot;
+            _isPlaying = state.IsPlaying;
+            _isLooping = state.IsLooping;
+            _enableSmoothing = state.EnableSmoothing;
+            _pitchSway = state.PitchSway;
+            _yawSway = state.YawSway;
+            _pitchProgress = state.PitchProgress;
+            _upProgress = state.UpProgress;
+            _deltaInput = state.DeltaInput;
+            _compensation = state.Compensation;
+            _targetRecoil = state.TargetRecoil;
+            _recoil = state.Recoil;
+            _cachedRecoil = state.CachedRecoil;
+            _recoilDelta = state.RecoilDelta;
+            _isFiring = state.IsFiring;
+        }
+
+
         public Vector2 GetRecoilDelta()
         {
             return _recoilDelta;
@@ -160,15 +254,15 @@ namespace KINEMATION.ProceduralRecoilAnimationSystem.Runtime
                 _compensation.y += _deltaInput.y;
             }
             
-            float alpha = KMath.ExpDecayAlpha(recoilData.horizontalSmoothing, Time.deltaTime);
+            float alpha = KMath.ExpDecayAlpha(recoilData.horizontalSmoothing, KAnimationSimulationClock.DeltaTime(this));
             _recoil.x = Mathf.Lerp(_recoil.x, _targetRecoil.x, alpha);
             
-            alpha = KMath.ExpDecayAlpha(recoilData.verticalSmoothing, Time.deltaTime);
+            alpha = KMath.ExpDecayAlpha(recoilData.verticalSmoothing, KAnimationSimulationClock.DeltaTime(this));
             _recoil.y = Mathf.Lerp(_recoil.y, _targetRecoil.y, alpha);
 
             if (!_isFiring)
             {
-                alpha = KMath.ExpDecayAlpha(recoilData.damping, Time.deltaTime);
+                alpha = KMath.ExpDecayAlpha(recoilData.damping, KAnimationSimulationClock.DeltaTime(this));
                 _targetRecoil = Vector2.Lerp(_targetRecoil, Vector2.zero, alpha);
             }
             
@@ -231,8 +325,8 @@ namespace KINEMATION.ProceduralRecoilAnimationSystem.Runtime
             if (!_isFiring) _compensation = _recoilDelta = Vector2.zero;
             
             _isFiring = true;
-            _targetRecoil.x += Random.Range(recoilData.horizontalRecoil.x, recoilData.horizontalRecoil.y);
-            _targetRecoil.y += Random.Range(recoilData.verticalRecoil.x, recoilData.verticalRecoil.y);
+            _targetRecoil.x += KAnimationSimulationClock.Range(this, recoilData.horizontalRecoil.x, recoilData.horizontalRecoil.y);
+            _targetRecoil.y += KAnimationSimulationClock.Range(this, recoilData.verticalRecoil.x, recoilData.verticalRecoil.y);
             
             //Iterate through each transition, if true execute
             for (int i = 0; i < _stateMachine.Count; i++)
@@ -245,7 +339,7 @@ namespace KINEMATION.ProceduralRecoilAnimationSystem.Runtime
             }
         
             _stateMachine[_stateIndex].onPlay.Invoke();
-            _lastTimeShot = Time.unscaledTime;
+            _lastTimeShot = KAnimationSimulationClock.UnscaledTime(this);
         }
 
         public void Stop()
@@ -271,6 +365,10 @@ namespace KINEMATION.ProceduralRecoilAnimationSystem.Runtime
 
         private void Update()
         {
+            if (!KAnimationSimulationClock.BeginStep(this, nameof(Update)))
+            {
+                return;
+            }
             if (recoilData == null) return;
 
             UpdateControllerRecoil();
@@ -301,25 +399,25 @@ namespace KINEMATION.ProceduralRecoilAnimationSystem.Runtime
 
         private void CalculateTargetData()
         {
-            float pitch = Random.Range(recoilData.pitch.x, recoilData.pitch.y);
-            float yawMin = Random.Range(recoilData.yaw.x, recoilData.yaw.y);
-            float yawMax = Random.Range(recoilData.yaw.z, recoilData.yaw.w);
+            float pitch = KAnimationSimulationClock.Range(this, recoilData.pitch.x, recoilData.pitch.y);
+            float yawMin = KAnimationSimulationClock.Range(this, recoilData.yaw.x, recoilData.yaw.y);
+            float yawMax = KAnimationSimulationClock.Range(this, recoilData.yaw.z, recoilData.yaw.w);
 
-            float yaw = Random.value >= 0.5f ? yawMax : yawMin;
+            float yaw = KAnimationSimulationClock.Range(this, 0f, 1f) >= 0.5f ? yawMax : yawMin;
 
-            float rollMin = Random.Range(recoilData.roll.x, recoilData.roll.y);
-            float rollMax = Random.Range(recoilData.roll.z, recoilData.roll.w);
+            float rollMin = KAnimationSimulationClock.Range(this, recoilData.roll.x, recoilData.roll.y);
+            float rollMax = KAnimationSimulationClock.Range(this, recoilData.roll.z, recoilData.roll.w);
 
-            float roll = Random.value >= 0.5f ? rollMax : rollMin;
+            float roll = KAnimationSimulationClock.Range(this, 0f, 1f) >= 0.5f ? rollMax : rollMin;
 
             roll = _targetRot.z * roll > 0f && recoilData.smoothRoll ? -roll : roll;
 
-            float kick = Random.Range(recoilData.kickback.x, recoilData.kickback.y);
-            float kickRight = Random.Range(recoilData.kickRight.x, recoilData.kickRight.y);
-            float kickUp = Random.Range(recoilData.kickUp.x, recoilData.kickUp.y);
+            float kick = KAnimationSimulationClock.Range(this, recoilData.kickback.x, recoilData.kickback.y);
+            float kickRight = KAnimationSimulationClock.Range(this, recoilData.kickRight.x, recoilData.kickRight.y);
+            float kickUp = KAnimationSimulationClock.Range(this, recoilData.kickUp.x, recoilData.kickUp.y);
 
-            _noiseTarget.x += Random.Range(recoilData.noiseX.x, recoilData.noiseX.y);
-            _noiseTarget.y += Random.Range(recoilData.noiseY.x, recoilData.noiseY.y);
+            _noiseTarget.x += KAnimationSimulationClock.Range(this, recoilData.noiseX.x, recoilData.noiseX.y);
+            _noiseTarget.y += KAnimationSimulationClock.Range(this, recoilData.noiseY.x, recoilData.noiseY.y);
 
             _noiseTarget.x *= isAiming ? recoilData.noiseScalar : 1f;
             _noiseTarget.y *= isAiming ? recoilData.noiseScalar : 1f;
@@ -343,18 +441,18 @@ namespace KINEMATION.ProceduralRecoilAnimationSystem.Runtime
             // Compute target recoil sway.
             var recoilSway = recoilData.recoilSway;
 
-            float value = Random.Range(recoilSway.pitchSway.x, recoilSway.pitchSway.y);
+            float value = KAnimationSimulationClock.Range(this, recoilSway.pitchSway.x, recoilSway.pitchSway.y);
             if (isAiming) value *= recoilSway.adsScale;
             _pitchSway.y += value;
 
-            value = Random.Range(recoilSway.yawSway.x, recoilSway.yawSway.y);
+            value = KAnimationSimulationClock.Range(this, recoilSway.yawSway.x, recoilSway.yawSway.y);
             if (isAiming) value *= recoilSway.adsScale;
             _yawSway.y += value;
         }
 
         private void UpdateTimeline()
         {
-            _playBack += Time.deltaTime * recoilData.playRate;
+            _playBack += KAnimationSimulationClock.DeltaTime(this) * recoilData.playRate;
             _playBack = Mathf.Clamp(_playBack, 0f, _lastFrameTime);
 
             // Stop updating if the end is reached
@@ -381,7 +479,7 @@ namespace KINEMATION.ProceduralRecoilAnimationSystem.Runtime
             }
         
             // Current playback position
-            float lastPlayback = _playBack - Time.deltaTime * recoilData.playRate;
+            float lastPlayback = _playBack - KAnimationSimulationClock.DeltaTime(this) * recoilData.playRate;
             lastPlayback = Mathf.Max(lastPlayback, 0f);
 
             Vector3 alpha = _tempRotCurve.GetValue(_playBack);
@@ -435,7 +533,7 @@ namespace KINEMATION.ProceduralRecoilAnimationSystem.Runtime
                     scale = Mathf.Approximately(scale, 0f) ? 1f : scale;
                     return Mathf.Approximately(speed, 0f)
                         ? b * scale
-                        : Mathf.Lerp(a, b * scale, KMath.ExpDecayAlpha(speed, Time.deltaTime));
+                        : Mathf.Lerp(a, b * scale, KMath.ExpDecayAlpha(speed, KAnimationSimulationClock.DeltaTime(this)));
                 };
 
                 lerped.x = Interp(_smoothRotOut.x, _rawRotOut.x, smooth.x, recoilData.extraRot.x);
@@ -461,14 +559,14 @@ namespace KINEMATION.ProceduralRecoilAnimationSystem.Runtime
 
         private void ApplyNoise(ref Vector3 finalized)
         {
-            _noiseTarget.x = Mathf.Lerp(_noiseTarget.x, 0f, KMath.ExpDecayAlpha(recoilData.noiseDamp.x, Time.deltaTime));
-            _noiseTarget.y = Mathf.Lerp(_noiseTarget.y, 0f, KMath.ExpDecayAlpha(recoilData.noiseDamp.y, Time.deltaTime));
+            _noiseTarget.x = Mathf.Lerp(_noiseTarget.x, 0f, KMath.ExpDecayAlpha(recoilData.noiseDamp.x, KAnimationSimulationClock.DeltaTime(this)));
+            _noiseTarget.y = Mathf.Lerp(_noiseTarget.y, 0f, KMath.ExpDecayAlpha(recoilData.noiseDamp.y, KAnimationSimulationClock.DeltaTime(this)));
 	
             _noiseOut.x = Mathf.Lerp(_noiseOut.x, _noiseTarget.x, 
-                KMath.ExpDecayAlpha(recoilData.noiseAccel.x, Time.deltaTime));
+                KMath.ExpDecayAlpha(recoilData.noiseAccel.x, KAnimationSimulationClock.DeltaTime(this)));
 
             _noiseOut.y = Mathf.Lerp(_noiseOut.y, _noiseTarget.y, 
-                KMath.ExpDecayAlpha(recoilData.noiseAccel.y, Time.deltaTime));
+                KMath.ExpDecayAlpha(recoilData.noiseAccel.y, KAnimationSimulationClock.DeltaTime(this)));
             
             finalized += new Vector3(_noiseOut.x, _noiseOut.y, 0f);
         }
@@ -476,26 +574,26 @@ namespace KINEMATION.ProceduralRecoilAnimationSystem.Runtime
         private void ApplyPushback(ref Vector3 finalized)
         {
             _pushTarget = Mathf.Lerp(_pushTarget, 0f, 
-                KMath.ExpDecayAlpha(recoilData.pushDamp, Time.deltaTime));
+                KMath.ExpDecayAlpha(recoilData.pushDamp, KAnimationSimulationClock.DeltaTime(this)));
             
             _pushOut = Mathf.Lerp(_pushOut, _pushTarget, 
-                KMath.ExpDecayAlpha(recoilData.pushAccel, Time.deltaTime));
+                KMath.ExpDecayAlpha(recoilData.pushAccel, KAnimationSimulationClock.DeltaTime(this)));
 
             finalized += new Vector3(0f, 0f, _pushOut);
         }
 
         private void ApplyProgression(ref Vector3 translation, ref Vector3 rotation)
         {
-            float alpha = KMath.ExpDecayAlpha(recoilData.pitchProgress.acceleration, Time.deltaTime);
+            float alpha = KMath.ExpDecayAlpha(recoilData.pitchProgress.acceleration, KAnimationSimulationClock.DeltaTime(this));
             _pitchProgress.x = Mathf.Lerp(_pitchProgress.x, _pitchProgress.y, alpha);
             
-            alpha = KMath.ExpDecayAlpha(recoilData.upProgress.acceleration, Time.deltaTime);
+            alpha = KMath.ExpDecayAlpha(recoilData.upProgress.acceleration, KAnimationSimulationClock.DeltaTime(this));
             _upProgress.x = Mathf.Lerp(_upProgress.x, _upProgress.y, alpha);
             
-            alpha = KMath.ExpDecayAlpha(recoilData.pitchProgress.damping, Time.deltaTime);
+            alpha = KMath.ExpDecayAlpha(recoilData.pitchProgress.damping, KAnimationSimulationClock.DeltaTime(this));
             _pitchProgress.y = Mathf.Lerp(_pitchProgress.y, 0f, alpha);
             
-            alpha = KMath.ExpDecayAlpha(recoilData.upProgress.damping, Time.deltaTime);
+            alpha = KMath.ExpDecayAlpha(recoilData.upProgress.damping, KAnimationSimulationClock.DeltaTime(this));
             _upProgress.y = Mathf.Lerp(_upProgress.y, 0f, alpha);
 
             translation.y += _upProgress.x;
@@ -504,11 +602,11 @@ namespace KINEMATION.ProceduralRecoilAnimationSystem.Runtime
 
         private void ApplySway(ref Vector3 translation, ref Quaternion rotation)
         {
-            float alpha = KMath.ExpDecayAlpha(recoilData.recoilSway.acceleration, Time.deltaTime);
+            float alpha = KMath.ExpDecayAlpha(recoilData.recoilSway.acceleration, KAnimationSimulationClock.DeltaTime(this));
             _pitchSway.x = Mathf.Lerp(_pitchSway.x, _pitchSway.y, alpha);
             _yawSway.x = Mathf.Lerp(_yawSway.x, _yawSway.y, alpha);
             
-            alpha = KMath.ExpDecayAlpha(recoilData.recoilSway.damping, Time.deltaTime);
+            alpha = KMath.ExpDecayAlpha(recoilData.recoilSway.damping, KAnimationSimulationClock.DeltaTime(this));
             _pitchSway.y = Mathf.Lerp(_pitchSway.y, 0f, alpha);
             _yawSway.y = Mathf.Lerp(_yawSway.y, 0f, alpha);
 
@@ -542,8 +640,8 @@ namespace KINEMATION.ProceduralRecoilAnimationSystem.Runtime
 
             semiState.checkCondition = () =>
             {
-                float timerError = (60f / _fireRate) / Time.deltaTime + 1;
-                timerError *= Time.deltaTime;
+                float timerError = (60f / _fireRate) / KAnimationSimulationClock.DeltaTime(this) + 1;
+                timerError *= KAnimationSimulationClock.DeltaTime(this);
             
                 if(_enableSmoothing && !_isLooping)
                 {
@@ -657,7 +755,7 @@ namespace KINEMATION.ProceduralRecoilAnimationSystem.Runtime
     
         private float GetDelta()
         {
-            return Time.unscaledTime - _lastTimeShot;
+            return KAnimationSimulationClock.UnscaledTime(this) - _lastTimeShot;
         }
     }
 }

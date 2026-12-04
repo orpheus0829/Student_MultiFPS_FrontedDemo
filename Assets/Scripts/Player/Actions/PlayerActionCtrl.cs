@@ -19,7 +19,6 @@ public class PlayerActionCtrl : MonoBehaviour
     [Header("第一人称反馈")]
     [SerializeField, InspectorName("镜头运动反馈")] private FirstPersonCameraMotionCtrl _cameraMotionCtrl;
 
-    private EventMgr.Subscription _inputSubscription;
     private readonly HashSet<object> _gameplayInputBlockers = new HashSet<object>();
     private FirstPersonCameraCtrl _cameraCtrl;
     private bool _isFiring;
@@ -148,11 +147,6 @@ public class PlayerActionCtrl : MonoBehaviour
 
     private void OnEnable()
     {
-        if (_inputCtrl)
-        {
-            _inputSubscription = EventMgr.Bind(this, StartListening, StopListening);
-        }
-
         if (_moveCtrl)
         {
             _moveCtrl.VaultStarted += HandleVaultStarted;
@@ -190,23 +184,25 @@ public class PlayerActionCtrl : MonoBehaviour
 
     private void Update()
     {
+        if (!GameplaySimulation.BeginStep(this, nameof(Update)))
+        {
+            return;
+        }
         RefreshMovementSpeed();
     }
 
     private void LateUpdate()
     {
+        if (!GameplaySimulation.BeginStep(this, nameof(LateUpdate)))
+        {
+            return;
+        }
         RefreshCameraMovement();
         RefreshLandingFeedback();
     }
 
     private void OnDisable()
     {
-        if (_inputSubscription != null)
-        {
-            _inputSubscription.Dispose();
-            _inputSubscription = null;
-        }
-
         if (_moveCtrl)
         {
             _moveCtrl.VaultStarted -= HandleVaultStarted;
@@ -373,6 +369,11 @@ public class PlayerActionCtrl : MonoBehaviour
         }
 
         CommandReceived?.Invoke(command);
+    }
+
+    public void RestoreSimulationFireInput(bool held)
+    {
+        _isFiring = held;
     }
 
     public void SetGameplayInputBlocked(object owner, bool blocked)
@@ -811,13 +812,4 @@ public class PlayerActionCtrl : MonoBehaviour
         }
     }
 
-    private void StartListening()
-    {
-        _inputCtrl.CommandIssued += Receive;
-    }
-
-    private void StopListening()
-    {
-        _inputCtrl.CommandIssued -= Receive;
-    }
 }

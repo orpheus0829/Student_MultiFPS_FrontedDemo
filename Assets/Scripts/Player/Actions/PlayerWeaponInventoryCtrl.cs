@@ -33,6 +33,7 @@ public sealed class PlayerWeaponInventoryCtrl : MonoBehaviour
     private int _pendingIndex = -1;
     private int _switchVersion;
     private bool _isSwitching;
+    private int _pendingLoadoutConfigurations;
     private string _configuredPrimaryResourceId;
     private string _configuredSidearmResourceId;
     private bool _restoreConfiguredLoadoutOnRespawn;
@@ -85,6 +86,14 @@ public sealed class PlayerWeaponInventoryCtrl : MonoBehaviour
         get
         {
             return _isSwitching;
+        }
+    }
+
+    public bool IsConfiguringLoadout
+    {
+        get
+        {
+            return _pendingLoadoutConfigurations > 0;
         }
     }
 
@@ -156,9 +165,10 @@ public sealed class PlayerWeaponInventoryCtrl : MonoBehaviour
 
         ResourceMgr resources = ResourceMgr.instance;
         WeaponDefinitionSO pistol = null;
+        _pendingLoadoutConfigurations++;
         try
         {
-            pistol = await resources.LoadAsync<WeaponDefinitionSO>(pistolResourceId);
+            pistol = await GameplaySimulation.AwaitAsync(this, resources.LoadAsync<WeaponDefinitionSO>(pistolResourceId), "PlayerWeaponInventoryCtrl.await.1", abandonedAsset => { if (abandonedAsset && resources) resources.Release<WeaponDefinitionSO>(pistolResourceId); });
             if (!this || !pistol || !IsSidearmCategory(pistol.Basic.Category))
             {
                 return false;
@@ -169,7 +179,7 @@ public sealed class PlayerWeaponInventoryCtrl : MonoBehaviour
             FinishSwitch(false);
             _slotCount = FirearmSlotCount;
             _weaponResourceIds = new List<string> { string.Empty, pistolResourceId };
-            bool loaded = await _weaponActionCtrl.LoadWeaponAsync(pistolResourceId);
+            bool loaded = await GameplaySimulation.AwaitAsync(this, _weaponActionCtrl.LoadWeaponAsync(pistolResourceId), "PlayerWeaponInventoryCtrl.await.2");
             if (!this || !loaded)
             {
                 return false;
@@ -184,6 +194,7 @@ public sealed class PlayerWeaponInventoryCtrl : MonoBehaviour
         }
         finally
         {
+            _pendingLoadoutConfigurations--;
             if (pistol)
             {
                 resources.Release<WeaponDefinitionSO>(pistolResourceId);
@@ -205,10 +216,11 @@ public sealed class PlayerWeaponInventoryCtrl : MonoBehaviour
         ResourceMgr resources = ResourceMgr.instance;
         WeaponDefinitionSO primary = null;
         WeaponDefinitionSO pistol = null;
+        _pendingLoadoutConfigurations++;
         try
         {
-            primary = await resources.LoadAsync<WeaponDefinitionSO>(primaryResourceId);
-            pistol = await resources.LoadAsync<WeaponDefinitionSO>(pistolResourceId);
+            primary = await GameplaySimulation.AwaitAsync(this, resources.LoadAsync<WeaponDefinitionSO>(primaryResourceId), "PlayerWeaponInventoryCtrl.await.3", abandonedAsset => { if (abandonedAsset && resources) resources.Release<WeaponDefinitionSO>(primaryResourceId); });
+            pistol = await GameplaySimulation.AwaitAsync(this, resources.LoadAsync<WeaponDefinitionSO>(pistolResourceId), "PlayerWeaponInventoryCtrl.await.4", abandonedAsset => { if (abandonedAsset && resources) resources.Release<WeaponDefinitionSO>(pistolResourceId); });
             if (!this || !primary || !pistol ||
                 IsSidearmCategory(primary.Basic.Category) ||
                 !IsSidearmCategory(pistol.Basic.Category))
@@ -231,7 +243,7 @@ public sealed class PlayerWeaponInventoryCtrl : MonoBehaviour
                 _weaponResourceIds.Add(BombSlotResourceId);
             }
 
-            bool loaded = await _weaponActionCtrl.LoadWeaponAsync(primaryResourceId);
+            bool loaded = await GameplaySimulation.AwaitAsync(this, _weaponActionCtrl.LoadWeaponAsync(primaryResourceId), "PlayerWeaponInventoryCtrl.await.5");
             if (!this || !loaded)
             {
                 return false;
@@ -248,6 +260,7 @@ public sealed class PlayerWeaponInventoryCtrl : MonoBehaviour
         }
         finally
         {
+            _pendingLoadoutConfigurations--;
             if (primary)
             {
                 resources.Release<WeaponDefinitionSO>(primaryResourceId);
@@ -311,8 +324,8 @@ public sealed class PlayerWeaponInventoryCtrl : MonoBehaviour
             return false;
         }
 
-        bool loaded = await _weaponActionCtrl.LoadWeaponAsync(
-            _weaponResourceIds[nextIndex]);
+        bool loaded = await GameplaySimulation.AwaitAsync(this, _weaponActionCtrl.LoadWeaponAsync(
+            _weaponResourceIds[nextIndex]), "PlayerWeaponInventoryCtrl.await.6");
         if (!this || !loaded)
         {
             return false;
@@ -329,7 +342,7 @@ public sealed class PlayerWeaponInventoryCtrl : MonoBehaviour
         string weaponResourceId,
         bool isSidearm)
     {
-        return await AddOrReplaceWeaponByCategoryAsync(weaponResourceId);
+        return await GameplaySimulation.AwaitAsync(this, AddOrReplaceWeaponByCategoryAsync(weaponResourceId), "PlayerWeaponInventoryCtrl.await.7");
     }
 
     public async Task<bool> AddOrReplaceWeaponAtAsync(
@@ -345,7 +358,7 @@ public sealed class PlayerWeaponInventoryCtrl : MonoBehaviour
         WeaponDefinitionSO weaponData = null;
         try
         {
-            weaponData = await resources.LoadAsync<WeaponDefinitionSO>(weaponResourceId);
+            weaponData = await GameplaySimulation.AwaitAsync(this, resources.LoadAsync<WeaponDefinitionSO>(weaponResourceId), "PlayerWeaponInventoryCtrl.await.8", abandonedAsset => { if (abandonedAsset && resources) resources.Release<WeaponDefinitionSO>(weaponResourceId); });
             if (!this || !weaponData)
             {
                 return false;
@@ -361,7 +374,7 @@ public sealed class PlayerWeaponInventoryCtrl : MonoBehaviour
                 return false;
             }
 
-            return await ReplaceWeaponAtAsync(weaponResourceId, categorySlot);
+            return await GameplaySimulation.AwaitAsync(this, ReplaceWeaponAtAsync(weaponResourceId, categorySlot), "PlayerWeaponInventoryCtrl.await.9");
         }
         finally
         {
@@ -378,14 +391,14 @@ public sealed class PlayerWeaponInventoryCtrl : MonoBehaviour
         WeaponDefinitionSO weaponData = null;
         try
         {
-            weaponData = await resources.LoadAsync<WeaponDefinitionSO>(weaponResourceId);
+            weaponData = await GameplaySimulation.AwaitAsync(this, resources.LoadAsync<WeaponDefinitionSO>(weaponResourceId), "PlayerWeaponInventoryCtrl.await.10", abandonedAsset => { if (abandonedAsset && resources) resources.Release<WeaponDefinitionSO>(weaponResourceId); });
             if (!this || !weaponData)
             {
                 return false;
             }
 
             int slot = GetSlotForCategory(weaponData.Basic.Category);
-            return await ReplaceWeaponAtAsync(weaponResourceId, slot);
+            return await GameplaySimulation.AwaitAsync(this, ReplaceWeaponAtAsync(weaponResourceId, slot), "PlayerWeaponInventoryCtrl.await.11");
         }
         finally
         {
@@ -420,7 +433,7 @@ public sealed class PlayerWeaponInventoryCtrl : MonoBehaviour
         _switchVersion++;
         ReleasePreparedData();
         FinishSwitch(false);
-        bool loaded = await _weaponActionCtrl.LoadWeaponAsync(weaponResourceId);
+        bool loaded = await GameplaySimulation.AwaitAsync(this, _weaponActionCtrl.LoadWeaponAsync(weaponResourceId), "PlayerWeaponInventoryCtrl.await.12");
         if (!this || !loaded)
         {
             if (this) _weaponResourceIds[slot] = previousResourceId;
@@ -442,7 +455,7 @@ public sealed class PlayerWeaponInventoryCtrl : MonoBehaviour
 
         string removed = _weaponResourceIds[0];
         _weaponResourceIds[0] = string.Empty;
-        bool loaded = await _weaponActionCtrl.LoadWeaponAsync(pistolResourceId);
+        bool loaded = await GameplaySimulation.AwaitAsync(this, _weaponActionCtrl.LoadWeaponAsync(pistolResourceId), "PlayerWeaponInventoryCtrl.await.13");
         if (!this || !loaded)
         {
             _weaponResourceIds[0] = removed;
@@ -473,8 +486,8 @@ public sealed class PlayerWeaponInventoryCtrl : MonoBehaviour
             return false;
         }
 
-        bool loaded = await _weaponActionCtrl.LoadWeaponAsync(
-            _weaponResourceIds[nextIndex]);
+        bool loaded = await GameplaySimulation.AwaitAsync(this, _weaponActionCtrl.LoadWeaponAsync(
+            _weaponResourceIds[nextIndex]), "PlayerWeaponInventoryCtrl.await.14");
         if (!this || !loaded)
         {
             if (this)
@@ -513,8 +526,8 @@ public sealed class PlayerWeaponInventoryCtrl : MonoBehaviour
             return true;
         }
 
-        return await ConfigureLoadoutAsync(
-            _configuredPrimaryResourceId, _configuredSidearmResourceId);
+        return await GameplaySimulation.AwaitAsync(this, ConfigureLoadoutAsync(
+            _configuredPrimaryResourceId, _configuredSidearmResourceId), "PlayerWeaponInventoryCtrl.await.15");
     }
 
     private void Awake()
@@ -603,6 +616,33 @@ public sealed class PlayerWeaponInventoryCtrl : MonoBehaviour
         return true;
     }
 
+    public async Task<bool> InitializeSimulationSelectionAsync(int index)
+    {
+        if (!IsIndexUsable(index) || !_weaponActionCtrl)
+        {
+            return false;
+        }
+        _switchVersion++;
+        ReleasePreparedData();
+        FinishSwitch(false);
+        string resourceId = _weaponResourceIds[index];
+        if (!IsBombSlotResource(resourceId) && !await GameplaySimulation.AwaitAsync(this, _weaponActionCtrl.LoadWeaponAsync(resourceId), "PlayerWeaponInventoryCtrl.await.16"))
+        {
+            return false;
+        }
+        _currentIndex = index;
+        _weaponActionCtrl.CancelCurrentAction(WeaponActionCancelReason.WeaponChanged, true);
+        _weaponViewCtrl?.SetWeaponModelsVisible(!IsBombSlotResource(resourceId));
+        BombSelectionChanged?.Invoke(IsBombSlotResource(resourceId));
+        ActiveSlotChanged?.Invoke(index, resourceId);
+        return true;
+    }
+
+    public Task PreparationTask
+    {
+        get { return _prepareTask ?? Task.CompletedTask; }
+    }
+
     private async Task ChangeWeaponAsync()
     {
         int switchVersion = _switchVersion;
@@ -614,7 +654,7 @@ public sealed class PlayerWeaponInventoryCtrl : MonoBehaviour
         }
 
         string resourceId = _weaponResourceIds[targetIndex];
-        bool prepared = _prepareTask != null && await _prepareTask;
+        bool prepared = _prepareTask != null && await GameplaySimulation.AwaitAsync(this, _prepareTask, "PlayerWeaponInventoryCtrl.await.17");
         if (!this || !isActiveAndEnabled || switchVersion != _switchVersion)
         {
             return;
@@ -638,7 +678,7 @@ public sealed class PlayerWeaponInventoryCtrl : MonoBehaviour
             return;
         }
 
-        bool loaded = await _weaponActionCtrl.LoadWeaponAsync(resourceId);
+        bool loaded = await GameplaySimulation.AwaitAsync(this, _weaponActionCtrl.LoadWeaponAsync(resourceId), "PlayerWeaponInventoryCtrl.await.18");
         ReleasePreparedData();
         if (!this || !isActiveAndEnabled || switchVersion != _switchVersion)
         {
@@ -695,7 +735,7 @@ public sealed class PlayerWeaponInventoryCtrl : MonoBehaviour
         try
         {
             WeaponDefinitionSO weaponData =
-                await _resourceMgr.LoadAsync<WeaponDefinitionSO>(weaponResourceId);
+                await GameplaySimulation.AwaitAsync(this, _resourceMgr.LoadAsync<WeaponDefinitionSO>(weaponResourceId), "PlayerWeaponInventoryCtrl.await.19", abandonedAsset => { if (abandonedAsset && _resourceMgr) _resourceMgr.Release<WeaponDefinitionSO>(weaponResourceId); });
             if (!weaponData || !IsPreparationCurrent(switchVersion))
             {
                 if (weaponData)
@@ -708,7 +748,7 @@ public sealed class PlayerWeaponInventoryCtrl : MonoBehaviour
             _preparedWeaponResourceId = weaponResourceId;
             string actionSetResourceId = weaponData.ActionSetResourceId;
             WeaponActionSetSO actionSet =
-                await _resourceMgr.LoadAsync<WeaponActionSetSO>(actionSetResourceId);
+                await GameplaySimulation.AwaitAsync(this, _resourceMgr.LoadAsync<WeaponActionSetSO>(actionSetResourceId), "PlayerWeaponInventoryCtrl.await.20", abandonedAsset => { if (abandonedAsset && _resourceMgr) _resourceMgr.Release<WeaponActionSetSO>(actionSetResourceId); });
             if (!actionSet || !IsPreparationCurrent(switchVersion))
             {
                 if (actionSet)
@@ -720,11 +760,11 @@ public sealed class PlayerWeaponInventoryCtrl : MonoBehaviour
 
             _preparedActionSetResourceId = actionSetResourceId;
             return !_weaponViewCtrl ||
-                await _weaponViewCtrl.PrepareWeaponViewsAsync(weaponData);
+                await GameplaySimulation.AwaitAsync(this, _weaponViewCtrl.PrepareWeaponViewsAsync(weaponData), "PlayerWeaponInventoryCtrl.await.21");
         }
         catch (Exception exception)
         {
-            if (IsPreparationCurrent(switchVersion))
+            if (!(exception is OperationCanceledException) && IsPreparationCurrent(switchVersion))
             {
                 Debug.LogWarning($"预载枪械 {weaponResourceId} 失败：{exception.Message}", this);
             }

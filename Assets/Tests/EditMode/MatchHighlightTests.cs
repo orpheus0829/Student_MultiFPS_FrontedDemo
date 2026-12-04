@@ -1,9 +1,15 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.Reflection;
+using System.Linq.Expressions;
+using System.Threading.Tasks;
 using NUnit.Framework;
 using UnityEditor;
+using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.SceneManagement;
+using UnityEngine.TestTools;
 
 namespace GunDemo.Tests
 {
@@ -74,7 +80,7 @@ namespace GunDemo.Tests
         }
 
         [Test]
-        public void PossessedReplay_UsesActorFramesAndOwnersFinalKda()
+        public void PossessedReplay_UsesActorOperationsAndOwnersFinalKda()
         {
             object tracker = CreateTracker();
             object owner = CreateParticipant(0, "本地玩家");
@@ -92,17 +98,7 @@ namespace GunDemo.Tests
             {
                 recorder.GetType().GetMethod("SelectPeak").Invoke(
                     recorder, new[] { GetProperty(tracker, "BestPeak") });
-                System.Collections.IList frames = (System.Collections.IList)recorder
-                    .GetType().GetField("_candidateFrames",
-                        BindingFlags.Instance | BindingFlags.NonPublic)
-                    .GetValue(recorder);
-                Type frameType = GetRuntimeType("MatchReplayFrame");
-                object first = Activator.CreateInstance(frameType);
-                object second = Activator.CreateInstance(frameType);
-                frameType.GetField("Time").SetValue(first, 0d);
-                frameType.GetField("Time").SetValue(second, 2d);
-                frames.Add(first);
-                frames.Add(second);
+                SeedInputRecorder(recorder, 1, 2d);
                 Type listType = typeof(System.Collections.Generic.List<>).MakeGenericType(
                     GetRuntimeType("MatchParticipant"));
                 System.Collections.IList roster = (System.Collections.IList)
@@ -255,38 +251,35 @@ namespace GunDemo.Tests
         }
 
         [Test]
-        public void ReplaySchema_ContainsTimedSubtitleEvents()
+        public void ReplaySchema_ContainsOrderedOperationsAndInitialState()
         {
             Type clipType = GetRuntimeType("MatchReplayClip");
             Assert.That((int)clipType.GetField("CurrentVersion").GetRawConstantValue(),
-                Is.EqualTo(14));
-            Assert.That(GetRuntimeType("MatchReplayFrame").GetField("Bomb"), Is.Not.Null);
-            Assert.That(GetRuntimeType("MatchReplayBombFrame").GetField("CarrierSlot"), Is.Not.Null);
-            Assert.That(GetRuntimeType("MatchReplayBombFrame").GetField("DefuserSlot"), Is.Not.Null);
-            Assert.That(GetRuntimeType("MatchReplayActorFrame").GetField("IsBombPlanting"), Is.Not.Null);
-
+                Is.EqualTo(20));
+            Assert.That(clipType.GetField("Bootstraps"), Is.Not.Null);
+            Assert.That(clipType.GetField("Instructions"), Is.Not.Null);
+            Type instruction = GetRuntimeType("MatchReplayInstruction");
+            Assert.That(instruction.GetField("Stamp"), Is.Not.Null);
+            Assert.That(instruction.GetField("ActorSlot"), Is.Not.Null);
+            Assert.That(instruction.GetField("Operation"), Is.Not.Null);
+            Assert.That(instruction.GetField("Step"), Is.Not.Null);
+            Type stamp = GetRuntimeType("MatchReplayTimestamp");
+            foreach (string name in new[] { "MatchTime", "RoundIndex", "RoundTime", "Tick", "Sequence" })
+            {
+                Assert.That(stamp.GetField(name), Is.Not.Null);
+            }
+            Type bootstrap = GetRuntimeType("MatchReplayActorBootstrap");
+            Assert.That(bootstrap.GetField("PrimaryWeaponResourceId"), Is.Not.Null);
+            Assert.That(bootstrap.GetField("CameraRotation"), Is.Not.Null);
+            Assert.That(bootstrap.GetField("Protection"), Is.Not.Null);
             Assert.That(clipType.GetField("HighlightOwnerSlot"), Is.Not.Null);
             Assert.That(clipType.GetField("FinalKills"), Is.Not.Null);
             Assert.That(clipType.GetField("FinalDeaths"), Is.Not.Null);
             Assert.That(clipType.GetField("FinalAssists"), Is.Not.Null);
-
-            Type eventType = GetRuntimeType("MatchReplayEvent");
-            Assert.That(eventType.GetField("HasHitPoint"), Is.Not.Null);
-            Type eventKind = GetRuntimeType("MatchReplayEventType");
-            Assert.That(Enum.IsDefined(eventKind, "Subtitle"), Is.True);
-            Assert.That(Enum.IsDefined(eventKind, "Respawn"), Is.True);
-            Assert.That(Enum.IsDefined(eventKind, "Projectile"), Is.True);
-            Assert.That(Enum.IsDefined(eventKind, "Signal"), Is.True);
-            Assert.That(GetRuntimeType("MatchReplayFrame").GetField("Signals"), Is.Not.Null);
-            Assert.That(eventType.GetField("Signal"), Is.Not.Null);
-            Assert.That(eventType.GetField("ProjectileSpeed"), Is.Not.Null);
-            Assert.That(eventType.GetField("ProjectileTravelDistance"), Is.Not.Null);
-            Assert.That(GetRuntimeType("MatchReplayActorFrame").GetField(
-                "CrosshairSpreadDegrees"), Is.Not.Null);
-            Assert.That(eventType.GetField("SpeakerName"), Is.Not.Null);
-            Assert.That(eventType.GetField("SubtitleText"), Is.Not.Null);
-            Assert.That(eventType.GetField("SubtitleDuration"), Is.Not.Null);
-            Assert.That(eventType.GetField("SubtitleHearingDistance"), Is.Not.Null);
+            Assert.That(clipType.GetField("Frames"), Is.Null);
+            Assert.That(clipType.GetField("Events"), Is.Null);
+            Assert.That(Type.GetType("MatchReplayEvent, Assembly-CSharp"), Is.Null);
+            Assert.That(Type.GetType("MatchReplaySignalFrame, Assembly-CSharp"), Is.Null);
         }
 
         [Test]
@@ -317,162 +310,865 @@ namespace GunDemo.Tests
         }
 
         [Test]
-        public void ReplayPose_NormalTwentyHertzMovementCanInterpolate()
+        public void SimulationSpawnIds_SeparateActorsChannelsAndPresentationObjects()
         {
-            object current = CreateReplayActor(Vector3.zero, true);
-            object next = CreateReplayActor(new Vector3(0.3f, 0f, 0f), true);
-
-            Assert.That(CanInterpolateReplayPose(current, next, 0.05d, true), Is.True);
-        }
-
-        [Test]
-        public void ReplayPose_RespawnJumpCannotInterpolate()
-        {
-            object current = CreateReplayActor(Vector3.zero, false);
-            object next = CreateReplayActor(new Vector3(20f, 0f, 0f), true);
-
-            Assert.That(CanInterpolateReplayPose(current, next, 0.05d, true), Is.False);
-        }
-
-        [Test]
-        public void ReplayLife_OnlyDeadToAliveSameSlotIsRespawn()
-        {
-            Type utility = GetRuntimeType("MatchReplayLifeUtility");
-            MethodInfo method = utility.GetMethod("IsRespawnTransition");
-            Assert.That(method, Is.Not.Null);
-
-            object dead = CreateReplayActor(Vector3.zero, false);
-            object alive = CreateReplayActor(Vector3.zero, true);
-            object otherSlot = CreateReplayActor(Vector3.zero, true);
-            Type actorType = GetRuntimeType("MatchReplayActorFrame");
-            actorType.GetField("Slot").SetValue(otherSlot, 1);
-
-            Assert.That((bool)method.Invoke(null, new[] { dead, alive }), Is.True);
-            Assert.That((bool)method.Invoke(null, new[] { alive, dead }), Is.False);
-            Assert.That((bool)method.Invoke(null, new[] { alive, alive }), Is.False);
-            Assert.That((bool)method.Invoke(null, new[] { dead, otherSlot }), Is.False);
-        }
-
-        [Test]
-        public void ReplayRecorder_RecordsRoundRespawnAsTimedEvent()
-        {
-            Type frameType = GetRuntimeType("MatchReplayFrame");
-            Type recorderType = GetRuntimeType("MatchReplayRecorder");
-            object config = Activator.CreateInstance(
-                GetRuntimeType("MatchHighlightConfig"), new object[] { null });
-            object recorder = Activator.CreateInstance(recorderType, config);
+            List<GameObject> objects = new List<GameObject>();
+            Type contextType = GetRuntimeType("GameplaySimulationContext");
+            object context = Activator.CreateInstance(contextType, new object[] { default(Scene), true, 42u });
+            MethodInfo spawn = contextType.GetMethod("RegisterSpawn");
+            GameObject first = new GameObject("SpawnOwner0");
+            GameObject second = new GameObject("SpawnOwner1");
+            objects.Add(first);
+            objects.Add(second);
+            contextType.GetMethod("RegisterActor").Invoke(context, new object[] { 0, first, 0 });
+            contextType.GetMethod("RegisterActor").Invoke(context, new object[] { 1, second, 1 });
             try
             {
-                object before = Activator.CreateInstance(frameType);
-                object after = Activator.CreateInstance(frameType);
-                frameType.GetField("Time").SetValue(after, 9.5d);
-                ((IList)frameType.GetField("Actors").GetValue(before)).Add(
-                    CreateReplayActor(Vector3.zero, false));
-                ((IList)frameType.GetField("Actors").GetValue(after)).Add(
-                    CreateReplayActor(new Vector3(10f, 0f, 0f), true));
-
-                MethodInfo record = recorderType.GetMethod(
-                    "RecordRespawns", BindingFlags.NonPublic | BindingFlags.Instance);
-                Assert.That(record, Is.Not.Null);
-                record.Invoke(recorder, new[] { before, after });
-
-                IList events = (IList)recorderType.GetField(
-                    "_eventBuffer", BindingFlags.NonPublic | BindingFlags.Instance)
-                    .GetValue(recorder);
-                Assert.That(events.Count, Is.EqualTo(1));
-                object replayEvent = events[0];
-                Assert.That(replayEvent.GetType().GetField("Type").GetValue(replayEvent)
-                    .ToString(), Is.EqualTo("Respawn"));
-                Assert.That(replayEvent.GetType().GetField("Time").GetValue(replayEvent),
-                    Is.EqualTo(9.5d));
-                Assert.That(replayEvent.GetType().GetField("VictimSlot").GetValue(replayEvent),
-                    Is.EqualTo(0));
+                string firstProjectile = RegisterTestSpawn(context, spawn, first.transform, "projectile", objects);
+                for (int i = 0; i < 4; i++)
+                {
+                    GameObject presentation = new GameObject("Presentation" + i);
+                    objects.Add(presentation);
+                    contextType.GetMethod("RegisterPresentation").Invoke(context, new object[] { presentation });
+                }
+                string secondProjectile = RegisterTestSpawn(context, spawn, first.transform, "projectile", objects);
+                string otherActorProjectile = RegisterTestSpawn(context, spawn, second.transform, "projectile", objects);
+                string droppedWeapon = RegisterTestSpawn(context, spawn, first.transform, "dropped_weapon", objects);
+                Assert.That(firstProjectile, Does.EndWith(".1"));
+                Assert.That(secondProjectile, Is.EqualTo(firstProjectile.Substring(0, firstProjectile.Length - 1) + "2"));
+                Assert.That(otherActorProjectile, Does.EndWith(".1"));
+                Assert.That(droppedWeapon, Does.EndWith(".1"));
+                Assert.That(new HashSet<string> { firstProjectile, secondProjectile, otherActorProjectile, droppedWeapon }.Count, Is.EqualTo(4));
+                Assert.That(((IList)contextType.GetMethod("CaptureSpawnSequences").Invoke(context, null)).Count, Is.EqualTo(3));
             }
             finally
             {
-                recorderType.GetMethod("Reset").Invoke(recorder, null);
+                foreach (GameObject instance in objects) UnityEngine.Object.DestroyImmediate(instance);
             }
         }
 
         [Test]
-        public void ReplayRecorder_RecordsEveryPelletAndItsActualFlightDistance()
+        public void SimulationSpawnIds_RestoreCapturedChannelSequences()
         {
-            Type recorderType = GetRuntimeType("MatchReplayRecorder");
-            Type combatType = GetRuntimeType("WeaponCombatCtrl");
-            Type projectileType = GetRuntimeType("WeaponProjectileCtrl");
-            Type weaponType = GetRuntimeType("WeaponDefinitionSO");
-            object config = Activator.CreateInstance(
-                GetRuntimeType("MatchHighlightConfig"), new object[] { null });
-            object recorder = Activator.CreateInstance(recorderType, config);
-            GameObject shooter = new GameObject("ReplayPelletTestShooter");
-            GameObject firstObject = new GameObject("ReplayPelletTestFirst");
-            GameObject secondObject = new GameObject("ReplayPelletTestSecond");
-            shooter.SetActive(false);
-            firstObject.SetActive(false);
-            secondObject.SetActive(false);
-            UnityEngine.Object weapon = null;
+            List<GameObject> objects = new List<GameObject>();
+            Type contextType = GetRuntimeType("GameplaySimulationContext");
+            object context = Activator.CreateInstance(contextType, new object[] { default(Scene), true, 42u });
+            MethodInfo spawn = contextType.GetMethod("RegisterSpawn");
+            GameObject owner = new GameObject("SpawnSequenceOwner");
+            objects.Add(owner);
+            contextType.GetMethod("RegisterActor").Invoke(context, new object[] { 7, owner, 0 });
             try
             {
-                Component combat = shooter.AddComponent(combatType);
-                Component first = firstObject.AddComponent(projectileType);
-                Component second = secondObject.AddComponent(projectileType);
-                weapon = ScriptableObject.CreateInstance(weaponType);
-                object damage = GetProperty(weapon, "Damage");
-                damage.GetType().GetField("_projectileSpeed",
-                    BindingFlags.Instance | BindingFlags.NonPublic).SetValue(damage, 320f);
-                damage.GetType().GetField("_maximumHitRange",
-                    BindingFlags.Instance | BindingFlags.NonPublic).SetValue(damage, 220f);
-                recorderType.GetField("_currentMatchTime",
-                    BindingFlags.Instance | BindingFlags.NonPublic).SetValue(recorder, 2d);
-
-                MethodInfo record = recorderType.GetMethod(
-                    "RecordProjectile", BindingFlags.Instance | BindingFlags.NonPublic);
-                record.Invoke(recorder, new object[]
-                {
-                    0, combat, weapon, first, new Ray(Vector3.zero, Vector3.forward)
-                });
-                record.Invoke(recorder, new object[]
-                {
-                    0, combat, weapon, second, new Ray(Vector3.zero, Vector3.right)
-                });
-                IList events = (IList)recorderType.GetField(
-                    "_eventBuffer", BindingFlags.Instance | BindingFlags.NonPublic)
-                    .GetValue(recorder);
-                Assert.That(events.Count, Is.EqualTo(2), "一枪多颗弹不能合并为一条弹道。");
-                Assert.That(events[0].GetType().GetField("Type").GetValue(events[0]).ToString(),
-                    Is.EqualTo("Projectile"));
-                Assert.That(events[1].GetType().GetField("Direction").GetValue(events[1]),
-                    Is.EqualTo(Vector3.right));
-
-                firstObject.transform.position = Vector3.forward * 7f;
-                projectileType.GetField("_isFlying",
-                    BindingFlags.Instance | BindingFlags.NonPublic).SetValue(first, true);
-                projectileType.GetMethod("NotifyFlightFinished",
-                    BindingFlags.Instance | BindingFlags.NonPublic).Invoke(first, null);
-                Assert.That((float)events[0].GetType().GetField(
-                    "ProjectileTravelDistance").GetValue(events[0]),
-                    Is.EqualTo(7f).Within(0.001f));
-                Assert.That((float)events[1].GetType().GetField(
-                    "ProjectileTravelDistance").GetValue(events[1]),
-                    Is.EqualTo(220f).Within(0.001f));
+                RegisterTestSpawn(context, spawn, owner.transform, "projectile", objects);
+                RegisterTestSpawn(context, spawn, owner.transform, "dropped_weapon", objects);
+                object snapshot = contextType.GetMethod("CaptureSpawnSequences").Invoke(context, null);
+                string expectedProjectile = RegisterTestSpawn(context, spawn, owner.transform, "projectile", objects);
+                string expectedWeapon = RegisterTestSpawn(context, spawn, owner.transform, "dropped_weapon", objects);
+                RegisterTestSpawn(context, spawn, owner.transform, "other_channel", objects);
+                contextType.GetMethod("RestoreSpawnSequences").Invoke(context, new[] { snapshot });
+                Assert.That(RegisterTestSpawn(context, spawn, owner.transform, "projectile", objects), Is.EqualTo(expectedProjectile));
+                Assert.That(RegisterTestSpawn(context, spawn, owner.transform, "dropped_weapon", objects), Is.EqualTo(expectedWeapon));
+                Assert.That(RegisterTestSpawn(context, spawn, owner.transform, "other_channel", objects), Does.EndWith(".1"));
             }
             finally
             {
-                recorderType.GetMethod("Reset").Invoke(recorder, null);
-                UnityEngine.Object.DestroyImmediate(shooter);
-                UnityEngine.Object.DestroyImmediate(firstObject);
-                UnityEngine.Object.DestroyImmediate(secondObject);
-                if (weapon) UnityEngine.Object.DestroyImmediate(weapon);
+                foreach (GameObject instance in objects) UnityEngine.Object.DestroyImmediate(instance);
             }
         }
 
         [Test]
-        public void ReplayPose_VerticalTeleportCannotInterpolate()
+        public void SimulationClock_PreservesRecordedSubstepAndFrameIdentity()
         {
-            object current = CreateReplayActor(Vector3.zero, true);
-            object next = CreateReplayActor(new Vector3(0f, 5f, 0f), true);
+            Type stepType = GetRuntimeType("GameplaySimulationStep");
+            object step = Activator.CreateInstance(stepType);
+            stepType.GetField("DeltaTime").SetValue(step, 0.0125f);
+            stepType.GetField("UnscaledDeltaTime").SetValue(step, 0.025f);
+            stepType.GetField("TimeScale").SetValue(step, 0.5f);
+            stepType.GetField("Time").SetValue(step, 123.25d);
+            stepType.GetField("UnscaledTime").SetValue(step, 246.5d);
+            stepType.GetField("FrameCount").SetValue(step, 450);
+            object restored = JsonUtility.FromJson(JsonUtility.ToJson(step), stepType);
+            Type contextType = GetRuntimeType("GameplaySimulationContext");
+            object context = Activator.CreateInstance(contextType, new object[] { default(Scene), true, 42u });
+            contextType.GetMethod("SetClock", new[] { stepType }).Invoke(context, new[] { restored });
+            Assert.That(contextType.GetProperty("DeltaTime").GetValue(context), Is.EqualTo(0.0125f));
+            Assert.That(contextType.GetProperty("UnscaledDeltaTime").GetValue(context), Is.EqualTo(0.025f));
+            Assert.That(contextType.GetProperty("TimeScale").GetValue(context), Is.EqualTo(0.5f));
+            Assert.That(contextType.GetProperty("Time").GetValue(context), Is.EqualTo(123.25f));
+            Assert.That(contextType.GetProperty("UnscaledTime").GetValue(context), Is.EqualTo(246.5f));
+            Assert.That(contextType.GetProperty("FrameCount").GetValue(context), Is.EqualTo(450));
+        }
 
-            Assert.That(CanInterpolateReplayPose(current, next, 0.05d, true), Is.False);
+        [Test]
+        public void ReplayOperations_PreserveRespawnClockOrderAndPoseThroughSerialization()
+        {
+            object first = CreateOperationInstruction(0, 9.5d, 12L, "Respawn");
+            object second = CreateOperationInstruction(0, 9.5d, 13L, "Input");
+            object operation = first.GetType().GetField("Operation").GetValue(first);
+            operation.GetType().GetField("Origin").SetValue(operation, new Vector3(10f, 2f, 4f));
+            operation.GetType().GetField("Direction").SetValue(operation, new Vector3(0f, 90f, 0f));
+            operation.GetType().GetField("IntValue").SetValue(operation, 1);
+            first.GetType().GetField("Operation").SetValue(first, operation);
+            object restored = JsonUtility.FromJson(JsonUtility.ToJson(first), first.GetType());
+            object stamp = restored.GetType().GetField("Stamp").GetValue(restored);
+            Assert.That(stamp.GetType().GetField("MatchTime").GetValue(stamp), Is.EqualTo(9.5d));
+            Assert.That(stamp.GetType().GetField("Sequence").GetValue(stamp), Is.EqualTo(12L));
+            object nextStamp = second.GetType().GetField("Stamp").GetValue(second);
+            Assert.That((long)nextStamp.GetType().GetField("Sequence").GetValue(nextStamp), Is.GreaterThan(12L));
+            Assert.That(restored.GetType().GetField("ActorSlot").GetValue(restored), Is.EqualTo(0));
+            object restoredOperation = restored.GetType().GetField("Operation").GetValue(restored);
+            Assert.That(restoredOperation.GetType().GetField("Kind").GetValue(restoredOperation).ToString(), Is.EqualTo("Respawn"));
+            Assert.That(restoredOperation.GetType().GetField("Origin").GetValue(restoredOperation), Is.EqualTo(new Vector3(10f, 2f, 4f)));
+            Assert.That(restoredOperation.GetType().GetField("Direction").GetValue(restoredOperation), Is.EqualTo(new Vector3(0f, 90f, 0f)));
+            Assert.That(restoredOperation.GetType().GetField("IntValue").GetValue(restoredOperation), Is.EqualTo(1));
+        }
+
+        [Test]
+        public void SimulationRandom_RepeatsEveryPelletWithoutChangingUnityRandom()
+        {
+            Type contextType = GetRuntimeType("GameplaySimulationContext");
+            object first = Activator.CreateInstance(contextType, new object[] { default(Scene), false, 918273u });
+            object replay = Activator.CreateInstance(contextType, new object[] { default(Scene), true, 918273u });
+            MethodInfo spread = contextType.GetMethod("InsideUnitCircle");
+            UnityEngine.Random.State previous = UnityEngine.Random.state;
+            UnityEngine.Random.InitState(121);
+            UnityEngine.Random.State before = UnityEngine.Random.state;
+            float expectedNext = UnityEngine.Random.value;
+            UnityEngine.Random.state = before;
+            Vector2[] pellets = new Vector2[8];
+            try
+            {
+                for (int i = 0; i < pellets.Length; i++)
+                {
+                    pellets[i] = (Vector2)spread.Invoke(first, null);
+                    Assert.That(spread.Invoke(replay, null), Is.EqualTo(pellets[i]));
+                }
+                Assert.That(pellets[1], Is.Not.EqualTo(pellets[0]), "每颗弹必须继续推进独立随机序列。");
+                Assert.That(UnityEngine.Random.value, Is.EqualTo(expectedNext));
+                Assert.That(contextType.GetProperty("RandomState").GetValue(replay), Is.EqualTo(contextType.GetProperty("RandomState").GetValue(first)));
+            }
+            finally
+            {
+                UnityEngine.Random.state = previous;
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator AsyncContinuations_ReplayCommitsAtRecordedReleaseForEarlyLateFaultAndBootstrapTasks()
+        {
+            object liveContext;
+            GameObject liveOwner;
+            Scene liveScene = CreateContinuationScene(false, out liveContext, out liveOwner);
+            object replayContext = null;
+            GameObject replayOwner = null;
+            Scene replayScene = default;
+            List<string> ids = new List<string>();
+            liveContext.GetType().GetEvent("AsyncContinuationRecorded").AddEventHandler(liveContext, (Action<string>)ids.Add);
+            try
+            {
+                TaskCompletionSource<int> livePreparation = new TaskCompletionSource<int>();
+                Task<int> liveCommit = StartSimulationAwait(liveOwner.transform, livePreparation.Task, "early");
+                Assert.That(liveCommit.IsCompleted, Is.False);
+                Assert.That(ids, Is.Empty);
+                livePreparation.SetResult(17);
+                float deadline = Time.realtimeSinceStartup + 2f;
+                while (!liveCommit.IsCompleted && Time.realtimeSinceStartup < deadline) yield return null;
+                Assert.That(liveCommit.IsCompletedSuccessfully && liveCommit.Result == 17, Is.True);
+                Assert.That(ids.Count, Is.EqualTo(1));
+                replayScene = CreateContinuationScene(true, out replayContext, out replayOwner);
+                SetSimulationClock(replayContext, 20d);
+                float committedAt = -1f;
+                Task<int> early = StartSimulationAwait(replayOwner.transform, Task.FromResult(17), "early",
+                    value => committedAt = (float)replayContext.GetType().GetProperty("Time").GetValue(replayContext));
+                Assert.That(early.IsCompleted, Is.False, "冷热资源提前准备好也必须等原续体时刻。");
+                SetSimulationClock(replayContext, 30d);
+                Task<bool> release = ReleaseContinuation(replayContext, ids[0]);
+                while (!release.IsCompleted) yield return null;
+                Assert.That(release.Result, Is.True);
+                Assert.That(early.Result, Is.EqualTo(17));
+                Assert.That(committedAt, Is.EqualTo(30f));
+
+                Task<int> liveLate = StartSimulationAwait(liveOwner.transform, Task.FromResult(23), "late");
+                deadline = Time.realtimeSinceStartup + 2f;
+                while (!liveLate.IsCompleted && Time.realtimeSinceStartup < deadline) yield return null;
+                Assert.That(liveLate.IsCompletedSuccessfully && liveLate.Result == 23, Is.True);
+                TaskCompletionSource<int> latePreparation = new TaskCompletionSource<int>();
+                Task<int> late = StartSimulationAwait(replayOwner.transform, latePreparation.Task, "late",
+                    value => committedAt = (float)replayContext.GetType().GetProperty("Time").GetValue(replayContext));
+                release = ReleaseContinuation(replayContext, ids[1], () => SetSimulationClock(replayContext, 40d));
+                Assert.That(release.IsCompleted, Is.False, "资源未准备好时不能跨过历史续体。");
+                SetSimulationClock(replayContext, 900d);
+                latePreparation.SetResult(23);
+                deadline = Time.realtimeSinceStartup + 2f;
+                while (!release.IsCompleted && Time.realtimeSinceStartup < deadline) yield return null;
+                Assert.That(release.IsCompletedSuccessfully && release.Result, Is.True);
+                Assert.That(late.Result, Is.EqualTo(23));
+                Assert.That(committedAt, Is.EqualTo(40f), "资源晚到也须恢复原模拟时钟再进入业务续体。");
+
+                Task<int> liveFault = StartSimulationAwait(liveOwner.transform, Task.FromException<int>(new InvalidOperationException("expected")), "fault");
+                deadline = Time.realtimeSinceStartup + 2f;
+                while (!liveFault.IsCompleted && Time.realtimeSinceStartup < deadline) yield return null;
+                Assert.That(liveFault.IsFaulted, Is.True);
+                Task<int> replayFault = StartSimulationAwait(replayOwner.transform, Task.FromException<int>(new InvalidOperationException("expected")), "fault");
+                Assert.That(replayFault.IsCompleted, Is.False);
+                release = ReleaseContinuation(replayContext, ids[2]);
+                while (!release.IsCompleted) yield return null;
+                Assert.That(release.Result, Is.True);
+                Assert.That(replayFault.IsFaulted, Is.True);
+                Assert.That(replayFault.Exception.InnerException.Message, Is.EqualTo("expected"));
+
+                replayContext.GetType().GetProperty("IsBootstrapping").SetValue(replayContext, true);
+                Assert.That(StartSimulationAwait(replayOwner.transform, Task.FromResult(99), "bootstrap").Result, Is.EqualTo(99));
+                replayContext.GetType().GetProperty("IsBootstrapping").SetValue(replayContext, false);
+                Task<int> liveCancel = StartSimulationAwait(liveOwner.transform, Task.FromResult(31), "cancel");
+                deadline = Time.realtimeSinceStartup + 2f;
+                while (!liveCancel.IsCompleted && Time.realtimeSinceStartup < deadline) yield return null;
+                Assert.That(liveCancel.IsCompletedSuccessfully && liveCancel.Result == 31, Is.True);
+                TaskCompletionSource<int> cancelledPreparation = new TaskCompletionSource<int>();
+                int abandoned = 0;
+                bool cancelledCommitted = false;
+                Task<int> cancelled = StartSimulationAwait(replayOwner.transform, cancelledPreparation.Task, "cancel",
+                    value => cancelledCommitted = true, value => abandoned += value);
+                GetRuntimeType("GameplaySimulation").GetMethod("Unregister").Invoke(null, new[] { replayContext });
+                release = ReleaseContinuation(replayContext, ids[3]);
+                Assert.That(release.Result, Is.False);
+                Assert.That(cancelled.IsCompleted, Is.False);
+                cancelledPreparation.SetResult(31);
+                deadline = Time.realtimeSinceStartup + 2f;
+                while (!cancelled.IsCompleted && Time.realtimeSinceStartup < deadline) yield return null;
+                Assert.That(cancelled.IsFaulted, Is.True);
+                Assert.That(cancelled.Exception.InnerException, Is.TypeOf<OperationCanceledException>());
+                Assert.That(cancelledCommitted, Is.False, "退出回放后不得继续提交异步业务。");
+                Assert.That(abandoned, Is.EqualTo(31), "放弃的已加载资源必须只归还一次。");
+            }
+            finally
+            {
+                CloseContinuationScene(liveScene, liveContext, liveOwner);
+                if (replayScene.IsValid()) CloseContinuationScene(replayScene, replayContext, replayOwner);
+            }
+        }
+
+        [Test]
+        public void ReplayMovementLock_DoesNotReleaseLifecycleOwnerLocks()
+        {
+            object context;
+            GameObject actor;
+            Scene scene = CreateContinuationScene(true, out context, out actor);
+            try
+            {
+                Component movement = actor.AddComponent(GetRuntimeType("PlayerMoveCtrl"));
+                object router = GetRuntimeType("PlayerOperationRouter").GetMethod("GetOrAdd").Invoke(null, new object[] { actor });
+                MethodInfo setLock = movement.GetType().GetMethod("SetExternalLock", new[] { typeof(object), typeof(bool) });
+                object lifeOwner = new object();
+                setLock.Invoke(movement, new object[] { lifeOwner, true });
+                object operation = Activator.CreateInstance(GetRuntimeType("GameplayOperation"));
+                operation.GetType().GetField("Kind").SetValue(operation, Enum.Parse(GetRuntimeType("GameplayOperationKind"), "MovementLock"));
+                operation.GetType().GetField("BoolValue").SetValue(operation, true);
+                router.GetType().GetMethod("Execute").Invoke(router, new[] { operation });
+                operation.GetType().GetField("BoolValue").SetValue(operation, false);
+                router.GetType().GetMethod("Execute").Invoke(router, new[] { operation });
+                Assert.That(movement.GetType().GetProperty("IsExternallyLocked").GetValue(movement), Is.True);
+                setLock.Invoke(movement, new object[] { lifeOwner, false });
+                Assert.That(movement.GetType().GetProperty("IsExternallyLocked").GetValue(movement), Is.False);
+            }
+            finally
+            {
+                CloseContinuationScene(scene, context, actor);
+            }
+        }
+
+        [Test]
+        public void CombatVoiceRandom_UsesRestorableActorStateWithoutGlobalRandom()
+        {
+            Type profileType = GetRuntimeType("CombatVoiceSO");
+            ScriptableObject profile = ScriptableObject.CreateInstance(profileType);
+            Type groupType = GetRuntimeType("CombatVoiceGroup");
+            object group = Activator.CreateInstance(groupType);
+            object cue = Enum.Parse(GetRuntimeType("CombatVoiceCue"), "Hurt");
+            groupType.GetField("_cue", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(group, cue);
+            groupType.GetField("_chance", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(group, 1f);
+            Type lineType = GetRuntimeType("CombatVoiceLine");
+            Array lines = Array.CreateInstance(lineType, 3);
+            for (int i = 0; i < 3; i++) lines.SetValue(Activator.CreateInstance(lineType, "line" + i, string.Empty), i);
+            groupType.GetField("_lines", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(group, lines);
+            Array groups = Array.CreateInstance(groupType, 1);
+            groups.SetValue(group, 0);
+            profileType.GetField("_groups", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(profile, groups);
+            UnityEngine.Random.State previous = UnityEngine.Random.state;
+            try
+            {
+                MethodInfo pick = profileType.GetMethod("TryPickLine");
+                uint firstState = 123u;
+                uint replayState = 123u;
+                for (int i = 0; i < 20; i++)
+                {
+                    object[] firstArgs = { cue, firstState, null };
+                    Assert.That(pick.Invoke(profile, firstArgs), Is.True);
+                    firstState = (uint)firstArgs[1];
+                    UnityEngine.Random.InitState(41 + i);
+                    float expectedGlobal = UnityEngine.Random.value;
+                    UnityEngine.Random.InitState(41 + i);
+                    object[] replayArgs = { cue, replayState, null };
+                    Assert.That(pick.Invoke(profile, replayArgs), Is.True);
+                    replayState = (uint)replayArgs[1];
+                    Assert.That(replayArgs[2], Is.SameAs(firstArgs[2]));
+                    Assert.That(replayState, Is.EqualTo(firstState));
+                    Assert.That(UnityEngine.Random.value, Is.EqualTo(expectedGlobal));
+                }
+            }
+            finally
+            {
+                UnityEngine.Random.state = previous;
+                UnityEngine.Object.DestroyImmediate(profile);
+            }
+        }
+
+        [Test]
+        public void InitialInputs_RestoreHeldStateWithoutExecutingAnotherFireCommand()
+        {
+            object context;
+            GameObject actor;
+            Scene scene = CreateContinuationScene(true, out context, out actor);
+            try
+            {
+                actor.AddComponent<CharacterController>();
+                Component movement = actor.AddComponent(GetRuntimeType("PlayerMoveCtrl"));
+                Component aim = actor.AddComponent(GetRuntimeType("PlayerAimCtrl"));
+                movement.GetType().GetMethod("Awake", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(movement, null);
+                Component combat = actor.AddComponent(GetRuntimeType("WeaponCombatCtrl"));
+                Component action = actor.AddComponent(GetRuntimeType("PlayerActionCtrl"));
+                object router = GetRuntimeType("PlayerOperationRouter").GetMethod("GetOrAdd").Invoke(null, new object[] { actor });
+                movement.GetType().GetMethod("SetMoveInput").Invoke(movement, new object[] { new Vector2(0.3f, 0.8f) });
+                movement.GetType().GetMethod("SetSprintInput").Invoke(movement, new object[] { true });
+                object started = Enum.Parse(GetRuntimeType("PlayerInputPhase"), "Started");
+                aim.GetType().GetMethod("ReceiveAimInput").Invoke(aim, new[] { started });
+                combat.GetType().GetField("_isFireHeld", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(combat, true);
+                combat.GetType().GetField("_nextShotTime", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(combat, 123f);
+                IList inputs = (IList)router.GetType().GetMethod("CaptureInitialInputs").Invoke(router, null);
+                Assert.That(inputs.Count, Is.EqualTo(4));
+                foreach (object operation in inputs)
+                {
+                    string input = operation.GetType().GetField("Action").GetValue(operation).ToString();
+                    string phase = operation.GetType().GetField("Phase").GetValue(operation).ToString();
+                    Assert.That(phase, Is.EqualTo(input == "Move" ? "Performed" : "Started"));
+                }
+                movement.GetType().GetMethod("SetMoveInput").Invoke(movement, new object[] { Vector2.zero });
+                movement.GetType().GetMethod("SetSprintInput").Invoke(movement, new object[] { false });
+                aim.GetType().GetMethod("ReceiveAimInput").Invoke(aim,
+                    new[] { Enum.Parse(GetRuntimeType("PlayerInputPhase"), "Canceled") });
+                router.GetType().GetMethod("RestoreInitialInputs").Invoke(router, new object[] { inputs });
+                Assert.That(movement.GetType().GetProperty("MoveInput").GetValue(movement), Is.EqualTo(new Vector2(0.3f, 0.8f)));
+                Assert.That(movement.GetType().GetProperty("IsSprintRequested").GetValue(movement), Is.True);
+                Assert.That(aim.GetType().GetProperty("IsAimInputHeld").GetValue(aim), Is.True);
+                Assert.That(action.GetType().GetProperty("IsFiring").GetValue(action), Is.True);
+                Assert.That(combat.GetType().GetProperty("IsFireHeld").GetValue(combat), Is.True);
+                Assert.That(combat.GetType().GetProperty("NextShotTime").GetValue(combat), Is.EqualTo(123f));
+            }
+            finally
+            {
+                CloseContinuationScene(scene, context, actor);
+            }
+        }
+
+        [Test]
+        public void CameraBootstrap_RestoresLookAndForcedStateWithoutTurningBody()
+        {
+            object context;
+            GameObject actor;
+            Scene scene = CreateContinuationScene(true, out context, out actor);
+            try
+            {
+                Component camera = CreateSimulationCamera(actor);
+                Type cameraType = camera.GetType();
+                actor.transform.rotation = Quaternion.Euler(0f, 143f, 0f);
+                camera.transform.localPosition = new Vector3(0f, 1.3f, 0f);
+                camera.transform.localRotation = Quaternion.Euler(-17f, -63f, 0f);
+                cameraType.GetField("_yaw", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(camera, 80f);
+                cameraType.GetField("_pitch", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(camera, -17f);
+                cameraType.GetField("_isThirdPerson", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(camera, true);
+                cameraType.GetField("_lookInput", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(camera, new Vector2(2f, -4f));
+                cameraType.GetMethod("BeginForcedPitch").Invoke(camera, new object[] { 55f, 12f });
+                cameraType.GetMethod("BeginForcedHeightDrop").Invoke(camera, new object[] { 0.3f, 9f });
+                cameraType.GetField("_lookInput", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(camera, new Vector2(2f, -4f));
+                object captured = cameraType.GetMethod("CaptureSimulationState").Invoke(camera, null);
+                object stored = JsonUtility.FromJson(JsonUtility.ToJson(captured), captured.GetType());
+                Quaternion body = actor.transform.rotation;
+                Quaternion view = camera.transform.rotation;
+                cameraType.GetMethod("EndForcedPitchImmediate").Invoke(camera, null);
+                cameraType.GetMethod("EndForcedHeightDropImmediate").Invoke(camera, null);
+                cameraType.GetField("_isThirdPerson", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(camera, false);
+                actor.transform.rotation = body;
+                camera.transform.localPosition = Vector3.zero;
+                camera.transform.localRotation = Quaternion.identity;
+                cameraType.GetMethod("RestoreSimulationState").Invoke(camera, new[] { stored });
+                Assert.That(Quaternion.Angle(actor.transform.rotation, body), Is.LessThan(0.001f));
+                Assert.That(Quaternion.Angle(camera.transform.rotation, view), Is.LessThan(0.001f));
+                Assert.That(Vector3.Distance(camera.transform.localPosition, new Vector3(0f, 1.3f, 0f)), Is.LessThan(0.00001f));
+                object restored = cameraType.GetMethod("CaptureSimulationState").Invoke(camera, null);
+                Assert.That(JsonUtility.ToJson(restored), Is.EqualTo(JsonUtility.ToJson(captured)));
+            }
+            finally
+            {
+                CloseContinuationScene(scene, context, actor);
+            }
+        }
+
+        [Test]
+        public void ReplayCameraControl_UsesRecordedStateWhileLiveCameraAuthorityChanges()
+        {
+            object context;
+            GameObject actor;
+            Scene scene = CreateContinuationScene(true, out context, out actor);
+            object modal = new object();
+            Type authorityType = GetRuntimeType("CameraControlAuthority");
+            Component camera = null;
+            try
+            {
+                camera = CreateSimulationCamera(actor);
+                Type cameraType = camera.GetType();
+                cameraType.GetMethod("OnEnable", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(camera, null);
+                object router = GetRuntimeType("PlayerOperationRouter").GetMethod("GetOrAdd").Invoke(null, new object[] { actor });
+                authorityType.GetMethod("Acquire").Invoke(null, new[] { modal });
+                object state = cameraType.GetMethod("CaptureSimulationState").Invoke(camera, null);
+                Assert.That(state.GetType().GetField("IsExternallyControlled").GetValue(state), Is.False);
+                object operation = Activator.CreateInstance(GetRuntimeType("GameplayOperation"));
+                operation.GetType().GetField("Kind").SetValue(operation, Enum.Parse(GetRuntimeType("GameplayOperationKind"), "CameraControl"));
+                operation.GetType().GetField("BoolValue").SetValue(operation, true);
+                router.GetType().GetMethod("Execute").Invoke(router, new[] { operation });
+                authorityType.GetMethod("Release").Invoke(null, new[] { modal });
+                state = cameraType.GetMethod("CaptureSimulationState").Invoke(camera, null);
+                Assert.That(state.GetType().GetField("IsExternallyControlled").GetValue(state), Is.True);
+                SetSimulationClock(context, 1d);
+                Assert.That(context.GetType().GetMethod("ExecuteStep").Invoke(context,
+                    new object[] { "actor.0/0|FirstPersonCameraCtrl", "LateUpdate" }), Is.True);
+                state = cameraType.GetMethod("CaptureSimulationState").Invoke(camera, null);
+                Assert.That(state.GetType().GetField("WasControlled").GetValue(state), Is.True);
+                operation.GetType().GetField("BoolValue").SetValue(operation, false);
+                router.GetType().GetMethod("Execute").Invoke(router, new[] { operation });
+                state = cameraType.GetMethod("CaptureSimulationState").Invoke(camera, null);
+                Assert.That(state.GetType().GetField("IsExternallyControlled").GetValue(state), Is.False);
+            }
+            finally
+            {
+                authorityType.GetMethod("Release").Invoke(null, new[] { modal });
+                if (camera) camera.GetType().GetMethod("OnDisable", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(camera, null);
+                CloseContinuationScene(scene, context, actor);
+            }
+        }
+
+        [Test]
+        public void ReplayWorldResolution_DoesNotAliasMissingSourceObjectsToActorsOrServices()
+        {
+            object context;
+            GameObject actor;
+            Scene scene = CreateContinuationScene(true, out context, out actor);
+            GameObject service = new GameObject("ReplayPhysics");
+            GameObject clonedWorld = new GameObject("ExplicitWorldClone");
+            SceneManager.MoveGameObjectToScene(service, scene);
+            SceneManager.MoveGameObjectToScene(clonedWorld, scene);
+            try
+            {
+                MethodInfo register = context.GetType().GetMethod("RegisterObject");
+                MethodInfo resolve = context.GetType().GetMethod("ResolveObject");
+                MethodInfo resolveRegistered = context.GetType().GetMethod("ResolveRegisteredObject");
+                register.Invoke(context, new object[] { "service.physics", service });
+                register.Invoke(context, new object[] { "world/10000", clonedWorld });
+                foreach (GameObject root in new[] { actor, service })
+                {
+                    string missingId = "world/" + root.transform.GetSiblingIndex();
+                    Assert.That(resolve.Invoke(context, new object[] { missingId }), Is.Null);
+                    Assert.That(resolveRegistered.Invoke(context, new object[] { missingId }), Is.Null);
+                }
+                Assert.That(resolve.Invoke(context, new object[] { "actor.0" }), Is.SameAs(actor));
+                Assert.That(resolve.Invoke(context, new object[] { "service.physics" }), Is.SameAs(service));
+                Assert.That(resolve.Invoke(context, new object[] { "world/10000" }), Is.SameAs(clonedWorld));
+                Assert.That(context.GetType().GetMethod("GetObjectId").Invoke(context, new object[] { actor }),
+                    Is.EqualTo("actor.0"));
+                Assert.That(context.GetType().GetMethod("GetObjectId").Invoke(context, new object[] { service }),
+                    Is.EqualTo("service.physics"));
+            }
+            finally
+            {
+                CloseContinuationScene(scene, context, actor);
+            }
+        }
+
+        [Test]
+        public void PooledSimulationObject_ReplacesRecordedStepIdentityOnRespawn()
+        {
+            object context;
+            GameObject actor;
+            Scene scene = CreateContinuationScene(false, out context, out actor);
+            GameObject projectile = new GameObject("PooledProjectile");
+            SceneManager.MoveGameObjectToScene(projectile, scene);
+            try
+            {
+                Component behaviour = projectile.AddComponent(GetRuntimeType("WeaponProjectileCtrl"));
+                MethodInfo spawn = context.GetType().GetMethod("RegisterSpawn");
+                MethodInfo record = context.GetType().GetMethod("RecordStep");
+                MethodInfo resolve = context.GetType().GetMethod("ResolveObject");
+                string first = (string)spawn.Invoke(context, new object[] { projectile, actor.transform, "projectile" });
+                record.Invoke(context, new object[] { behaviour, "Update" });
+                IDictionary targets = (IDictionary)context.GetType().GetField("_stepTargetIds",
+                    BindingFlags.Instance | BindingFlags.NonPublic).GetValue(context);
+                Assert.That(targets[behaviour], Is.EqualTo(first + "|WeaponProjectileCtrl"));
+                string second = (string)spawn.Invoke(context, new object[] { projectile, actor.transform, "projectile" });
+                record.Invoke(context, new object[] { behaviour, "Update" });
+                Assert.That(second, Is.Not.EqualTo(first));
+                Assert.That(targets[behaviour], Is.EqualTo(second + "|WeaponProjectileCtrl"));
+                Assert.That(resolve.Invoke(context, new object[] { first }), Is.Null);
+                Assert.That(resolve.Invoke(context, new object[] { second }), Is.SameAs(projectile));
+            }
+            finally
+            {
+                CloseContinuationScene(scene, context, actor);
+            }
+        }
+
+        private static Component CreateSimulationCamera(GameObject actor)
+        {
+            Component input = actor.AddComponent(GetRuntimeType("PlayerInputCtrl"));
+            GameObject pivot = new GameObject("ReplayCamera");
+            pivot.transform.SetParent(actor.transform, false);
+            Type cameraType = GetRuntimeType("FirstPersonCameraCtrl");
+            Component camera = pivot.AddComponent(cameraType);
+            cameraType.GetField("_inputCtrl", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(camera, input);
+            cameraType.GetField("_yawRoot", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(camera, actor.transform);
+            cameraType.GetField("_pitchPivot", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(camera, pivot.transform);
+            cameraType.GetMethod("Awake", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(camera, null);
+            return camera;
+        }
+
+        [Test]
+        public void CombatVoiceState_RestoresRelativeClockQueueCooldownAndCurrentSubtitle()
+        {
+            object sourceContext;
+            GameObject source;
+            Scene sourceScene = CreateContinuationScene(true, out sourceContext, out source);
+            object replayContext = null;
+            GameObject replay = null;
+            Scene replayScene = default;
+            ScriptableObject profile = ScriptableObject.CreateInstance(GetRuntimeType("CombatVoiceSO"));
+            try
+            {
+                Type voiceType = GetRuntimeType("CombatVoiceCtrl");
+                Type lineType = GetRuntimeType("CombatVoiceLine");
+                source.AddComponent(GetRuntimeType("PlayerInfo"));
+                Component voice = source.AddComponent(voiceType);
+                voiceType.GetMethod("Awake", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(voice, null);
+                voiceType.GetMethod("SetVoiceProfile").Invoke(voice, new object[] { profile });
+                SetSimulationClock(sourceContext, 100d);
+                voiceType.GetField("_randomState", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(voice, 735u);
+                voiceType.GetField("_killStreak", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(voice, 2);
+                voiceType.GetField("_lastKillTime", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(voice, 97f);
+                voiceType.GetField("_nextAutomaticVoiceTime", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(voice, 106f);
+                voiceType.GetField("_voiceBusyUntil", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(voice, 104f);
+                voiceType.GetField("_playingDuration", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(voice, 10f);
+                object playing = Activator.CreateInstance(lineType, "正在播放", string.Empty);
+                voiceType.GetField("_playingLine", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(voice, playing);
+                object queue = voiceType.GetField("_audioQueue", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(voice);
+                queue.GetType().GetMethod("Enqueue").Invoke(queue, new[] { Activator.CreateInstance(lineType, "下一句", string.Empty) });
+                object captured = voiceType.GetMethod("CaptureSimulationState").Invoke(voice, null);
+                object stored = JsonUtility.FromJson(JsonUtility.ToJson(captured), captured.GetType());
+
+                replayScene = CreateContinuationScene(true, out replayContext, out replay);
+                SetSimulationClock(replayContext, 500d);
+                replayContext.GetType().GetProperty("IsBootstrapping").SetValue(replayContext, true);
+                replay.AddComponent(GetRuntimeType("PlayerInfo"));
+                Component restoredVoice = replay.AddComponent(voiceType);
+                voiceType.GetMethod("Awake", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(restoredVoice, null);
+                voiceType.GetMethod("SetVoiceProfile").Invoke(restoredVoice, new object[] { profile });
+                VoicePublicationProbe subtitle = new VoicePublicationProbe();
+                EventInfo published = replayContext.GetType().GetEvent("VoicePublished");
+                ParameterInfo[] signature = published.EventHandlerType.GetMethod("Invoke").GetParameters();
+                ParameterExpression[] parameters = new ParameterExpression[signature.Length];
+                for (int i = 0; i < parameters.Length; i++)
+                {
+                    parameters[i] = Expression.Parameter(signature[i].ParameterType);
+                }
+                Delegate listener = Expression.Lambda(published.EventHandlerType,
+                    Expression.Call(Expression.Constant(subtitle), nameof(VoicePublicationProbe.Receive), null,
+                        Expression.Convert(parameters[0], typeof(object)), parameters[1], parameters[2], parameters[3]),
+                    parameters).Compile();
+                published.AddEventHandler(replayContext, listener);
+                Task restoring = (Task)voiceType.GetMethod("RestoreSimulationStateAsync").Invoke(restoredVoice, new[] { stored });
+                Assert.That(restoring.IsCompletedSuccessfully, Is.True);
+                object restored = voiceType.GetMethod("CaptureSimulationState").Invoke(restoredVoice, null);
+                foreach (string field in new[] { "RandomState", "KillStreak", "LastKillElapsed", "AutomaticCooldownRemaining", "BusyRemaining", "PlayingDuration", "HasPlayingLine", "HasLoadingLine" })
+                    Assert.That(restored.GetType().GetField(field).GetValue(restored),
+                        Is.EqualTo(captured.GetType().GetField(field).GetValue(captured)), field);
+                Assert.That(voiceType.GetField("_lastKillTime", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(restoredVoice), Is.EqualTo(497f));
+                Assert.That(voiceType.GetField("_nextAutomaticVoiceTime", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(restoredVoice), Is.EqualTo(506f));
+                Assert.That(((IList)restored.GetType().GetField("Queue").GetValue(restored)).Count, Is.EqualTo(1));
+                Assert.That(subtitle.Text, Is.EqualTo("正在播放"));
+                Assert.That(subtitle.Duration, Is.EqualTo(4f));
+                Assert.That(subtitle.Count, Is.EqualTo(1));
+            }
+            finally
+            {
+                CloseContinuationScene(sourceScene, sourceContext, source);
+                if (replayScene.IsValid()) CloseContinuationScene(replayScene, replayContext, replay);
+                UnityEngine.Object.DestroyImmediate(profile);
+            }
+        }
+
+        private sealed class VoicePublicationProbe
+        {
+            public string Text;
+            public float Duration;
+            public int Count;
+
+            public void Receive(object speaker, string text, float duration, float distance)
+            {
+                Text = text;
+                Duration = duration;
+                Count++;
+            }
+        }
+
+        [Test]
+        public void CombatBootstrap_UsesWeaponIdentityAndRestoresHeldFireWithoutShooting()
+        {
+            GameObject source = new GameObject("SourceCombat");
+            GameObject replay = new GameObject("ReplayCombat");
+            UnityEngine.Object first = UnityEngine.Object.Instantiate(AssetDatabase.LoadMainAssetAtPath("Assets/SO/Weapons/Data/AK.asset"));
+            UnityEngine.Object second = UnityEngine.Object.Instantiate(AssetDatabase.LoadMainAssetAtPath("Assets/SO/Weapons/Data/M1911.asset"));
+            try
+            {
+                Type combatType = GetRuntimeType("WeaponCombatCtrl");
+                Component sourceCombat = source.AddComponent(combatType);
+                Component replayCombat = replay.AddComponent(combatType);
+                MethodInfo getAmmo = combatType.GetMethod("GetOrCreateAmmoState", BindingFlags.Instance | BindingFlags.NonPublic);
+                UnityEngine.Object[] originals =
+                {
+                    AssetDatabase.LoadMainAssetAtPath("Assets/SO/Weapons/Data/AK.asset"),
+                    AssetDatabase.LoadMainAssetAtPath("Assets/SO/Weapons/Data/M1911.asset")
+                };
+                for (int i = 0; i < originals.Length; i++)
+                {
+                    combatType.GetField("_weaponData", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(sourceCombat, originals[i]);
+                    combatType.GetField("_ammoState", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(sourceCombat,
+                        getAmmo.Invoke(sourceCombat, new object[] { originals[i] }));
+                    combatType.GetMethod("SetCurrentAmmo").Invoke(sourceCombat, new object[] { i == 0 ? 7 : 4, i == 0 ? 33 : 21 });
+                }
+                combatType.GetField("_isFireHeld", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(sourceCombat, true);
+                combatType.GetField("_nextShotTime", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(sourceCombat, 24f);
+                object state = combatType.GetMethod("CaptureSimulationState").Invoke(sourceCombat, null);
+                state = JsonUtility.FromJson(JsonUtility.ToJson(state), state.GetType());
+                combatType.GetField("_weaponData", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(replayCombat, second);
+                int shots = 0;
+                EventInfo shotFired = combatType.GetEvent("ShotFired");
+                shotFired.AddEventHandler(replayCombat, CreateEventListener(shotFired.EventHandlerType, () => shots++));
+                combatType.GetMethod("RestoreSimulationState").Invoke(replayCombat, new[] { state });
+                Assert.That(shots, Is.Zero);
+                Assert.That(combatType.GetProperty("IsFireHeld").GetValue(replayCombat), Is.True);
+                Assert.That(combatType.GetProperty("NextShotTime").GetValue(replayCombat), Is.EqualTo(24f));
+                Assert.That(combatType.GetProperty("MagazineAmmo").GetValue(replayCombat), Is.EqualTo(4));
+                Assert.That(combatType.GetProperty("ReserveAmmo").GetValue(replayCombat), Is.EqualTo(21));
+                object[] ammoArgs = { first, 0, 0 };
+                Assert.That(combatType.GetMethod("TryGetAmmo").Invoke(replayCombat, ammoArgs), Is.True);
+                Assert.That(ammoArgs[1], Is.EqualTo(7));
+                Assert.That(ammoArgs[2], Is.EqualTo(33));
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(source);
+                UnityEngine.Object.DestroyImmediate(replay);
+                UnityEngine.Object.DestroyImmediate(first);
+                UnityEngine.Object.DestroyImmediate(second);
+            }
+        }
+
+        [TestCase("Reload")]
+        [TestCase("Fire")]
+        public void ActionBootstrap_DoesNotRepeatConsumedAmmoOrFireMarkers(string actionName)
+        {
+            GameObject source = new GameObject("SourceAction");
+            GameObject replay = new GameObject("ReplayAction");
+            try
+            {
+                Type actionType = GetRuntimeType("WeaponActionCtrl");
+                Component sourceAction = source.AddComponent(actionType);
+                Component replayAction = replay.AddComponent(actionType);
+                UnityEngine.Object actionSet = AssetDatabase.LoadMainAssetAtPath("Assets/SO/Weapons/Actions/AK.asset");
+                object[] actionArgs = { Enum.Parse(GetRuntimeType("WeaponActionType"), actionName), null };
+                Assert.That(actionSet.GetType().GetMethod("TryGetAction").Invoke(actionSet, actionArgs), Is.True);
+                object definition = actionArgs[1];
+                actionType.GetField("_currentActionSet", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(sourceAction, actionSet);
+                actionType.GetField("_currentActionSet", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(replayAction, actionSet);
+                actionType.GetMethod("BeginAction", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(sourceAction, new[] { definition, (object)false });
+                MethodInfo tick = actionType.GetMethod("TickAction", BindingFlags.Instance | BindingFlags.NonPublic);
+                float duration = (float)definition.GetType().GetProperty("Duration").GetValue(definition);
+                if (actionName == "Reload") tick.Invoke(sourceAction, new object[] { duration * 0.8f });
+                object state = actionType.GetMethod("CaptureSimulationState").Invoke(sourceAction, null);
+                state = JsonUtility.FromJson(JsonUtility.ToJson(state), state.GetType());
+                int markers = 0;
+                EventInfo markerReached = actionType.GetEvent("MarkerReached");
+                markerReached.AddEventHandler(replayAction, CreateEventListener(markerReached.EventHandlerType, () => markers++));
+                actionType.GetMethod("RestoreSimulationState").Invoke(replayAction, new[] { state });
+                tick.Invoke(replayAction, new object[] { duration });
+                Assert.That(markers, Is.Zero, "bootstrap前已提交的弹药/射击事件不能再次提交。");
+                Assert.That(actionType.GetProperty("IsBusy").GetValue(replayAction), Is.False);
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(source);
+                UnityEngine.Object.DestroyImmediate(replay);
+            }
+        }
+
+        [Test]
+        public void MatchLifecycle_UsesRecordedScaledStepsAndFreezesAfterRoundEnd()
+        {
+            object context;
+            GameObject owner;
+            Scene scene = CreateContinuationScene(true, out context, out owner);
+            try
+            {
+                Type lifecycleType = GetRuntimeType("GameplayMatchLifecycle");
+                Component lifecycle = owner.AddComponent(lifecycleType);
+                context.GetType().GetMethod("RegisterObject").Invoke(context,
+                    new object[] { "service.match", owner });
+                lifecycleType.GetMethod("Configure").Invoke(lifecycle,
+                    new[] { Enum.Parse(GetRuntimeType("ModeKind"), "TeamDeathmatch"), null });
+                object state = Activator.CreateInstance(GetRuntimeType("GameplayMatchLifecycleState"));
+                state.GetType().GetField("State").SetValue(state,
+                    Enum.Parse(GetRuntimeType("MatchState"), "InRound"));
+                state.GetType().GetField("RoundIndex").SetValue(state, 3);
+                state.GetType().GetField("RuleTimeRemaining").SetValue(state, 10f);
+                state.GetType().GetField("HasTimeLimit").SetValue(state, true);
+                lifecycleType.GetMethod("RestoreState").Invoke(lifecycle, new[] { state });
+                Assert.That(GetProperty<bool>(context, "IsPlayable"), Is.True);
+                MethodInfo clock = context.GetType().GetMethod("SetClock", new[]
+                {
+                    typeof(float), typeof(float), typeof(float), typeof(double), typeof(double)
+                });
+                clock.Invoke(context, new object[] { 0.25f, 2f, 0.125f, 100d, 800d });
+                lifecycleType.GetMethod("Tick").Invoke(lifecycle, null);
+                Assert.That(GetProperty<float>(lifecycle, "RoundTimeRemaining"), Is.EqualTo(10f));
+                MethodInfo execute = context.GetType().GetMethod("ExecuteStep");
+                Assert.That(execute.Invoke(context,
+                    new object[] { "service.match|GameplayMatchLifecycle", "Tick" }), Is.EqualTo(true));
+                Assert.That(GetProperty<float>(lifecycle, "RoundTimeRemaining"), Is.EqualTo(9.75f));
+                state.GetType().GetField("State").SetValue(state,
+                    Enum.Parse(GetRuntimeType("MatchState"), "RoundOver"));
+                state.GetType().GetField("RuleTimeRemaining").SetValue(state, 9.75f);
+                state.GetType().GetField("FriendlyScore").SetValue(state, 2);
+                state.GetType().GetField("CompletedRoundCount").SetValue(state, 3);
+                state.GetType().GetField("WinningTeam").SetValue(state, 1);
+                object stored = JsonUtility.FromJson(JsonUtility.ToJson(state), state.GetType());
+                lifecycleType.GetMethod("ApplyState").Invoke(lifecycle, new[] { stored });
+                stored.GetType().GetField("RuleTimeRemaining").SetValue(stored, 1f);
+                clock.Invoke(context, new object[] { 5f, 20f, 0.25f, 105d, 820d });
+                execute.Invoke(context, new object[] { "service.match|GameplayMatchLifecycle", "Tick" });
+                Assert.That(GetProperty<float>(lifecycle, "RoundTimeRemaining"), Is.EqualTo(9.75f));
+                Assert.That(GetProperty<bool>(context, "IsPlayable"), Is.False);
+                Assert.That(GetProperty<int>(context, "RoundIndex"), Is.EqualTo(3));
+                Assert.That(GetProperty<int>(lifecycle, "FriendlyScore"), Is.EqualTo(2));
+                Assert.That(GetProperty<int>(lifecycle, "CompletedRoundCount"), Is.EqualTo(3));
+                Assert.That(GetProperty<int>(lifecycle, "WinningTeam"), Is.EqualTo(1));
+            }
+            finally
+            {
+                CloseContinuationScene(scene, context, owner);
+            }
+        }
+
+        private static Delegate CreateEventListener(Type delegateType, Action action)
+        {
+            ParameterInfo[] signature = delegateType.GetMethod("Invoke").GetParameters();
+            ParameterExpression[] parameters = new ParameterExpression[signature.Length];
+            for (int i = 0; i < signature.Length; i++) parameters[i] = Expression.Parameter(signature[i].ParameterType);
+            return Expression.Lambda(delegateType, Expression.Invoke(Expression.Constant(action)), parameters).Compile();
+        }
+
+        private static Scene CreateContinuationScene(bool replay, out object context, out GameObject actor)
+        {
+            Scene scene = EditorSceneManager.NewPreviewScene();
+            actor = new GameObject("ContinuationOwner");
+            SceneManager.MoveGameObjectToScene(actor, scene);
+            context = Activator.CreateInstance(GetRuntimeType("GameplaySimulationContext"), scene, replay, 456u);
+            context.GetType().GetMethod("RegisterActor").Invoke(context, new object[] { 0, actor, 0 });
+            GetRuntimeType("GameplaySimulation").GetMethod("Register").Invoke(null, new[] { context });
+            return scene;
+        }
+
+        private static void CloseContinuationScene(Scene scene, object context, GameObject actor)
+        {
+            GetRuntimeType("GameplaySimulation").GetMethod("Unregister").Invoke(null, new[] { context });
+            if (actor) UnityEngine.Object.DestroyImmediate(actor);
+            EditorSceneManager.ClosePreviewScene(scene);
+        }
+
+        private static void SetSimulationClock(object context, double time)
+        {
+            context.GetType().GetMethod("SetClock", new[] { typeof(float), typeof(float), typeof(float), typeof(double), typeof(double) })
+                .Invoke(context, new object[] { 0.02f, 0.02f, 1f, time, time });
+        }
+
+        private static Task<bool> ReleaseContinuation(object context, string id, Action beforeResume = null)
+        {
+            return (Task<bool>)context.GetType().GetMethod("ReleaseAsyncContinuationAsync").Invoke(context, new object[] { id, beforeResume });
+        }
+
+        private static Task<int> StartSimulationAwait(Component owner, Task<int> preparation, string channel,
+            Action<int> committed = null, Action<int> abandon = null)
+        {
+            MethodInfo generic = null;
+            foreach (MethodInfo candidate in GetRuntimeType("GameplaySimulation").GetMethods())
+                if (candidate.Name == "AwaitAsync" && candidate.IsGenericMethodDefinition) generic = candidate;
+            Assert.That(generic, Is.Not.Null);
+            object awaiter = generic.MakeGenericMethod(typeof(int)).Invoke(null, new object[] { owner, preparation, channel, abandon });
+            TaskCompletionSource<int> completion = new TaskCompletionSource<int>();
+            Action resume = () =>
+            {
+                try
+                {
+                    int result = (int)awaiter.GetType().GetMethod("GetResult").Invoke(awaiter, null);
+                    committed?.Invoke(result);
+                    completion.SetResult(result);
+                }
+                catch (TargetInvocationException exception)
+                {
+                    completion.SetException(exception.InnerException);
+                }
+            };
+            if ((bool)awaiter.GetType().GetProperty("IsCompleted").GetValue(awaiter)) resume();
+            else awaiter.GetType().GetMethod("OnCompleted").Invoke(awaiter, new object[] { resume });
+            return completion.Task;
+        }
+
+        private static string RegisterTestSpawn(object context, MethodInfo spawn, Component owner, string channel, List<GameObject> objects)
+        {
+            GameObject instance = new GameObject(channel);
+            objects.Add(instance);
+            return (string)spawn.Invoke(context, new object[] { instance, owner, channel });
+        }
+
+        private static object CreateOperationInstruction(int slot, double time, long sequence, string kind)
+        {
+            object stamp = Activator.CreateInstance(GetRuntimeType("MatchReplayTimestamp"));
+            stamp.GetType().GetField("MatchTime").SetValue(stamp, time);
+            stamp.GetType().GetField("RoundTime").SetValue(stamp, time);
+            stamp.GetType().GetField("Sequence").SetValue(stamp, sequence);
+            object operation = Activator.CreateInstance(GetRuntimeType("GameplayOperation"));
+            operation.GetType().GetField("Kind").SetValue(operation, Enum.Parse(GetRuntimeType("GameplayOperationKind"), kind));
+            object instruction = Activator.CreateInstance(GetRuntimeType("MatchReplayInstruction"));
+            instruction.GetType().GetField("Stamp").SetValue(instruction, stamp);
+            instruction.GetType().GetField("Kind").SetValue(instruction, Enum.Parse(GetRuntimeType("MatchReplayInstructionKind"), "Operation"));
+            instruction.GetType().GetField("ActorSlot").SetValue(instruction, slot);
+            instruction.GetType().GetField("Operation").SetValue(instruction, operation);
+            return instruction;
+        }
+
+        private static void SeedInputRecorder(object recorder, int actorSlot, double end)
+        {
+            object bootstrap = Activator.CreateInstance(GetRuntimeType("MatchReplayBootstrap"));
+            ((IList)recorder.GetType().GetField("_bootstraps", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(recorder)).Add(bootstrap);
+            IList instructions = (IList)recorder.GetType().GetField("_instructions", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(recorder);
+            instructions.Add(CreateOperationInstruction(actorSlot, 0d, 0L, "Input"));
+            instructions.Add(CreateOperationInstruction(actorSlot, end, 1L, "Input"));
+            recorder.GetType().GetField("_lastTime", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(recorder, end);
         }
 
         private static SerializedProperty FindItem(SerializedProperty items, string key)
@@ -494,30 +1190,6 @@ namespace GunDemo.Tests
             string value)
         {
             return (bool)method.Invoke(null, new[] { Enum.Parse(categoryType, value) });
-        }
-
-        private static object CreateReplayActor(Vector3 position, bool alive)
-        {
-            Type actorType = GetRuntimeType("MatchReplayActorFrame");
-            object actor = Activator.CreateInstance(actorType);
-            actorType.GetField("Position").SetValue(actor, position);
-            actorType.GetField("IsAlive").SetValue(actor, alive);
-            return actor;
-        }
-
-        private static bool CanInterpolateReplayPose(
-            object current,
-            object next,
-            double deltaTime,
-            bool sameMatchState)
-        {
-            MethodInfo method = GetRuntimeType("MatchReplayPoseUtility").GetMethod(
-                "CanInterpolate",
-                BindingFlags.Public | BindingFlags.Static);
-            Assert.That(method, Is.Not.Null);
-            return (bool)method.Invoke(
-                null,
-                new[] { current, next, (object)deltaTime, sameMatchState });
         }
 
         private static object CreateTracker()

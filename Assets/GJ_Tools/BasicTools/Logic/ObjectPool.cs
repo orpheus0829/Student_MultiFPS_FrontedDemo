@@ -316,6 +316,15 @@ public class ObjectPool : BaseMgr<ObjectPool>
         internal Bucket Bucket;
         internal bool InPool;
 
+        private void OnEnable()
+        {
+            if (InPool)
+            {
+                Bucket?.Forget(gameObject);
+                InPool = false;
+            }
+        }
+
         private void OnDisable()
         {
             if (Bucket != null && !InPool)

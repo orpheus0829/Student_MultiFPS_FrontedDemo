@@ -17,36 +17,50 @@ namespace GunDemo.Tests
             "Assets/Prefabs/Effects/Weapons/HovlBulletTracer.prefab";
 
         [Test]
-        public void ReplayTracer_VisualTravelDrawsTheAuthoredBulletTrail()
+        public void ProjectileReplayStep_MovesTheSharedProjectileAndDrawsItsAuthoredTrail()
         {
             GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(ReplayTracerPath);
             Assert.That(prefab, Is.Not.Null);
             GameObject instance = Object.Instantiate(prefab);
+            instance.transform.position = Vector3.one * 19000f;
+            Type contextType = Type.GetType("GameplaySimulationContext, Assembly-CSharp", true);
+            object context = Activator.CreateInstance(contextType, instance.scene, true, 42u);
+            Type simulationType = Type.GetType("GameplaySimulation, Assembly-CSharp", true);
+            simulationType.GetMethod("Register").Invoke(null, new[] { context });
+            ScriptableObject weapon = ScriptableObject.CreateInstance(Type.GetType("WeaponDefinitionSO, Assembly-CSharp", true));
             try
             {
-                Type projectileType = Type.GetType("WeaponProjectileCtrl, Assembly-CSharp");
-                Assert.That(projectileType, Is.Not.Null);
+                Type projectileType = Type.GetType("WeaponProjectileCtrl, Assembly-CSharp", true);
                 Component projectile = instance.GetComponent(projectileType);
                 Assert.That(projectile, Is.Not.Null);
                 if (!instance.GetComponent<LineRenderer>())
-                {
-                    projectileType.GetMethod("Awake",
-                        BindingFlags.Instance | BindingFlags.NonPublic).Invoke(projectile, null);
-                }
-
-                projectileType.GetMethod("ShowReplayTravel").Invoke(projectile,
-                    new object[] { 2f });
+                    projectileType.GetMethod("Awake", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(projectile, null);
+                object damage = weapon.GetType().GetProperty("Damage").GetValue(weapon);
+                damage.GetType().GetField("_projectileSpeed", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(damage, 100f);
+                damage.GetType().GetField("_maximumHitRange", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(damage, 20f);
+                projectileType.GetMethod("Initialize").Invoke(projectile,
+                    new object[] { weapon, null, null, null, (LayerMask)0, Vector3.forward });
+                contextType.GetMethod("RegisterObject").Invoke(context, new object[] { "test.projectile", instance });
+                contextType.GetMethod("SetClock", new[] { typeof(float), typeof(float), typeof(float), typeof(double), typeof(double) })
+                    .Invoke(context, new object[] { 0.05f, 0.05f, 1f, 2d, 2d });
+                Vector3 origin = instance.transform.position;
+                projectileType.GetMethod("Update", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(projectile, null);
+                Assert.That(instance.transform.position, Is.EqualTo(origin), "自然Update不能推进回放功能。");
+                bool executed = (bool)contextType.GetMethod("ExecuteStep").Invoke(context,
+                    new object[] { "test.projectile|" + projectileType.FullName, "Update" });
+                Assert.That(executed, Is.True);
+                Assert.That(instance.transform.position, Is.EqualTo(origin + Vector3.forward * 5f));
                 LineRenderer tracer = instance.GetComponent<LineRenderer>();
                 Assert.That(tracer, Is.Not.Null);
                 Assert.That(tracer.enabled, Is.True);
                 Assert.That(tracer.GetPosition(0), Is.Not.EqualTo(tracer.GetPosition(2)));
-                Assert.That((bool)projectileType.GetField("_isFlying",
-                    BindingFlags.Instance | BindingFlags.NonPublic).GetValue(projectile),
-                    Is.False, "回放曳光不得进入实时命中与伤害路径。");
+                Assert.That(projectileType.GetField("_isFlying", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(projectile), Is.True);
             }
             finally
             {
+                simulationType.GetMethod("Unregister").Invoke(null, new[] { context });
                 Object.DestroyImmediate(instance);
+                Object.DestroyImmediate(weapon);
             }
         }
 
@@ -120,7 +134,9 @@ namespace GunDemo.Tests
             Assert.That(prefab, Is.Not.Null);
             Assert.That(prefab.transform.Find("胜利队伍展示/五人90度弧形站位"), Is.Not.Null);
             Assert.That(prefab.transform.Find("全场最佳登场/最佳角色固定站位"), Is.Not.Null);
-            Assert.That(prefab.transform.Find("历史第一人称回放/回放替身世界"), Is.Not.Null);
+            Assert.That(prefab.transform.Find("历史第一人称回放"), Is.Not.Null);
+            Assert.That(prefab.transform.Find("历史第一人称回放/回放镜头"), Is.Not.Null);
+            Assert.That(prefab.transform.Find("历史第一人称回放/回放替身世界"), Is.Null);
             Assert.That(prefab.transform.Find("赛后UI/全场最佳标题"), Is.Not.Null);
             Assert.That(
                 prefab.transform.Find("赛后UI/回放顶部遮罩/下边缘分界线"),

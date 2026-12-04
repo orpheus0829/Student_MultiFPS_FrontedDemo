@@ -75,7 +75,7 @@ public static class MeleeTimelinePreviewBuilder
     [MenuItem("GunDemo/近战/返回正常游戏场景 %#g")]
     public static void ReturnToGameScene()
     {
-        EditorSceneManager.OpenScene("Assets/Scenes/example.unity", OpenSceneMode.Single);
+        EditorSceneManager.OpenScene("Assets/A_Scenes/example.unity", OpenSceneMode.Single);
     }
 
     private static void BuildMissingPreviews()

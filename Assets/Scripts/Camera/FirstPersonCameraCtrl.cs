@@ -35,12 +35,12 @@ public class FirstPersonCameraCtrl : MonoBehaviour
     [SerializeField, Min(0f), InspectorName("滑铲镜头过渡速度")]
     private float _slideCameraSpeed = 14f;
 
-    private EventMgr.Subscription _inputSubscription;
     private FirstPersonCameraMotionCtrl _motionCtrl;
     private PlayerMoveCtrl _moveCtrl;
     private PlayerActionCtrl _actionCtrl;
     private PlayerAnimationCtrl _animationCtrl;
     private PlayerWeaponViewCtrl _weaponViewCtrl;
+    private PlayerViewEndpoint _viewEndpoint;
     private Vector3 _pitchPivotBasePosition;
     private int _firstPersonCullingMask;
     private bool _isThirdPerson;
@@ -58,6 +58,7 @@ public class FirstPersonCameraCtrl : MonoBehaviour
     private float _forcedHeightSpeed;
     private bool _forcedHeightActive;
     private bool _localInputActive;
+    private bool _externallyControlled;
 
     public bool IsThirdPerson => _isThirdPerson;
     public Vector3 ThirdPersonOffset
@@ -99,6 +100,7 @@ public class FirstPersonCameraCtrl : MonoBehaviour
         _motionCtrl = GetComponent<FirstPersonCameraMotionCtrl>();
         _moveCtrl = GetComponentInParent<PlayerMoveCtrl>();
         _actionCtrl = GetComponentInParent<PlayerActionCtrl>();
+        _viewEndpoint = GetComponentInParent<PlayerViewEndpoint>();
         _pitchPivotBasePosition = _pitchPivot.localPosition;
         if (_viewCamera)
         {
@@ -119,6 +121,7 @@ public class FirstPersonCameraCtrl : MonoBehaviour
         }
 
         SyncAngles();
+        _externallyControlled = !GameplaySimulation.IsReplay(this) && CameraControlAuthority.IsControlled;
         if (!_inputCtrl)
         {
             Debug.LogError($"{name} 未配置玩家输入来源。", this);
@@ -130,6 +133,8 @@ public class FirstPersonCameraCtrl : MonoBehaviour
 
     private void OnEnable()
     {
+        CameraControlAuthority.Changed += HandleExternalControlChanged;
+        HandleExternalControlChanged(CameraControlAuthority.IsControlled);
         if (_viewCamera)
         {
             _viewCamera.cullingMask = _firstPersonCullingMask;
@@ -150,6 +155,7 @@ public class FirstPersonCameraCtrl : MonoBehaviour
 
     private void OnDisable()
     {
+        CameraControlAuthority.Changed -= HandleExternalControlChanged;
         if (_controlAuthority)
             _controlAuthority.AuthorityChanged -= HandleAuthorityChanged;
         if (_weaponViewCtrl)
@@ -177,7 +183,11 @@ public class FirstPersonCameraCtrl : MonoBehaviour
 
     private void LateUpdate()
     {
-        if (_localInputActive && !CameraControlAuthority.IsControlled &&
+        if (!GameplaySimulation.BeginStep(this, nameof(LateUpdate)))
+        {
+            return;
+        }
+        if (_localInputActive && !_externallyControlled && !GameplaySimulation.IsReplay(this) &&
             Cursor.lockState != CursorLockMode.Locked &&
             Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame)
         {
@@ -185,7 +195,7 @@ public class FirstPersonCameraCtrl : MonoBehaviour
             Cursor.visible = false;
         }
 
-        if (CameraControlAuthority.IsControlled)
+        if (_externallyControlled)
         {
             _wasControlled = true;
             _lookInput = Vector2.zero;
@@ -203,7 +213,7 @@ public class FirstPersonCameraCtrl : MonoBehaviour
         {
             sensitivity *= _aimCtrl.LookSensitivityMultiplier;
         }
-        sensitivity *= Time.timeScale;
+        sensitivity *= GameplaySimulation.TimeScale(this);
         float minPitch = _playerData ? _playerData.MinPitch : -85f;
         float maxPitch = _playerData ? _playerData.MaxPitch : 85f;
 
@@ -212,7 +222,7 @@ public class FirstPersonCameraCtrl : MonoBehaviour
             float targetPitch = _forcedPitchActive
                 ? _forcedPitchTarget
                 : _pitchBeforeForced;
-            float weight = 1f - Mathf.Exp(-_forcedPitchSpeed * Time.deltaTime);
+            float weight = 1f - Mathf.Exp(-_forcedPitchSpeed * GameplaySimulation.DeltaTime(this));
             _pitch = Mathf.LerpAngle(_pitch, targetPitch, weight);
             if (_forcedPitchReturning &&
                 Mathf.Abs(Mathf.DeltaAngle(_pitch, targetPitch)) <= 0.1f)
@@ -260,7 +270,9 @@ public class FirstPersonCameraCtrl : MonoBehaviour
             return;
         }
 
-        Vector3 direction = worldDirection.normalized;
+        Vector3 direction = _yawRoot.parent
+            ? _yawRoot.parent.InverseTransformDirection(worldDirection.normalized)
+            : worldDirection.normalized;
         _yaw = Mathf.Atan2(direction.x, direction.z) * Mathf.Rad2Deg;
         _pitch = -Mathf.Asin(Mathf.Clamp(direction.y, -1f, 1f)) * Mathf.Rad2Deg;
         FaceAimDirection();
@@ -366,11 +378,11 @@ public class FirstPersonCameraCtrl : MonoBehaviour
         _pitchPivot.localRotation = Quaternion.Euler(_pitch, relativeYaw, 0f);
     }
 
-    private void Receive(PlayerInputCommand command)
+    public void Receive(PlayerInputCommand command)
     {
         if (command.Action == GJInputAction.Look)
         {
-            _lookInput = CameraControlAuthority.IsControlled ? Vector2.zero : command.Value;
+            _lookInput = _externallyControlled ? Vector2.zero : command.Value;
         }
         else if (command.Action == GJInputAction.ToggleView &&
             command.Phase == PlayerInputPhase.Started &&
@@ -409,6 +421,84 @@ public class FirstPersonCameraCtrl : MonoBehaviour
         RefreshViewOffset();
     }
 
+    public FirstPersonCameraSimulationState CaptureSimulationState()
+    {
+        return new FirstPersonCameraSimulationState
+        {
+            LookInput = _lookInput,
+            Yaw = _yaw,
+            Pitch = _pitch,
+            PivotPosition = _pitchPivot ? _pitchPivot.localPosition : Vector3.zero,
+            PivotRotation = _pitchPivot ? _pitchPivot.localRotation : Quaternion.identity,
+            ThirdPersonOffset = _thirdPersonOffset,
+            IsThirdPerson = _isThirdPerson,
+            IsExternallyControlled = _externallyControlled,
+            WasControlled = _wasControlled,
+            ForcedPitchActive = _forcedPitchActive,
+            ForcedPitchReturning = _forcedPitchReturning,
+            ForcedPitchTarget = _forcedPitchTarget,
+            PitchBeforeForced = _pitchBeforeForced,
+            ForcedPitchSpeed = _forcedPitchSpeed,
+            ForcedHeightDrop = _forcedHeightDrop,
+            ForcedHeightSpeed = _forcedHeightSpeed,
+            ForcedHeightActive = _forcedHeightActive
+        };
+    }
+
+    public void RestoreSimulationState(FirstPersonCameraSimulationState state)
+    {
+        if (state == null)
+        {
+            return;
+        }
+        Quaternion bodyRotation = _yawRoot ? _yawRoot.localRotation : Quaternion.identity;
+        SetThirdPerson(state.IsThirdPerson);
+        if (_yawRoot)
+        {
+            _yawRoot.localRotation = bodyRotation;
+        }
+        _lookInput = state.LookInput;
+        _yaw = state.Yaw;
+        _pitch = state.Pitch;
+        _thirdPersonOffset = state.ThirdPersonOffset;
+        _externallyControlled = state.IsExternallyControlled;
+        _wasControlled = state.WasControlled;
+        _forcedPitchActive = state.ForcedPitchActive;
+        _forcedPitchReturning = state.ForcedPitchReturning;
+        _forcedPitchTarget = state.ForcedPitchTarget;
+        _pitchBeforeForced = state.PitchBeforeForced;
+        _forcedPitchSpeed = state.ForcedPitchSpeed;
+        _forcedHeightDrop = state.ForcedHeightDrop;
+        _forcedHeightSpeed = state.ForcedHeightSpeed;
+        _forcedHeightActive = state.ForcedHeightActive;
+        if (_pitchPivot)
+        {
+            _pitchPivot.localPosition = state.PivotPosition;
+            _pitchPivot.localRotation = state.PivotRotation;
+        }
+        RefreshFieldOfView();
+        RefreshViewOffset();
+    }
+
+    public void SetExternalControl(bool controlled)
+    {
+        _externallyControlled = controlled;
+    }
+
+    private void HandleExternalControlChanged(bool controlled)
+    {
+        if (GameplaySimulation.IsReplay(this) || _externallyControlled == controlled)
+        {
+            return;
+        }
+        GameplaySimulation.RecordOperation(this, new GameplayOperation
+        {
+            Kind = GameplayOperationKind.CameraControl,
+            BoolValue = controlled
+        });
+        SetExternalControl(controlled);
+    }
+
     public void RefreshCharacterVisibility()
     {
         SetLocalThirdPersonVisible(_isThirdPerson);
@@ -438,7 +528,7 @@ public class FirstPersonCameraCtrl : MonoBehaviour
         float speed = _forcedHeightActive
             ? Mathf.Max(_slideCameraSpeed, _forcedHeightSpeed)
             : _slideCameraSpeed;
-        float weight = 1f - Mathf.Exp(-speed * Time.deltaTime);
+        float weight = 1f - Mathf.Exp(-speed * GameplaySimulation.DeltaTime(this));
         _pitchPivot.localPosition = Vector3.Lerp(_pitchPivot.localPosition, target, weight);
     }
 
@@ -460,7 +550,7 @@ public class FirstPersonCameraCtrl : MonoBehaviour
         float distance = worldOffset.magnitude;
         if (distance > 0.01f && _cameraCollisionRadius > 0f)
         {
-            int hitCount = Physics.SphereCastNonAlloc(
+            int hitCount = GameplaySimulationPhysics.SphereCastNonAlloc(this,
                 _pitchPivot.position,
                 _cameraCollisionRadius,
                 worldOffset / distance,
@@ -498,8 +588,10 @@ public class FirstPersonCameraCtrl : MonoBehaviour
 
     private void SetLocalThirdPersonVisible(bool visible)
     {
+        if (!_viewEndpoint) _viewEndpoint = GetComponentInParent<PlayerViewEndpoint>();
         bool effectiveVisible = visible ||
-            (_controlAuthority && !_controlAuthority.IsLocallyControlled);
+            (_controlAuthority && !_controlAuthority.IsLocallyControlled &&
+             (!_viewEndpoint || !_viewEndpoint.IsObserved));
 
         if (_animationCtrl && _animationCtrl.ThirdPersonView &&
             _animationCtrl.ThirdPersonView.CharacterAnimator)
@@ -563,16 +655,6 @@ public class FirstPersonCameraCtrl : MonoBehaviour
         return angle > 180f ? angle - 360f : angle;
     }
 
-    private void StartListening()
-    {
-        _inputCtrl.CommandIssued += Receive;
-    }
-
-    private void StopListening()
-    {
-        _inputCtrl.CommandIssued -= Receive;
-    }
-
     private void HandleAuthorityChanged(PlayerControlAuthority authority)
     {
         RefreshLocalInputBinding();
@@ -595,7 +677,6 @@ public class FirstPersonCameraCtrl : MonoBehaviour
         }
 
         _localInputActive = true;
-        _inputSubscription = EventMgr.Bind(this, StartListening, StopListening);
         if (Application.isPlaying)
         {
             Cursor.lockState = CursorLockMode.Locked;
@@ -607,11 +688,6 @@ public class FirstPersonCameraCtrl : MonoBehaviour
     private void ReleaseLocalInputBinding()
     {
         _localInputActive = false;
-        if (_inputSubscription != null)
-        {
-            _inputSubscription.Dispose();
-            _inputSubscription = null;
-        }
         _lookInput = Vector2.zero;
         if (_hasCursorControl)
         {

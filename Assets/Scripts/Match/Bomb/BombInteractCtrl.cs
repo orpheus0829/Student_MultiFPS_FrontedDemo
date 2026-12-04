@@ -54,7 +54,6 @@ public sealed class BombInteractCtrl : MonoBehaviour
     private PlayerWeaponViewCtrl _weaponViewCtrl;
     private PlayerWeaponInventoryCtrl _weaponInventoryCtrl;
     private PlayerAnimationCtrl _animationCtrl;
-    private PlayerInputCtrl _inputCtrl;
     private PlayerInteractionCtrl _worldInteractionCtrl;
     private FirstPersonCameraCtrl _cameraCtrl;
     private CharacterHealth _health;
@@ -95,7 +94,6 @@ public sealed class BombInteractCtrl : MonoBehaviour
         TryGetComponent(out _weaponViewCtrl);
         TryGetComponent(out _weaponInventoryCtrl);
         TryGetComponent(out _animationCtrl);
-        TryGetComponent(out _inputCtrl);
         TryGetComponent(out _worldInteractionCtrl);
         _cameraCtrl = GetComponentInChildren<FirstPersonCameraCtrl>(true);
         TryGetComponent(out _health);
@@ -134,6 +132,10 @@ public sealed class BombInteractCtrl : MonoBehaviour
 
     private void Update()
     {
+        if (!GameplaySimulation.BeginStep(this, nameof(Update)))
+        {
+            return;
+        }
         if (!IsInteracting)
         {
             return;
@@ -148,7 +150,7 @@ public sealed class BombInteractCtrl : MonoBehaviour
         float duration = _interaction == BombInteractionType.Plant
             ? _rules.PlantDuration
             : _rules.DefuseDuration;
-        _progress = Mathf.Clamp01(_progress + Time.deltaTime / Mathf.Max(0.1f, duration));
+        _progress = Mathf.Clamp01(_progress + GameplaySimulation.DeltaTime(this) / Mathf.Max(0.1f, duration));
         ProgressChanged?.Invoke(_interaction, _progress);
         if (_progress >= 1f)
         {
@@ -158,6 +160,10 @@ public sealed class BombInteractCtrl : MonoBehaviour
 
     private void LateUpdate()
     {
+        if (!GameplaySimulation.BeginStep(this, nameof(LateUpdate)))
+        {
+            return;
+        }
         if (_weaponInventoryCtrl && _weaponInventoryCtrl.IsBombSelected &&
             _rules && _rules.BombCarrier == _player)
         {
@@ -471,8 +477,7 @@ public sealed class BombInteractCtrl : MonoBehaviour
         _animationCtrl?.SetBombCarryState(true, IsInteracting &&
             _interaction == BombInteractionType.Plant);
         Transform thirdPersonAnchor = GetThirdPersonCarryAnchor();
-        bool isLocalFirstPerson = _inputCtrl && _inputCtrl.enabled &&
-            _cameraCtrl && !_cameraCtrl.IsThirdPerson;
+        bool isLocalFirstPerson = HasFirstPersonPresentation();
         if (isLocalFirstPerson)
         {
             _weaponViewCtrl?.SetFirstPersonArmsVisible(false);
@@ -511,7 +516,7 @@ public sealed class BombInteractCtrl : MonoBehaviour
             _weaponInventoryCtrl.IsBombSelected;
         _weaponViewCtrl?.SetWeaponModelsVisible(!bombSlotSelected);
         if (!_lockApplied && !bombSlotSelected && _weaponViewCtrl &&
-            _inputCtrl && _inputCtrl.enabled)
+            HasFirstPersonPresentation())
         {
             _weaponViewCtrl.SetFirstPersonArmsVisible(true);
         }
@@ -662,8 +667,7 @@ public sealed class BombInteractCtrl : MonoBehaviour
     private void BeginPlantPresentation()
     {
         _animationCtrl?.SetBombCarryState(true, true);
-        if (!_inputCtrl || !_inputCtrl.enabled || !_cameraCtrl || !_rules ||
-            _cameraCtrl.IsThirdPerson)
+        if (!HasFirstPersonPresentation() || !_rules)
         {
             return;
         }
@@ -732,7 +736,7 @@ public sealed class BombInteractCtrl : MonoBehaviour
             _moveCtrl.SetExternalLock(this, locked);
         }
 
-        if (_weaponViewCtrl && _inputCtrl && _inputCtrl.enabled)
+        if (_weaponViewCtrl && HasFirstPersonPresentation())
         {
             bool showWeaponPresentation = !locked &&
                 (!_weaponInventoryCtrl || !_weaponInventoryCtrl.IsBombSelected);
@@ -740,5 +744,10 @@ public sealed class BombInteractCtrl : MonoBehaviour
         }
 
         _lockApplied = locked;
+    }
+
+    private bool HasFirstPersonPresentation()
+    {
+        return _cameraCtrl && !_cameraCtrl.IsThirdPerson && (!_health || !_health.IsDead);
     }
 }

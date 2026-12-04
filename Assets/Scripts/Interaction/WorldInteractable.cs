@@ -79,11 +79,20 @@ public sealed class WorldInteractable : MonoBehaviour
 
     public bool CanInteract(GameObject interactor)
     {
+        if (!interactor || interactor.scene != gameObject.scene)
+        {
+            return false;
+        }
         if (_interaction == null)
         {
             ResolveInteraction();
         }
 
+        if (GameplaySimulation.IsReplay(this) && !(_interaction is DroppedWeaponEntity) &&
+            !(_interaction is DoorRotationInteraction) && !(_interaction is BombDefuseInteraction))
+        {
+            return false;
+        }
         return _interaction != null && _interaction.CanInteract(interactor);
     }
 

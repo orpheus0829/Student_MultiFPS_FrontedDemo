@@ -66,6 +66,7 @@ public sealed class MatchManager : BaseMgr<MatchManager>
     private IModeRules _rules;
     private bool _isEndingRound;
     private BombRules _bombRuntime;
+    private GameplayMatchLifecycle _simulationLifecycle;
     private BombEconomyService _bombEconomy;
     private float _nextRoundStartTime = -1f;
     private float _countdownEndTime = -1f;
@@ -114,6 +115,44 @@ public sealed class MatchManager : BaseMgr<MatchManager>
     public int BombAttackerTeam { get { return _bombAttackerTeam; } }
     public int BombDefenderTeam { get { return _bombDefenderTeam; } }
     public BombRules BombRuntime { get { return _bombRuntime; } }
+    public GameplayMatchLifecycle SimulationLifecycle
+    {
+        get
+        {
+            if (!_simulationLifecycle)
+            {
+                GameObject lifecycle = new GameObject("对局生命周期");
+                Scene scene = default;
+                for (int i = 0; i < SceneManager.sceneCount; i++)
+                {
+                    Scene candidate = SceneManager.GetSceneAt(i);
+                    if (candidate.handle == _matchSceneHandle)
+                    {
+                        scene = candidate;
+                        break;
+                    }
+                }
+                if (!scene.IsValid() || !scene.isLoaded)
+                {
+                    scene = SceneManager.GetActiveScene();
+                    for (int i = 0; i < _roster.Count; i++)
+                    {
+                        if (_roster[i].Info)
+                        {
+                            scene = _roster[i].Info.gameObject.scene;
+                            break;
+                        }
+                    }
+                }
+                SceneManager.MoveGameObjectToScene(lifecycle, scene);
+                _simulationLifecycle = lifecycle.AddComponent<GameplayMatchLifecycle>();
+                _simulationLifecycle.Configure(
+                    _config != null && _config.Mode ? _config.Mode.Kind : ModeKind.Solo,
+                    _bombRuntime);
+            }
+            return _simulationLifecycle;
+        }
+    }
     public MatchRespawnPolicy RespawnPolicy { get { return GetRespawnPolicy(null); } }
     public MatchHighlightTracker HighlightTracker { get { return _highlightTracker; } }
     public MatchHighlightPeak BestHighlight
@@ -179,12 +218,7 @@ public sealed class MatchManager : BaseMgr<MatchManager>
     {
         get
         {
-            if (IsBombPlanted && _bombRuntime.Bomb)
-            {
-                return Mathf.Max(0f, _bombRuntime.Bomb.FuseRemaining);
-            }
-
-            return _rules != null ? Mathf.Max(0f, _rules.RemainingTime) : 0f;
+            return _simulationLifecycle ? _simulationLifecycle.RoundTimeRemaining : 0f;
         }
     }
     public bool HasRoundTimeLimit
@@ -251,7 +285,8 @@ public sealed class MatchManager : BaseMgr<MatchManager>
     {
         TickMatchTimeline();
 
-        if (_state == MatchState.Preparing && _roundStartRequested)
+        if ((_state == MatchState.Preparing || _state == MatchState.RoundOver) &&
+            _roundStartRequested)
         {
             TryStartCountdown();
             return;
@@ -281,6 +316,7 @@ public sealed class MatchManager : BaseMgr<MatchManager>
             return;
         }
 
+        SimulationLifecycle.Tick();
         _rules.Tick(Time.deltaTime);
         TryFinishRoundFromRules();
     }
@@ -395,19 +431,14 @@ public sealed class MatchManager : BaseMgr<MatchManager>
         }
 
         _isEndingRound = true;
-        DroppedWeaponEntity.ClearAll();
         _assistTracker.Clear();
         AddRoundWin(winningTeam);
         _rules?.OnRoundEnd(winningTeam == _bombAttackerTeam);
-        if (_bombRuntime)
-        {
-            _bombRuntime.OnRoundEnd();
-        }
         SetRoundRespawnPolicy(false);
         NotifyAiRoundEnd(winningTeam);
         _bombEconomy?.AwardRound(winningTeam);
         SetMovementLocked(true);
-        SetState(MatchState.RoundOver);
+        SetState(MatchState.RoundOver, winningTeam);
 
         int roundWinScore = _config.Registry.GetInt("score.roundWin", 0);
         if (roundWinScore > 0)
@@ -462,10 +493,6 @@ public sealed class MatchManager : BaseMgr<MatchManager>
         if (_state == MatchState.InRound)
         {
             _rules?.OnRoundEnd(winningTeam == _bombAttackerTeam);
-            if (_bombRuntime)
-            {
-                _bombRuntime.OnRoundEnd();
-            }
             SetRoundRespawnPolicy(false);
         }
 
@@ -477,11 +504,9 @@ public sealed class MatchManager : BaseMgr<MatchManager>
             AwardTeamScoreToParticipants(winningTeam, matchWinScore);
         }
 
-        _bestReplayClip = _replayRecorder?.BuildClip(_config, _roster);
-        _bombRuntime?.OnMatchEnd();
-        DroppedWeaponEntity.ClearAll();
-        SetState(MatchState.MatchOver);
         SetMovementLocked(true);
+        SetState(MatchState.MatchOver, winningTeam,
+            () => _bestReplayClip = _replayRecorder?.BuildClip(_config, _roster));
         _nextRoundStartTime = -1f;
         SaveLocalMatchHistory(winningTeam);
         MatchFinished?.Invoke(winningTeam);
@@ -516,10 +541,13 @@ public sealed class MatchManager : BaseMgr<MatchManager>
 
         _postMatchGameplaySuspended = true;
         SetMovementLocked(true);
+        SuspendPostMatchComponent(FindFirstObjectByType<LocalPlayerSpectatorCtrl>(
+            FindObjectsInactive.Include));
         for (int i = 0; i < _roster.Count; i++)
         {
             PlayerInfo actor = _roster[i].Info;
             if (!actor) continue;
+            SuspendPostMatchComponent(actor.GetComponent<PlayerLifeCtrl>());
             SuspendPostMatchComponent(actor.GetComponent<AIPlayerCtrl>());
             SuspendPostMatchComponent(actor.GetComponent<PlayerActionCtrl>());
             SuspendPostMatchComponent(actor.GetComponent<PlayerMoveCtrl>());
@@ -819,8 +847,7 @@ public sealed class MatchManager : BaseMgr<MatchManager>
         MatchParticipant firstParticipant = GetParticipant(first);
         MatchParticipant secondParticipant = GetParticipant(second);
         return firstParticipant != null && secondParticipant != null &&
-            firstParticipant != secondParticipant &&
-            firstParticipant.Team != secondParticipant.Team;
+            !AreFriendlyParticipants(firstParticipant, secondParticipant);
     }
 
     public bool CanDamage(PlayerInfo instigator, PlayerInfo victim)
@@ -837,7 +864,7 @@ public sealed class MatchManager : BaseMgr<MatchManager>
             return true;
         }
 
-        return attacker.Team != target.Team;
+        return !AreFriendlyParticipants(attacker, target);
     }
 
     public IReadOnlyList<MatchParticipant> GetParticipantsByTeam(int team)
@@ -1040,7 +1067,6 @@ public sealed class MatchManager : BaseMgr<MatchManager>
             return;
         }
 
-        _replayRecorder?.RecordDamage(_matchTimelineTime, result, this);
 
         MatchParticipant attackerActor = GetParticipant(result.Instigator);
         MatchParticipant attackerOwner = GetStatOwner(attackerActor);
@@ -1129,11 +1155,6 @@ public sealed class MatchManager : BaseMgr<MatchManager>
         _matchTimelineTime += Time.unscaledDeltaTime;
         _highlightTracker?.Tick(_matchTimelineTime);
         _replayRecorder?.Tick(_matchTimelineTime, _roster, this);
-    }
-
-    internal void RecordSignal(SignalMessage message)
-    {
-        _replayRecorder?.RecordSignal(_matchTimelineTime, message, this);
     }
 
     private void HandleHighlightPeakChanged(MatchHighlightPeak peak)
@@ -1322,7 +1343,32 @@ public sealed class MatchManager : BaseMgr<MatchManager>
         }
     }
 
-    private void SetState(MatchState state)
+    public GameplayMatchLifecycleState CaptureLifecycleState()
+    {
+        return CreateLifecycleState(_state, -1);
+    }
+
+    private GameplayMatchLifecycleState CreateLifecycleState(MatchState state, int winningTeam)
+    {
+        bool usesRoundScore = _config != null && _config.Mode &&
+            (_config.Mode.Kind == ModeKind.Bomb ||
+                _config.Mode.WinCondition == WinConditionType.RoundWins);
+        return new GameplayMatchLifecycleState
+        {
+            State = state,
+            RoundIndex = _roundIndex,
+            FriendlyTeam = LocalTeam,
+            FriendlyScore = usesRoundScore ? GetFriendlyTeamRoundWins() : GetFriendlyTeamScore(),
+            HostileScore = usesRoundScore ? GetHostileTeamRoundWins() : GetHostileTeamScore(),
+            CompletedRoundCount = CompletedRoundCount,
+            TotalRoundCount = TotalRoundCount,
+            WinningTeam = winningTeam,
+            RuleTimeRemaining = _simulationLifecycle ? _simulationLifecycle.RuleTimeRemaining : 0f,
+            HasTimeLimit = _simulationLifecycle && _simulationLifecycle.HasTimeLimit
+        };
+    }
+
+    private void SetState(MatchState state, int winningTeam = -1, Action beforePublish = null)
     {
         if (_state == state)
         {
@@ -1330,6 +1376,14 @@ public sealed class MatchManager : BaseMgr<MatchManager>
         }
 
         _state = state;
+        if (state != MatchState.Idle || _simulationLifecycle)
+        {
+            GameplayMatchLifecycle lifecycle = SimulationLifecycle;
+            GameplayMatchLifecycleState transition = CreateLifecycleState(state, winningTeam);
+            _replayRecorder?.RecordLifecycle(transition);
+            lifecycle.ApplyState(transition);
+        }
+        beforePublish?.Invoke();
         RoundStateChanged?.Invoke(_state);
     }
 
@@ -1362,6 +1416,11 @@ public sealed class MatchManager : BaseMgr<MatchManager>
         }
         UnbindSpawnZones();
         TeardownModeRuntime();
+        if (_simulationLifecycle)
+        {
+            Destroy(_simulationLifecycle.gameObject);
+            _simulationLifecycle = null;
+        }
         for (int i = 0; i < _roster.Count; i++)
         {
             if (_roster[i].Info &&
@@ -1636,6 +1695,7 @@ public sealed class MatchManager : BaseMgr<MatchManager>
             _bombEconomy = gameObject.AddComponent<BombEconomyService>();
             _bombEconomy.Initialize(this, _config.Registry);
         }
+        SimulationLifecycle.Configure(_config.Mode.Kind, _bombRuntime);
     }
 
     private void TeardownModeRuntime()
@@ -1665,7 +1725,10 @@ public sealed class MatchManager : BaseMgr<MatchManager>
             Destroy(_bombEconomy);
             _bombEconomy = null;
         }
-        DroppedWeaponEntity.ClearAll();
+        if (_simulationLifecycle)
+        {
+            _simulationLifecycle.ClearWorldDrops();
+        }
     }
 
     private Transform FindSpawnForTeam(int team)
@@ -1759,12 +1822,13 @@ public sealed class MatchManager : BaseMgr<MatchManager>
     {
         if (!_roundStartRequested ||
             (_state != MatchState.Preparing && _state != MatchState.RoundOver) ||
-            !AreAllParticipantsReady())
+            !AreAllParticipantsReady() || !AreSimulationResourcesReady())
         {
             return;
         }
 
         _roundStartRequested = false;
+        _replayRecorder?.SuspendRound();
         _assistTracker.Clear();
         _possessionRegistry.Clear();
         _nextRoundStartTime = -1f;
@@ -1826,6 +1890,20 @@ public sealed class MatchManager : BaseMgr<MatchManager>
             return;
         }
 
+        if (!AreAllParticipantsReady() || !AreSimulationResourcesReady())
+        {
+            return;
+        }
+
+        if (_bombRuntime)
+        {
+            _bombRuntime.PrepareGameplay();
+            if (!_bombRuntime.IsReadyForGameplay)
+            {
+                return;
+            }
+        }
+
         _countdownEndTime = -1f;
         _rules.OnRoundStart();
         if (_bombRuntime)
@@ -1836,7 +1914,37 @@ public sealed class MatchManager : BaseMgr<MatchManager>
         SetMovementLocked(false);
         SetState(MatchState.InRound);
         GrantSpawnProtectionToAll();
+        _replayRecorder?.BeginRound(this);
         _bombEconomy?.BeginRoundBuyWindow();
+    }
+
+    private bool AreSimulationResourcesReady()
+    {
+        for (int i = 0; i < _roster.Count; i++)
+        {
+            GameObject actor = _roster[i].Info ? _roster[i].Info.gameObject : null;
+            if (!actor)
+            {
+                continue;
+            }
+            if (actor.TryGetComponent(out PlayerCharacterModelCtrl models) && models.IsSwitching ||
+                actor.TryGetComponent(out PlayerWeaponInventoryCtrl inventory) &&
+                    (inventory.IsConfiguringLoadout || inventory.IsSwitching) ||
+                actor.TryGetComponent(out PlayerWeaponWorldInteractionCtrl worldInteraction) &&
+                    worldInteraction.IsBusy ||
+                actor.TryGetComponent(out PlayerOperationRouter router) &&
+                    !router.PendingOperation.IsCompleted ||
+                actor.TryGetComponent(out PlayerWeaponViewCtrl view) && !view.ViewPreparationTask.IsCompleted ||
+                actor.TryGetComponent(out WeaponCombatCtrl combat) && !combat.ProjectilePreparationTask.IsCompleted ||
+                actor.TryGetComponent(out WeaponFeedbackCtrl feedback) && !feedback.PreparationTask.IsCompleted ||
+                actor.TryGetComponent(out BulletImpactCtrl impact) && !impact.PreparationTask.IsCompleted ||
+                actor.TryGetComponent(out PlayerMeleeCombatCtrl melee) && !melee.PreparationTask.IsCompleted ||
+                actor.TryGetComponent(out CombatVoiceCtrl voice) && !voice.VoicePreparationTask.IsCompleted)
+            {
+                return false;
+            }
+        }
+        return true;
     }
 
     private void GrantSpawnProtectionToAll()

@@ -2,62 +2,13 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 
-[Serializable]
 public sealed class MatchReplayActorFrame
 {
     public int Slot;
     public int Team = -1;
     public string PlayerName;
     public string ModelId;
-    public string BodyResourceId;
-    public string ArmsResourceId;
     public string WeaponResourceId;
-    public bool HasBodyRootPose;
-    public Vector3 BodyRootLocalPosition;
-    public Quaternion BodyRootLocalRotation;
-    public Vector3 BodyRootLocalScale;
-    public bool HasFirstPersonRootCameraPose;
-    public Vector3 FirstPersonRootCameraLocalPosition;
-    public Quaternion FirstPersonRootCameraLocalRotation;
-    public Vector3 FirstPersonRootCameraLocalScale;
-    public bool HasFirstPersonWeaponPose;
-    public Vector3 FirstPersonWeaponLocalPosition;
-    public Quaternion FirstPersonWeaponLocalRotation;
-    public Vector3 FirstPersonWeaponLocalScale;
-    public bool HasFirstPersonWeaponCameraPose;
-    public Vector3 FirstPersonWeaponCameraLocalPosition;
-    public Quaternion FirstPersonWeaponCameraLocalRotation;
-    public Vector3 FirstPersonWeaponCameraLocalScale;
-    public bool HasFirstPersonWeaponMountPose;
-    public Vector3 FirstPersonWeaponMountLocalPosition;
-    public Quaternion FirstPersonWeaponMountLocalRotation;
-    public Vector3 FirstPersonWeaponMountLocalScale;
-    public Vector3 FirstPersonWeaponHandLocalPosition;
-    public Quaternion FirstPersonWeaponHandLocalRotation;
-    public Vector3 FirstPersonWeaponHandLocalScale;
-    public Vector3 FirstPersonWeaponIkRootLocalPosition;
-    public Quaternion FirstPersonWeaponIkRootLocalRotation;
-    public Vector3 FirstPersonWeaponIkRootLocalScale;
-    public bool HasFirstPersonAnimatorPose;
-    public Vector3 FirstPersonAnimatorLocalPosition;
-    public Quaternion FirstPersonAnimatorLocalRotation;
-    public Vector3 FirstPersonAnimatorLocalScale;
-    public string[] FirstPersonProceduralBonePaths = Array.Empty<string>();
-    public Vector3[] FirstPersonProceduralBoneLocalPositions = Array.Empty<Vector3>();
-    public Quaternion[] FirstPersonProceduralBoneLocalRotations = Array.Empty<Quaternion>();
-    public Vector3[] FirstPersonProceduralBoneLocalScales = Array.Empty<Vector3>();
-    public Vector2 Move;
-    public float MoveSpeed;
-    public bool IsGrounded;
-    public float VerticalSpeed;
-    public bool IsSprinting;
-    public bool IsVaulting;
-    public bool IsSliding;
-    public float ThirdPersonUpperBodyPitch;
-    public bool HasThirdPersonWeaponPose;
-    public Vector3 ThirdPersonWeaponHandLocalPosition;
-    public Quaternion ThirdPersonWeaponHandLocalRotation;
-    public Vector3 ThirdPersonWeaponHandLocalScale;
     public Vector3 Position;
     public Quaternion Rotation;
     public Vector3 CameraPosition;
@@ -68,16 +19,6 @@ public sealed class MatchReplayActorFrame
     public float CrosshairSpreadDegrees;
     public int MagazineAmmo;
     public int ReserveAmmo;
-    public int AnimatorStateHash;
-    public float AnimatorNormalizedTime;
-    public int[] AnimatorLayerStateHashes = Array.Empty<int>();
-    public float[] AnimatorLayerNormalizedTimes = Array.Empty<float>();
-    public int[] FirstPersonLayerStateHashes = Array.Empty<int>();
-    public float[] FirstPersonLayerNormalizedTimes = Array.Empty<float>();
-    public int FirstPersonWeaponStateHash;
-    public float FirstPersonWeaponNormalizedTime;
-    public int WeaponActionType = -1;
-    public float WeaponActionProgress;
     public float ArmorNormalized;
     public bool HasHelmet;
     public bool IsBombSelected;
@@ -88,7 +29,6 @@ public sealed class MatchReplayActorFrame
     public bool IsThirdPerson;
 }
 
-[Serializable]
 public sealed class MatchReplayBombFrame
 {
     public bool Exists;
@@ -100,7 +40,6 @@ public sealed class MatchReplayBombFrame
     public int DefuserSlot = -1;
 }
 
-[Serializable]
 public sealed class MatchReplayFrame
 {
     public double Time;
@@ -115,50 +54,12 @@ public sealed class MatchReplayFrame
     public float RoundTimeRemaining;
     public MatchReplayBombFrame Bomb = new MatchReplayBombFrame();
     public List<MatchReplayActorFrame> Actors = new List<MatchReplayActorFrame>();
-    public List<MatchReplaySignalFrame> Signals = new List<MatchReplaySignalFrame>();
-}
-
-public enum MatchReplayEventType
-{
-    Damage = 0,
-    Shot = 1,
-    Subtitle = 2,
-    Respawn = 3,
-    Projectile = 4,
-    Signal = 5
-}
-
-[Serializable]
-public sealed class MatchReplayEvent
-{
-    public MatchReplayEventType Type;
-    public double Time;
-    public int AttackerSlot = -1;
-    public int VictimSlot = -1;
-    public string WeaponResourceId;
-    public string WeaponName;
-    public string WeaponSpriteToken;
-    public Vector3 HitPoint;
-    public Vector3 HitDirection;
-    public bool HasHitPoint;
-    public Vector3 Origin;
-    public Vector3 Direction;
-    public float ProjectileSpeed;
-    public float ProjectileTravelDistance;
-    public float Damage;
-    public bool WasHeadshot;
-    public bool WasKill;
-    public string SpeakerName;
-    public string SubtitleText;
-    public float SubtitleDuration;
-    public float SubtitleHearingDistance;
-    public MatchReplaySignalFrame Signal;
 }
 
 [Serializable]
 public sealed class MatchReplayClip
 {
-    public const int CurrentVersion = 14;
+    public const int CurrentVersion = 20;
 
     public int Version = CurrentVersion;
     public string ModeId;
@@ -172,8 +73,8 @@ public sealed class MatchReplayClip
     public double StartTime;
     public double PeakTime;
     public double EndTime;
-    public List<MatchReplayFrame> Frames = new List<MatchReplayFrame>();
-    public List<MatchReplayEvent> Events = new List<MatchReplayEvent>();
+    public List<MatchReplayBootstrap> Bootstraps = new List<MatchReplayBootstrap>();
+    public MatchReplayInstructionStream Instructions = new MatchReplayInstructionStream();
 
     public float Duration
     {
@@ -185,7 +86,8 @@ public sealed class MatchReplayClip
         get
         {
             return Version == CurrentVersion && HighlightSlot >= 0 &&
-                HighlightOwnerSlot >= 0 && Frames != null && Frames.Count > 1;
+                HighlightOwnerSlot >= 0 && Bootstraps != null && Bootstraps.Count > 0 &&
+                Instructions != null && Instructions.Count > 1 && EndTime > StartTime;
         }
     }
 }
@@ -209,49 +111,5 @@ public sealed class LocalMatchReplayTransport : IMatchReplayTransport
     {
         clip = _clip;
         return clip != null && clip.IsValid;
-    }
-}
-
-public static class MatchReplayPoseUtility
-{
-    private const float MaximumContinuousHorizontalSpeed = 20f;
-    private const float MaximumContinuousVerticalSpeed = 12f;
-    private const float MaximumContinuousStepDistance = 3f;
-
-    public static bool CanInterpolate(
-        MatchReplayActorFrame current,
-        MatchReplayActorFrame next,
-        double sampleDeltaTime,
-        bool sameMatchState)
-    {
-        if (current == null || next == null || !sameMatchState ||
-            current.IsAlive != next.IsAlive || sampleDeltaTime <= 0d)
-        {
-            return false;
-        }
-
-        Vector3 delta = next.Position - current.Position;
-        if (delta.sqrMagnitude > MaximumContinuousStepDistance *
-            MaximumContinuousStepDistance)
-        {
-            return false;
-        }
-
-        float seconds = Mathf.Max(0.0001f, (float)sampleDeltaTime);
-        float horizontalSpeed = new Vector2(delta.x, delta.z).magnitude / seconds;
-        float verticalSpeed = Mathf.Abs(delta.y) / seconds;
-        return horizontalSpeed <= MaximumContinuousHorizontalSpeed &&
-            verticalSpeed <= MaximumContinuousVerticalSpeed;
-    }
-}
-
-public static class MatchReplayLifeUtility
-{
-    public static bool IsRespawnTransition(
-        MatchReplayActorFrame previous,
-        MatchReplayActorFrame current)
-    {
-        return previous != null && current != null &&
-            previous.Slot == current.Slot && !previous.IsAlive && current.IsAlive;
     }
 }

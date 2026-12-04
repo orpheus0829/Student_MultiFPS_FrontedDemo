@@ -57,6 +57,11 @@ public sealed class PlayerControlAuthorityCtrl : MonoBehaviour
         }
 
         _authority = authority;
+        GameplaySimulation.RecordOperation(this, new GameplayOperation
+        {
+            Kind = GameplayOperationKind.Authority,
+            IntValue = (int)authority
+        });
         AuthorityChanged?.Invoke(authority);
     }
 

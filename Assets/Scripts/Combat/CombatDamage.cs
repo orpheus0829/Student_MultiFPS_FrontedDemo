@@ -15,12 +15,25 @@ public static class CombatDamage
     public static bool CanDamage(CharacterHealth target, PlayerInfo instigator = null)
     {
         return target && target.isActiveAndEnabled && !target.IsDead &&
+            (!instigator || GameplaySimulation.SameWorld(instigator, target)) &&
             AllowsDamage(instigator, target.PlayerInfo) &&
             (!target.TryGetComponent(out PlayerSpawnProtectionCtrl protection) || !protection.IsProtected);
     }
 
     private static bool AllowsDamage(PlayerInfo instigator, PlayerInfo victim)
     {
+        if (instigator && victim && !GameplaySimulation.SameWorld(instigator, victim))
+        {
+            return false;
+        }
+        GameplaySimulationContext context = GameplaySimulation.GetContext(victim);
+        if (context != null && context.IsReplay)
+        {
+            int attackerTeam = context.GetTeam(instigator);
+            int victimTeam = context.GetTeam(victim);
+            return context.Mode == ModeKind.Solo || !instigator || instigator == victim || attackerTeam < 0 ||
+                victimTeam < 0 || attackerTeam != victimTeam;
+        }
         if (RoomPlayerIdentity.IsProtectedTeammateDamage(instigator, victim))
         {
             return false;
@@ -48,6 +61,10 @@ public static class CombatDamage
         }
 
         CharacterHealth target = request.Target;
+        if (request.Instigator && !GameplaySimulation.SameWorld(request.Instigator, target))
+        {
+            return CreateIgnoredResult(request);
+        }
         if (target.IsDead || !ResolvingTargets.Add(target))
         {
             return CreateIgnoredResult(request);
@@ -98,7 +115,7 @@ public static class CombatDamage
         {
             DamageResult protectedResult = CreateProtectedResult(request);
             protection.NotifyProtectedHit(request);
-            DamageResolved?.Invoke(protectedResult);
+            PublishResolved(protectedResult);
             return protectedResult;
         }
 
@@ -146,8 +163,17 @@ public static class CombatDamage
             remainingHealth,
             hitScore,
             killScore);
-        DamageResolved?.Invoke(result);
+        PublishResolved(result);
         return result;
+    }
+
+    private static void PublishResolved(DamageResult result)
+    {
+        GameplaySimulation.PublishDamage(result);
+        if (!GameplaySimulation.IsReplay(result.Target))
+        {
+            DamageResolved?.Invoke(result);
+        }
     }
 
     private static bool CanAwardScore(DamageRequest request, CharacterHealth target)

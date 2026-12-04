@@ -46,7 +46,7 @@ public sealed class CharacterHealth : MonoBehaviour
         get
         {
             return _recoveryEnabled && !_isDead && _currentHealth < _maxHealth &&
-                Time.time >= _nextRecoveryTime;
+                GameplaySimulation.Time(this) >= _nextRecoveryTime;
         }
     }
 
@@ -98,9 +98,13 @@ public sealed class CharacterHealth : MonoBehaviour
 
     private void Update()
     {
+        if (!GameplaySimulation.BeginStep(this, nameof(Update)))
+        {
+            return;
+        }
         if (!_recoveryEnabled || _isDead || _isResolvingDamage ||
             _currentHealth >= _maxHealth ||
-            Time.time < _nextRecoveryTime)
+            GameplaySimulation.Time(this) < _nextRecoveryTime)
         {
             return;
         }
@@ -109,7 +113,7 @@ public sealed class CharacterHealth : MonoBehaviour
         float recoveredHealth = Mathf.MoveTowards(
             _currentHealth,
             _maxHealth,
-            recoveryPerSecond * Time.deltaTime);
+            recoveryPerSecond * GameplaySimulation.DeltaTime(this));
         if (Mathf.Approximately(recoveredHealth, _currentHealth))
         {
             return;
@@ -130,6 +134,49 @@ public sealed class CharacterHealth : MonoBehaviour
         _isDead = false;
         _nextRecoveryTime = float.PositiveInfinity;
         HealthChanged?.Invoke(_currentHealth, _maxHealth);
+    }
+
+    public CharacterHealthSimulationState CaptureSimulationState()
+    {
+        bool hasRecoveryTime = !float.IsInfinity(_nextRecoveryTime);
+        return new CharacterHealthSimulationState
+        {
+            MaximumHealth = _maxHealth,
+            CurrentHealth = _currentHealth,
+            IsDead = _isDead,
+            RecoveryEnabled = _recoveryEnabled,
+            HasRecoveryTime = hasRecoveryTime,
+            RecoveryTimeRemaining = hasRecoveryTime
+                ? _nextRecoveryTime - GameplaySimulation.Time(this) : 0f
+        };
+    }
+
+    public void RestoreSimulationState(CharacterHealthSimulationState state)
+    {
+        if (state == null || _isResolvingDamage)
+        {
+            return;
+        }
+        _maxHealth = Mathf.Max(1f, state.MaximumHealth);
+        _isDead = state.IsDead;
+        _currentHealth = _isDead ? 0f : Mathf.Clamp(state.CurrentHealth, 0.001f, _maxHealth);
+        _recoveryEnabled = state.RecoveryEnabled;
+        _nextRecoveryTime = state.HasRecoveryTime
+            ? GameplaySimulation.Time(this) + state.RecoveryTimeRemaining : float.PositiveInfinity;
+        HealthChanged?.Invoke(_currentHealth, _maxHealth);
+    }
+
+    public void InitializeSimulationState(float maximumHealth, float currentHealth, bool alive)
+    {
+        RestoreSimulationState(new CharacterHealthSimulationState
+        {
+            MaximumHealth = maximumHealth,
+            CurrentHealth = currentHealth,
+            IsDead = !alive,
+            RecoveryEnabled = _recoveryEnabled,
+            HasRecoveryTime = _recoveryEnabled && alive && currentHealth < Mathf.Max(1f, maximumHealth),
+            RecoveryTimeRemaining = RecoveryDelay
+        });
     }
 
     public void SetMaximumHealth(float maximumHealth, bool refill = true)
@@ -153,7 +200,7 @@ public sealed class CharacterHealth : MonoBehaviour
 
         _recoveryEnabled = enabledRecovery;
         _nextRecoveryTime = enabledRecovery && !_isDead && _currentHealth < _maxHealth
-            ? Time.time + RecoveryDelay
+            ? GameplaySimulation.Time(this) + RecoveryDelay
             : float.PositiveInfinity;
     }
 
@@ -174,7 +221,7 @@ public sealed class CharacterHealth : MonoBehaviour
         _currentHealth = Mathf.Max(0f, _currentHealth - damage);
         float appliedDamage = oldHealth - _currentHealth;
         _nextRecoveryTime = _recoveryEnabled
-            ? Time.time + RecoveryDelay
+            ? GameplaySimulation.Time(this) + RecoveryDelay
             : float.PositiveInfinity;
         if (_currentHealth <= 0f)
         {

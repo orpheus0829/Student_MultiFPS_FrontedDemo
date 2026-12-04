@@ -37,25 +37,33 @@ public sealed class BulletImpactCtrl : MonoBehaviour
     private Task _loadTask;
     private int _loadVersion;
 
+    public Task PreparationTask
+    {
+        get { return _loadTask ?? Task.CompletedTask; }
+    }
+
     private void OnEnable()
     {
         _resourceMgr = ResourceMgr.instance;
         _assets = new ResourceScope(_resourceMgr);
         _loadTask = LoadAssetsAsync(_assets, ++_loadVersion);
         ActiveControllers.Add(this);
-        CombatDamage.DamageResolved -= HandleDamageResolved;
-        CombatDamage.DamageResolved += HandleDamageResolved;
+        GameplaySimulation.SubscribeDamage(this, HandleDamageResolved);
     }
 
     private void Update()
     {
+        if (!GameplaySimulation.BeginStep(this, nameof(Update)))
+        {
+            return;
+        }
         while (_bloodMists.Count > 0 &&
             (!_bloodMists.Peek() || !_bloodMists.Peek().IsAlive))
         {
             ReleaseOldestBloodMist();
         }
 
-        float now = Time.time;
+        float now = GameplaySimulation.Time(this);
         while (_decals.Count > 0 &&
             (!_decals.Peek().Instance || _decals.Peek().ExpireTime <= now))
         {
@@ -80,10 +88,7 @@ public sealed class BulletImpactCtrl : MonoBehaviour
     private void OnDisable()
     {
         ActiveControllers.Remove(this);
-        if (ActiveControllers.Count == 0)
-        {
-            CombatDamage.DamageResolved -= HandleDamageResolved;
-        }
+        GameplaySimulation.UnsubscribeDamage(this, HandleDamageResolved);
         _loadVersion++;
         while (_decals.Count > 0)
         {
@@ -111,7 +116,7 @@ public sealed class BulletImpactCtrl : MonoBehaviour
         ImpactSurfaceType surface = ResolveSurface(hit.collider);
         Vector3 position = hit.point + hit.normal * _surfaceOffset;
         Quaternion rotation = Quaternion.LookRotation(hit.normal) *
-            Quaternion.Euler(0f, 0f, UnityEngine.Random.Range(0f, 360f));
+            Quaternion.Euler(0f, 0f, GameplaySimulation.RangePresentation(this, 0f, 360f));
         _ = ShowImpactAsync(surface, position, rotation, hit.collider.transform, _loadVersion);
     }
 
@@ -124,7 +129,7 @@ public sealed class BulletImpactCtrl : MonoBehaviour
         _ = ShowBloodMistAsync(result.HitPoint, result.HitDirection, _loadVersion);
     }
 
-    private static void HandleDamageResolved(DamageResult result)
+    private void HandleDamageResolved(DamageResult result)
     {
         if (!BloodMistVisual.CanShow(result) || !result.Target)
         {
@@ -136,7 +141,10 @@ public sealed class BulletImpactCtrl : MonoBehaviour
             if (controller && controller.isActiveAndEnabled &&
                 controller.gameObject.scene == result.Target.gameObject.scene)
             {
-                controller.ShowDamageImpact(result);
+                if (controller == this)
+                {
+                    ShowDamageImpact(result);
+                }
                 return;
             }
         }
@@ -149,7 +157,14 @@ public sealed class BulletImpactCtrl : MonoBehaviour
         {
             return;
         }
-        await _loadTask;
+        try
+        {
+            await GameplaySimulation.AwaitAsync(this, _loadTask, "BulletImpactCtrl.await.1");
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
         if (loadVersion != _loadVersion || !this || !isActiveAndEnabled)
         {
             return;
@@ -157,19 +172,22 @@ public sealed class BulletImpactCtrl : MonoBehaviour
         GameObject instance = null;
         try
         {
-            instance = await _resourceMgr.InstantiateAsync(
+            instance = await GameplaySimulation.AwaitAsync(this, _resourceMgr.InstantiateAsync(
                 BloodMistVisual.ResourceId, position, Quaternion.LookRotation(
-                    direction.sqrMagnitude > 0.0001f ? -direction : Vector3.up));
+                    direction.sqrMagnitude > 0.0001f ? -direction : Vector3.up),
+                GameplaySimulation.GetPreparationRoot(this)), "BulletImpactCtrl.await.2", abandoned => { if (abandoned && _resourceMgr) _resourceMgr.ReleaseInstance(abandoned); });
             if (!instance)
             {
                 return;
             }
+            GameplaySimulation.RegisterPresentation(this, instance);
             if (loadVersion != _loadVersion || !this || !isActiveAndEnabled ||
                 !instance.TryGetComponent(out BloodMistVisual visual))
             {
                 _resourceMgr.ReleaseInstance(instance);
                 return;
             }
+            instance.transform.SetParent(null, true);
             visual.Play(position);
             while (_bloodMists.Count >= _maximumBloodMists)
             {
@@ -183,7 +201,10 @@ public sealed class BulletImpactCtrl : MonoBehaviour
             {
                 _resourceMgr.ReleaseInstance(instance);
             }
-            Debug.LogError($"{name} 生成血雾失败：{exception.Message}", this);
+            if (!(exception is OperationCanceledException))
+            {
+                Debug.LogError($"{name} 生成血雾失败：{exception.Message}", this);
+            }
         }
     }
 
@@ -200,14 +221,17 @@ public sealed class BulletImpactCtrl : MonoBehaviour
     {
         try
         {
-            await assets.LoadAsync<GameObject>(DecalResourceId);
-            await assets.LoadAsync<GameObject>(BloodMistVisual.ResourceId);
-            await LoadTextureAsync(assets, ImpactSurfaceType.Concrete, ConcreteResourceId, loadVersion);
-            await LoadTextureAsync(assets, ImpactSurfaceType.Metal, MetalResourceId, loadVersion);
-            await LoadTextureAsync(assets, ImpactSurfaceType.Wood, WoodResourceId, loadVersion);
-            await LoadTextureAsync(assets, ImpactSurfaceType.Dirt, DirtResourceId, loadVersion);
-            await LoadTextureAsync(assets, ImpactSurfaceType.Brick, BrickResourceId, loadVersion);
-            await LoadTextureAsync(assets, ImpactSurfaceType.Glass, GlassResourceId, loadVersion);
+            await GameplaySimulation.AwaitAsync(this, assets.LoadAsync<GameObject>(DecalResourceId), "BulletImpactCtrl.await.3");
+            await GameplaySimulation.AwaitAsync(this, assets.LoadAsync<GameObject>(BloodMistVisual.ResourceId), "BulletImpactCtrl.await.4");
+            await GameplaySimulation.AwaitAsync(this, LoadTextureAsync(assets, ImpactSurfaceType.Concrete, ConcreteResourceId, loadVersion), "BulletImpactCtrl.await.5");
+            await GameplaySimulation.AwaitAsync(this, LoadTextureAsync(assets, ImpactSurfaceType.Metal, MetalResourceId, loadVersion), "BulletImpactCtrl.await.6");
+            await GameplaySimulation.AwaitAsync(this, LoadTextureAsync(assets, ImpactSurfaceType.Wood, WoodResourceId, loadVersion), "BulletImpactCtrl.await.7");
+            await GameplaySimulation.AwaitAsync(this, LoadTextureAsync(assets, ImpactSurfaceType.Dirt, DirtResourceId, loadVersion), "BulletImpactCtrl.await.8");
+            await GameplaySimulation.AwaitAsync(this, LoadTextureAsync(assets, ImpactSurfaceType.Brick, BrickResourceId, loadVersion), "BulletImpactCtrl.await.9");
+            await GameplaySimulation.AwaitAsync(this, LoadTextureAsync(assets, ImpactSurfaceType.Glass, GlassResourceId, loadVersion), "BulletImpactCtrl.await.10");
+        }
+        catch (OperationCanceledException)
+        {
         }
         catch (Exception exception)
         {
@@ -221,7 +245,7 @@ public sealed class BulletImpactCtrl : MonoBehaviour
         string resourceId,
         int loadVersion)
     {
-        Texture2D texture = await assets.LoadAsync<Texture2D>(resourceId);
+        Texture2D texture = await GameplaySimulation.AwaitAsync(this, assets.LoadAsync<Texture2D>(resourceId), "BulletImpactCtrl.await.11");
         if (texture && loadVersion == _loadVersion && this)
         {
             _textures[surface] = texture;
@@ -240,7 +264,14 @@ public sealed class BulletImpactCtrl : MonoBehaviour
             return;
         }
 
-        await _loadTask;
+        try
+        {
+            await GameplaySimulation.AwaitAsync(this, _loadTask, "BulletImpactCtrl.await.12");
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
         if (loadVersion != _loadVersion || !this || !isActiveAndEnabled || !hitTransform)
         {
             return;
@@ -258,11 +289,14 @@ public sealed class BulletImpactCtrl : MonoBehaviour
         GameObject instance = null;
         try
         {
-            instance = await _resourceMgr.InstantiateAsync(DecalResourceId, position, rotation);
+            instance = await GameplaySimulation.AwaitAsync(this, _resourceMgr.InstantiateAsync(
+                DecalResourceId, position, rotation, GameplaySimulation.GetPreparationRoot(this)),
+                "BulletImpactCtrl.await.13", abandoned => { if (abandoned && _resourceMgr) _resourceMgr.ReleaseInstance(abandoned); });
             if (!instance)
             {
                 return;
             }
+            GameplaySimulation.RegisterPresentation(this, instance);
             if (loadVersion != _loadVersion || !this || !isActiveAndEnabled || !hitTransform)
             {
                 _resourceMgr.ReleaseInstance(instance);
@@ -281,7 +315,8 @@ public sealed class BulletImpactCtrl : MonoBehaviour
             {
                 ReleaseOldest();
             }
-            _decals.Enqueue(new ActiveDecal(instance, visual, Time.time + _decalLifetime));
+            _decals.Enqueue(new ActiveDecal(instance, visual,
+                GameplaySimulation.Time(this) + _decalLifetime));
         }
         catch (Exception exception)
         {
@@ -289,7 +324,10 @@ public sealed class BulletImpactCtrl : MonoBehaviour
             {
                 _resourceMgr.ReleaseInstance(instance);
             }
-            Debug.LogError($"{name} 生成弹孔失败：{exception.Message}", this);
+            if (!(exception is OperationCanceledException))
+            {
+                Debug.LogError($"{name} 生成弹孔失败：{exception.Message}", this);
+            }
         }
     }
 

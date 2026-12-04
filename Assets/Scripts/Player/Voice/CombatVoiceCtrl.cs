@@ -4,6 +4,23 @@ using System.Threading.Tasks;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
+[Serializable]
+public sealed class CombatVoiceSimulationState
+{
+    public string ProfileResourceId;
+    public uint RandomState;
+    public int KillStreak;
+    public float LastKillElapsed;
+    public float AutomaticCooldownRemaining;
+    public float BusyRemaining;
+    public float PlayingDuration;
+    public bool HasPlayingLine;
+    public bool HasLoadingLine;
+    public CombatVoiceLine PlayingLine;
+    public CombatVoiceLine LoadingLine;
+    public List<CombatVoiceLine> Queue = new List<CombatVoiceLine>();
+}
+
 [DisallowMultipleComponent]
 public sealed class CombatVoiceCtrl : MonoBehaviour
 {
@@ -16,6 +33,7 @@ public sealed class CombatVoiceCtrl : MonoBehaviour
     private readonly Queue<CombatVoiceLine> _audioQueue = new Queue<CombatVoiceLine>();
     private static CombatVoiceCtrl _localListener;
     private PlayerInfo _playerInfo;
+    private PlayerInfo _simulationListener;
     private PlayerInputCtrl _inputCtrl;
     private LobbyPlayerInputCtrl _lobbyInputCtrl;
     private PlayerLifeCtrl _lifeCtrl;
@@ -29,8 +47,16 @@ public sealed class CombatVoiceCtrl : MonoBehaviour
     private int _killStreak;
     private float _lastKillTime;
     private float _nextAutomaticVoiceTime;
+    private uint _randomState = 0x85ebca6bu;
+    private float _voiceBusyUntil;
+    private float _playingDuration;
+    private CombatVoiceLine _playingLine;
+    private CombatVoiceLine _loadingLine;
+    private Task _voiceProfileTask = Task.CompletedTask;
+    private Task _voiceAudioTask = Task.CompletedTask;
 
     public string VoiceResourceId { get { return _voiceResourceId; } }
+    public Task VoicePreparationTask { get { return Task.WhenAll(_voiceProfileTask, _voiceAudioTask); } }
 
     private void Awake()
     {
@@ -53,7 +79,7 @@ public sealed class CombatVoiceCtrl : MonoBehaviour
 
     private void OnEnable()
     {
-        CombatDamage.DamageResolved += HandleDamageResolved;
+        GameplaySimulation.SubscribeDamage(this, HandleDamageResolved);
         if (_weaponActionCtrl)
         {
             _weaponActionCtrl.ActionStarted += HandleActionStarted;
@@ -75,7 +101,11 @@ public sealed class CombatVoiceCtrl : MonoBehaviour
 
     private void Update()
     {
-        if (_isLoadingAudio || !_audioSource || _audioSource.isPlaying)
+        if (!GameplaySimulation.BeginStep(this, nameof(Update)))
+        {
+            return;
+        }
+        if (_isLoadingAudio || GameplaySimulation.Time(this) < _voiceBusyUntil)
         {
             return;
         }
@@ -86,7 +116,7 @@ public sealed class CombatVoiceCtrl : MonoBehaviour
 
     private void OnDisable()
     {
-        CombatDamage.DamageResolved -= HandleDamageResolved;
+        GameplaySimulation.UnsubscribeDamage(this, HandleDamageResolved);
         if (_weaponActionCtrl)
         {
             _weaponActionCtrl.ActionStarted -= HandleActionStarted;
@@ -112,7 +142,14 @@ public sealed class CombatVoiceCtrl : MonoBehaviour
         ReleaseVoiceProfile();
     }
 
-    public async Task<bool> SetVoiceProfileAsync(string voiceResourceId)
+    public Task<bool> SetVoiceProfileAsync(string voiceResourceId)
+    {
+        Task<bool> loading = LoadVoiceProfileAsync(voiceResourceId, true);
+        _voiceProfileTask = loading;
+        return loading;
+    }
+
+    private async Task<bool> LoadVoiceProfileAsync(string voiceResourceId, bool speakRespawn)
     {
         int version = ++_loadVersion;
         if (string.IsNullOrWhiteSpace(voiceResourceId))
@@ -127,8 +164,10 @@ public sealed class CombatVoiceCtrl : MonoBehaviour
         CombatVoiceSO loaded;
         try
         {
-            loaded = await resources.LoadAsync<CombatVoiceSO>(voiceResourceId);
+            loaded = await GameplaySimulation.AwaitAsync(this, resources.LoadAsync<CombatVoiceSO>(voiceResourceId), "CombatVoiceCtrl.await.1",
+                profile => { if (profile && resources) resources.Release<CombatVoiceSO>(voiceResourceId); });
         }
+        catch (OperationCanceledException) { return false; }
         catch (Exception exception)
         {
             Debug.LogWarning($"{name} 读取角色语音盒 {voiceResourceId} 失败：{exception.Message}", this);
@@ -153,7 +192,7 @@ public sealed class CombatVoiceCtrl : MonoBehaviour
         _voiceResourceId = voiceResourceId;
         _loadedVoiceResourceId = voiceResourceId;
         _audioSource.maxDistance = Mathf.Max(2f, loaded.HearingDistance);
-        TrySpeak(CombatVoiceCue.Respawn);
+        if (speakRespawn) TrySpeak(CombatVoiceCue.Respawn);
         return true;
     }
 
@@ -172,20 +211,20 @@ public sealed class CombatVoiceCtrl : MonoBehaviour
 
     public void TrySpeak(CombatVoiceCue cue)
     {
-        if (!_voiceData || Time.time < _nextAutomaticVoiceTime ||
-            _isLoadingAudio || (_audioSource && _audioSource.isPlaying) ||
-            !_voiceData.TryPickLine(cue, out CombatVoiceLine line))
+        if (!_voiceData || GameplaySimulation.Time(this) < _nextAutomaticVoiceTime ||
+            _isLoadingAudio || GameplaySimulation.Time(this) < _voiceBusyUntil ||
+            !_voiceData.TryPickLine(cue, ref _randomState, out CombatVoiceLine line))
         {
             return;
         }
 
-        _nextAutomaticVoiceTime = Time.time + _voiceData.AutomaticCooldown;
+        _nextAutomaticVoiceTime = GameplaySimulation.Time(this) + _voiceData.AutomaticCooldown;
         PlayLine(line);
     }
 
     public void Speak(CombatVoiceCue cue)
     {
-        if (!_voiceData || !_voiceData.TryGetLine(cue, out CombatVoiceLine line))
+        if (!_voiceData || !_voiceData.TryGetLine(cue, ref _randomState, out CombatVoiceLine line))
         {
             return;
         }
@@ -203,7 +242,7 @@ public sealed class CombatVoiceCtrl : MonoBehaviour
         }
 
         _audioQueue.Enqueue(line);
-        if (!_isLoadingAudio && (!_audioSource || !_audioSource.isPlaying))
+        if (!_isLoadingAudio && GameplaySimulation.Time(this) >= _voiceBusyUntil)
         {
             PlayNextAudio();
         }
@@ -256,9 +295,9 @@ public sealed class CombatVoiceCtrl : MonoBehaviour
             return;
         }
 
-        _killStreak = Time.time - _lastKillTime <= _voiceData.StreakWindow
+        _killStreak = GameplaySimulation.Time(this) - _lastKillTime <= _voiceData.StreakWindow
             ? _killStreak + 1 : 1;
-        _lastKillTime = Time.time;
+        _lastKillTime = GameplaySimulation.Time(this);
         if (_killStreak == 3)
         {
             TrySpeak(CombatVoiceCue.TripleKill);
@@ -276,29 +315,29 @@ public sealed class CombatVoiceCtrl : MonoBehaviour
         TrySpeak(CombatVoiceCue.Respawn);
     }
 
-    private async void PlayNextAudio()
+    private void PlayNextAudio()
     {
-        if (_isLoadingAudio || _audioQueue.Count == 0)
-        {
+        if (_isLoadingAudio || _audioQueue.Count == 0 || GameplaySimulation.Time(this) < _voiceBusyUntil)
             return;
-        }
         ReleasePlayingAudio();
-        CombatVoiceLine line = _audioQueue.Dequeue();
-        if (!CanLocalHearVoice())
-        {
-            PublishSubtitle(line.Subtitle, _voiceData ? _voiceData.TextDuration : 2.2f);
-            PlayNextAudio();
-            return;
-        }
+        _voiceAudioTask = LoadAndPlayAudioAsync(_audioQueue.Dequeue(), 0f, true);
+    }
+
+    private async Task LoadAndPlayAudioAsync(CombatVoiceLine line, float resumeRemaining, bool publish)
+    {
         string resourceId = line.AudioResourceId;
         int version = _loadVersion;
         _isLoadingAudio = true;
+        _loadingLine = line;
         AudioClip clip = null;
         try
         {
             _resources = ResourceMgr.instance;
-            clip = await _resources.LoadAsync<AudioClip>(resourceId);
+            ResourceMgr resources = _resources;
+            clip = await GameplaySimulation.AwaitAsync(this, resources.LoadAsync<AudioClip>(resourceId), "CombatVoiceCtrl.await.2",
+                loaded => { if (loaded && resources) resources.Release<AudioClip>(resourceId); });
         }
+        catch (OperationCanceledException) { return; }
         catch (Exception exception)
         {
             Debug.LogWarning($"{name} 读取战斗语音 {resourceId} 失败：{exception.Message}", this);
@@ -309,31 +348,106 @@ public sealed class CombatVoiceCtrl : MonoBehaviour
             return;
         }
         _isLoadingAudio = false;
-        if (!CanLocalHearVoice())
+        _loadingLine = null;
+        float duration = clip ? clip.length : _voiceData ? _voiceData.TextDuration : 2.2f;
+        float remaining = resumeRemaining > 0f ? resumeRemaining : duration;
+        _voiceBusyUntil = GameplaySimulation.Time(this) + Mathf.Max(0.1f, remaining);
+        _playingDuration = duration;
+        _playingLine = line;
+        if (clip)
+        {
+            _playingAudioResourceId = resourceId;
+            _audioSource.clip = clip;
+            if (CanLocalHearVoice())
+            {
+                AudioMgr.instance.Play(_audioSource, clip, GJAudioBus.CharacterVoice,
+                    startTimeSeconds: Mathf.Clamp(duration - remaining, 0f, Mathf.Max(0f, clip.length - 0.001f)));
+            }
+        }
+        else
         {
             _resources?.Release<AudioClip>(resourceId);
-            PublishSubtitle(line.Subtitle, _voiceData ? _voiceData.TextDuration : 2.2f);
-            PlayNextAudio();
-            return;
         }
-        if (!clip)
-        {
-            _resources?.Release<AudioClip>(resourceId);
-            PublishSubtitle(line.Subtitle, _voiceData ? _voiceData.TextDuration : 2.2f);
-            PlayNextAudio();
-            return;
-        }
+        if (publish) PublishSubtitle(line.Subtitle, remaining);
+    }
 
-        _playingAudioResourceId = resourceId;
-        _audioSource.clip = clip;
-        AudioMgr.instance.Play(
-            _audioSource, clip, GJAudioBus.CharacterVoice);
-        PublishSubtitle(line.Subtitle, clip.length);
+    public CombatVoiceSimulationState CaptureSimulationState()
+    {
+        float now = GameplaySimulation.Time(this);
+        return new CombatVoiceSimulationState
+        {
+            ProfileResourceId = _voiceResourceId,
+            RandomState = _randomState,
+            KillStreak = _killStreak,
+            LastKillElapsed = Mathf.Max(0f, now - _lastKillTime),
+            AutomaticCooldownRemaining = Mathf.Max(0f, _nextAutomaticVoiceTime - now),
+            BusyRemaining = Mathf.Max(0f, _voiceBusyUntil - now),
+            PlayingDuration = _playingDuration,
+            HasPlayingLine = _playingLine != null,
+            HasLoadingLine = _loadingLine != null,
+            PlayingLine = _playingLine,
+            LoadingLine = _loadingLine,
+            Queue = new List<CombatVoiceLine>(_audioQueue)
+        };
+    }
+
+    public async Task RestoreSimulationStateAsync(CombatVoiceSimulationState state)
+    {
+        if (state == null) return;
+        StopVoice();
+        if (!string.IsNullOrWhiteSpace(state.ProfileResourceId) &&
+            (!_voiceData || _loadedVoiceResourceId != state.ProfileResourceId))
+            await LoadVoiceProfileAsync(state.ProfileResourceId, false);
+        if (!this) return;
+        _randomState = state.RandomState == 0 ? 1u : state.RandomState;
+        _killStreak = state.KillStreak;
+        float now = GameplaySimulation.Time(this);
+        _lastKillTime = now - state.LastKillElapsed;
+        _nextAutomaticVoiceTime = now + state.AutomaticCooldownRemaining;
+        _voiceBusyUntil = now + state.BusyRemaining;
+        _playingDuration = state.PlayingDuration;
+        _playingLine = state.HasPlayingLine ? state.PlayingLine : null;
+        if (state.Queue != null)
+            for (int i = 0; i < state.Queue.Count; i++)
+                if (state.Queue[i] != null) _audioQueue.Enqueue(state.Queue[i]);
+        if (state.HasLoadingLine && state.LoadingLine != null)
+            await LoadAndPlayAudioAsync(state.LoadingLine, 0f, true);
+        else if (_playingLine != null && state.BusyRemaining > 0f &&
+            !string.IsNullOrWhiteSpace(_playingLine.AudioResourceId))
+            await LoadAndPlayAudioAsync(_playingLine, state.BusyRemaining, false);
+        if (state.HasPlayingLine && state.PlayingLine != null && state.BusyRemaining > 0f)
+            PublishSubtitle(state.PlayingLine.Subtitle, state.BusyRemaining);
+    }
+
+    public void ResumeSimulationPresentation()
+    {
+        float remaining = _voiceBusyUntil - GameplaySimulation.Time(this);
+        if (!_audioSource || !_audioSource.clip || remaining <= 0f || !CanLocalHearVoice()) return;
+        AudioMgr.instance.Play(_audioSource, _audioSource.clip, GJAudioBus.CharacterVoice,
+            startTimeSeconds: Mathf.Clamp(_playingDuration - remaining, 0f,
+                Mathf.Max(0f, _audioSource.clip.length - 0.001f)));
+    }
+
+    public void StopSimulationPresentation()
+    {
+        if (_audioSource && AudioMgr.Existing) AudioMgr.Existing.Stop(_audioSource);
+    }
+
+    public void SetSimulationListener(PlayerInfo listener)
+    {
+        _simulationListener = listener;
     }
 
     private void PublishSubtitle(string subtitle, float duration)
     {
         float safeDuration = Mathf.Max(0.1f, duration);
+        GameplaySimulationContext simulation = GameplaySimulation.GetContext(this);
+        if (simulation != null && simulation.IsReplay)
+        {
+            simulation.PublishVoice(_playerInfo, subtitle, safeDuration,
+                _voiceData ? _voiceData.HearingDistance : 0f);
+            return;
+        }
         CombatVoiceEvents.RaiseLinePublished(
             _playerInfo,
             subtitle,
@@ -355,6 +469,18 @@ public sealed class CombatVoiceCtrl : MonoBehaviour
 
     private bool CanLocalHearVoice()
     {
+        GameplaySimulationContext simulation = GameplaySimulation.GetContext(this);
+        if (simulation != null && simulation.IsReplay)
+        {
+            if (simulation.PresentationSuppressed || !_simulationListener || !_playerInfo ||
+                GameplaySimulation.GetContext(_simulationListener) != simulation) return false;
+            if (_simulationListener == _playerInfo) return true;
+            int listenerTeam = simulation.GetTeam(_simulationListener);
+            return simulation.Mode != ModeKind.Solo && listenerTeam >= 0 &&
+                listenerTeam == simulation.GetTeam(_playerInfo) &&
+                Vector3.Distance(_simulationListener.transform.position, transform.position) <=
+                (_voiceData ? _voiceData.HearingDistance : 0f);
+        }
         if (!_playerInfo || !_localListener || !_localListener._playerInfo)
         {
             return false;
@@ -383,6 +509,10 @@ public sealed class CombatVoiceCtrl : MonoBehaviour
         }
         ReleasePlayingAudio();
         _isLoadingAudio = false;
+        _loadingLine = null;
+        _voiceBusyUntil = 0f;
+        _playingDuration = 0f;
+        _playingLine = null;
     }
 
     private void ReleasePlayingAudio()

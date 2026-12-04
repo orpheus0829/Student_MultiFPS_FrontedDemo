@@ -37,6 +37,7 @@ public sealed class AIPlayerCtrl : MonoBehaviour, IAIDifficultyControl, ISignalD
     private NavMeshPath _patrolPath;
     private NavMeshPath _interactionPath;
     private PlayerActionCtrl _actionCtrl;
+    private PlayerOperationRouter _operations;
     private PlayerLifeCtrl _lifeCtrl;
     private PlayerMoveCtrl _moveCtrl;
     private PlayerAimCtrl _aimCtrl;
@@ -149,9 +150,11 @@ public sealed class AIPlayerCtrl : MonoBehaviour, IAIDifficultyControl, ISignalD
         TryGetComponent(out _authority);
         TryGetComponent(out PlayerInfo signalIdentity);
         _signalMemory = new AISignalDecisionMemory(signalIdentity, transform, _world);
-        _aimActuator = new AIAimActuator(_cameraCtrl, transform, _profile);
+        _operations = PlayerOperationRouter.GetOrAdd(gameObject);
+        _aimActuator = new AIAimActuator(_cameraCtrl, transform, _profile, _operations.SubmitAimDirection);
         _fireActuator = new AIFireActuator(
-            Send, _combatCtrl, _weaponActionCtrl, _inventory, _moveCtrl, _profile);
+            Send, _combatCtrl, _weaponActionCtrl, _inventory, _moveCtrl, _profile,
+            _operations.SubmitWeaponSelection);
         _motionActuator = new AIMotionActuator(Send, transform, _cameraCtrl, _moveCtrl);
         if (!TryGetComponent<AIDebugHud>(out _))
         {
@@ -176,6 +179,10 @@ public sealed class AIPlayerCtrl : MonoBehaviour, IAIDifficultyControl, ISignalD
 
     private void Update()
     {
+        if (GameplaySimulation.IsReplay(this))
+        {
+            return;
+        }
         if (_health.IsDead)
         {
             _signalMemory.Clear();
@@ -455,7 +462,7 @@ public sealed class AIPlayerCtrl : MonoBehaviour, IAIDifficultyControl, ISignalD
         if (bombRules && bombRules.CanDefuse(Info) && bombRules.Bomb &&
             bombRules.Bomb.TryGetComponent(out WorldInteractable bombInteractable))
         {
-            bombInteractable.Execute(gameObject);
+            _operations.SubmitInteraction(bombInteractable);
         }
         else
         {
@@ -1196,7 +1203,7 @@ public sealed class AIPlayerCtrl : MonoBehaviour, IAIDifficultyControl, ISignalD
     {
         if (_actionCtrl)
         {
-            _actionCtrl.Receive(new PlayerInputCommand(action, phase, value));
+            _operations.SubmitInput(new PlayerInputCommand(action, phase, value));
         }
     }
 }

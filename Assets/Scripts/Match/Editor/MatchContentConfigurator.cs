@@ -23,9 +23,9 @@ public static class MatchContentConfigurator
     public const string PlayerPrefabPath = "Assets/Prefabs/Characters/Player.prefab";
     public const string SpawnProtectionVisualPrefabPath =
         "Assets/Prefabs/Gameplay/SpawnProtectionBubble.prefab";
-    public const string BattleField1ScenePath = "Assets/Scenes/BattleField1.unity";
+    public const string BattleField1ScenePath = "Assets/A_Scenes/BattleField1.unity";
     private const string BattleField1NavigationDataPath =
-        "Assets/Scenes/example/NavMesh-AI 复活区域.asset";
+        "Assets/A_Scenes/example/NavMesh-AI 复活区域.asset";
     private const string MapNavigationName = "地图导航";
     private static readonly string[] AdditionalBattlefieldNames =
     {
@@ -485,7 +485,7 @@ public static class MatchContentConfigurator
         List<string> requiredScenes = new List<string> { BattleField1ScenePath };
         for (int i = 0; i < AdditionalBattlefieldNames.Length; i++)
         {
-            requiredScenes.Add($"Assets/Scenes/{AdditionalBattlefieldNames[i]}.unity");
+            requiredScenes.Add($"Assets/A_Scenes/{AdditionalBattlefieldNames[i]}.unity");
         }
         for (int requiredIndex = 0; requiredIndex < requiredScenes.Count; requiredIndex++)
         {
@@ -523,7 +523,7 @@ public static class MatchContentConfigurator
         List<string> scenePaths = new List<string> { BattleField1ScenePath };
         for (int i = 0; i < AdditionalBattlefieldNames.Length; i++)
         {
-            scenePaths.Add($"Assets/Scenes/{AdditionalBattlefieldNames[i]}.unity");
+            scenePaths.Add($"Assets/A_Scenes/{AdditionalBattlefieldNames[i]}.unity");
         }
 
         for (int i = 0; i < scenePaths.Count; i++)
@@ -624,7 +624,7 @@ public static class MatchContentConfigurator
     private static void EnsureSitesInOpenScene()
     {
         if (!EditorSceneManager.GetActiveScene().IsValid() ||
-            EditorSceneManager.GetActiveScene().path != "Assets/Scenes/example.unity")
+            EditorSceneManager.GetActiveScene().path != "Assets/A_Scenes/example.unity")
         {
             return;
         }
@@ -658,7 +658,7 @@ public static class MatchContentConfigurator
         }
 
         string scenePath = EditorSceneManager.GetActiveScene().path;
-        if (scenePath != "Assets/Scenes/example.unity" &&
+        if (scenePath != "Assets/A_Scenes/example.unity" &&
             scenePath != BattleField1ScenePath)
         {
             return;

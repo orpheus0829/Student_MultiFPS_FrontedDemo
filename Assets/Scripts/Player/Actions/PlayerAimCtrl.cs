@@ -1,6 +1,18 @@
 using System;
 using UnityEngine;
 
+[Serializable]
+public sealed class PlayerAimSimulationState
+{
+    public bool IsAimInputHeld;
+    public bool IsAimRequested;
+    public bool IsActionLocked;
+    public bool IsWeaponActionBlocking;
+    public bool IsMeleeBlocking;
+    public bool RequiresAimRelease;
+    public float AimProgress;
+}
+
 [DisallowMultipleComponent]
 public sealed class PlayerAimCtrl : MonoBehaviour
 {
@@ -17,6 +29,8 @@ public sealed class PlayerAimCtrl : MonoBehaviour
     private bool _isMeleeBlocking;
     private bool _requiresAimRelease;
     private float _aimProgress;
+
+    public bool IsAimInputHeld { get { return _isAimInputHeld; } }
 
     public bool IsAimRequested
     {
@@ -79,8 +93,40 @@ public sealed class PlayerAimCtrl : MonoBehaviour
     public event Action<float> AimProgressChanged;
     public event Action<bool> AimStateChanged;
 
+    public PlayerAimSimulationState CaptureSimulationState()
+    {
+        return new PlayerAimSimulationState
+        {
+            IsAimInputHeld = _isAimInputHeld,
+            IsAimRequested = _isAimRequested,
+            IsActionLocked = _isActionLocked,
+            IsWeaponActionBlocking = _isWeaponActionBlocking,
+            IsMeleeBlocking = _isMeleeBlocking,
+            RequiresAimRelease = _requiresAimRelease,
+            AimProgress = _aimProgress
+        };
+    }
+
+    public void RestoreSimulationState(PlayerAimSimulationState state)
+    {
+        if (state == null) return;
+        _isAimInputHeld = state.IsAimInputHeld;
+        _isAimRequested = state.IsAimRequested;
+        _isActionLocked = state.IsActionLocked;
+        _isWeaponActionBlocking = state.IsWeaponActionBlocking;
+        _isMeleeBlocking = state.IsMeleeBlocking;
+        _requiresAimRelease = state.RequiresAimRelease;
+        _aimProgress = state.AimProgress;
+        AimStateChanged?.Invoke(_isAimRequested);
+        AimProgressChanged?.Invoke(_aimProgress);
+    }
+
     private void Update()
     {
+        if (!GameplaySimulation.BeginStep(this, nameof(Update)))
+        {
+            return;
+        }
         RefreshAimProgress();
     }
 
@@ -221,7 +267,7 @@ public sealed class PlayerAimCtrl : MonoBehaviour
             nextProgress = Mathf.MoveTowards(
                 _aimProgress,
                 targetProgress,
-                Time.deltaTime / duration);
+                GameplaySimulation.DeltaTime(this) / duration);
         }
 
         SetAimProgress(nextProgress);

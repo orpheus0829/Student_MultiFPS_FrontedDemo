@@ -347,6 +347,13 @@ MonoBehaviour:
     - type.animation
     - type.recoil
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: ebcd729811b8c3843b52a280533834c4
+    m_Address: character.player.prefab
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - type.character
+    - type.prefab
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: ec99d8692b274c546b34451130fde928
     m_Address: ui.match.replay.portrait.zhuyuan
     m_ReadOnly: 0

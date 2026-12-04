@@ -153,6 +153,10 @@ public sealed class PlayerThirdPersonGripCtrl : MonoBehaviour
 
     private void LateUpdate()
     {
+        if (!GameplaySimulation.BeginStep(this, nameof(LateUpdate)))
+        {
+            return;
+        }
         Animator animator = _animationCtrl.ThirdPersonView.CharacterAnimator;
         if (animator != _bodyAnimator)
         {
@@ -224,7 +228,7 @@ public sealed class PlayerThirdPersonGripCtrl : MonoBehaviour
 
         bool isFiring = (_action.CurrentAction != null &&
             _action.CurrentAction.ActionType == WeaponActionType.Fire) ||
-            Time.frameCount <= _firePoseThroughFrame;
+            GameplaySimulation.FrameCount(this) <= _firePoseThroughFrame;
         ApplyFingerPose(ikData, isFiring);
         SolveLeftArm(usesExplicitAnchor);
     }
@@ -234,7 +238,7 @@ public sealed class PlayerThirdPersonGripCtrl : MonoBehaviour
     {
         if (action != null && action.ActionType == WeaponActionType.Fire)
         {
-            _firePoseThroughFrame = Mathf.Max(_firePoseThroughFrame, Time.frameCount + 1);
+            _firePoseThroughFrame = Mathf.Max(_firePoseThroughFrame, GameplaySimulation.FrameCount(this) + 1);
         }
     }
 
@@ -253,6 +257,104 @@ public sealed class PlayerThirdPersonGripCtrl : MonoBehaviour
         _resolvedWeapon = null;
         _resolvedIkData = null;
         _hasGripTarget = false;
+    }
+
+    public PlayerAnimationSimulationState.GripState CaptureSimulationState()
+    {
+        Animator animator = _animationCtrl && _animationCtrl.ThirdPersonView
+            ? _animationCtrl.ThirdPersonView.CharacterAnimator : null;
+        return new PlayerAnimationSimulationState.GripState
+        {
+            HasBodyBinding = _bodyAnimator && _bodyAnimator == animator,
+            HasGripTarget = _hasGripTarget,
+            ResumeFromAnimationTakeover = _resumeFromAnimationTakeover,
+            NeedsNeutralGripCalibration = _needsNeutralGripCalibration,
+            HasRightHandNeutralRotation = _hasRightHandNeutralRotation,
+            HasCachedFingerRotations = _hasCachedFingerRotations,
+            FirePoseThroughFrame = _firePoseThroughFrame,
+            HandFrame = _handFrame,
+            GripLocalPosition = _gripLocalPosition,
+            GripLocalRotation = _gripLocalRotation,
+            GripSource = _gripSource,
+            RightGripNeutralRotations = _rightGripNeutralLocalRotations.ToArray(),
+            FingerNeutralRotations = (Quaternion[])_fingerNeutralLocalRotations.Clone(),
+            FingerRotations = (Quaternion[])_fingerLocalRotations.Clone(),
+            FingerFireRotations = (Quaternion[])_fingerFireLocalRotations.Clone()
+        };
+    }
+
+    public void RestoreSimulationState(PlayerAnimationSimulationState.GripState state)
+    {
+        if (state == null)
+        {
+            return;
+        }
+        if (!state.HasBodyBinding)
+        {
+            ReleasePoseHandler();
+            _bodyAnimator = null;
+            _resolvedWeapon = null;
+            _resolvedIkData = null;
+            _hasGripTarget = false;
+            return;
+        }
+        CacheBody(_animationCtrl && _animationCtrl.ThirdPersonView
+            ? _animationCtrl.ThirdPersonView.CharacterAnimator : null);
+        if (!_bodyAnimator)
+        {
+            throw new System.InvalidOperationException("无法恢复未绑定身体的第三人称握持初态。");
+        }
+        _resumeFromAnimationTakeover = state.ResumeFromAnimationTakeover;
+        _needsNeutralGripCalibration = state.NeedsNeutralGripCalibration;
+        _hasRightHandNeutralRotation = state.HasRightHandNeutralRotation;
+        _hasCachedFingerRotations = state.HasCachedFingerRotations;
+        _firePoseThroughFrame = state.FirePoseThroughFrame;
+        _handFrame = state.HandFrame;
+        _gripLocalPosition = state.GripLocalPosition;
+        _gripLocalRotation = state.GripLocalRotation;
+        _gripSource = state.GripSource;
+        _resolvedWeapon = _weaponView && _weaponView.ThirdPersonWeapon
+            ? _weaponView.ThirdPersonWeapon.transform : null;
+        _resolvedIkData = _action && _action.CurrentWeaponData ? _action.CurrentWeaponData.Ik : null;
+        _hasGripTarget = state.HasGripTarget && _resolvedWeapon && _resolvedIkData != null;
+        _cachedFingerPoseData = _hasCachedFingerRotations && _resolvedIkData != null
+            ? _resolvedIkData.ThirdPersonFingerPose : null;
+        _rightGripNeutralLocalRotations.Clear();
+        _rightGripNeutralLocalRotations.AddRange(state.RightGripNeutralRotations);
+        if (_hasRightHandNeutralRotation &&
+            _rightGripChain.Count != _rightGripNeutralLocalRotations.Count)
+        {
+            throw new System.InvalidOperationException("第三人称握持初态与当前右臂骨架不一致。");
+        }
+        System.Array.Copy(state.FingerNeutralRotations, _fingerNeutralLocalRotations,
+            _fingerNeutralLocalRotations.Length);
+        System.Array.Copy(state.FingerRotations, _fingerLocalRotations, _fingerLocalRotations.Length);
+        System.Array.Copy(state.FingerFireRotations, _fingerFireLocalRotations,
+            _fingerFireLocalRotations.Length);
+        ApplySimulationPose();
+    }
+
+    private void ApplySimulationPose()
+    {
+        if (!_hasGripTarget || _needsNeutralGripCalibration || _resumeFromAnimationTakeover ||
+            !_upperArm || !_forearm || !_hand || _health && _health.IsDead ||
+            _weaponInventory && _weaponInventory.IsBombSelected ||
+            _action.CurrentAction != null && _action.CurrentAction.ActionType != WeaponActionType.Fire)
+        {
+            return;
+        }
+        if (!_moveCtrl || !_moveCtrl.IsSliding && !_moveCtrl.IsVaulting)
+        {
+            StabilizeRightHandGrip();
+        }
+        bool usesExplicitAnchor = _gripSource == ThirdPersonGripTargetSource.ExplicitAnchor;
+        _gripTarget = new ThirdPersonGripTarget(_resolvedWeapon.TransformPoint(_gripLocalPosition),
+            _resolvedWeapon.rotation * _gripLocalRotation, usesExplicitAnchor, _gripSource);
+        bool isFiring = _action.CurrentAction != null &&
+            _action.CurrentAction.ActionType == WeaponActionType.Fire ||
+            GameplaySimulation.FrameCount(this) <= _firePoseThroughFrame;
+        ApplyFingerPose(_resolvedIkData, isFiring);
+        SolveLeftArm(usesExplicitAnchor);
     }
 
     private void SampleFirstPersonIdle()

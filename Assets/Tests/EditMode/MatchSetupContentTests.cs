@@ -137,10 +137,10 @@ public sealed class MatchSetupContentTests
     {
         Assert.That(
             EditorBuildSettings.scenes.Any(scene =>
-                scene.path == "Assets/Scenes/Test Hall.unity" && scene.enabled),
+                scene.path == "Assets/A_Scenes/Test Hall.unity" && scene.enabled),
             Is.False);
         Assert.That(AssetDatabase.LoadAssetAtPath<SceneAsset>(
-            "Assets/Scenes/Test Hall.unity"), Is.Not.Null);
+            "Assets/A_Scenes/Test Hall.unity"), Is.Not.Null);
     }
 
     [Test]
@@ -166,7 +166,7 @@ public sealed class MatchSetupContentTests
     {
         for (int index = 1; index <= 5; index++)
         {
-            string path = $"Assets/Scenes/BattleField{index}.unity";
+            string path = $"Assets/A_Scenes/BattleField{index}.unity";
             Scene scene = EditorSceneManager.OpenScene(path, OpenSceneMode.Additive);
             int playerCount = 0;
             GameObject[] roots = scene.GetRootGameObjects();

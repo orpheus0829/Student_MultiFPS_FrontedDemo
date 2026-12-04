@@ -45,7 +45,7 @@ public static class GunDemoAddressableConfigurator
         "Assets/SO/PostGame/MatchReplayPortraitCatalog.asset";
     private const string MatchHistorySettingsPath =
         "Assets/SO/Match/MatchHistorySettings.asset";
-    private const string LobbyScenePath = "Assets/Scenes/Lobby.unity";
+    private const string LobbyScenePath = "Assets/A_Scenes/Lobby.unity";
     private const string LobbySceneAddress = "scene.lobby";
     private const string BulletImpactPrefabPath =
         "Assets/Prefabs/Effects/BulletImpacts/BulletImpactDecal.prefab";
@@ -120,6 +120,14 @@ public static class GunDemoAddressableConfigurator
         Register(
             settings,
             groups[CharactersGroup],
+            "Assets/Prefabs/Characters/Player.prefab",
+            "character.player.prefab",
+            new[] { "type.prefab", "type.character" },
+            configuredGuids,
+            report);
+        Register(
+            settings,
+            groups[CharactersGroup],
             "Assets/Prefabs/Characters/IdleAIPlayer.prefab",
             "character.ai_player.prefab",
             new[] { "type.prefab", "type.character" },
@@ -159,12 +167,12 @@ public static class GunDemoAddressableConfigurator
             configuredGuids,
             report);
         Register(settings, groups[LocalCommonGroup],
-            "Assets/Scenes/NameStart.unity", SceneTransitionService.NameStartResourceId,
+            "Assets/A_Scenes/NameStart.unity", SceneTransitionService.NameStartResourceId,
             new[] { "type.scene", "type.ui" }, configuredGuids, report);
         for (int mapNumber = 1; mapNumber <= 5; mapNumber++)
         {
             Register(settings, groups[LocalCommonGroup],
-                $"Assets/Scenes/BattleField{mapNumber}.unity",
+                $"Assets/A_Scenes/BattleField{mapNumber}.unity",
                 $"scene.battlefield{mapNumber}",
                 new[] { "type.scene", "type.match" }, configuredGuids, report);
         }

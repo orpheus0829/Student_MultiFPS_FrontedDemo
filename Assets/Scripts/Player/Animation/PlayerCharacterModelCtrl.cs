@@ -211,6 +211,10 @@ public sealed class PlayerCharacterModelCtrl : MonoBehaviour
 
     private void Start()
     {
+        if (GameplaySimulation.IsReplay(this))
+        {
+            return;
+        }
         if (!string.Equals(_initialModelId, DefaultModelId, StringComparison.Ordinal))
         {
             _ = SwitchModelAsync(_initialModelId);
@@ -280,12 +284,12 @@ public sealed class PlayerCharacterModelCtrl : MonoBehaviour
                     Debug.LogWarning($"{name} 的 {option.DisplayName} 缺少模型资源 ID。", this);
                     return false;
                 }
-                newArmsAsset = await _resources.LoadAsync<GameObject>(armsId);
+                newArmsAsset = await GameplaySimulation.AwaitAsync(this, _resources.LoadAsync<GameObject>(armsId), "PlayerCharacterModelCtrl.await.1", abandonedAsset => { if (abandonedAsset && _resources) _resources.Release<GameObject>(armsId); });
                 if (!this || !newArmsAsset)
                 {
                     return false;
                 }
-                newBody = await _resources.InstantiateAsync(option.BodyResourceId, _stagingRoot);
+                newBody = await GameplaySimulation.AwaitAsync(this, _resources.InstantiateAsync(option.BodyResourceId, _stagingRoot), "PlayerCharacterModelCtrl.await.2", abandoned => { if (abandoned && _resources) _resources.ReleaseInstance(abandoned); });
                 if (!this || !newBody)
                 {
                     return false;
@@ -392,9 +396,13 @@ public sealed class PlayerCharacterModelCtrl : MonoBehaviour
             }
             if (!string.IsNullOrWhiteSpace(option.VoiceResourceId))
             {
-                await _voiceCtrl.SetVoiceProfileAsync(option.VoiceResourceId);
+                await GameplaySimulation.AwaitAsync(this, _voiceCtrl.SetVoiceProfileAsync(option.VoiceResourceId), "PlayerCharacterModelCtrl.await.3");
             }
             return true;
+        }
+        catch (OperationCanceledException)
+        {
+            return false;
         }
         catch (Exception exception)
         {
