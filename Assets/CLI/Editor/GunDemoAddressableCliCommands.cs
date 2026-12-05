@@ -6,7 +6,7 @@ public static class GunDemoAddressableCliCommands
 
     [CliGroupCommand(
         Group,
-        "初始化本地 Addressables 分组并同步正式武器资源 ID",
+        "初始化本地 Addressables 分组并同步正式资源与角色挂件 ID",
         Name = "configure_addressables",
         Tags = new[] { "gundemo/addressables" })]
     public static GunDemoAddressableConfigureReport ConfigureAddressables()

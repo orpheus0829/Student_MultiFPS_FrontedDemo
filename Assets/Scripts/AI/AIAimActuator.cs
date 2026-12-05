@@ -3,12 +3,12 @@ using UnityEngine;
 
 public sealed class AIAimActuator
 {
+    private const float TravelLookResponseTime = 0.16f;
     private readonly FirstPersonCameraCtrl _camera;
     private readonly Transform _owner;
     private readonly Action<Vector3> _submitAim;
     private AIDifficultyProfile _profile;
     private AITrackedTarget _target;
-    private Vector3 _aimDirection;
     private Vector2 _trackingBias;
     private Vector2 _burstOffset;
     private float _acquiredTime;
@@ -28,7 +28,6 @@ public sealed class AIAimActuator
         _owner = owner;
         _profile = profile;
         _submitAim = submitAim;
-        _aimDirection = owner.forward;
     }
 
     public void SetProfile(AIDifficultyProfile profile)
@@ -39,7 +38,6 @@ public sealed class AIAimActuator
     public void Reset()
     {
         _target = null;
-        _aimDirection = _owner.forward;
         _trackingBias = Vector2.zero;
         _burstOffset = Vector2.zero;
         _acquiredTime = 0f;
@@ -48,24 +46,26 @@ public sealed class AIAimActuator
         AngularError = 180f;
     }
 
-    public void Tick(AIIntent intent, WeaponDefinitionSO weapon)
+    public void Tick(AIIntent intent, WeaponDefinitionSO weapon, float deltaTime)
     {
-        if (intent.HasLookPosition && intent.Target == null)
+        Ray currentAim = _camera.GetCenterAimRay();
+        Vector3 currentDirection = _camera.GetLookDirection();
+        deltaTime = Mathf.Max(0f, deltaTime);
+        bool trackingTarget = intent.Target != null &&
+            (intent.Aim || intent.Fire || intent.Melee) &&
+            (intent.Target.Visible || intent.CombatTactic == AICombatTactic.Suppress);
+        if (!trackingTarget)
         {
             _target = null;
-            Vector3 direction = intent.LookPosition - _camera.GetCenterAimRay().origin;
+            Vector3 direction = intent.HasLookPosition
+                ? intent.LookPosition - currentAim.origin
+                : Vector3.ProjectOnPlane(currentDirection, Vector3.up);
             if (direction.sqrMagnitude > 0.01f)
             {
-                _aimDirection = Vector3.RotateTowards(_camera.GetCenterAimRay().direction,
-                    direction.normalized, _profile.TurnRate * Mathf.Deg2Rad * Time.deltaTime, 0f);
-                _submitAim(_aimDirection);
+                Vector3 lookDirection = TurnTowards(currentDirection, direction.normalized,
+                    _profile.TurnRate, TravelLookResponseTime, deltaTime);
+                _submitAim(lookDirection);
             }
-            AngularError = 180f;
-            return;
-        }
-        if ((!intent.Aim && !intent.Fire) || intent.Target == null)
-        {
-            _target = null;
             AngularError = 180f;
             return;
         }
@@ -82,7 +82,7 @@ public sealed class AIAimActuator
                 HashSigned(hash ^ 0x85ebca6bu)) * 0.3f;
             _burstSequence = 0;
         }
-        Vector3 origin = _camera.GetCenterAimRay().origin;
+        Vector3 origin = currentAim.origin;
         float height = GetVisibleAimHeight(_target);
         Vector3 point = _target.LastKnownPosition + Vector3.up * height;
         if (weapon && weapon.Damage.ProjectileSpeed > 0f)
@@ -108,23 +108,22 @@ public sealed class AIAimActuator
         float verticalError = (_trackingBias.y + _burstOffset.y) * error * compensation;
         Vector3 desired = Quaternion.Euler(verticalError, horizontalError, 0f) *
             (point - origin).normalized;
-        float turnRate = _profile.TurnRate;
-        if (_target.Visible && _target.Distance <= 8f)
-        {
-            float closeTurnRate = _profile.Difficulty == AIDifficulty.Hard
-                ? 470f
-                : _profile.Difficulty == AIDifficulty.Normal ? 420f : 360f;
-            turnRate = Mathf.Max(turnRate, closeTurnRate);
-        }
-        _aimDirection = Vector3.RotateTowards(
-            _aimDirection,
-            desired,
-            turnRate * Mathf.Deg2Rad * Time.deltaTime,
-            0f);
+        Vector3 aimDirection = TurnTowards(currentDirection, desired,
+            _profile.TrackingTurnRate, _profile.TrackingResponseTime, deltaTime);
+        _submitAim(aimDirection);
+        Ray actualAim = _camera.GetCenterAimRay();
         AngularError = Vector3.Angle(
-            _aimDirection,
-            (point - origin).normalized);
-        _submitAim(_aimDirection);
+            actualAim.direction,
+            (point - actualAim.origin).normalized);
+    }
+
+    private static Vector3 TurnTowards(Vector3 current, Vector3 desired,
+        float turnRate, float responseTime, float deltaTime)
+    {
+        float response = 1f - Mathf.Exp(-deltaTime / responseTime);
+        float turnStep = Mathf.Min(turnRate * deltaTime,
+            Vector3.Angle(current, desired) * response);
+        return Vector3.RotateTowards(current, desired, turnStep * Mathf.Deg2Rad, 0f);
     }
 
     private void RefreshBurstOffset(AIIntent intent)

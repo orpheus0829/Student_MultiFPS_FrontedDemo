@@ -225,7 +225,8 @@ public sealed class AIPlayerCtrl : MonoBehaviour, IAIDifficultyControl, ISignalD
         EnrichCombatIntent(ref _intent);
         ApplyModeInteraction(ref _intent, !followsSignal);
         StabilizeCombatIntent(ref _intent);
-        _aimActuator.Tick(_intent, _weaponActionCtrl.CurrentWeaponData);
+        _motionActuator.PrepareLook(ref _intent);
+        _aimActuator.Tick(_intent, _weaponActionCtrl.CurrentWeaponData, Time.deltaTime);
         _fireActuator.Tick(
             _intent,
             _aimActuator.AngularError,

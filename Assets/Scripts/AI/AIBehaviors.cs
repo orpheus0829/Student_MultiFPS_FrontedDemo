@@ -176,6 +176,11 @@ public sealed class AIBehaviors
         intent.HasMoveDestination = true;
         intent.MoveDestination = destination;
         float distance = Vector3.Distance(owner.position, destination);
+        if (distance <= 3f)
+        {
+            intent.HasLookPosition = true;
+            intent.LookPosition = destination + Vector3.up * 1.15f;
+        }
         intent.Sprint = distance > 8f &&
             (target == null || target.Confidence < 0.7f);
         return intent;

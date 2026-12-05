@@ -46,10 +46,271 @@ namespace GunDemo.Tests
             AssertAscending("FovDegrees", easy, normal, hard);
             AssertDescending("SenseInterval", easy, normal, hard);
             AssertDescending("ReactionTime", easy, normal, hard);
+            AssertAscending("TurnRate", easy, normal, hard);
+            AssertAscending("TrackingTurnRate", easy, normal, hard);
+            AssertDescending("TrackingResponseTime", easy, normal, hard);
             AssertDescending("AimErrorSettled", easy, normal, hard);
             AssertDescending("AimSettleTime", easy, normal, hard);
             AssertAscending("HeadshotChance", easy, normal, hard);
             AssertAscending("IntelShareRange", easy, normal, hard);
+        }
+
+        [TestCase(0f)]
+        [TestCase(3f)]
+        [TestCase(8f)]
+        [TestCase(8.01f)]
+        [TestCase(20f)]
+        public void CloseReaction_PreservesDifficultyAndDoesNotBecomeInstant(float distance)
+        {
+            float previous = float.PositiveInfinity;
+            foreach (string difficulty in new[] { "Easy", "Normal", "Hard" })
+            {
+                object profile = CreateProfile(difficulty);
+                float reaction = (float)profile.GetType().GetMethod("GetReactionTime")
+                    .Invoke(profile, new object[] { distance });
+                Assert.That(reaction, Is.InRange(
+                    GetFloat(profile, "ReactionTime") * 0.75f,
+                    GetFloat(profile, "ReactionTime")), difficulty);
+                Assert.That(reaction, Is.LessThan(previous), difficulty);
+                previous = reaction;
+            }
+        }
+
+        [TestCase("Easy", 3f)]
+        [TestCase("Normal", 3f)]
+        [TestCase("Hard", 3f)]
+        [TestCase("Easy", 20f)]
+        [TestCase("Normal", 20f)]
+        [TestCase("Hard", 20f)]
+        public void TargetAcquisition_RespectsTrackingSpeedAtEveryRange(
+            string difficulty, float distance)
+        {
+            using (AimTestRig rig = new AimTestRig(difficulty))
+            {
+                Vector3 direction = rig.Tick(Vector3.right * distance, 0.02f);
+                float turn = Vector3.Angle(Vector3.forward, direction);
+                Assert.That(turn, Is.GreaterThan(0.1f));
+                Assert.That(turn, Is.LessThanOrEqualTo(
+                    GetFloat(rig.Profile, "TrackingTurnRate") * 0.02f + 0.01f));
+                Assert.That(Vector3.Angle(direction, Vector3.right), Is.GreaterThan(70f));
+            }
+        }
+
+        [Test]
+        public void MovingTarget_ProducesDifficultyDependentLagAndSmoothReversal()
+        {
+            float previousLag = float.PositiveInfinity;
+            foreach (string difficulty in new[] { "Easy", "Normal", "Hard" })
+            {
+                using (AimTestRig rig = new AimTestRig(difficulty))
+                {
+                    const float deltaTime = 1f / 60f;
+                    Vector3 direction = Vector3.forward;
+                    Vector3 targetDirection = Vector3.forward;
+                    for (int frame = 1; frame <= 60; frame++)
+                    {
+                        targetDirection = Quaternion.Euler(0f, frame * 1.5f, 0f) * Vector3.forward;
+                        direction = rig.Tick(targetDirection * 6f, deltaTime);
+                    }
+                    float lag = Vector3.Angle(direction, targetDirection);
+                    Assert.That(lag, Is.GreaterThan(2f), difficulty);
+                    Assert.That(lag, Is.LessThan(previousLag - 1f), difficulty);
+                    previousLag = lag;
+
+                    Vector3 reversedTarget = Quaternion.Euler(0f, -45f, 0f) * Vector3.forward;
+                    Vector3 afterReversal = rig.Tick(reversedTarget * 6f, deltaTime);
+                    Assert.That(Vector3.Angle(direction, afterReversal), Is.LessThanOrEqualTo(
+                        GetFloat(rig.Profile, "TrackingTurnRate") * deltaTime + 0.01f), difficulty);
+                    Assert.That(Vector3.Angle(afterReversal, reversedTarget), Is.GreaterThan(45f));
+                }
+            }
+        }
+
+        [TestCase("Easy", false)]
+        [TestCase("Normal", false)]
+        [TestCase("Hard", false)]
+        [TestCase("Easy", true)]
+        [TestCase("Normal", true)]
+        [TestCase("Hard", true)]
+        public void ChangedActualView_AndReacquisitionCannotSnapToCachedAim(
+            string difficulty, bool reacquire)
+        {
+            using (AimTestRig rig = new AimTestRig(difficulty))
+            {
+                for (int frame = 0; frame < 60; frame++)
+                {
+                    rig.Tick(Vector3.forward * 6f, 1f / 60f);
+                }
+                Vector3 actualDirection = Quaternion.Euler(0f, 80f, 0f) * Vector3.forward;
+                rig.SetActualView(actualDirection);
+                if (reacquire)
+                {
+                    rig.ReplaceTarget();
+                }
+                Vector3 after = rig.Tick(Vector3.forward * 6f, 0.02f);
+                Assert.That(Vector3.Angle(actualDirection, after), Is.LessThanOrEqualTo(
+                    GetFloat(rig.Profile, "TrackingTurnRate") * 0.02f + 0.01f));
+                Assert.That(Vector3.Angle(after, Vector3.forward), Is.GreaterThan(65f));
+            }
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void TravelLook_LevelsViewAndDoesNotFollowHiddenRememberedEnemy(bool hasRememberedEnemy)
+        {
+            using (AimTestRig rig = new AimTestRig("Easy"))
+            {
+                SetField(rig.Intent, "Aim", false);
+                if (!hasRememberedEnemy)
+                {
+                    SetField(rig.Intent, "Target", null);
+                }
+                else
+                {
+                    SetField(rig.Target, "Visible", false);
+                }
+                SetField(rig.Intent, "HasLookPosition", true);
+                SetField(rig.Intent, "LookPosition", new Vector3(8f, 1.15f, 0f));
+                rig.SetActualView(Quaternion.Euler(-55f, 0f, 0f) * Vector3.forward);
+                Vector3 direction = Vector3.zero;
+                for (int frame = 0; frame < 120; frame++)
+                {
+                    direction = rig.Tick(Vector3.back * 6f, 1f / 60f);
+                }
+                Assert.That(Vector3.Angle(direction, Vector3.right), Is.LessThan(1f));
+                Assert.That(Mathf.Abs(direction.y), Is.LessThan(0.01f));
+            }
+        }
+
+        [Test]
+        public void IdleLook_RecoversFromCombatPitchAndCombatOverridesTravelLook()
+        {
+            using (AimTestRig rig = new AimTestRig("Easy"))
+            {
+                SetField(rig.Intent, "Aim", false);
+                SetField(rig.Intent, "Target", null);
+                rig.SetActualView(Quaternion.Euler(65f, 0f, 0f) * Vector3.forward);
+                Vector3 direction = Vector3.zero;
+                for (int frame = 0; frame < 120; frame++)
+                {
+                    direction = rig.Tick(Vector3.forward * 6f, 1f / 60f);
+                }
+                Assert.That(Vector3.Angle(direction, Vector3.forward), Is.LessThan(1f));
+
+                rig.ReplaceTarget();
+                SetField(rig.Intent, "Aim", true);
+                SetField(rig.Intent, "HasLookPosition", true);
+                SetField(rig.Intent, "LookPosition", new Vector3(8f, 1.15f, 0f));
+                direction = rig.Tick(Vector3.forward * 6f, 0.02f);
+                Assert.That(Vector3.Angle(direction, Vector3.forward), Is.LessThan(1f));
+            }
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void PresentationCameraOffsets_DoNotAccumulateIntoControlLook(bool inCombat)
+        {
+            using (AimTestRig rig = new AimTestRig("Easy"))
+            {
+                GameObject presentation = new GameObject("镜头表现偏移");
+                presentation.transform.SetParent(rig.Camera.transform, false);
+                presentation.transform.localRotation = Quaternion.Euler(25f, 8f, 0f);
+                Camera view = presentation.AddComponent<Camera>();
+                view.nearClipPlane = 0.001f;
+                SetField(rig.Camera, "_viewCamera", view);
+                SetField(rig.Intent, "Aim", inCombat);
+                SetField(rig.Intent, "HasLookPosition", true);
+                SetField(rig.Intent, "LookPosition", new Vector3(0f, 1.15f, 8f));
+                for (int frame = 0; frame < 240; frame++)
+                {
+                    rig.Tick(Vector3.forward * 6f, 1f / 60f);
+                }
+                Vector3 look = (Vector3)rig.Camera.GetType().GetMethod("GetLookDirection")
+                    .Invoke(rig.Camera, null);
+                Assert.That(Vector3.Angle(look, Vector3.forward), Is.LessThan(0.1f));
+                if (inCombat)
+                {
+                    Assert.That(GetFloat(rig.Actuator, "AngularError"), Is.GreaterThan(20f));
+                }
+            }
+        }
+
+        [TestCase("Easy")]
+        [TestCase("Normal")]
+        [TestCase("Hard")]
+        public void PendingRecoil_CannotBeErasedByCachedIdealAim(string difficulty)
+        {
+            using (AimTestRig rig = new AimTestRig(difficulty))
+            {
+                rig.Camera.GetType().GetMethod("ApplyRecoilAngles").Invoke(rig.Camera,
+                    new object[] { new Vector2(0f, 40f) });
+                Vector3 direction = rig.Tick(Vector3.forward * 6f, 0.02f);
+                float remaining = Vector3.Angle(direction, Vector3.forward);
+                Assert.That(remaining, Is.GreaterThan(30f));
+                Assert.That(remaining, Is.LessThan(40f));
+            }
+        }
+
+        [Test]
+        public void TravelLook_FollowsNavigationCornerAtEyeLevelAndPreservesExplicitLook()
+        {
+            Vector3 center = new Vector3(10000f, 0f, 10000f);
+            List<NavMeshBuildSource> sources = new List<NavMeshBuildSource>
+            {
+                new NavMeshBuildSource
+                {
+                    shape = NavMeshBuildSourceShape.Box,
+                    transform = Matrix4x4.TRS(center + Vector3.down * 0.5f,
+                        Quaternion.identity, Vector3.one),
+                    size = new Vector3(20f, 1f, 20f),
+                    area = 0
+                },
+                new NavMeshBuildSource
+                {
+                    shape = NavMeshBuildSourceShape.Box,
+                    transform = Matrix4x4.TRS(center + Vector3.up * 2f,
+                        Quaternion.identity, Vector3.one),
+                    size = new Vector3(4f, 4f, 14f),
+                    area = 1
+                }
+            };
+            NavMeshData data = NavMeshBuilder.BuildNavMeshData(NavMesh.GetSettingsByIndex(0),
+                sources, new Bounds(center, new Vector3(25f, 12f, 25f)), Vector3.zero, Quaternion.identity);
+            Assert.That(data, Is.Not.Null);
+            NavMeshDataInstance instance = NavMesh.AddNavMeshData(data);
+            try
+            {
+                using (AimTestRig rig = new AimTestRig("Easy"))
+                {
+                    rig.Owner.position = center + new Vector3(-6f, 0.1f, -6f);
+                    Vector3 destination = center + new Vector3(6f, 0.1f, 6f);
+                    SetField(rig.Intent, "HasMoveDestination", true);
+                    SetField(rig.Intent, "MoveDestination", destination);
+                    object motion = Activator.CreateInstance(GetRuntimeType("AIMotionActuator"),
+                        CreateInputRecorder(new InputRecorder()), rig.Owner, rig.Camera, null);
+                    MethodInfo prepare = motion.GetType().GetMethod("PrepareLook");
+                    object[] args = { rig.Intent };
+                    prepare.Invoke(motion, args);
+                    object prepared = args[0];
+                    Assert.That(GetField<bool>(prepared, "HasLookPosition"), Is.True);
+                    Vector3 look = GetField<Vector3>(prepared, "LookPosition");
+                    Vector3 lookDirection = (look - rig.Camera.transform.position).normalized;
+                    Vector3 directDirection = (destination - rig.Owner.position).normalized;
+                    Assert.That(Mathf.Abs(lookDirection.y), Is.LessThan(0.001f));
+                    Assert.That(Vector3.Angle(lookDirection, directDirection), Is.GreaterThan(10f));
+
+                    Vector3 explicitLook = rig.Owner.position + Vector3.up * 2f;
+                    SetField(prepared, "LookPosition", explicitLook);
+                    args[0] = prepared;
+                    prepare.Invoke(motion, args);
+                    Assert.That(GetField<Vector3>(args[0], "LookPosition"), Is.EqualTo(explicitLook));
+                }
+            }
+            finally
+            {
+                instance.Remove();
+                UnityEngine.Object.DestroyImmediate(data);
+            }
         }
 
         [TestCase("Easy")]
@@ -924,6 +1185,75 @@ namespace GunDemo.Tests
             Assert.That(record, Is.Not.Null);
             return Delegate.CreateDelegate(
                 sendType, recorder, record.MakeGenericMethod(actionType, phaseType));
+        }
+
+        private sealed class AimTestRig : IDisposable
+        {
+            private readonly GameObject _owner;
+            private readonly Transform _pivot;
+            private readonly object _actuator;
+            private readonly object _intent;
+            private readonly MethodInfo _tick;
+            private object _target;
+
+            public object Profile { get; }
+            public object Intent { get { return _intent; } }
+            public object Target { get { return _target; } }
+            public object Actuator { get { return _actuator; } }
+            public Transform Owner { get { return _owner.transform; } }
+            public Component Camera { get; }
+
+            public AimTestRig(string difficulty)
+            {
+                Profile = CreateProfile(difficulty);
+                _owner = new GameObject("AI 跟枪测试");
+                _owner.SetActive(false);
+                _pivot = new GameObject("视线").transform;
+                _pivot.SetParent(_owner.transform, false);
+                _pivot.localPosition = Vector3.up * 1.15f;
+                Type cameraType = GetRuntimeType("FirstPersonCameraCtrl");
+                Component camera = _pivot.gameObject.AddComponent(cameraType);
+                Camera = camera;
+                SetField(camera, "_yawRoot", _owner.transform);
+                SetField(camera, "_pitchPivot", _pivot);
+                Delegate submit = Delegate.CreateDelegate(typeof(Action<Vector3>),
+                    camera, cameraType.GetMethod("SetAimDirection"));
+                Type aimType = GetRuntimeType("AIAimActuator");
+                _actuator = Activator.CreateInstance(aimType, camera, _owner.transform, Profile, submit);
+                _tick = aimType.GetMethod("Tick");
+                _intent = Activator.CreateInstance(GetRuntimeType("AIIntent"));
+                SetField(_intent, "Aim", true);
+                ReplaceTarget();
+                Tick(Vector3.forward * 6f, 0f);
+                SetField(_actuator, "_trackingBias", Vector2.zero);
+            }
+
+            public Vector3 Tick(Vector3 position, float deltaTime)
+            {
+                SetField(_target, "LastKnownPosition", position);
+                SetField(_target, "Distance", position.magnitude);
+                _tick.Invoke(_actuator, new object[] { _intent, null, deltaTime });
+                return _pivot.forward;
+            }
+
+            public void SetActualView(Vector3 direction)
+            {
+                Camera.GetType().GetMethod("SetAimDirection").Invoke(Camera, new object[] { direction });
+            }
+
+            public void ReplaceTarget()
+            {
+                _target = Activator.CreateInstance(GetRuntimeType("AITrackedTarget"));
+                SetField(_target, "Visible", true);
+                Type maskType = GetRuntimeType("AIBodyPointMask");
+                SetField(_target, "VisiblePoints", Enum.Parse(maskType, "Chest"));
+                SetField(_intent, "Target", _target);
+            }
+
+            public void Dispose()
+            {
+                UnityEngine.Object.DestroyImmediate(_owner);
+            }
         }
 
         private sealed class InputRecorder

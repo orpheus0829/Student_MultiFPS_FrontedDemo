@@ -43,6 +43,13 @@ MonoBehaviour:
     - type.animation
     - type.recoil
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 2414b5edfb55a584faf5a2ab7bd7c92c
+    m_Address: character.accessory.bow.prefab
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - type.accessory
+    - type.prefab
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 244564eab3852b9498c7180b88d95cb5
     m_Address: weapon.as_val.animator.first_person_character
     m_ReadOnly: 0
@@ -204,6 +211,13 @@ MonoBehaviour:
     - type.animation
     - type.recoil
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 926616474bef3ac4986a9da26a2663fb
+    m_Address: character.accessory.c4_pocket.prefab
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - type.accessory
+    - type.prefab
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 92673ffc2b52cbe49b5ca835e895cc09
     m_Address: weapon.kinemation.recoil.m1911
     m_ReadOnly: 0
@@ -276,6 +290,13 @@ MonoBehaviour:
     - type.post_game
     - type.ui
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: b830f44c7ecb9834286fd64a26731a63
+    m_Address: character.accessory.headphone.prefab
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - type.accessory
+    - type.prefab
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: bdaffbbaf7444e289f221ff0bb8a1101
     m_Address: character.ellen.voice
     m_ReadOnly: 0
@@ -347,6 +368,13 @@ MonoBehaviour:
     - type.animation
     - type.recoil
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: e64a39372f9b26549ac005a84b27869a
+    m_Address: character.accessory.medallion.prefab
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - type.accessory
+    - type.prefab
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: ebcd729811b8c3843b52a280533834c4
     m_Address: character.player.prefab
     m_ReadOnly: 0
@@ -361,6 +389,13 @@ MonoBehaviour:
     - type.character
     - type.post_game
     - type.ui
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: ecc706c64491c96439e59636fbb63095
+    m_Address: character.accessory.guitar.prefab
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - type.accessory
+    - type.prefab
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: f9f7a274348619e4488d962b77fd0b5c
     m_Address: weapon.mps5.animator.first_person_character

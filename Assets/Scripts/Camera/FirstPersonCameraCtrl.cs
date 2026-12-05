@@ -278,6 +278,14 @@ public class FirstPersonCameraCtrl : MonoBehaviour
         FaceAimDirection();
     }
 
+    public Vector3 GetLookDirection()
+    {
+        Vector3 direction = Quaternion.Euler(_pitch, _yaw, 0f) * Vector3.forward;
+        return _yawRoot && _yawRoot.parent
+            ? _yawRoot.parent.TransformDirection(direction)
+            : direction;
+    }
+
     public void ApplyRecoilAngles(Vector2 angles)
     {
         _yaw += angles.x;

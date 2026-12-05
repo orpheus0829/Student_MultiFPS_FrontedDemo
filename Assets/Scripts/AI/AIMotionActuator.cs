@@ -53,12 +53,43 @@ public sealed class AIMotionActuator
         _nextStuckSample = Time.time + 0.5f;
     }
 
+    public void PrepareLook(ref AIIntent intent)
+    {
+        if (intent.HasLookPosition || !TryGetTravelDirection(intent, out Vector3 direction))
+        {
+            return;
+        }
+        intent.HasLookPosition = true;
+        intent.LookPosition = _camera.GetCenterAimRay().origin + direction * 8f;
+    }
+
     public void Tick(AIIntent intent, AIDifficultyProfile profile)
     {
         if (!intent.HasMoveDestination)
         {
             Stop();
             return;
+        }
+        if (!TryGetTravelDirection(intent, out Vector3 world))
+        {
+            HoldPosition();
+            return;
+        }
+        Vector3 forward = _camera.GetPlanarLookDirection();
+        Vector3 right = Vector3.Cross(Vector3.up, forward);
+        Vector2 input = new Vector2(Vector3.Dot(world, right), Vector3.Dot(world, forward));
+        _send(GJInputAction.Move, PlayerInputPhase.Performed, Vector2.ClampMagnitude(input, 1f));
+        SetSprinting(intent.Sprint && !intent.Aim && !intent.Fire);
+        TryMobility(intent, profile, world);
+        TickStuckRecovery();
+    }
+
+    private bool TryGetTravelDirection(AIIntent intent, out Vector3 direction)
+    {
+        direction = Vector3.zero;
+        if (!intent.HasMoveDestination)
+        {
+            return false;
         }
         bool destinationChanged = !_hasRequestedDestination ||
             Vector3.Distance(_destination, intent.MoveDestination) > DestinationChangeDistance;
@@ -79,17 +110,10 @@ public sealed class AIMotionActuator
         if (!_hasDestination ||
             _navigator.HasArrived(_owner.position, stoppingDistance))
         {
-            HoldPosition();
-            return;
+            return false;
         }
-        Vector3 world = _navigator.GetDirection(_owner.position);
-        Vector3 forward = _camera.GetPlanarLookDirection();
-        Vector3 right = Vector3.Cross(Vector3.up, forward);
-        Vector2 input = new Vector2(Vector3.Dot(world, right), Vector3.Dot(world, forward));
-        _send(GJInputAction.Move, PlayerInputPhase.Performed, Vector2.ClampMagnitude(input, 1f));
-        SetSprinting(intent.Sprint && !intent.Aim && !intent.Fire);
-        TryMobility(intent, profile, world);
-        TickStuckRecovery();
+        direction = _navigator.GetDirection(_owner.position);
+        return direction.sqrMagnitude > 0.001f;
     }
 
     public void Stop()

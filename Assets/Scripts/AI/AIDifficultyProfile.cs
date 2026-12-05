@@ -64,6 +64,8 @@ public sealed class AIDifficultyProfile
     public float MinimumCommitTime { get; private set; }
     public float Hysteresis { get; private set; }
     public float TurnRate { get; private set; }
+    public float TrackingTurnRate { get; private set; }
+    public float TrackingResponseTime { get; private set; }
     public float AimErrorInitial { get; private set; }
     public float AimErrorSettled { get; private set; }
     public float AimSettleTime { get; private set; }
@@ -108,15 +110,8 @@ public sealed class AIDifficultyProfile
 
     public float GetReactionTime(float distance)
     {
-        if (distance > 8f)
-        {
-            return ReactionTime;
-        }
-
-        float closeReaction = Difficulty == AIDifficulty.Hard
-            ? 0.06f
-            : Difficulty == AIDifficulty.Normal ? 0.09f : 0.12f;
-        return Math.Min(ReactionTime, closeReaction);
+        float rangeFactor = Math.Min(1f, Math.Max(0f, distance / 8f));
+        return ReactionTime * (0.85f + 0.15f * rangeFactor);
     }
 
     public static AIDifficultyProfile Create(AIDifficulty difficulty)
@@ -133,6 +128,7 @@ public sealed class AIDifficultyProfile
             p.SightRange = 50f; p.FovDegrees = 150f; p.HearingRadius = 26f;
             p.SenseInterval = 0.16f; p.ReactionTime = 0.4f; p.MemoryDuration = 4.5f;
             p.DecisionInterval = 0.3f; p.MinimumCommitTime = 1.1f; p.TurnRate = 240f;
+            p.TrackingTurnRate = 120f; p.TrackingResponseTime = 0.24f;
             p.AimErrorInitial = 3.5f; p.AimErrorSettled = 1.8f; p.AimSettleTime = 0.9f;
             p.LeadFactor = 0.35f; p.HeadshotChance = 0.08f;
             p.RecoilCompensation = 0.25f;
@@ -162,6 +158,7 @@ public sealed class AIDifficultyProfile
             p.SenseInterval = 0.07f; p.ReactionTime = 0.12f; p.MemoryDuration = 10f;
             p.DecisionInterval = 0.1f; p.MinimumCommitTime = 0.35f; p.Hysteresis = 0.08f;
             p.TurnRate = 470f; p.AimErrorInitial = 1.7f; p.AimErrorSettled = 0.55f;
+            p.TrackingTurnRate = 420f; p.TrackingResponseTime = 0.055f;
             p.AimSettleTime = 0.25f; p.LeadFactor = 0.9f; p.HeadshotChance = 0.25f;
             p.RecoilCompensation = 0.85f; p.FireSpreadGate = 4.5f;
             p.TacticalReloadRatio = 0.65f;
@@ -186,6 +183,7 @@ public sealed class AIDifficultyProfile
         p.SightRange = 56f; p.FovDegrees = 160f; p.HearingRadius = 30f;
         p.SenseInterval = 0.12f; p.ReactionTime = 0.28f; p.MemoryDuration = 6f;
         p.DecisionInterval = 0.2f; p.MinimumCommitTime = 0.7f; p.TurnRate = 340f;
+        p.TrackingTurnRate = 240f; p.TrackingResponseTime = 0.12f;
         p.AimErrorInitial = 2.8f; p.AimErrorSettled = 1.2f; p.AimSettleTime = 0.55f;
         p.LeadFactor = 0.65f; p.HeadshotChance = 0.16f; p.RecoilCompensation = 0.5f;
         p.FireSpreadGate = 6f;

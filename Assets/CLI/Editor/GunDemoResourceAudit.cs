@@ -128,6 +128,7 @@ public static class GunDemoResourceAudit
         GunDemoResourceAuditReport report = new GunDemoResourceAuditReport();
         AddressableAssetSettings settings = AddressableAssetSettingsDefaultObject.GetSettings(false);
         Dictionary<string, AddressableAssetEntry> entries = ReadEntries(settings, report);
+        InspectAccessories(entries, report);
         InspectAssets("t:ScriptableObject", "Assets/SO", entries, report);
         InspectAssets("t:Prefab", "Assets/Prefabs", entries, report);
 
@@ -154,6 +155,40 @@ public static class GunDemoResourceAudit
         report.Problems.Sort(StringComparer.Ordinal);
         report.Passed = report.Problems.Count == 0;
         return report;
+    }
+
+    private static void InspectAccessories(
+        Dictionary<string, AddressableAssetEntry> entries, GunDemoResourceAuditReport report)
+    {
+        const string folder = "Assets/Prefabs/Characters/Accessories";
+        if (!AssetDatabase.IsValidFolder(folder))
+        {
+            return;
+        }
+        foreach (string guid in AssetDatabase.FindAssets("t:Prefab", new[] { folder }))
+        {
+            string path = AssetDatabase.GUIDToAssetPath(guid);
+            AddressableAssetEntry registered = null;
+            foreach (AddressableAssetEntry entry in entries.Values)
+            {
+                if (entry.guid == guid)
+                {
+                    registered = entry;
+                    break;
+                }
+            }
+            if (registered == null)
+            {
+                report.Problems.Add("角色挂件未登记：" + path);
+                continue;
+            }
+            if (!registered.address.StartsWith("character.accessory.", StringComparison.Ordinal) ||
+                registered.parentGroup.Name != "Characters" ||
+                !registered.labels.Contains("type.accessory"))
+            {
+                report.Problems.Add("角色挂件登记分类不正确：" + path);
+            }
+        }
     }
 
     private static Dictionary<string, AddressableAssetEntry> ReadEntries(

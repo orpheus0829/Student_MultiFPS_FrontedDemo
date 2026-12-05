@@ -244,7 +244,7 @@ try
         } -Required | Out-Null
 
         $verified = Invoke-CapturedStep "项目专属检查" "verification.json" {
-            & $unityCli command --project-path=$ProjectPath gundemo verification_bundle --format json
+            & $unityCli command --project-path=$ProjectPath gundemo verification_bundle --timeout 120 --format json
         } -Required
 
         if ($verified)

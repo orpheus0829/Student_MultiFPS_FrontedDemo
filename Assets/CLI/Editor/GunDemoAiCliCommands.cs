@@ -23,6 +23,12 @@ public static class GunDemoAiCliCommands
         CheckAscending(report, "视距", easy.SightRange, normal.SightRange, hard.SightRange);
         CheckAscending(report, "听距", easy.HearingRadius, normal.HearingRadius, hard.HearingRadius);
         CheckDescending(report, "反应时间", easy.ReactionTime, normal.ReactionTime, hard.ReactionTime);
+        CheckDescending(report, "近距反应时间", easy.GetReactionTime(3f),
+            normal.GetReactionTime(3f), hard.GetReactionTime(3f));
+        CheckAscending(report, "跟枪速度", easy.TrackingTurnRate,
+            normal.TrackingTurnRate, hard.TrackingTurnRate);
+        CheckDescending(report, "跟枪响应时间", easy.TrackingResponseTime,
+            normal.TrackingResponseTime, hard.TrackingResponseTime);
         CheckDescending(report, "稳定瞄准误差", easy.AimErrorSettled,
             normal.AimErrorSettled, hard.AimErrorSettled);
         CheckAscending(report, "爆头概率", easy.HeadshotChance,
@@ -56,6 +62,10 @@ public static class GunDemoAiCliCommands
             SightRange = profile.SightRange,
             HearingRadius = profile.HearingRadius,
             ReactionTime = profile.ReactionTime,
+            CloseReactionTime = profile.GetReactionTime(3f),
+            TurnRate = profile.TurnRate,
+            TrackingTurnRate = profile.TrackingTurnRate,
+            TrackingResponseTime = profile.TrackingResponseTime,
             AimErrorSettled = profile.AimErrorSettled,
             FireSpreadGate = profile.FireSpreadGate,
             CanSwitchWeapon = profile.CanSwitchWeapon,
@@ -65,7 +75,10 @@ public static class GunDemoAiCliCommands
         if (profile.SightRange <= 6f || profile.HearingRadius <= 6f ||
             profile.SenseInterval <= 0f || profile.ReactionTime < 0f ||
             profile.ReactionTime >= profile.CombatHoldMin ||
-            profile.TurnRate <= 0f || profile.CombatHoldMax < profile.CombatHoldMin ||
+            profile.TurnRate <= 0f || profile.TrackingTurnRate <= 0f ||
+            profile.TrackingResponseTime <= 0f ||
+            profile.GetReactionTime(0f) < profile.ReactionTime * 0.75f ||
+            profile.CombatHoldMax < profile.CombatHoldMin ||
             profile.FireSpreadGate <= profile.AimErrorSettled ||
             !profile.CanSwitchWeapon || !profile.CanMelee)
         {
@@ -150,6 +163,10 @@ public sealed class GunDemoAiProfileSummary
     public float SightRange { get; set; }
     public float HearingRadius { get; set; }
     public float ReactionTime { get; set; }
+    public float CloseReactionTime { get; set; }
+    public float TurnRate { get; set; }
+    public float TrackingTurnRate { get; set; }
+    public float TrackingResponseTime { get; set; }
     public float AimErrorSettled { get; set; }
     public float FireSpreadGate { get; set; }
     public bool CanSwitchWeapon { get; set; }

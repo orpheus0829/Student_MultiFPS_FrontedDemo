@@ -108,6 +108,7 @@ public static class GunDemoAddressableConfigurator
         RemoveEntriesByAddressPrefix(settings, "ui.kill.skull.", null);
         ConfigureSharedEffects(settings, groups[EffectsGroup], configuredGuids, report);
         ConfigureSignals(settings, groups[LocalCommonGroup], configuredGuids, report);
+        ConfigureAccessories(settings, groups[CharactersGroup], configuredGuids, report);
         Register(settings, groups[EffectsGroup],
             "Assets/Resource/Effects/Outlines/DeathKillerOutline.mat",
             DeathKillerOutline.MaterialResourceId,
@@ -308,6 +309,23 @@ public static class GunDemoAddressableConfigurator
         report.WeaponCount = weaponGuids.Length;
         report.Passed = report.Problems.Count == 0;
         return report;
+    }
+
+    private static void ConfigureAccessories(
+        AddressableAssetSettings settings,
+        AddressableAssetGroup group,
+        Dictionary<string, string> configuredGuids,
+        GunDemoAddressableConfigureReport report)
+    {
+        string[] names = { "Bow", "C4_Pocket", "Guitar", "Headphone", "Medallion" };
+        string[] ids = { "bow", "c4_pocket", "guitar", "headphone", "medallion" };
+        for (int i = 0; i < names.Length; i++)
+        {
+            Register(settings, group,
+                "Assets/Prefabs/Characters/Accessories/" + names[i] + "_Charm.prefab",
+                "character.accessory." + ids[i] + ".prefab",
+                new[] { "type.prefab", "type.accessory" }, configuredGuids, report);
+        }
     }
 
     private static void RegisterInteractionUi(
