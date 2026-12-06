@@ -56,6 +56,7 @@ public sealed class MatchReplayActorBootstrap
     public int Kills;
     public string PlayerName;
     public string ModelId;
+    public AccountAccessoryData Accessories = new AccountAccessoryData();
     public string PrefabResourceId = "character.ai_player.prefab";
     public Vector3 Position;
     public Quaternion Rotation;

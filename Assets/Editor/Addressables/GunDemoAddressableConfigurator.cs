@@ -325,7 +325,24 @@ public static class GunDemoAddressableConfigurator
                 "Assets/Prefabs/Characters/Accessories/" + names[i] + "_Charm.prefab",
                 "character.accessory." + ids[i] + ".prefab",
                 new[] { "type.prefab", "type.accessory" }, configuredGuids, report);
+            Register(settings, group,
+                "Assets/SO/Accessories/" + names[i] + "_Charm.asset",
+                "character.accessory." + ids[i] + ".data",
+                new[] { "type.data", "type.accessory" }, configuredGuids, report);
         }
+
+        Register(settings, group,
+            "Assets/SO/Accessories/SharedMountSettings.asset",
+            AccessoryMountSettingsSO.DefaultResourceId,
+            new[] { "type.data", "type.accessory" }, configuredGuids, report);
+        Register(settings, group,
+            "Assets/Resource/Characters/Accessories/Materials/AccessoryCord.mat",
+            "character.accessory.cord.material",
+            new[] { "type.material", "type.accessory" }, configuredGuids, report);
+        Register(settings, group,
+            "Assets/Prefabs/Characters/Accessories/AccessoryCordSocket.prefab",
+            "character.accessory.socket.prefab",
+            new[] { "type.prefab", "type.accessory" }, configuredGuids, report);
     }
 
     private static void RegisterInteractionUi(

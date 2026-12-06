@@ -306,6 +306,7 @@ public sealed class MatchReplayRecorder
         actor.TryGetComponent(out WeaponActionCtrl action);
         actor.TryGetComponent(out PlayerAnimationCtrl animation);
         actor.TryGetComponent(out PlayerKinemationViewCtrl kinemation);
+        actor.TryGetComponent(out CharacterAccessoryCtrl accessories);
         FirstPersonCameraCtrl camera = actor.GetComponentInChildren<FirstPersonCameraCtrl>(true);
         return new MatchReplayActorBootstrap
         {
@@ -316,6 +317,7 @@ public sealed class MatchReplayRecorder
             PrefabResourceId = participant.IsAI ? "character.ai_player.prefab" : "character.player.prefab",
             PlayerName = participant.Info.PlayerName,
             ModelId = model ? model.CurrentModelId : participant.ConfiguredModelId,
+            Accessories = accessories ? accessories.CaptureEquipment() : new AccountAccessoryData(),
             Position = actor.transform.position,
             Rotation = actor.transform.rotation,
             CameraRotation = camera ? camera.transform.rotation : actor.transform.rotation,

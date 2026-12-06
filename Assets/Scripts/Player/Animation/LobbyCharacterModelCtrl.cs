@@ -13,10 +13,15 @@ public sealed class LobbyCharacterModelCtrl : MonoBehaviour
     private Renderer[] _authoredRenderers;
     private bool[] _authoredRendererStates;
     private Animator _authoredAnimator;
+    private Animator _loadedAnimator;
     private LobbyPlayerAnimationCtrl _animationCtrl;
     private int _switchRequestVersion;
     private ResourceScope _modelResources;
     public string CurrentModelId { get; private set; }
+    public Animator CurrentBodyAnimator
+    {
+        get { return _loadedModel ? _loadedAnimator : _authoredAnimator; }
+    }
     public bool ModelOptionsUnavailable
     {
         get { return _modelOptions == null || _modelOptions.Length == 0; }
@@ -157,6 +162,7 @@ public sealed class LobbyCharacterModelCtrl : MonoBehaviour
         SetLayerRecursively(instance.transform, LayerMask.NameToLayer("ThirdPersonBody"));
         SetAuthoredBodyVisible(false);
         Animator animator = instance.GetComponentInChildren<Animator>(true);
+        _loadedAnimator = animator;
         if (animator)
         {
             CharacterAnimatedFootBinding.Bind(animator);
@@ -193,6 +199,7 @@ public sealed class LobbyCharacterModelCtrl : MonoBehaviour
         if (!_loadedModel) return;
         GameObject oldModel = _loadedModel;
         _loadedModel = null;
+        _loadedAnimator = null;
         oldModel.SetActive(false);
         if (!resources.ReleaseInstance(oldModel)) Destroy(oldModel);
     }

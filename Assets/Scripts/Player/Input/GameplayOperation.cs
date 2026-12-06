@@ -13,7 +13,8 @@ public enum GameplayOperationKind
     Authority = 7,
     SpawnProtection = 8,
     MovementLock = 9,
-    CameraControl = 10
+    CameraControl = 10,
+    AccessoryEquipment = 11
 }
 
 [Serializable]
@@ -27,6 +28,7 @@ public struct GameplayOperation
     public Vector3 Direction;
     public string TargetId;
     public string ResourceId;
+    public string StringValue;
     public int IntValue;
     public bool BoolValue;
     public MatchReplaySpawnProtection Protection;

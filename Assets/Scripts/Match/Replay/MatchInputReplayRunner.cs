@@ -223,7 +223,14 @@ public sealed class MatchInputReplayRunner : IDisposable
                 else if (instruction.Kind == MatchReplayInstructionKind.Operation &&
                     _actors.TryGetValue(instruction.ActorSlot, out Actor actor) && actor.Router)
                 {
-                    actor.Router.Execute(instruction.Operation);
+                    if (instruction.Operation.Kind == GameplayOperationKind.AccessoryEquipment)
+                    {
+                        ApplyAccessoryEquipment(actor.Root, instruction.Operation.StringValue);
+                    }
+                    else
+                    {
+                        actor.Router.Execute(instruction.Operation);
+                    }
                 }
                 else if (instruction.Kind == MatchReplayInstructionKind.Lifecycle &&
                     instruction.Lifecycle != null && _lifecycle)
@@ -806,6 +813,10 @@ public sealed class MatchInputReplayRunner : IDisposable
         SceneManager.MoveGameObjectToScene(instance, _scene);
         _simulation.RegisterActor(bootstrap.Slot, instance, bootstrap.Team);
         DisableActorInput(instance);
+        if (instance.TryGetComponent(out CharacterAccessoryCtrl accessories))
+        {
+            accessories.ApplyEquipmentSnapshot(bootstrap.Accessories ?? new AccountAccessoryData());
+        }
         instance.transform.SetPositionAndRotation(bootstrap.Position, bootstrap.Rotation);
         CacheReplayRenderers(instance);
         instance.SetActive(true);
@@ -897,6 +908,14 @@ public sealed class MatchInputReplayRunner : IDisposable
             }
             instance.GetComponent<WeaponActionCtrl>()?.CancelCurrentAction(
                 WeaponActionCancelReason.WeaponChanged, true);
+        }
+        if (accessories)
+        {
+            await accessories.PrepareCurrentPresentationAsync();
+            if (_disposed || generation != _generation)
+            {
+                return;
+            }
         }
         if (actor.Kinemation)
         {
@@ -1003,6 +1022,24 @@ public sealed class MatchInputReplayRunner : IDisposable
         SetActorControlsEnabled(instance);
         CacheRegisteredObject(instance);
         ActorReady?.Invoke(bootstrap.Slot, instance);
+    }
+
+    private static void ApplyAccessoryEquipment(GameObject actor, string json)
+    {
+        if (!actor || !actor.TryGetComponent(out CharacterAccessoryCtrl accessories))
+        {
+            return;
+        }
+        if (string.IsNullOrWhiteSpace(json))
+        {
+            throw new InvalidOperationException("操作回放的装扮数据为空。");
+        }
+        AccountAccessoryData source = JsonUtility.FromJson<AccountAccessoryData>(json);
+        if (source == null || !AccountAccessoryData.TryCreateEquipment(source, out AccountAccessoryData snapshot))
+        {
+            throw new InvalidOperationException("操作回放的装扮数据无效。");
+        }
+        accessories.ApplyEquipmentSnapshot(snapshot);
     }
 
     private static void DisableActorInput(GameObject instance)

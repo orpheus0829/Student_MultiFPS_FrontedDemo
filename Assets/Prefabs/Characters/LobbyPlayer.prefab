@@ -24,6 +24,7 @@ GameObject:
   - component: {fileID: 4225435778704899023}
   - component: {fileID: 6158140525558624548}
   - component: {fileID: 7592185102846139821}
+  - component: {fileID: 8557961648429592606}
   m_Layer: 0
   m_Name: LobbyPlayer
   m_TagString: Untagged
@@ -288,6 +289,21 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CombatVoiceCtrl
   _voiceResourceId: character.anbi.voice
   _audioSource: {fileID: 0}
+--- !u!114 &8557961648429592606
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 100000}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f1431d1a25b3428d8c4253c9176df208, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::CharacterAccessoryCtrl
+  _definitionResourceId:
+  _player: {fileID: 0}
+  _lobby: {fileID: 100005}
 --- !u!1 &100008
 GameObject:
   m_ObjectHideFlags: 0

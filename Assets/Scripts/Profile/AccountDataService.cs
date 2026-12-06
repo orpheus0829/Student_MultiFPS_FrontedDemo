@@ -126,6 +126,7 @@ public sealed class AccountDataDocument
     public AccountIdentityData Identity = new AccountIdentityData();
     public AccountPreferencesData Preferences = new AccountPreferencesData();
     public PlayerLoadoutProfile Loadout;
+    public AccountAccessoryData Accessories = new AccountAccessoryData();
     public AccountRangeData ShootingRange = new AccountRangeData();
     public List<MatchHistoryRecord> MatchHistory;
 }
@@ -158,6 +159,8 @@ public sealed class AccountDataService
     public AccountPreferencesData Preferences { get { return Clone(_data.Preferences); } }
     public AccountRangeData ShootingRange { get { return Clone(_data.ShootingRange); } }
     public PlayerLoadoutProfile Loadout { get { return Clone(_data.Loadout); } }
+    public AccountAccessoryData Accessories { get { return _data.Accessories.Clone(); } }
+    public int AccessoryRevision { get; private set; }
     public List<MatchHistoryRecord> MatchHistory { get { return Clone(_data).MatchHistory; } }
 
     public static AccountDataService Current
@@ -207,6 +210,11 @@ public sealed class AccountDataService
         if (_data.ShootingRange == null) _data.ShootingRange = new AccountRangeData();
         if (_data.ShootingRange.Targets == null)
             _data.ShootingRange.Targets = new List<RangeTargetEditData>();
+        if (_data.Accessories == null) _data.Accessories = new AccountAccessoryData();
+        if (_data.Accessories.Bindings == null)
+            _data.Accessories.Bindings = new List<AccessoryEquipmentData>();
+        if (_data.Accessories.Hosts == null)
+            _data.Accessories.Hosts = new List<AccessoryHostEquipmentData>();
     }
 
     public static AccountDataService ForAccount(string accountId)
@@ -290,6 +298,52 @@ public sealed class AccountDataService
         AccountDataDocument next = Clone(_data);
         next.MatchHistory = records;
         return CommitDocument(Clone(next));
+    }
+
+    public bool SetAccessoryBindings(List<AccessoryEquipmentData> bindings)
+    {
+        if (!_canSave || !AccountAccessoryData.TryCreate(bindings, out AccountAccessoryData accessories))
+        {
+            return false;
+        }
+        AccountAccessoryData next = _data.Accessories.Clone();
+        next.Bindings = accessories.Bindings;
+        return CommitAccessories(next);
+    }
+
+    public bool SetAccessoryHostBindings(AccessoryTargets target, string hostId, List<AccessoryEquipmentData> bindings)
+    {
+        if (!_canSave || string.IsNullOrWhiteSpace(hostId) || bindings == null)
+        {
+            return false;
+        }
+        AccountAccessoryData accessories = _data.Accessories.Clone();
+        string normalizedId = hostId.Trim();
+        RemoveAccessoryHost(accessories, target, normalizedId);
+        accessories.Hosts.Add(new AccessoryHostEquipmentData
+        {
+            Target = target,
+            HostId = normalizedId,
+            Bindings = bindings
+        });
+        return CommitAccessories(accessories);
+    }
+
+    public bool ResetAccessoryHostBindings(AccessoryTargets target, string hostId)
+    {
+        if (!_canSave || string.IsNullOrWhiteSpace(hostId) ||
+            (target != AccessoryTargets.Character && target != AccessoryTargets.Weapon))
+        {
+            return false;
+        }
+        AccountAccessoryData accessories = _data.Accessories.Clone();
+        RemoveAccessoryHost(accessories, target, hostId.Trim());
+        return CommitAccessories(accessories);
+    }
+
+    public bool ClearAccessories()
+    {
+        return CommitAccessories(new AccountAccessoryData());
     }
 
     public bool SetRangeLayout(List<RangeTargetEditData> targets)
@@ -407,6 +461,34 @@ public sealed class AccountDataService
         return true;
     }
 
+    private bool CommitAccessories(AccountAccessoryData source)
+    {
+        if (!_canSave || !AccountAccessoryData.TryCreateEquipment(source, out AccountAccessoryData accessories))
+        {
+            return false;
+        }
+        AccountDataDocument next = Clone(_data);
+        next.Accessories = accessories;
+        if (!CommitDocument(next))
+        {
+            return false;
+        }
+        AccessoryRevision++;
+        return true;
+    }
+
+    private static void RemoveAccessoryHost(AccountAccessoryData accessories, AccessoryTargets target, string hostId)
+    {
+        for (int i = accessories.Hosts.Count - 1; i >= 0; i--)
+        {
+            AccessoryHostEquipmentData host = accessories.Hosts[i];
+            if (host != null && host.Target == target && string.Equals(host.HostId, hostId, StringComparison.Ordinal))
+            {
+                accessories.Hosts.RemoveAt(i);
+            }
+        }
+    }
+
     private static T Clone<T>(T value) where T : class
     {
         if (value == null) return null;
@@ -415,6 +497,8 @@ public sealed class AccountDataService
         {
             if (source.MatchHistory == null) document.MatchHistory = null;
             if (source.Loadout == null) document.Loadout = null;
+            document.Accessories = source.Accessories == null
+                ? new AccountAccessoryData() : source.Accessories.Clone();
         }
         return copy;
     }

@@ -129,6 +129,7 @@ public static class GunDemoResourceAudit
         AddressableAssetSettings settings = AddressableAssetSettingsDefaultObject.GetSettings(false);
         Dictionary<string, AddressableAssetEntry> entries = ReadEntries(settings, report);
         InspectAccessories(entries, report);
+        report.Problems.AddRange(GunDemoAccessoryCliCommands.InspectAccessories().Problems);
         InspectAssets("t:ScriptableObject", "Assets/SO", entries, report);
         InspectAssets("t:Prefab", "Assets/Prefabs", entries, report);
 
