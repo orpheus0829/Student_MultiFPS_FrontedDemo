@@ -16,13 +16,9 @@ public sealed class AccessoryAuthoringPreview : ScriptableObject
 
     [SerializeField] private GameObject _root;
     [SerializeField] private AccessoryMountSettingsSO _settings;
-    [SerializeField] private AccessoryTargets _target;
     [SerializeField] private string _hostId;
     [SerializeField] private GameObject _host;
-    [SerializeField] private Animator _animator;
     [SerializeField] private Transform _muzzle;
-    [SerializeField] private AccessoryCharacterPresentation _presentation;
-    [SerializeField] private SkinnedMeshRenderer _firstPersonSkin;
     [SerializeField] private string _selectedSlotId;
     [SerializeField] private GameObject _socketPrefab;
     [SerializeField] private List<MountNode> _nodes = new List<MountNode>();
@@ -37,10 +33,8 @@ public sealed class AccessoryAuthoringPreview : ScriptableObject
 
     public GameObject Root { get { return _root; } }
     public AccessoryMountSettingsSO Settings { get { return _settings; } }
-    public AccessoryTargets Target { get { return _target; } }
     public string HostId { get { return _hostId; } }
     public GameObject Host { get { return _host; } }
-    public AccessoryCharacterPresentation Presentation { get { return _presentation; } }
     public string SelectedSlotId { get { return _selectedSlotId; } }
     public Transform Anchor
     {
@@ -55,7 +49,7 @@ public sealed class AccessoryAuthoringPreview : ScriptableObject
         get
         {
             AccessoryMountSlot slot = FindSelectedSlot();
-            return slot != null && slot.Kind == AccessoryKind.Suspended ? Anchor : null;
+            return slot != null ? Anchor : null;
         }
     }
     public Transform CordDirection
@@ -102,8 +96,7 @@ public sealed class AccessoryAuthoringPreview : ScriptableObject
             return true;
         }
         AccessoryMountSlot slot = FindSelectedSlot();
-        if (!CanEditInActiveScene() || slot == null || !prefab || definition.Kind != slot.Kind ||
-            !definition.Supports(_target) || (definition.Kind == AccessoryKind.Suspended && !cordMaterial))
+        if (!CanEditInActiveScene() || slot == null || !prefab || !cordMaterial)
         {
             return false;
         }
@@ -124,17 +117,13 @@ public sealed class AccessoryAuthoringPreview : ScriptableObject
         Transform wrapper = new GameObject("试看模型位姿").transform;
         wrapper.SetParent(_sampleRoot.transform, false);
         Instantiate(prefab, wrapper, false);
-        TubePathRenderer cord = null;
-        if (definition.Kind == AccessoryKind.Suspended)
-        {
-            GameObject line = new GameObject("试看绳子");
-            line.transform.SetParent(_sampleRoot.transform, false);
-            cord = line.AddComponent<TubePathRenderer>();
-            cord.SharedMaterial = cordMaterial;
-        }
+        GameObject line = new GameObject("试看绳子");
+        line.transform.SetParent(_sampleRoot.transform, false);
+        TubePathRenderer cord = line.AddComponent<TubePathRenderer>();
+        cord.SharedMaterial = cordMaterial;
         _sampleVisual = _sampleRoot.AddComponent<AccessoryVisualCtrl>();
         _sampleVisual.Initialize(definition, wrapper, _sampleAnchor, cord);
-        if (definition.Kind == AccessoryKind.Suspended && _socketPrefab)
+        if (_socketPrefab)
         {
             Transform socket = new GameObject("试看底座").transform;
             socket.SetParent(_sampleRoot.transform, false);
@@ -193,10 +182,8 @@ public sealed class AccessoryAuthoringPreview : ScriptableObject
         }
     }
 
-    public void Initialize(GameObject root, AccessoryMountSettingsSO settings, AccessoryTargets target,
-        string hostId, GameObject host, Animator animator, Transform muzzle,
-        AccessoryCharacterPresentation presentation, SkinnedMeshRenderer skin, string selectedSlotId,
-        GameObject socketPrefab)
+    public void Initialize(GameObject root, AccessoryMountSettingsSO settings, string hostId,
+        GameObject host, Transform muzzle, string selectedSlotId, GameObject socketPrefab)
     {
         if (_root != root)
         {
@@ -204,13 +191,9 @@ public sealed class AccessoryAuthoringPreview : ScriptableObject
         }
         _root = root;
         _settings = settings;
-        _target = target;
         _hostId = hostId;
         _host = host;
-        _animator = animator;
         _muzzle = muzzle;
-        _presentation = presentation;
-        _firstPersonSkin = skin;
         _selectedSlotId = selectedSlotId;
         _socketPrefab = socketPrefab;
         _binding = null;
@@ -233,8 +216,8 @@ public sealed class AccessoryAuthoringPreview : ScriptableObject
 
     public bool SelectSlot(string slotId)
     {
-        AccessoryMountSlot slot = _settings ? _settings.FindHostSlot(_target, _hostId, slotId) : null;
-        if (slot == null || slot.Target != _target)
+        AccessoryMountSlot slot = _settings ? _settings.FindHostSlot(_hostId, slotId) : null;
+        if (slot == null)
         {
             return false;
         }
@@ -303,28 +286,6 @@ public sealed class AccessoryAuthoringPreview : ScriptableObject
         SceneView.RepaintAll();
     }
 
-    public void SetMountBone(HumanBodyBones bone)
-    {
-        if (!CanEditInActiveScene() || _target != AccessoryTargets.Character ||
-            bone < 0 || bone >= HumanBodyBones.LastBone)
-        {
-            return;
-        }
-        MountNode node = FindNode(_selectedSlotId);
-        AccessoryMountPoint snapshot = CaptureNode(node);
-        if (snapshot == null || snapshot.Bone == bone)
-        {
-            return;
-        }
-        Undo.RecordObjects(GetEditableObjects(), "调整安装点人体部位");
-        node.Point = snapshot;
-        node.Point.SetBone(bone);
-        ApplyNodePose(node);
-        WriteDraft(node);
-        RenameNode(node);
-        SceneView.RepaintAll();
-    }
-
     public void SetAccessoryScale(float scale)
     {
         if (!CanEditInActiveScene())
@@ -372,11 +333,11 @@ public sealed class AccessoryAuthoringPreview : ScriptableObject
         }
         Dictionary<string, AccessoryMountPoint> snapshots = new Dictionary<string, AccessoryMountPoint>(
             StringComparer.Ordinal);
-        IReadOnlyList<AccessoryMountSlot> slots = _settings.GetHostSlots(_target, _hostId);
+        IReadOnlyList<AccessoryMountSlot> slots = _settings.GetHostSlots(_hostId);
         for (int i = 0; i < slots.Count; i++)
         {
             AccessoryMountSlot slot = slots[i];
-            if (slot == null || slot.Target != _target)
+            if (slot == null)
             {
                 continue;
             }
@@ -392,8 +353,8 @@ public sealed class AccessoryAuthoringPreview : ScriptableObject
         Undo.RecordObjects(GetEditableObjects(), "保存安装点草稿");
         foreach (KeyValuePair<string, AccessoryMountPoint> entry in snapshots)
         {
-            AccessoryMountSlot slot = _settings.FindHostSlot(_target, _hostId, entry.Key);
-            _settings.SaveHostPoint(_target, _hostId, entry.Key, _presentation, entry.Value);
+            AccessoryMountSlot slot = _settings.FindHostSlot(_hostId, entry.Key);
+            _settings.SaveHostPoint(_hostId, entry.Key, entry.Value);
             MountNode node = FindNode(entry.Key);
             node.Point = entry.Value.Clone();
             WriteDraft(node);
@@ -413,12 +374,12 @@ public sealed class AccessoryAuthoringPreview : ScriptableObject
         {
             return false;
         }
-        IReadOnlyList<AccessoryMountSlot> slots = _settings.GetHostSlots(_target, _hostId);
+        IReadOnlyList<AccessoryMountSlot> slots = _settings.GetHostSlots(_hostId);
         for (int i = 0; i < slots.Count; i++)
         {
             AccessoryMountSlot slot = slots[i];
-            if (slot != null && slot.Target == _target &&
-                !ArePointsEqual(CaptureNode(FindNode(slot.Id)), slot.GetPoint(_presentation)))
+            if (slot != null &&
+                !ArePointsEqual(CaptureNode(FindNode(slot.Id)), slot.Point))
             {
                 return true;
             }
@@ -436,12 +397,12 @@ public sealed class AccessoryAuthoringPreview : ScriptableObject
         for (int i = 0; i < _nodes.Count; i++)
         {
             MountNode node = _nodes[i];
-            AccessoryMountSlot slot = _settings.FindHostSlot(_target, _hostId, node.SlotId);
-            if (slot == null || slot.Target != _target)
+            AccessoryMountSlot slot = _settings.FindHostSlot(_hostId, node.SlotId);
+            if (slot == null)
             {
                 continue;
             }
-            node.Point = slot.GetPoint(_presentation).Clone();
+            node.Point = slot.Point.Clone();
             ApplyNodePose(node);
             WriteDraft(node);
             RenameNode(node);
@@ -479,37 +440,10 @@ public sealed class AccessoryAuthoringPreview : ScriptableObject
         }
     }
 
-    public bool SwitchCharacterHost(GameObject host, Animator animator, SkinnedMeshRenderer skin,
-        AccessoryCharacterPresentation presentation)
-    {
-        if (!CanEditInActiveScene() || _target != AccessoryTargets.Character || !host || !animator)
-        {
-            return false;
-        }
-        AccessoryMountBinding binding = CreateHostBinding(host, animator, null, presentation, skin);
-        if (binding == null || !CaptureDrafts())
-        {
-            return false;
-        }
-        Undo.RecordObjects(GetEditableObjects(), "切换完整模型与第一人称手臂");
-        _host = host;
-        _animator = animator;
-        _firstPersonSkin = skin;
-        _presentation = presentation;
-        _binding = binding;
-        for (int i = 0; i < _nodes.Count; i++)
-        {
-            ApplyNodePose(_nodes[i]);
-            WriteDraft(_nodes[i]);
-        }
-        SceneView.RepaintAll();
-        return true;
-    }
-
     public void AddMountNode(AccessoryMountSlot slot)
     {
-        if (!CanEditInActiveScene() || slot == null || slot.Target != _target ||
-            _settings.FindHostSlot(_target, _hostId, slot.Id) == null)
+        if (!CanEditInActiveScene() || slot == null ||
+            _settings.FindHostSlot(_hostId, slot.Id) == null)
         {
             return;
         }
@@ -533,7 +467,7 @@ public sealed class AccessoryAuthoringPreview : ScriptableObject
         node = new MountNode
         {
             SlotId = slot.Id,
-            Point = slot.GetPoint(_presentation).Clone(),
+            Point = slot.Point.Clone(),
             Anchor = anchor
         };
         node.DraftData = FindChildWithPrefix(anchor, DraftNodePrefix);
@@ -542,12 +476,8 @@ public sealed class AccessoryAuthoringPreview : ScriptableObject
             node.DraftDirection = node.DraftData.Find(DraftDirectionName);
             ReadDraft(node);
         }
-        else
-        {
-            ReadBoneFromName(node, anchor.name);
-        }
         _nodes.Add(node);
-        EnsureSocketNodes(node, slot.Kind);
+        EnsureSocketNodes(node);
         EnsureDraftNodes(node);
         if (created)
         {
@@ -618,33 +548,11 @@ public sealed class AccessoryAuthoringPreview : ScriptableObject
 
     public AccessoryMountBinding CreateBinding()
     {
-        if (_binding == null)
+        if (_binding == null && _host)
         {
-            _binding = CreateHostBinding(_host, _animator, _muzzle, _presentation, _firstPersonSkin);
+            _binding = AccessoryMountBinding.CreateWeapon(_host.transform, _muzzle);
         }
         return _binding;
-    }
-
-    private AccessoryMountBinding CreateHostBinding(GameObject host, Animator animator, Transform muzzle,
-        AccessoryCharacterPresentation presentation, SkinnedMeshRenderer skin)
-    {
-        if (!host)
-        {
-            return null;
-        }
-        if (_target == AccessoryTargets.Weapon)
-        {
-            return AccessoryMountBinding.CreateWeapon(host.transform, muzzle);
-        }
-        if (_target != AccessoryTargets.Character || !animator)
-        {
-            return null;
-        }
-        if (presentation == AccessoryCharacterPresentation.FirstPersonArms)
-        {
-            return skin && skin.sharedMesh ? AccessoryMountBinding.CreateFirstPerson(animator, skin) : null;
-        }
-        return animator.isHuman ? AccessoryMountBinding.CreateCharacter(animator) : null;
     }
 
     private bool CanEditInActiveScene()
@@ -658,8 +566,8 @@ public sealed class AccessoryAuthoringPreview : ScriptableObject
     {
         for (int i = _nodes.Count - 1; i >= 0; i--)
         {
-            AccessoryMountSlot slot = _settings.FindHostSlot(_target, _hostId, _nodes[i].SlotId);
-            if (slot == null || slot.Target != _target || !_nodes[i].Anchor)
+            AccessoryMountSlot slot = _settings.FindHostSlot(_hostId, _nodes[i].SlotId);
+            if (slot == null || !_nodes[i].Anchor)
             {
                 RemoveMountNode(_nodes[i].SlotId);
             }
@@ -672,16 +580,16 @@ public sealed class AccessoryAuthoringPreview : ScriptableObject
                 continue;
             }
             string[] data = child.name.Split('|');
-            AccessoryMountSlot slot = data.Length > 1 ? _settings.FindHostSlot(_target, _hostId, data[1]) : null;
-            if (slot == null || slot.Target != _target)
+            AccessoryMountSlot slot = data.Length > 1 ? _settings.FindHostSlot(_hostId, data[1]) : null;
+            if (slot == null)
             {
                 Undo.DestroyObjectImmediate(child.gameObject);
             }
         }
-        IReadOnlyList<AccessoryMountSlot> slots = _settings.GetHostSlots(_target, _hostId);
+        IReadOnlyList<AccessoryMountSlot> slots = _settings.GetHostSlots(_hostId);
         for (int i = 0; i < slots.Count; i++)
         {
-            if (slots[i] != null && slots[i].Target == _target)
+            if (slots[i] != null)
             {
                 AddMountNode(slots[i]);
             }
@@ -706,7 +614,7 @@ public sealed class AccessoryAuthoringPreview : ScriptableObject
 
     private AccessoryMountSlot FindSelectedSlot()
     {
-        return _settings ? _settings.FindHostSlot(_target, _hostId, _selectedSlotId) : null;
+        return _settings ? _settings.FindHostSlot(_hostId, _selectedSlotId) : null;
     }
 
     private AccessoryMountPoint CaptureNode(MountNode node)
@@ -728,16 +636,12 @@ public sealed class AccessoryAuthoringPreview : ScriptableObject
         AccessoryMountFrame frame = binding.GetFrame(snapshot);
         snapshot.SetPose(frame.InverseTransformPoint(node.Anchor.position),
             (Quaternion.Inverse(frame.Rotation) * node.Anchor.rotation).eulerAngles);
-        AccessoryMountSlot slot = _settings ? _settings.FindHostSlot(_target, _hostId, node.SlotId) : null;
-        if (slot != null && slot.Kind == AccessoryKind.Suspended)
+        Vector3 scale = node.Anchor.localScale;
+        if (!node.CordDirection || !IsValidScale(scale) || !IsFinite(node.CordDirection.localEulerAngles))
         {
-            Vector3 scale = node.Anchor.localScale;
-            if (!node.CordDirection || !IsValidScale(scale) || !IsFinite(node.CordDirection.localEulerAngles))
-            {
-                return null;
-            }
-            snapshot.SetSocketPose(scale, node.CordDirection.localEulerAngles);
+            return null;
         }
+        snapshot.SetSocketPose(scale, node.CordDirection.localEulerAngles);
         return snapshot.IsValid ? snapshot : null;
     }
 
@@ -777,9 +681,7 @@ public sealed class AccessoryAuthoringPreview : ScriptableObject
         }
         Pose pose = binding.GetPose(node.Point);
         node.Anchor.SetPositionAndRotation(pose.position, pose.rotation);
-        AccessoryMountSlot slot = _settings.FindHostSlot(_target, _hostId, node.SlotId);
-        node.Anchor.localScale = slot != null && slot.Kind == AccessoryKind.Suspended
-            ? node.Point.SocketScale : Vector3.one;
+        node.Anchor.localScale = node.Point.SocketScale;
         if (node.CordDirection)
         {
             node.CordDirection.localRotation = Quaternion.Euler(node.Point.CordExitEulerAngles);
@@ -787,12 +689,8 @@ public sealed class AccessoryAuthoringPreview : ScriptableObject
         RefreshSocketModel(node);
     }
 
-    private void EnsureSocketNodes(MountNode node, AccessoryKind kind)
+    private void EnsureSocketNodes(MountNode node)
     {
-        if (kind != AccessoryKind.Suspended)
-        {
-            return;
-        }
         node.CordDirection = node.Anchor.Find(CordDirectionName);
         if (!node.CordDirection)
         {
@@ -847,7 +745,7 @@ public sealed class AccessoryAuthoringPreview : ScriptableObject
     {
         if (!node.DraftData)
         {
-            node.DraftData = CreateNode(node.Anchor, DraftNodePrefix + (int)node.Point.Bone);
+            node.DraftData = CreateNode(node.Anchor, DraftNodePrefix);
         }
         node.DraftData.gameObject.hideFlags = HideFlags.HideInHierarchy | HideFlags.NotEditable;
         if (!node.DraftDirection)
@@ -869,12 +767,6 @@ public sealed class AccessoryAuthoringPreview : ScriptableObject
     private void ReadDraft(MountNode node)
     {
         AccessoryMountPoint point = node.Point.Clone();
-        string name = node.DraftData.name;
-        if (int.TryParse(name.Substring(DraftNodePrefix.Length), out int bone) &&
-            bone >= 0 && bone < (int)HumanBodyBones.LastBone)
-        {
-            point.SetBone((HumanBodyBones)bone);
-        }
         Vector3 scale = node.DraftData.localScale;
         Vector3 direction = node.DraftDirection ? node.DraftDirection.localEulerAngles : point.CordExitEulerAngles;
         if (!IsValidScale(scale) || !IsFinite(node.DraftData.localPosition) ||
@@ -899,7 +791,7 @@ public sealed class AccessoryAuthoringPreview : ScriptableObject
         {
             return;
         }
-        string name = DraftNodePrefix + (int)node.Point.Bone;
+        string name = DraftNodePrefix;
         if (node.DraftData.name != name)
         {
             node.DraftData.name = name;
@@ -930,25 +822,15 @@ public sealed class AccessoryAuthoringPreview : ScriptableObject
 
     private void RenameNode(MountNode node)
     {
-        AccessoryMountSlot slot = _settings.FindHostSlot(_target, _hostId, node.SlotId);
+        AccessoryMountSlot slot = _settings.FindHostSlot(_hostId, node.SlotId);
         if (slot == null || !node.Anchor)
         {
             return;
         }
-        string name = MountNodePrefix + slot.Id + "|" + slot.DisplayName + "|骨骼:" + (int)node.Point.Bone;
+        string name = MountNodePrefix + slot.Id + "|" + slot.DisplayName;
         if (node.Anchor.name != name)
         {
             node.Anchor.name = name;
-        }
-    }
-
-    private static void ReadBoneFromName(MountNode node, string name)
-    {
-        int separator = name.LastIndexOf("|骨骼:", StringComparison.Ordinal);
-        if (separator >= 0 && int.TryParse(name.Substring(separator + 4), out int bone) &&
-            bone >= 0 && bone < (int)HumanBodyBones.LastBone)
-        {
-            node.Point.SetBone((HumanBodyBones)bone);
         }
     }
 
@@ -1007,7 +889,7 @@ public sealed class AccessoryAuthoringPreview : ScriptableObject
 
     private static bool ArePointsEqual(AccessoryMountPoint first, AccessoryMountPoint second)
     {
-        return first != null && second != null && first.Bone == second.Bone &&
+        return first != null && second != null &&
             (first.Position - second.Position).sqrMagnitude < 0.0000000001f &&
             Quaternion.Angle(Quaternion.Euler(first.EulerAngles), Quaternion.Euler(second.EulerAngles)) < 0.001f &&
             (first.SocketScale - second.SocketScale).sqrMagnitude < 0.0000000001f &&

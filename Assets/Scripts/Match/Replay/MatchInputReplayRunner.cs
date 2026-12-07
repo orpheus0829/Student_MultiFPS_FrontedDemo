@@ -864,7 +864,7 @@ public sealed class MatchInputReplayRunner : IDisposable
         SceneManager.MoveGameObjectToScene(instance, _scene);
         _simulation.RegisterActor(bootstrap.Slot, instance, bootstrap.Team);
         DisableActorInput(instance);
-        if (instance.TryGetComponent(out CharacterAccessoryCtrl accessories))
+        if (instance.TryGetComponent(out WeaponAccessoryCtrl accessories))
         {
             accessories.ApplyEquipmentSnapshot(bootstrap.Accessories ?? new AccountAccessoryData());
         }
@@ -1077,7 +1077,7 @@ public sealed class MatchInputReplayRunner : IDisposable
 
     private static void ApplyAccessoryEquipment(GameObject actor, string json)
     {
-        if (!actor || !actor.TryGetComponent(out CharacterAccessoryCtrl accessories))
+        if (!actor || !actor.TryGetComponent(out WeaponAccessoryCtrl accessories))
         {
             return;
         }
@@ -1085,8 +1085,7 @@ public sealed class MatchInputReplayRunner : IDisposable
         {
             throw new InvalidOperationException("操作回放的装扮数据为空。");
         }
-        AccountAccessoryData source = JsonUtility.FromJson<AccountAccessoryData>(json);
-        if (source == null || !AccountAccessoryData.TryCreateEquipment(source, out AccountAccessoryData snapshot))
+        if (!AccountAccessoryData.TryReadJson(json, out AccountAccessoryData snapshot))
         {
             throw new InvalidOperationException("操作回放的装扮数据无效。");
         }

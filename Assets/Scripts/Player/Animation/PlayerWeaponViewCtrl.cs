@@ -51,7 +51,7 @@ public sealed class PlayerWeaponViewCtrl : MonoBehaviour
     private bool _gameplayFirstPersonVisible = true;
     private bool _weaponModelsVisible = true;
     private Task _viewPreparationTask = Task.CompletedTask;
-    private CharacterAccessoryCtrl _accessories;
+    private WeaponAccessoryCtrl _accessories;
     private WeaponDefinitionSO _currentWeaponData;
 
     public WeaponDefinitionSO CurrentWeaponData

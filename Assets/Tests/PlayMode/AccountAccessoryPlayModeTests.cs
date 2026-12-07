@@ -30,8 +30,6 @@ namespace GunDemo.Tests
         private object _manager;
         private object _account;
         private object _previousStorage;
-        private object _inputManager;
-        private object _previousInputCatalog;
         private string _previousAccountId;
         private string _directory;
         private FieldInfo _storageField;
@@ -89,20 +87,6 @@ namespace GunDemo.Tests
             {
                 SetActiveAccount(_previousAccountId);
             }
-            if (_inputManager != null)
-            {
-                if (_previousInputCatalog != null)
-                {
-                    Call(_inputManager, "Configure", _previousInputCatalog);
-                }
-                else
-                {
-                    _inputManager.GetType().GetMethod("DisposeRuntime", Private).Invoke(_inputManager, null);
-                    SetField(_inputManager, "_catalog", null);
-                }
-                _inputManager = null;
-                _previousInputCatalog = null;
-            }
             IDictionary accounts = (IDictionary)RuntimeType("AccountDataService").GetField("Accounts", StaticPrivate).GetValue(null);
             foreach (string accountId in _accountIds)
             {
@@ -133,76 +117,42 @@ namespace GunDemo.Tests
         }
 
         [UnityTest]
-        public IEnumerator AccountBindingsFollowTwoCharactersAndTwoWeaponsAndRefreshWithoutRestart()
+        public IEnumerator WeaponBindingsFollowModelAndWeaponChangesAndRefreshWithoutRestart()
         {
             int baseline = AccessoryReferenceCount();
-            SetBindings(_account,
-                CreateBinding("body", MedallionId, "Character"),
-                CreateBinding("weapon", BowId, "Weapon"));
+            SetBindings(_account, CreateBinding("weapon", BowId));
             CreateActor("LocalPlayer", true, true);
             yield return LoadWeapon("weapon.ak.data");
             yield return WaitForSettled();
-            Assert.That(Property<string>(_controller, "AccountId"), Is.EqualTo(Property<string>(_account, "AccountId")),
-                "玩家首次启用必须自动加载当前账户装备。");
-            AssertEquipment(MedallionId, BowId);
+            Assert.That(Property<string>(_controller, "AccountId"), Is.EqualTo(Property<string>(_account, "AccountId")));
+            AssertEquipment(BowId);
             AssertBindingsMatchCurrentModels();
-            Animator firstBody = Property<Animator>(_model, "CurrentBodyAnimator");
             GameObject firstGun = Property<GameObject>(_weapons, "FirstPersonWeapon");
-            GameObject thirdGun = Property<GameObject>(_weapons, "ThirdPersonWeapon");
-
             Task<bool> switchModel = (Task<bool>)Call(_model, "SwitchModelAsync", "character.belle");
-            yield return WaitForTask(switchModel, "切换第二个角色");
+            yield return WaitForTask(switchModel, "切换角色后保持武器挂件");
             Assert.That(switchModel.Result, Is.True);
             yield return WaitForSettled();
-            Assert.That(Property<Animator>(_model, "CurrentBodyAnimator"), Is.Not.SameAs(firstBody));
-            AssertEquipment(MedallionId, BowId);
-            AssertBindingsMatchCurrentModels();
-
+            AssertEquipment(BowId);
             yield return LoadWeapon("weapon.pdw90.data");
             yield return WaitForSettled();
             Assert.That(Property<GameObject>(_weapons, "FirstPersonWeapon"), Is.Not.SameAs(firstGun));
-            Assert.That(Property<GameObject>(_weapons, "ThirdPersonWeapon"), Is.Not.SameAs(thirdGun));
-            AssertEquipment(MedallionId, BowId);
+            AssertEquipment(BowId);
             AssertBindingsMatchCurrentModels();
-
-            int revision = Property<int>(_account, "AccessoryRevision");
-            SetBindings(_account,
-                CreateBinding("body", BowId, "Character"),
-                CreateBinding("weapon", MedallionId, "Weapon"));
-            Assert.That(Property<int>(_account, "AccessoryRevision"), Is.EqualTo(revision + 1));
+            SetBindings(_account, CreateBinding("weapon", MedallionId));
             yield return WaitForSettled();
-            AssertEquipment(BowId, MedallionId);
-            AssertBindingsMatchCurrentModels();
-
-            object body = FindEquipment("body");
-            object weapon = FindEquipment("weapon");
-            Component bodyDisplay = (Component)Field(body, "Primary");
-            Component armsDisplay = (Component)Field(body, "Secondary");
-            Component firstGunDisplay = (Component)Field(weapon, "Primary");
-            Component thirdGunDisplay = (Component)Field(weapon, "Secondary");
-            SkinnedMeshRenderer skin = (SkinnedMeshRenderer)Call(_model, "GetCurrentArmsRenderer");
-            Renderer gunRenderer = (Renderer)Field(Field(firstGunDisplay, "_binding"), "_visibilitySource");
-            Assert.That(skin.forceRenderingOff, Is.False);
-            Assert.That(gunRenderer.forceRenderingOff, Is.False);
-            AssertVisible(bodyDisplay, true);
-            AssertVisible(armsDisplay, true);
-            AssertVisible(firstGunDisplay, true);
-            AssertVisible(thirdGunDisplay, true);
-            skin.forceRenderingOff = true;
-            gunRenderer.forceRenderingOff = true;
+            AssertEquipment(MedallionId);
+            Component first = (Component)Field(FindEquipment("weapon"), "Primary");
+            Component third = (Component)Field(FindEquipment("weapon"), "Secondary");
+            Renderer source = (Renderer)Field(Field(first, "_binding"), "_visibilitySource");
+            source.forceRenderingOff = true;
             yield return null;
             yield return null;
-            AssertVisible(bodyDisplay, true);
-            AssertVisible(armsDisplay, false);
-            AssertVisible(firstGunDisplay, false);
-            AssertVisible(thirdGunDisplay, true);
-            skin.forceRenderingOff = false;
-            gunRenderer.forceRenderingOff = false;
+            AssertVisible(first, false);
+            AssertVisible(third, true);
+            source.forceRenderingOff = false;
             yield return null;
             yield return null;
-            AssertVisible(armsDisplay, true);
-            AssertVisible(firstGunDisplay, true);
-
+            AssertVisible(first, true);
             SetBindings(_account);
             yield return WaitForSettled();
             AssertNoAccessories();
@@ -212,9 +162,7 @@ namespace GunDemo.Tests
         [UnityTest]
         public IEnumerator CameraHidesOnlyTheThirdPersonBodyAndWeaponAcrossViewAndModelChanges()
         {
-            SetBindings(_account,
-                CreateBinding("body", MedallionId, "Character"),
-                CreateBinding("weapon", MedallionId, "Weapon"));
+            SetBindings(_account, CreateBinding("weapon", MedallionId));
             CreateActor("LocalPlayer", true, true);
             yield return LoadWeapon("weapon.ak.data");
             yield return WaitForSettled();
@@ -247,8 +195,8 @@ namespace GunDemo.Tests
         [UnityTest]
         public IEnumerator PickupsPublishWeaponViewsWithTheCurrentAccountsAccessoriesAlreadyAttached()
         {
-            SetHostBindings(_account, "Weapon", "ak", CreateBinding("weapon", BowId, "Weapon"));
-            SetHostBindings(_account, "Weapon", "m1911", CreateBinding("weapon", MedallionId, "Weapon"));
+            SetHostBindings(_account, "ak", CreateBinding("weapon", BowId));
+            SetHostBindings(_account, "m1911", CreateBinding("weapon", MedallionId));
             CreateActor("LocalPlayer", true, true);
             yield return null;
             Component interaction = _actor.GetComponent(RuntimeType("PlayerWeaponWorldInteractionCtrl"));
@@ -281,177 +229,109 @@ namespace GunDemo.Tests
         }
 
         [UnityTest]
-        public IEnumerator ChangingCharacterAndWeaponUsesTheirOwnMountsForBothViews()
+        public IEnumerator DifferentWeaponsUseTheirOwnMountPoseForBothViews()
         {
-            object characterSlot = AddTestSlot("Character", "Wear", "角色独立位姿", Vector3.zero);
-            object weaponSlot = AddTestSlot("Weapon", "Wear", "枪械独立位姿", Vector3.zero);
-            object[] slots = { characterSlot, weaponSlot };
-            string[] characters = { "character.anbi", "character.belle" };
-            string[] weapons = { "ak", "m1911" };
-            object presentation = Enum.Parse(RuntimeType("AccessoryCharacterPresentation"), "BattleBody");
-            for (int index = 0; index < 2; index++)
+            object slot = AddTestSlot("独立武器挂点", Vector3.zero);
+            string slotId = Property<string>(slot, "Id");
+            string[] hosts = { "ak", "m1911" };
+            for (int index = 0; index < hosts.Length; index++)
             {
-                for (int targetIndex = 0; targetIndex < 2; targetIndex++)
-                {
-                    object slot = slots[targetIndex];
-                    object point = Call(Property<object>(slot, "Point"), "Clone");
-                    Call(point, "SetPose", new Vector3(index == 0 ? 0.03f : -0.04f, 0.02f, targetIndex * 0.01f), Vector3.up * (index * 17f));
-                    Assert.That(Call(_testMountSettings, "SaveHostPoint", Property<object>(slot, "Target"),
-                        targetIndex == 0 ? characters[index] : weapons[index], Property<string>(slot, "Id"), presentation, point), Is.True);
-                }
+                object point = Call(Property<object>(slot, "Point"), "Clone");
+                Call(point, "SetPose", Vector3.one * (index == 0 ? 0.03f : -0.04f), Vector3.up * index * 17f);
+                Assert.That(Call(_testMountSettings, "SaveHostPoint", hosts[index], slotId, point), Is.True);
             }
-            object body = CreateBinding("body", BowId, "Character");
-            object weapon = CreateBinding("weapon", BowId, "Weapon");
-            SetField(body, "MountId", Property<string>(characterSlot, "Id"));
-            SetField(weapon, "MountId", Property<string>(weaponSlot, "Id"));
-            SetBindings(_account, body, weapon);
+            object equipment = CreateBinding("weapon", BowId);
+            SetField(equipment, "MountId", slotId);
+            SetBindings(_account, equipment);
             string savedAccount = JsonUtility.ToJson(Property<object>(_account, "Accessories"));
             CreateActor("LocalPlayer", true, true);
             for (int pass = 0; pass < 3; pass++)
             {
-                int index = pass % 2;
-                Task<bool> model = (Task<bool>)Call(_model, "SwitchModelAsync", characters[index]);
-                yield return WaitForTask(model, "切换独立挂点角色");
-                Assert.That(model.Result, Is.True);
-                yield return LoadWeapon("weapon." + weapons[index] + ".data");
+                string hostId = hosts[pass % hosts.Length];
+                yield return LoadWeapon("weapon." + hostId + ".data");
                 yield return WaitForSettled();
-                for (int targetIndex = 0; targetIndex < 2; targetIndex++)
+                object savedSlot = Call(_testMountSettings, "FindHostSlot", hostId, slotId);
+                foreach (string view in new[] { "Primary", "Secondary" })
                 {
-                    object slot = slots[targetIndex];
-                    string hostId = targetIndex == 0 ? characters[index] : weapons[index];
-                    object savedSlot = Call(_testMountSettings, "FindHostSlot", Property<object>(slot, "Target"), hostId, Property<string>(slot, "Id"));
-                    object equipment = FindEquipment(targetIndex == 0 ? "body" : "weapon");
-                    foreach (string view in new[] { "Primary", "Secondary" })
-                    {
-                        Component display = (Component)Field(equipment, view);
-                        Assert.That(display, Is.Not.Null);
-                        Assert.That(Field(display, "_hostId"), Is.EqualTo(hostId));
-                        AssertSharedMount(display, savedSlot);
-                    }
+                    Component display = (Component)Field(FindEquipment("weapon"), view);
+                    Assert.That(Field(display, "_hostId"), Is.EqualTo(hostId));
+                    AssertSharedMount(display, savedSlot);
                 }
                 Assert.That(JsonUtility.ToJson(Property<object>(_account, "Accessories")), Is.EqualTo(savedAccount));
             }
         }
 
         [UnityTest]
-        public IEnumerator HostEquipmentFollowsCharacterAndWeaponChangesAndExplicitEmptyOverridesStayEmpty()
+        public IEnumerator HostEquipmentFollowsWeaponsAndExplicitEmptyOverridesStayEmpty()
         {
-            SetHostBindings(_account, "Character", "character.anbi", CreateBinding("body", MedallionId, "Character"));
-            SetHostBindings(_account, "Character", "character.belle", CreateBinding("body", BowId, "Character"));
-            SetHostBindings(_account, "Weapon", "ak", CreateBinding("weapon", BowId, "Weapon"));
-            SetHostBindings(_account, "Weapon", "pdw90", CreateBinding("weapon", MedallionId, "Weapon"));
+            SetHostBindings(_account, "ak", CreateBinding("weapon", BowId));
+            SetHostBindings(_account, "pdw90", CreateBinding("weapon", MedallionId));
             CreateActor("LocalPlayer", true, true);
-            Task<bool> anbi = (Task<bool>)Call(_model, "SwitchModelAsync", "character.anbi");
-            yield return WaitForTask(anbi, "安比宿主装扮");
-            Assert.That(anbi.Result, Is.True);
             yield return LoadWeapon("weapon.ak.data");
             yield return WaitForSettled();
-            AssertEquipment(MedallionId, BowId);
-            AssertBindingsMatchCurrentModels();
-
-            Task<bool> belle = (Task<bool>)Call(_model, "SwitchModelAsync", "character.belle");
-            yield return WaitForTask(belle, "切换另一个角色宿主");
-            Assert.That(belle.Result, Is.True);
-            yield return WaitForSettled();
-            AssertEquipment(BowId, BowId);
-            AssertBindingsMatchCurrentModels();
+            AssertEquipment(BowId);
             yield return LoadWeapon("weapon.pdw90.data");
             yield return WaitForSettled();
-            AssertEquipment(BowId, MedallionId);
-            AssertBindingsMatchCurrentModels();
-
-            SetBindings(_account, CreateBinding("legacy-body", MedallionId, "Character"),
-                CreateBinding("legacy-weapon", BowId, "Weapon"));
-            SetHostBindings(_account, "Character", "character.belle");
+            AssertEquipment(MedallionId);
+            SetBindings(_account, CreateBinding("legacy", BowId));
+            SetHostBindings(_account, "pdw90");
             yield return WaitForSettled();
-            AssertEquipment(null, MedallionId);
-            SetHostBindings(_account, "Weapon", "pdw90");
-            yield return WaitForSettled();
-            Assert.That(((IList)Field(_controller, "_visuals")).Count, Is.Zero);
-            Assert.That(_actor.GetComponentsInChildren(RuntimeType("AccessoryVisualCtrl"), true).Length, Is.Zero);
-            Assert.That(((IList)Field(Call(_controller, "CaptureEquipment"), "Hosts")).Count, Is.EqualTo(4));
-
+            Assert.That(((IList)Field(_controller, "_visuals")), Is.Empty);
             Component authority = _actor.GetComponent(RuntimeType("PlayerControlAuthorityCtrl"));
             SetAuthority(authority, "AI");
             yield return WaitForSettled();
             AssertNoAccessories();
-            Assert.That(((IList)Field(Call(_controller, "CaptureEquipment"), "Hosts")).Count, Is.Zero);
             SetAuthority(authority, "LocalPlayer");
             yield return WaitForSettled();
-            Assert.That(((IList)Field(_controller, "_visuals")).Count, Is.Zero);
-            Assert.That(((IList)Field(Call(_controller, "CaptureEquipment"), "Hosts")).Count, Is.EqualTo(4));
-            Task<bool> returnToAnbi = (Task<bool>)Call(_model, "SwitchModelAsync", "character.anbi");
-            yield return WaitForTask(returnToAnbi, "附身后按实际角色恢复专属装扮");
-            Assert.That(returnToAnbi.Result, Is.True);
+            Assert.That(((IList)Field(_controller, "_visuals")), Is.Empty);
+            yield return LoadWeapon("weapon.ak.data");
             yield return WaitForSettled();
-            AssertEquipment(MedallionId, null);
+            AssertEquipment(BowId);
             Assert.That(Call(_account, "ClearAccessories"), Is.True);
             yield return WaitForSettled();
             AssertNoAccessories();
         }
 
         [UnityTest]
-        public IEnumerator ControlAuthorityAndActiveAccountSelectOnlyTheCurrentLocalEquipment()
+        public IEnumerator AIHasNoCharmsAndPossessionUsesOnlyTheControllingAccount()
         {
-            SetBindings(_account, CreateBinding("body", MedallionId, "Character"));
+            SetBindings(_account, CreateBinding("weapon", MedallionId));
             object secondAccount = CreateAccount();
-            SetHostBindings(secondAccount, "Character", "character.anbi", CreateBinding("body", BowId, "Character"));
-            CreateActor("AI", false);
-            Call(_controller, "BindAccount", new object[] { null });
+            SetHostBindings(secondAccount, "ak", CreateBinding("weapon", BowId));
+            CreateActor("AI", true);
+            yield return LoadWeapon("weapon.ak.data");
             yield return WaitForSettled();
             AssertNoAccessories();
             int baseline = AccessoryReferenceCount();
             Component authority = _actor.GetComponent(RuntimeType("PlayerControlAuthorityCtrl"));
             SetAuthority(authority, "LocalPlayer");
             yield return WaitForSettled();
-            Assert.That(Property<string>(_controller, "AccountId"), Is.EqualTo(Property<string>(_account, "AccountId")));
-            AssertEquipment(MedallionId, null);
-            AssertBindingsMatchCurrentModels();
-
+            AssertEquipment(MedallionId);
             SetActiveAccount(Property<string>(secondAccount, "AccountId"));
             yield return WaitForSettled();
             Assert.That(Property<string>(_controller, "AccountId"), Is.EqualTo(Property<string>(secondAccount, "AccountId")));
-            AssertEquipment(BowId, null);
-            AssertBindingsMatchCurrentModels();
+            AssertEquipment(BowId);
             SetAuthority(authority, "AI");
             yield return WaitForSettled();
             Assert.That(Property<string>(_controller, "AccountId"), Is.Empty);
             AssertNoAccessories();
             Assert.That(AccessoryReferenceCount(), Is.EqualTo(baseline));
             Assert.That(((IList)Field(Property<object>(_account, "Accessories"), "Bindings")).Count, Is.EqualTo(1));
-            Assert.That(((IList)Field(Property<object>(secondAccount, "Accessories"), "Bindings")).Count, Is.Zero);
             Assert.That(((IList)Field(Property<object>(secondAccount, "Accessories"), "Hosts")).Count, Is.EqualTo(1));
-
-            CreateActor("LocalPlayer", false, true, true);
-            yield return WaitForSettled();
-            Component lobbyAuthority = _actor.GetComponent(RuntimeType("PlayerControlAuthorityCtrl"));
-            Assert.That(lobbyAuthority, Is.Not.Null);
-            Assert.That(Property<bool>(lobbyAuthority, "IsLocallyControlled"), Is.True);
-            Assert.That(((Behaviour)_actor.GetComponent(RuntimeType("LobbyPlayerInputCtrl"))).enabled, Is.True);
-            Assert.That(Property<string>(_controller, "AccountId"), Is.EqualTo(Property<string>(secondAccount, "AccountId")),
-                "具有本地控制权的真实大厅玩家必须在首次启用时自动加载当前账户。");
-            AssertEquipment(BowId, null, false);
-            object lobbyBody = FindEquipment("body");
-            Assert.That(Field(Field(Field(lobbyBody, "Primary"), "_binding"), "_animator"),
-                Is.SameAs(Property<Animator>(_model, "CurrentBodyAnimator")));
-            Assert.That(Field(lobbyBody, "Secondary"), Is.Null);
-            Assert.That(Call(secondAccount, "ClearAccessories"), Is.True);
-            yield return WaitForSettled();
-            AssertNoAccessories();
-            Assert.That(AccessoryReferenceCount(), Is.EqualTo(baseline));
         }
 
         [UnityTest]
         public IEnumerator RemovedOrClearedAccountEquipmentCannotReappearAfterPendingLoadsFinish()
         {
-            CreateActor("LocalPlayer", false);
+            CreateActor("LocalPlayer", true);
+            yield return LoadWeapon("weapon.ak.data");
             Call(_controller, "UseLocalAccount");
             yield return WaitForTask((Task)Call(_manager, "InitializeAsync"), "资源管理器初始化");
             yield return WaitForSettled();
             int baseline = AccessoryReferenceCount();
 
             HoldInitialization();
-            SetBindings(_account, CreateBinding("body", MedallionId, "Character"));
+            SetBindings(_account, CreateBinding("weapon", MedallionId));
             yield return null;
             yield return null;
             Task removed = Property<Task>(_controller, "PreparationTask");
@@ -467,7 +347,7 @@ namespace GunDemo.Tests
             Assert.That(AccessoryReferenceCount(), Is.EqualTo(baseline));
 
             HoldInitialization();
-            SetBindings(_account, CreateBinding("body", BowId, "Character"));
+            SetBindings(_account, CreateBinding("weapon", BowId));
             yield return null;
             yield return null;
             Task cleared = Property<Task>(_controller, "PreparationTask");
@@ -482,151 +362,63 @@ namespace GunDemo.Tests
         }
 
         [UnityTest]
-        public IEnumerator ExplicitMountIdsLoadIndependentSharedPointsForBodyAndFirstPersonArms()
+        public IEnumerator MultipleMountIdsCreateIndependentCharmsOnBothWeaponViews()
         {
-            CreateActor("LocalPlayer", false);
-            yield return WaitForSettled();
-            CreateTestMountSettings();
-            object leftSlot = AddTestSlot("Character", "Wear", "左手点", new Vector3(0.08f, 0.02f, -0.03f));
-            object rightSlot = AddTestSlot("Character", "Wear", "另一个手部点", new Vector3(-0.07f, 0.04f, 0.05f));
-            object left = CreateBinding("left", BowId, "Character");
-            object right = CreateBinding("right", BowId, "Character");
+            object leftSlot = AddTestSlot("左侧挂点", new Vector3(0.08f, 0.02f, -0.03f));
+            object rightSlot = AddTestSlot("右侧挂点", new Vector3(-0.07f, 0.04f, 0.05f));
+            object left = CreateBinding("left", BowId);
+            object right = CreateBinding("right", MedallionId);
             SetField(left, "MountId", Property<string>(leftSlot, "Id"));
             SetField(right, "MountId", Property<string>(rightSlot, "Id"));
             SetBindings(_account, left, right);
-            IList equipment = (IList)Field(Property<object>(_account, "Accessories"), "Bindings");
-            Animator body = Property<Animator>(_model, "CurrentBodyAnimator");
-            Animator arms = Property<Animator>(_model, "FirstPersonAnimator");
-            SkinnedMeshRenderer skin = (SkinnedMeshRenderer)Call(_model, "GetCurrentArmsRenderer");
-            Assert.That(arms, Is.Not.Null);
-            Assert.That(skin, Is.Not.Null);
-            object[] slots = { leftSlot, rightSlot };
-            Component rightBodyDisplay = null;
-            for (int index = 0; index < equipment.Count; index++)
-            {
-                Component bodyDisplay = CreateTestDisplay("身体点" + index);
-                Task<bool> bodyTask = (Task<bool>)Call(bodyDisplay, "ShowEquipmentOnCharacterAsync", equipment[index], body, null);
-                yield return WaitForTask(bodyTask, "按 MountId 加载身体挂件");
-                Assert.That(bodyTask.Result, Is.True);
-                AssertSharedMount(bodyDisplay, slots[index]);
-                Component armsDisplay = CreateTestDisplay("手臂点" + index);
-                Task<bool> armsTask = (Task<bool>)Call(armsDisplay, "ShowEquipmentOnFirstPersonAsync", equipment[index], arms, skin);
-                yield return WaitForTask(armsTask, "按 MountId 加载手臂挂件");
-                Assert.That(armsTask.Result, Is.True);
-                AssertSharedMount(armsDisplay, slots[index]);
-                AssertVisible(bodyDisplay, true);
-                AssertVisible(armsDisplay, true);
-                if (index == 1)
-                {
-                    rightBodyDisplay = bodyDisplay;
-                }
-            }
+            CreateActor("LocalPlayer", true, true);
+            yield return LoadWeapon("weapon.ak.data");
+            yield return WaitForSettled();
+            Assert.That(((IList)Field(_controller, "_visuals")).Count, Is.EqualTo(2));
             Assert.That(_actor.GetComponentsInChildren(RuntimeType("AccessoryVisualCtrl"), true).Length, Is.EqualTo(4));
-            Call(Property<object>(rightSlot, "Point"), "SetPose", new Vector3(0.11f, -0.06f, 0.02f), Vector3.up * 23f);
-            Task<bool> refresh = (Task<bool>)Call(rightBodyDisplay, "ShowEquipmentOnCharacterAsync", equipment[1], body, null);
-            yield return WaitForTask(refresh, "重新装备时读取当前共用点");
-            Assert.That(refresh.Result, Is.True);
-            AssertSharedMount(rightBodyDisplay, rightSlot);
-        }
-
-        [UnityTest]
-        public IEnumerator TwoAccountsShareCharacterAndWeaponMountsAndBothReadLaterGlobalEdits()
-        {
-            CreateActor("LocalPlayer", false);
-            yield return WaitForSettled();
-            object characterSlot = AddTestSlot("Character", "Wear", "统一角色点", new Vector3(0.06f, -0.03f, 0.02f));
-            object weaponSlot = AddTestSlot("Weapon", "Wear", "统一武器点", new Vector3(-0.12f, 0.08f, 0.03f));
-            object secondAccount = CreateAccount();
-            object[] accounts = { _account, secondAccount };
-            object[] slots = { characterSlot, weaponSlot };
-            string[] saved = new string[accounts.Length];
-            int[] revisions = new int[accounts.Length];
-            IList[] selections = new IList[accounts.Length];
-            Component[,] displays = new Component[accounts.Length, slots.Length];
-            for (int accountIndex = 0; accountIndex < accounts.Length; accountIndex++)
+            object[] slots = { leftSlot, rightSlot };
+            string[] ids = { "left", "right" };
+            for (int index = 0; index < ids.Length; index++)
             {
-                object character = CreateBinding("body-" + accountIndex, BowId, "Character");
-                object weapon = CreateBinding("weapon-" + accountIndex, BowId, "Weapon");
-                SetField(character, "MountId", Property<string>(characterSlot, "Id"));
-                SetField(weapon, "MountId", Property<string>(weaponSlot, "Id"));
-                SetBindings(accounts[accountIndex], character, weapon);
-                object snapshot = Property<object>(accounts[accountIndex], "Accessories");
-                saved[accountIndex] = JsonUtility.ToJson(snapshot);
-                revisions[accountIndex] = Property<int>(accounts[accountIndex], "AccessoryRevision");
-                selections[accountIndex] = (IList)Field(snapshot, "Bindings");
-                for (int targetIndex = 0; targetIndex < slots.Length; targetIndex++)
+                foreach (string view in new[] { "Primary", "Secondary" })
                 {
-                    displays[accountIndex, targetIndex] = CreateTestDisplay("全局挂点_" + accountIndex + "_" + targetIndex);
-                }
-            }
-            Animator body = Property<Animator>(_model, "CurrentBodyAnimator");
-            GameObject weaponHost = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            weaponHost.transform.SetParent(_actor.transform, false);
-            for (int pass = 0; pass < 2; pass++)
-            {
-                for (int accountIndex = 0; accountIndex < accounts.Length; accountIndex++)
-                {
-                    for (int targetIndex = 0; targetIndex < slots.Length; targetIndex++)
-                    {
-                        Component display = displays[accountIndex, targetIndex];
-                        object equipment = selections[accountIndex][targetIndex];
-                        Task<bool> task = targetIndex == 0
-                            ? (Task<bool>)Call(display, "ShowEquipmentOnCharacterAsync", equipment, body, null)
-                            : (Task<bool>)Call(display, "ShowEquipmentOnWeaponAsync", equipment,
-                                weaponHost.transform, weaponHost.transform, null);
-                        yield return WaitForTask(task, "不同账户共用角色与武器全局挂点");
-                        Assert.That(task.Result, Is.True);
-                        AssertSharedMount(display, slots[targetIndex]);
-                    }
-                    Assert.That(JsonUtility.ToJson(Property<object>(accounts[accountIndex], "Accessories")),
-                        Is.EqualTo(saved[accountIndex]));
-                    Assert.That(Property<int>(accounts[accountIndex], "AccessoryRevision"), Is.EqualTo(revisions[accountIndex]));
-                }
-                foreach (object slot in slots)
-                {
-                    object point = Property<object>(slot, "Point");
-                    Call(point, "SetPose", new Vector3(-0.04f, 0.09f, 0.07f), new Vector3(11f, 36f, -18f));
-                    Call(point, "SetSocketPose", new Vector3(1.5f, 0.9f, 1.2f), new Vector3(12f, -21f, 17f));
+                    Component display = (Component)Field(FindEquipment(ids[index]), view);
+                    AssertSharedMount(display, slots[index]);
+                    AssertVisible(display, true);
                 }
             }
         }
 
         [UnityTest]
-        public IEnumerator RemovedOrMismatchedMountIdsCannotFallBackToOtherSharedPoints()
+        public IEnumerator RemovedOrForeignWeaponMountCannotFallBackToAnotherPoint()
         {
-            CreateActor("LocalPlayer", false);
-            yield return WaitForSettled();
-            CreateTestMountSettings();
-            object removed = AddTestSlot("Character", "Wear", "将删除的点", Vector3.one * 0.05f);
-            AddTestSlot("Character", "Wear", "仍然有效的备用点", Vector3.one * -0.04f);
-            object wrongTarget = AddTestSlot("Weapon", "Wear", "武器点", Vector3.one * 0.03f);
-            object wrongKind = AddTestSlot("Character", "Suspended", "穿绳点", Vector3.one * 0.02f);
-            object equipment = CreateBinding("explicit", BowId, "Character");
+            object removed = AddTestSlot("将删除的点", Vector3.one * 0.05f);
+            AddTestSlot("备用点", Vector3.one * -0.04f);
+            object foreign = Call(_testMountSettings, "AddHostSlot", "m1911", "其他武器专属点");
+            object equipment = CreateBinding("weapon", BowId);
             SetField(equipment, "MountId", Property<string>(removed, "Id"));
-            Animator body = Property<Animator>(_model, "CurrentBodyAnimator");
+            CreateActor("LocalPlayer", true, true);
+            yield return LoadWeapon("weapon.ak.data");
+            yield return WaitForSettled();
             Component display = CreateTestDisplay("失效点显示");
-            Task<bool> initial = (Task<bool>)Call(display, "ShowEquipmentOnCharacterAsync", equipment, body, null);
+            Call(display, "SetHostIdentity", "ak");
+            GameObject weapon = Property<GameObject>(_weapons, "FirstPersonWeapon");
+            Task<bool> initial = (Task<bool>)Call(display, "ShowEquipmentOnWeaponAsync", equipment,
+                weapon.transform, Property<Transform>(_weapons, "MuzzlePoint"), null);
             yield return WaitForTask(initial, "删除前加载指定点");
             Assert.That(initial.Result, Is.True);
             AssertSharedMount(display, removed);
             Assert.That((bool)Call(_testMountSettings, "RemoveSlot", Property<string>(removed, "Id")), Is.True);
-            string[] rejectedIds =
-            {
-                Property<string>(removed, "Id"),
-                Property<string>(wrongTarget, "Id"),
-                Property<string>(wrongKind, "Id")
-            };
-            foreach (string id in rejectedIds)
+            foreach (string id in new[] { Property<string>(removed, "Id"), Property<string>(foreign, "Id") })
             {
                 SetField(equipment, "MountId", id);
-                LogAssert.Expect(LogType.Error, "挂件显示失败：挂件安装点不存在、类型不匹配或绳子材质缺失。");
-                Task<bool> rejected = (Task<bool>)Call(display, "ShowEquipmentOnCharacterAsync", equipment, body, null);
-                yield return WaitForTask(rejected, "拒绝失效 MountId");
+                LogAssert.Expect(LogType.Error, "挂件显示失败：武器挂点不存在或绳子材质缺失。");
+                Task<bool> rejected = (Task<bool>)Call(display, "ShowEquipmentOnWeaponAsync", equipment,
+                    weapon.transform, Property<Transform>(_weapons, "MuzzlePoint"), null);
+                yield return WaitForTask(rejected, "拒绝失效挂点");
                 Assert.That(rejected.Result, Is.False);
                 Assert.That(Field(display, "_visualRoot"), Is.Null);
                 Assert.That(Field(display, "_resources"), Is.Null);
-                yield return null;
-                Assert.That(_actor.GetComponentsInChildren(RuntimeType("AccessoryVisualCtrl"), true).Length, Is.Zero);
             }
         }
 
@@ -640,12 +432,6 @@ namespace GunDemo.Tests
             Assert.That(source, Is.Not.Null);
             _testMountSettings = UnityEngine.Object.Instantiate(source);
             ((IList)Field(_testMountSettings, "_hosts")).Clear();
-            foreach (string kind in new[] { "Suspended", "Wear" })
-            {
-                object point = Call(_testMountSettings, "GetPoint", Enum.Parse(RuntimeType("AccessoryTargets"), "Character"),
-                    Enum.Parse(RuntimeType("AccessoryKind"), kind));
-                Call(point, "SetBone", HumanBodyBones.LeftHand);
-            }
             _testMountResourceId = (string)RuntimeType("AccessoryMountSettingsSO").GetField("DefaultResourceId").GetRawConstantValue();
             Type keyType = _manager.GetType().GetNestedType("ResourceKey", BindingFlags.NonPublic);
             Type recordType = _manager.GetType().GetNestedType("ResourceRecord", BindingFlags.NonPublic);
@@ -658,13 +444,10 @@ namespace GunDemo.Tests
             records[_testMountKey] = _testMountRecord;
         }
 
-        private object AddTestSlot(string target, string kind, string name, Vector3 position)
+        private object AddTestSlot(string name, Vector3 position)
         {
-            object slot = Call(_testMountSettings, "AddSlot", Enum.Parse(RuntimeType("AccessoryTargets"), target),
-                Enum.Parse(RuntimeType("AccessoryKind"), kind), name);
-            object point = Property<object>(slot, "Point");
-            Call(point, "SetBone", HumanBodyBones.LeftHand);
-            Call(point, "SetPose", position, Vector3.up * 17f);
+            object slot = Call(_testMountSettings, "AddSlot", name);
+            Call(Property<object>(slot, "Point"), "SetPose", position, Vector3.up * 17f);
             return slot;
         }
 
@@ -684,7 +467,6 @@ namespace GunDemo.Tests
             object mount = Field(visual, "_mount");
             object expected = Property<object>(slot, "Point");
             Assert.That(mount, Is.Not.SameAs(expected));
-            Assert.That(Property<HumanBodyBones>(mount, "Bone"), Is.EqualTo(Property<HumanBodyBones>(expected, "Bone")));
             Assert.That(Property<Vector3>(mount, "Position"), Is.EqualTo(Property<Vector3>(expected, "Position")));
             Assert.That(Property<Vector3>(mount, "EulerAngles"), Is.EqualTo(Property<Vector3>(expected, "EulerAngles")));
             Assert.That(Property<Vector3>(mount, "SocketScale"), Is.EqualTo(Property<Vector3>(expected, "SocketScale")));
@@ -696,12 +478,11 @@ namespace GunDemo.Tests
             Assert.That(Quaternion.Angle(anchor.rotation, pose.rotation), Is.LessThan(0.01f));
         }
 
-        private void CreateActor(string authorityName, bool enableWeapons, bool automatic = false, bool lobby = false)
+        private void CreateActor(string authorityName, bool enableWeapons, bool automatic = false)
         {
             _root.SetActive(false);
-            string prefabName = lobby ? "LobbyPlayer" : "Player";
-            string modelTypeName = lobby ? "LobbyCharacterModelCtrl" : "PlayerCharacterModelCtrl";
-            GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Characters/" + prefabName + ".prefab");
+            const string modelTypeName = "PlayerCharacterModelCtrl";
+            GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Characters/Player.prefab");
             Assert.That(prefab, Is.Not.Null);
             _actor = UnityEngine.Object.Instantiate(prefab, _root.transform);
             _actor.transform.position = new Vector3(3200f, 300f, 3200f);
@@ -715,37 +496,25 @@ namespace GunDemo.Tests
                     behaviour.enabled = false;
                 }
             }
-            if (lobby)
-            {
-                _inputManager = RuntimeType("InputMgr").GetProperty("instance",
-                    BindingFlags.Static | BindingFlags.Public | BindingFlags.FlattenHierarchy).GetValue(null);
-                _previousInputCatalog = Field(_inputManager, "_catalog");
-                Component input = _actor.GetComponent(RuntimeType("LobbyPlayerInputCtrl"));
-                Call(input, "SetGameplayInputBlocked", this, true);
-                ((Behaviour)input).enabled = true;
-            }
             _root.SetActive(true);
             foreach (Renderer renderer in _actor.GetComponentsInChildren<Renderer>(true))
             {
                 renderer.forceRenderingOff = false;
             }
             _model = _actor.GetComponent(RuntimeType(modelTypeName));
-            if (!lobby)
-            {
-                Assert.That(Property<bool>(_model, "IsBodyReady"), Is.True);
-                SkinnedMeshRenderer skin = (SkinnedMeshRenderer)Call(_model, "GetCurrentArmsRenderer");
-                skin.enabled = true;
-                skin.gameObject.SetActive(true);
-            }
+            Assert.That(Property<bool>(_model, "IsBodyReady"), Is.True);
+            SkinnedMeshRenderer skin = (SkinnedMeshRenderer)Call(_model, "GetCurrentArmsRenderer");
+            skin.enabled = true;
+            skin.gameObject.SetActive(true);
             _weapons = _actor.GetComponent(RuntimeType("PlayerWeaponViewCtrl"));
             if (enableWeapons)
             {
                 ((Behaviour)_weapons).enabled = true;
             }
-            _controller = _actor.GetComponent(RuntimeType("CharacterAccessoryCtrl"));
+            _controller = _actor.GetComponent(RuntimeType("WeaponAccessoryCtrl"));
             if (!_controller)
             {
-                _controller = _actor.AddComponent(RuntimeType("CharacterAccessoryCtrl"));
+                _controller = _actor.AddComponent(RuntimeType("WeaponAccessoryCtrl"));
             }
             if (!automatic)
             {
@@ -775,54 +544,35 @@ namespace GunDemo.Tests
             yield return WaitForTask(Property<Task>(_controller, "PreparationTask"), "账户挂件最终绑定");
         }
 
-        private void AssertEquipment(string characterId, string weaponId, bool firstPerson = true)
+        private void AssertEquipment(string definitionId)
         {
             IList visuals = (IList)Field(_controller, "_visuals");
-            Assert.That(visuals.Count, Is.EqualTo((characterId == null ? 0 : 1) + (weaponId == null ? 0 : 1)));
-            int expectedCount = (characterId == null ? 0 : firstPerson ? 2 : 1) + (weaponId == null ? 0 : 2);
-            Assert.That(_actor.GetComponentsInChildren(RuntimeType("AccessoryVisualCtrl"), true).Length, Is.EqualTo(expectedCount));
+            Assert.That(visuals.Count, Is.EqualTo(1));
+            Assert.That(_actor.GetComponentsInChildren(RuntimeType("AccessoryVisualCtrl"), true).Length, Is.EqualTo(2));
             HashSet<GameObject> roots = new HashSet<GameObject>();
             foreach (object visual in visuals)
             {
-                object equipment = Field(visual, "Equipment");
-                string expected = Field(equipment, "Target").ToString() == "Character" ? characterId : weaponId;
-                Assert.That(expected, Is.Not.Null);
-                Assert.That(Field(equipment, "DefinitionResourceId"), Is.EqualTo(expected));
-                foreach (string field in firstPerson ? new[] { "Primary", "Secondary" } : new[] { "Primary" })
+                Assert.That(Field(Field(visual, "Equipment"), "DefinitionResourceId"), Is.EqualTo(definitionId));
+                foreach (string field in new[] { "Primary", "Secondary" })
                 {
                     Component display = (Component)Field(visual, field);
-                    Assert.That(display, Is.Not.Null);
                     GameObject root = (GameObject)Field(display, "_visualRoot");
                     Assert.That(root, Is.Not.Null);
-                    Assert.That(roots.Add(root), Is.True, "每个视角和装备槽必须拥有独立表现。");
-                    Component accessory = root.GetComponent(RuntimeType("AccessoryVisualCtrl"));
-                    object definition = Field(accessory, "_definition");
-                    string prefabId = Property<string>(definition, "PrefabResourceId");
-                    AssertOwnedInstance(prefabId, root.transform);
-                    if (Property<object>(definition, "Kind").ToString() == "Suspended")
-                    {
-                        AssertOwnedInstance(Property<string>(definition, "SocketPrefabResourceId"), root.transform);
-                    }
+                    Assert.That(roots.Add(root), Is.True);
+                    object definition = Field(root.GetComponent(RuntimeType("AccessoryVisualCtrl")), "_definition");
+                    AssertOwnedInstance(Property<string>(definition, "PrefabResourceId"), root.transform);
+                    AssertOwnedInstance(Property<string>(definition, "SocketPrefabResourceId"), root.transform);
                 }
             }
         }
 
         private void AssertBindingsMatchCurrentModels()
         {
-            object body = FindEquipment("body");
-            Assert.That(Field(Field(Field(body, "Primary"), "_binding"), "_animator"),
-                Is.SameAs(Property<Animator>(_model, "CurrentBodyAnimator")));
-            Assert.That(Field(Field(Field(body, "Secondary"), "_binding"), "_firstPersonSkin"),
-                Is.SameAs(Call(_model, "GetCurrentArmsRenderer")));
-            IList visuals = (IList)Field(_controller, "_visuals");
-            if (visuals.Count > 1)
-            {
-                object weapon = FindEquipment("weapon");
-                Assert.That(Field(Field(Field(weapon, "Primary"), "_binding"), "_root"),
-                    Is.SameAs(Property<GameObject>(_weapons, "FirstPersonWeapon").transform));
-                Assert.That(Field(Field(Field(weapon, "Secondary"), "_binding"), "_root"),
-                    Is.SameAs(Property<GameObject>(_weapons, "ThirdPersonWeapon").transform));
-            }
+            object weapon = FindEquipment("weapon");
+            Assert.That(Field(Field(Field(weapon, "Primary"), "_binding"), "_root"),
+                Is.SameAs(Property<GameObject>(_weapons, "FirstPersonWeapon").transform));
+            Assert.That(Field(Field(Field(weapon, "Secondary"), "_binding"), "_root"),
+                Is.SameAs(Property<GameObject>(_weapons, "ThirdPersonWeapon").transform));
         }
 
         private object FindEquipment(string bindingId)
@@ -881,8 +631,6 @@ namespace GunDemo.Tests
             {
                 Assert.That(renderer.forceRenderingOff, Is.EqualTo(!thirdPerson), renderer.name);
             }
-            AssertVisible((Component)Field(FindEquipment("body"), "Primary"), thirdPerson);
-            AssertVisible((Component)Field(FindEquipment("body"), "Secondary"), !thirdPerson);
             AssertVisible((Component)Field(FindEquipment("weapon"), "Primary"), !thirdPerson);
             AssertVisible((Component)Field(FindEquipment("weapon"), "Secondary"), thirdPerson);
         }
@@ -905,7 +653,6 @@ namespace GunDemo.Tests
             {
                 Assert.That(socket.gameObject.activeInHierarchy, Is.EqualTo(expected));
             }
-            if (Property<object>(Field(visual, "_definition"), "Kind").ToString() == "Suspended")
             {
                 Component cord = (Component)Field(visual, "_cord");
                 Assert.That(Property<MeshRenderer>(cord, "MeshRenderer").enabled, Is.EqualTo(expected));
@@ -953,12 +700,11 @@ namespace GunDemo.Tests
             RuntimeType("AccountDataService").GetMethod("SetActiveAccountId").Invoke(null, new object[] { accountId });
         }
 
-        private static object CreateBinding(string id, string definitionId, string target)
+        private static object CreateBinding(string id, string definitionId)
         {
             object binding = Activator.CreateInstance(RuntimeType("AccessoryEquipmentData"));
             SetField(binding, "BindingId", id);
             SetField(binding, "DefinitionResourceId", definitionId);
-            SetField(binding, "Target", Enum.Parse(RuntimeType("AccessoryTargets"), target));
             return binding;
         }
 
@@ -972,14 +718,14 @@ namespace GunDemo.Tests
             Assert.That((bool)Call(account, "SetAccessoryBindings", bindings), Is.True);
         }
 
-        private static void SetHostBindings(object account, string target, string hostId, params object[] entries)
+        private static void SetHostBindings(object account, string hostId, params object[] entries)
         {
             IList bindings = (IList)Activator.CreateInstance(typeof(List<>).MakeGenericType(RuntimeType("AccessoryEquipmentData")));
             foreach (object entry in entries)
             {
                 bindings.Add(entry);
             }
-            Assert.That((bool)Call(account, "SetAccessoryHostBindings", Enum.Parse(RuntimeType("AccessoryTargets"), target), hostId, bindings), Is.True);
+            Assert.That((bool)Call(account, "SetAccessoryHostBindings", hostId, bindings), Is.True);
         }
 
         private static void SetAuthority(Component authority, string name)

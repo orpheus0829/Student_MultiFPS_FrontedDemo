@@ -7,10 +7,6 @@ public sealed class AccessoryDisplayCtrl : MonoBehaviour
 {
     [Header("显示配置")]
     [SerializeField, ResourceId(typeof(AccessoryDefinitionSO)), InspectorName("挂件数据 ID")] private string _definitionResourceId;
-    [SerializeField, InspectorName("附着对象")] private AccessoryTargets _target = AccessoryTargets.Character;
-    [SerializeField, InspectorName("角色 Animator")] private Animator _character;
-    [SerializeField, InspectorName("角色表现")] private AccessoryCharacterPresentation _characterPresentation;
-    [SerializeField, InspectorName("第一人称手臂网格")] private SkinnedMeshRenderer _firstPersonSkin;
     [SerializeField, InspectorName("可见性来源")] private Renderer _visibilitySource;
     [SerializeField, InspectorName("武器模型根")] private Transform _weapon;
     [SerializeField, InspectorName("武器枪口")] private Transform _muzzle;
@@ -24,10 +20,15 @@ public sealed class AccessoryDisplayCtrl : MonoBehaviour
     private bool _visible = true;
     private PlayerCharacterModelCtrl _collisionPlayer;
     private PlayerWeaponViewCtrl _collisionWeapons;
-    private AccessoryVisualCtrl _collisionVisual;
     private Animator _collisionAnimator;
-    private GameObject _collisionGun;
-    private bool _collisionSourcesCached;
+    private SkinnedMeshRenderer _collisionSkin;
+    private AccessoryVisualCtrl _collisionVisual;
+
+    private void Awake()
+    {
+        _collisionPlayer = GetComponentInParent<PlayerCharacterModelCtrl>();
+        _collisionWeapons = GetComponentInParent<PlayerWeaponViewCtrl>();
+    }
 
     private void OnEnable()
     {
@@ -50,25 +51,8 @@ public sealed class AccessoryDisplayCtrl : MonoBehaviour
         }
         if (_collisionVisual)
         {
-            RefreshCollisionSources(_collisionVisual);
+            RefreshBodyCollision();
         }
-    }
-
-    public Task<bool> ShowOnCharacterAsync(string definitionResourceId, Animator character)
-    {
-        return ShowOnCharacterAsync(definitionResourceId, character, null);
-    }
-
-    public Task<bool> ShowOnCharacterAsync(string definitionResourceId, Animator character, Renderer visibilitySource)
-    {
-        return ShowEquipmentOnCharacterAsync(new AccessoryEquipmentData { DefinitionResourceId = definitionResourceId },
-            character, visibilitySource);
-    }
-
-    public Task<bool> ShowOnFirstPersonAsync(string definitionResourceId, Animator character, SkinnedMeshRenderer skin)
-    {
-        return ShowEquipmentOnFirstPersonAsync(new AccessoryEquipmentData { DefinitionResourceId = definitionResourceId },
-            character, skin);
     }
 
     public Task<bool> ShowOnWeaponAsync(string definitionResourceId, Transform weapon, Transform muzzle = null)
@@ -77,46 +61,14 @@ public sealed class AccessoryDisplayCtrl : MonoBehaviour
             weapon, muzzle, null);
     }
 
-    public Task<bool> ShowEquipmentOnCharacterAsync(AccessoryEquipmentData equipment, Animator character, Renderer visibilitySource)
-    {
-        return ShowCharacterEquipmentAsync(equipment, character, visibilitySource, AccessoryCharacterPresentation.BattleBody);
-    }
-
-    public Task<bool> ShowEquipmentOnLobbyCharacterAsync(AccessoryEquipmentData equipment, Animator character, Renderer visibilitySource)
-    {
-        return ShowCharacterEquipmentAsync(equipment, character, visibilitySource, AccessoryCharacterPresentation.LobbyBody);
-    }
-
-    private Task<bool> ShowCharacterEquipmentAsync(AccessoryEquipmentData equipment, Animator character, Renderer visibilitySource,
-        AccessoryCharacterPresentation presentation)
-    {
-        _definitionResourceId = equipment.DefinitionResourceId;
-        _mountId = equipment.MountId;
-        _target = AccessoryTargets.Character;
-        _character = character;
-        _characterPresentation = presentation;
-        _firstPersonSkin = null;
-        _visibilitySource = visibilitySource;
-        return ShowConfiguredAsync();
-    }
-
-    public Task<bool> ShowEquipmentOnFirstPersonAsync(AccessoryEquipmentData equipment, Animator character, SkinnedMeshRenderer skin)
-    {
-        _definitionResourceId = equipment.DefinitionResourceId;
-        _mountId = equipment.MountId;
-        _target = AccessoryTargets.Character;
-        _character = character;
-        _characterPresentation = AccessoryCharacterPresentation.FirstPersonArms;
-        _firstPersonSkin = skin;
-        _visibilitySource = skin;
-        return ShowConfiguredAsync();
-    }
-
     public Task<bool> ShowEquipmentOnWeaponAsync(AccessoryEquipmentData equipment, Transform weapon, Transform muzzle, Renderer visibilitySource)
     {
+        if (equipment == null || !weapon)
+        {
+            return Task.FromResult(false);
+        }
         _definitionResourceId = equipment.DefinitionResourceId;
         _mountId = equipment.MountId;
-        _target = AccessoryTargets.Weapon;
         _weapon = weapon;
         _muzzle = muzzle;
         _visibilitySource = visibilitySource;
@@ -155,7 +107,7 @@ public sealed class AccessoryDisplayCtrl : MonoBehaviour
     private async Task<bool> ShowConfiguredAsync()
     {
         Clear();
-        if (!isActiveAndEnabled || string.IsNullOrWhiteSpace(_definitionResourceId))
+        if (!isActiveAndEnabled || !_weapon || string.IsNullOrWhiteSpace(_definitionResourceId))
         {
             return false;
         }
@@ -165,11 +117,7 @@ public sealed class AccessoryDisplayCtrl : MonoBehaviour
         GameObject root = null;
         try
         {
-            AccessoryMountBinding binding = _target == AccessoryTargets.Character
-                ? _characterPresentation == AccessoryCharacterPresentation.FirstPersonArms
-                    ? AccessoryMountBinding.CreateFirstPerson(_character, _firstPersonSkin)
-                    : AccessoryMountBinding.CreateCharacter(_character)
-                : AccessoryMountBinding.CreateWeapon(_weapon, _muzzle);
+            AccessoryMountBinding binding = AccessoryMountBinding.CreateWeapon(_weapon, _muzzle);
             binding.SetVisibilitySource(_visibilitySource);
             _binding = binding;
             resources = new ResourceScope(ResourceMgr.instance);
@@ -179,40 +127,33 @@ public sealed class AccessoryDisplayCtrl : MonoBehaviour
             {
                 return false;
             }
-            if (!definition || !definition.Supports(_target))
+            if (!definition)
             {
-                throw new InvalidOperationException("挂件数据缺失或不支持当前附着对象。");
+                throw new InvalidOperationException("挂件数据缺失。");
             }
             Task<AccessoryMountSettingsSO> mountsTask = resources.LoadAsync<AccessoryMountSettingsSO>(AccessoryMountSettingsSO.DefaultResourceId);
-            Task<Material> materialTask = definition.Kind == AccessoryKind.Suspended
-                ? resources.LoadAsync<Material>(definition.CordMaterialResourceId) : Task.FromResult<Material>(null);
+            Task<Material> materialTask = resources.LoadAsync<Material>(definition.CordMaterialResourceId);
             await Task.WhenAll(mountsTask, materialTask);
-            AccessoryMountSettingsSO mounts = mountsTask.Result;
-            Material material = materialTask.Result;
             if (!CanCompleteRequest(version, resources, binding))
             {
                 return false;
             }
-            AccessoryMountPoint mount = ResolveMount(mounts, mountId, _target, definition.Kind, _characterPresentation, _hostId);
-            if (mount == null || (definition.Kind == AccessoryKind.Suspended && !material))
+            AccessoryMountPoint mount = ResolveMount(mountsTask.Result, mountId, _hostId);
+            Material material = materialTask.Result;
+            if (mount == null || !material)
             {
-                throw new InvalidOperationException("挂件安装点不存在、类型不匹配或绳子材质缺失。");
+                throw new InvalidOperationException("武器挂点不存在或绳子材质缺失。");
             }
             root = new GameObject("装扮_" + definition.DisplayName);
             root.transform.SetParent(transform, false);
             root.SetActive(false);
             GameObject wrapper = new GameObject("模型位姿");
             wrapper.transform.SetParent(root.transform, false);
-            Transform socket = null;
-            if (definition.Kind == AccessoryKind.Suspended)
-            {
-                GameObject socketWrapper = new GameObject("绳座位姿");
-                socketWrapper.transform.SetParent(root.transform, false);
-                socket = socketWrapper.transform;
-            }
+            GameObject socketWrapper = new GameObject("绳座位姿");
+            socketWrapper.transform.SetParent(root.transform, false);
+            Transform socket = socketWrapper.transform;
             Task<GameObject> modelTask = resources.InstantiateAsync(definition.PrefabResourceId, wrapper.transform);
-            Task<GameObject> socketTask = socket ? resources.InstantiateAsync(definition.SocketPrefabResourceId, socket)
-                : Task.FromResult<GameObject>(null);
+            Task<GameObject> socketTask = resources.InstantiateAsync(definition.SocketPrefabResourceId, socket);
             await Task.WhenAll(modelTask, socketTask);
             if (!CanCompleteRequest(version, resources, binding))
             {
@@ -222,7 +163,7 @@ public sealed class AccessoryDisplayCtrl : MonoBehaviour
                 }
                 return false;
             }
-            if (!modelTask.Result || (socket && !socketTask.Result))
+            if (!modelTask.Result || !socketTask.Result)
             {
                 throw new InvalidOperationException("挂件模型或金属半球底座加载失败。");
             }
@@ -233,10 +174,8 @@ public sealed class AccessoryDisplayCtrl : MonoBehaviour
             visual.Initialize(definition, wrapper.transform, root.transform, cord);
             visual.BindSocket(socket);
             visual.BindMount(binding, mount);
-            if (definition.Kind == AccessoryKind.Suspended)
-            {
-                ConfigureCollisionSources(visual);
-            }
+            _collisionVisual = visual;
+            RefreshBodyCollision(true);
             _visualRoot = root;
             root.SetActive(_visible);
             return true;
@@ -258,74 +197,46 @@ public sealed class AccessoryDisplayCtrl : MonoBehaviour
         }
     }
 
-    private static AccessoryMountPoint ResolveMount(AccessoryMountSettingsSO settings, string mountId,
-        AccessoryTargets target, AccessoryKind kind, AccessoryCharacterPresentation presentation, string hostId)
+    private static AccessoryMountPoint ResolveMount(AccessoryMountSettingsSO settings, string mountId, string hostId)
     {
+        if (!settings)
+        {
+            return null;
+        }
+        AccessoryMountSlot slot = null;
         if (!string.IsNullOrEmpty(mountId))
         {
-            AccessoryMountSlot slot = settings ? settings.FindHostSlot(target, hostId, mountId) : null;
-            if (slot == null || slot.Target != target || slot.Kind != kind)
-            {
-                return null;
-            }
-            AccessoryMountPoint selected = slot.GetPoint(presentation);
-            return selected != null && selected.IsValid ? selected.Clone() : null;
+            slot = settings.FindHostSlot(hostId, mountId);
         }
-        AccessoryMountPoint point = null;
-        if (settings)
+        else
         {
-            foreach (AccessoryMountSlot slot in settings.GetHostSlots(target, hostId))
+            foreach (AccessoryMountSlot candidate in settings.GetHostSlots(hostId))
             {
-                if (slot != null && slot.Target == target && slot.Kind == kind)
+                if (candidate != null)
                 {
-                    point = slot.GetPoint(presentation);
+                    slot = candidate;
                     break;
                 }
             }
         }
+        AccessoryMountPoint point = slot == null ? null : slot.Point;
         return point != null && point.IsValid ? point.Clone() : null;
     }
 
-    private void ConfigureCollisionSources(AccessoryVisualCtrl visual)
+    private void RefreshBodyCollision(bool force = false)
     {
-        if (!_collisionSourcesCached)
-        {
-            _collisionPlayer = GetComponentInParent<PlayerCharacterModelCtrl>();
-            _collisionWeapons = GetComponentInParent<PlayerWeaponViewCtrl>();
-            _collisionSourcesCached = true;
-        }
-        _collisionVisual = visual;
-        _collisionAnimator = null;
-        _collisionGun = null;
-        RefreshCollisionSources(visual, true);
-    }
-
-    private void RefreshCollisionSources(AccessoryVisualCtrl visual, bool force = false)
-    {
-        PlayerCharacterModelCtrl player = _collisionPlayer;
-        PlayerWeaponViewCtrl weapons = _collisionWeapons;
-        bool firstPerson = _target == AccessoryTargets.Character
-            ? _characterPresentation == AccessoryCharacterPresentation.FirstPersonArms
-            : weapons && _weapon && weapons.FirstPersonWeapon && _weapon == weapons.FirstPersonWeapon.transform;
-        Animator animator = player ? (firstPerson ? player.FirstPersonAnimator : player.CurrentBodyAnimator) : _character;
-        GameObject gun = weapons ? (firstPerson ? weapons.FirstPersonWeapon : weapons.ThirdPersonWeapon) : null;
-        if (!force && animator == _collisionAnimator && gun == _collisionGun)
+        bool firstPerson = _collisionWeapons && _weapon && _collisionWeapons.FirstPersonWeapon &&
+            _weapon == _collisionWeapons.FirstPersonWeapon.transform;
+        Animator animator = _collisionPlayer
+            ? firstPerson ? _collisionPlayer.FirstPersonAnimator : _collisionPlayer.CurrentBodyAnimator : null;
+        SkinnedMeshRenderer skin = firstPerson && _collisionPlayer ? _collisionPlayer.GetCurrentArmsRenderer() : null;
+        if (!force && animator == _collisionAnimator && skin == _collisionSkin)
         {
             return;
         }
         _collisionAnimator = animator;
-        _collisionGun = gun;
-        AccessoryMountBinding body = null;
-        if (animator)
-        {
-            SkinnedMeshRenderer skin = firstPerson && player ? player.GetCurrentArmsRenderer() : _firstPersonSkin;
-            body = _binding != null && _binding.Root == animator.transform ? _binding :
-                firstPerson && skin ? AccessoryMountBinding.CreateFirstPerson(animator, skin) :
-                animator.isHuman ? AccessoryMountBinding.CreateCharacter(animator) : null;
-        }
-        AccessoryMountBinding weapon = gun ? (_binding != null && _binding.Root == gun.transform
-            ? _binding : AccessoryMountBinding.CreateWeapon(gun.transform)) : null;
-        visual.ConfigureCollisionSources(body, weapon);
+        _collisionSkin = skin;
+        _collisionVisual.ConfigureBodyCollision(animator, skin);
     }
 
     private bool CanCompleteRequest(int version, ResourceScope resources, AccessoryMountBinding binding)

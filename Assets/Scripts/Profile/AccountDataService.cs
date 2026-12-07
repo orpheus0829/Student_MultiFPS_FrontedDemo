@@ -184,8 +184,10 @@ public sealed class AccountDataService
                 {
                     AccountDataDocument loaded = JsonUtility.FromJson<AccountDataDocument>(json);
                     if (loaded != null && loaded.Version == 1 &&
-                        string.Equals(loaded.AccountId, accountId, StringComparison.Ordinal))
+                        string.Equals(loaded.AccountId, accountId, StringComparison.Ordinal) &&
+                        AccountAccessoryData.TryReadAccountJson(json, out AccountAccessoryData migrated))
                     {
+                        loaded.Accessories = migrated;
                         _data = loaded;
                         _canSave = true;
                     }
@@ -311,33 +313,31 @@ public sealed class AccountDataService
         return CommitAccessories(next);
     }
 
-    public bool SetAccessoryHostBindings(AccessoryTargets target, string hostId, List<AccessoryEquipmentData> bindings)
+    public bool SetAccessoryHostBindings(string hostId, List<AccessoryEquipmentData> bindings)
     {
-        if (!_canSave || string.IsNullOrWhiteSpace(hostId) || bindings == null)
+        if (!_canSave || !AccountAccessoryData.IsWeaponId(hostId) || bindings == null)
         {
             return false;
         }
         AccountAccessoryData accessories = _data.Accessories.Clone();
         string normalizedId = hostId.Trim();
-        RemoveAccessoryHost(accessories, target, normalizedId);
+        RemoveAccessoryHost(accessories, normalizedId);
         accessories.Hosts.Add(new AccessoryHostEquipmentData
         {
-            Target = target,
             HostId = normalizedId,
             Bindings = bindings
         });
         return CommitAccessories(accessories);
     }
 
-    public bool ResetAccessoryHostBindings(AccessoryTargets target, string hostId)
+    public bool ResetAccessoryHostBindings(string hostId)
     {
-        if (!_canSave || string.IsNullOrWhiteSpace(hostId) ||
-            (target != AccessoryTargets.Character && target != AccessoryTargets.Weapon))
+        if (!_canSave || !AccountAccessoryData.IsWeaponId(hostId))
         {
             return false;
         }
         AccountAccessoryData accessories = _data.Accessories.Clone();
-        RemoveAccessoryHost(accessories, target, hostId.Trim());
+        RemoveAccessoryHost(accessories, hostId.Trim());
         return CommitAccessories(accessories);
     }
 
@@ -477,12 +477,12 @@ public sealed class AccountDataService
         return true;
     }
 
-    private static void RemoveAccessoryHost(AccountAccessoryData accessories, AccessoryTargets target, string hostId)
+    private static void RemoveAccessoryHost(AccountAccessoryData accessories, string hostId)
     {
         for (int i = accessories.Hosts.Count - 1; i >= 0; i--)
         {
             AccessoryHostEquipmentData host = accessories.Hosts[i];
-            if (host != null && host.Target == target && string.Equals(host.HostId, hostId, StringComparison.Ordinal))
+            if (host != null && string.Equals(host.HostId, hostId, StringComparison.Ordinal))
             {
                 accessories.Hosts.RemoveAt(i);
             }

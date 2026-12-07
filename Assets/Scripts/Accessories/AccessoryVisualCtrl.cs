@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 
 [DefaultExecutionOrder(1600)]
@@ -14,8 +15,8 @@ public sealed class AccessoryVisualCtrl : MonoBehaviour
     private AccessoryMountBinding _binding;
     private AccessoryMountPoint _mount;
     private PhysicsTether _physics;
-    private AccessoryMountBinding _collisionBody;
-    private AccessoryMountBinding _collisionWeapon;
+    private Animator _collisionAnimator;
+    private SkinnedMeshRenderer _collisionSkin;
     private float _physicsLength;
     private float _physicsWidth;
     private float _physicsScale;
@@ -52,10 +53,10 @@ public sealed class AccessoryVisualCtrl : MonoBehaviour
         ReleasePhysics();
     }
 
-    public void ConfigureCollisionSources(AccessoryMountBinding body, AccessoryMountBinding weapon)
+    public void ConfigureBodyCollision(Animator animator, SkinnedMeshRenderer firstPersonSkin)
     {
-        _collisionBody = body;
-        _collisionWeapon = weapon;
+        _collisionAnimator = animator;
+        _collisionSkin = firstPersonSkin;
         ReleasePhysics();
     }
 
@@ -117,7 +118,7 @@ public sealed class AccessoryVisualCtrl : MonoBehaviour
         {
             return;
         }
-        if (_definition.Kind == AccessoryKind.Suspended && Application.isPlaying)
+        if (Application.isPlaying)
         {
             TickPhysics(deltaTime);
             return;
@@ -194,27 +195,18 @@ public sealed class AccessoryVisualCtrl : MonoBehaviour
     {
         _model.localScale = GetModelScale();
         Quaternion rotation = _anchor.rotation * Quaternion.Euler(_definition.ModelEulerAngles);
-        Vector3 position = _anchor.position + _anchor.rotation * (_definition.ModelPosition * GetAccessoryScale());
-        bool suspended = _definition.Kind == AccessoryKind.Suspended;
-        if (suspended)
-        {
-            Vector3 direction = GetRestDirection();
-            rotation = Quaternion.FromToRotation(_anchor.rotation * _definition.RestDirection, direction) * rotation;
-            _model.SetPositionAndRotation(Vector3.zero, rotation);
-            position = GetFreeAnchor() + direction * (GetCordLength() - GetFixedLength()) -
-                _model.TransformVector(_definition.CordPoint);
-        }
+        Vector3 direction = GetRestDirection();
+        rotation = Quaternion.FromToRotation(_anchor.rotation * _definition.RestDirection, direction) * rotation;
+        _model.SetPositionAndRotation(Vector3.zero, rotation);
+        Vector3 position = GetFreeAnchor() + direction * (GetCordLength() - GetFixedLength()) -
+            _model.TransformVector(_definition.CordPoint);
         _model.SetPositionAndRotation(position, rotation);
         RefreshSocket();
         if (!_cord)
         {
             return;
         }
-        _cord.SetVisible(suspended && isActiveAndEnabled);
-        if (!suspended)
-        {
-            return;
-        }
+        _cord.SetVisible(isActiveAndEnabled);
         Vector3 end = _model.TransformPoint(_definition.CordPoint);
         _linePoints[0] = _anchor.position;
         _linePoints[1] = Vector3.Lerp(_anchor.position, GetFreeAnchor(), 0.5f);
@@ -278,14 +270,7 @@ public sealed class AccessoryVisualCtrl : MonoBehaviour
             _physicsWidth = width;
             _physicsScale = GetAccessoryScale();
             _binding?.AddCollisionShapes(_physics);
-            if (_collisionBody != null && (_binding == null || _collisionBody.Root != _binding.Root))
-            {
-                _collisionBody.AddCollisionShapes(_physics);
-            }
-            if (_collisionWeapon != null && (_binding == null || _collisionWeapon.Root != _binding.Root))
-            {
-                _collisionWeapon.AddCollisionShapes(_physics);
-            }
+            AddBodyCollisionShapes(_physics);
         }
         _physics.Gravity = _definition.Cord.Gravity;
         _physics.Step(new Pose(GetFreeAnchor(), _anchor.rotation), deltaTime, _definition.Cord.TeleportDistance);
@@ -347,6 +332,85 @@ public sealed class AccessoryVisualCtrl : MonoBehaviour
         return bounds;
     }
 
+    private void AddBodyCollisionShapes(PhysicsTether tether)
+    {
+        if (!_collisionAnimator)
+        {
+            return;
+        }
+        Transform[] bones = new Transform[(int)HumanBodyBones.LastBone];
+        if (_collisionSkin)
+        {
+            Dictionary<string, Transform> skinBones = new Dictionary<string, Transform>();
+            foreach (Transform bone in _collisionSkin.bones)
+            {
+                if (bone)
+                {
+                    skinBones[bone.name] = bone;
+                }
+            }
+            AssignCollisionBone(bones, skinBones, HumanBodyBones.Hips, "pelvis");
+            AssignCollisionBone(bones, skinBones, HumanBodyBones.Head, "head");
+            AssignCollisionBone(bones, skinBones, HumanBodyBones.LeftUpperArm, "upperarm_l");
+            AssignCollisionBone(bones, skinBones, HumanBodyBones.LeftLowerArm, "lowerarm_l");
+            AssignCollisionBone(bones, skinBones, HumanBodyBones.LeftHand, "hand_l");
+            AssignCollisionBone(bones, skinBones, HumanBodyBones.LeftMiddleProximal, "middle_01_l");
+            AssignCollisionBone(bones, skinBones, HumanBodyBones.RightUpperArm, "upperarm_r");
+            AssignCollisionBone(bones, skinBones, HumanBodyBones.RightLowerArm, "lowerarm_r");
+            AssignCollisionBone(bones, skinBones, HumanBodyBones.RightHand, "hand_r");
+            AssignCollisionBone(bones, skinBones, HumanBodyBones.RightMiddleProximal, "middle_01_r");
+        }
+        else if (_collisionAnimator.isHuman)
+        {
+            for (int i = 0; i < bones.Length; i++)
+            {
+                bones[i] = _collisionAnimator.GetBoneTransform((HumanBodyBones)i);
+            }
+        }
+        Transform hips = bones[(int)HumanBodyBones.Hips];
+        Transform head = bones[(int)HumanBodyBones.Head];
+        float scale = hips && head ? Mathf.Max(0.1f, Vector3.Distance(hips.position, head.position) / 0.65f) : 1f;
+        AddCollisionCapsule(tether, bones, HumanBodyBones.LeftUpperArm, HumanBodyBones.LeftLowerArm, 0.033f * scale);
+        AddCollisionCapsule(tether, bones, HumanBodyBones.LeftLowerArm, HumanBodyBones.LeftHand, 0.026f * scale);
+        AddCollisionCapsule(tether, bones, HumanBodyBones.LeftHand, HumanBodyBones.LeftMiddleProximal, 0.024f * scale);
+        AddCollisionCapsule(tether, bones, HumanBodyBones.RightUpperArm, HumanBodyBones.RightLowerArm, 0.033f * scale);
+        AddCollisionCapsule(tether, bones, HumanBodyBones.RightLowerArm, HumanBodyBones.RightHand, 0.026f * scale);
+        AddCollisionCapsule(tether, bones, HumanBodyBones.RightHand, HumanBodyBones.RightMiddleProximal, 0.024f * scale);
+        if (_collisionSkin)
+        {
+            return;
+        }
+        AddCollisionCapsule(tether, bones, HumanBodyBones.Hips, HumanBodyBones.Spine, 0.105f * scale);
+        AddCollisionCapsule(tether, bones, HumanBodyBones.Spine, HumanBodyBones.Chest, 0.105f * scale);
+        AddCollisionCapsule(tether, bones, HumanBodyBones.Chest, HumanBodyBones.UpperChest, 0.095f * scale);
+        AddCollisionCapsule(tether, bones, HumanBodyBones.Neck, HumanBodyBones.Head, 0.062f * scale);
+        AddCollisionCapsule(tether, bones, HumanBodyBones.Head, HumanBodyBones.Head, 0.075f * scale);
+        AddCollisionCapsule(tether, bones, HumanBodyBones.LeftUpperLeg, HumanBodyBones.LeftLowerLeg, 0.065f * scale);
+        AddCollisionCapsule(tether, bones, HumanBodyBones.LeftLowerLeg, HumanBodyBones.LeftFoot, 0.042f * scale);
+        AddCollisionCapsule(tether, bones, HumanBodyBones.RightUpperLeg, HumanBodyBones.RightLowerLeg, 0.065f * scale);
+        AddCollisionCapsule(tether, bones, HumanBodyBones.RightLowerLeg, HumanBodyBones.RightFoot, 0.042f * scale);
+    }
+
+    private static void AssignCollisionBone(Transform[] bones, Dictionary<string, Transform> skinBones,
+        HumanBodyBones bone, string boneName)
+    {
+        if (skinBones.TryGetValue(boneName, out Transform source))
+        {
+            bones[(int)bone] = source;
+        }
+    }
+
+    private static void AddCollisionCapsule(PhysicsTether tether, Transform[] bones,
+        HumanBodyBones start, HumanBodyBones end, float radius)
+    {
+        Transform first = bones[(int)start];
+        Transform second = bones[(int)end];
+        if (first)
+        {
+            tether.AddCapsule(first, second ? second : first, radius);
+        }
+    }
+
     private void ReleasePhysics()
     {
         _physics?.Dispose();
@@ -365,7 +429,7 @@ public sealed class AccessoryVisualCtrl : MonoBehaviour
         {
             return;
         }
-        bool visible = _definition && _definition.Kind == AccessoryKind.Suspended && _anchor &&
+        bool visible = _definition && _anchor &&
             _model && _model.gameObject.activeSelf && isActiveAndEnabled;
         SetSocketVisible(visible);
         if (!visible)

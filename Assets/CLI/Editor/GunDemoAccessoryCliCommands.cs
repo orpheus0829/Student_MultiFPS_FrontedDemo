@@ -56,7 +56,7 @@ public static class GunDemoAccessoryCliCommands
 
             InspectDefinition(definition, path, settings, ids, report);
             prefabIds.Add(definition.PrefabResourceId ?? string.Empty);
-            if (definition.Kind == AccessoryKind.Suspended && !string.IsNullOrWhiteSpace(definition.SocketPrefabResourceId))
+            if (!string.IsNullOrWhiteSpace(definition.SocketPrefabResourceId))
             {
                 socketIds.Add(definition.SocketPrefabResourceId);
             }
@@ -67,7 +67,7 @@ public static class GunDemoAccessoryCliCommands
         }
         prefabIds.UnionWith(socketIds);
         InspectPrefabDefinitions(prefabIds, settings, report.Problems);
-        InspectCharacterDisplays(report.Problems);
+        InspectWeaponDisplays(report.Problems);
         InspectRegistration("Assets/Resource/Characters/Accessories/Materials/AccessoryCord.mat",
             "character.accessory.cord.material", "type.material", settings, report.Problems);
         InspectRegistration(SocketPrefabPath, SocketPrefabResourceId, "type.prefab", settings, report.Problems);
@@ -118,25 +118,21 @@ public static class GunDemoAccessoryCliCommands
         }
     }
 
-    private static void InspectCharacterDisplays(List<string> problems)
+    private static void InspectWeaponDisplays(List<string> problems)
     {
-        string[] paths = { "Assets/Prefabs/Characters/Player.prefab", "Assets/Prefabs/Characters/LobbyPlayer.prefab" };
+        string[] paths = { "Assets/Prefabs/Characters/Player.prefab" };
         foreach (string path in paths)
         {
             GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(path);
-            CharacterAccessoryCtrl display = prefab ? prefab.GetComponent<CharacterAccessoryCtrl>() : null;
+            WeaponAccessoryCtrl display = prefab ? prefab.GetComponent<WeaponAccessoryCtrl>() : null;
             if (!display)
             {
-                problems.Add("角色 Prefab 缺少统一挂件显示入口：" + path);
+                problems.Add("玩家 Prefab 缺少武器挂件显示入口：" + path);
                 continue;
             }
-            using (SerializedObject serialized = new SerializedObject(display))
+            if (!prefab.GetComponent<PlayerWeaponViewCtrl>())
             {
-                string property = prefab.GetComponent<PlayerCharacterModelCtrl>() ? "_player" : "_lobby";
-                if (!serialized.FindProperty(property).objectReferenceValue)
-                {
-                    problems.Add("角色挂件未绑定实际模型控制器：" + path);
-                }
+                problems.Add("玩家 Prefab 缺少武器控制器：" + path);
             }
         }
     }
@@ -320,41 +316,20 @@ public static class GunDemoAccessoryCliCommands
             report.Problems.Add(path + " 缺少挂件名称");
         }
 
-        int targets = Convert.ToInt32(definition.Targets);
-        bool validKind = Enum.IsDefined(definition.Kind.GetType(), definition.Kind);
-        if (!validKind)
-        {
-            report.Problems.Add(path + " 挂件类型无效");
-        }
-        if (targets < 1 || targets > 3)
-        {
-            report.Problems.Add(path + " 挂载对象必须是角色、武器或两者均可");
-        }
-
         InspectRegistration(path, "character.accessory." + definition.AccessoryId + ".data",
             "type.data", settings, report.Problems);
         InspectResourceId(definition.PrefabResourceId, typeof(GameObject), path + " 模型",
             settings, report.Problems);
-        bool suspended = validKind && definition.Kind == AccessoryKind.Suspended;
-        if (suspended || !string.IsNullOrWhiteSpace(definition.CordMaterialResourceId))
-        {
-            InspectResourceId(definition.CordMaterialResourceId, typeof(Material), path + " 绳子材质",
-                settings, report.Problems);
-        }
-        if (suspended)
-        {
-            InspectResourceId(definition.SocketPrefabResourceId, typeof(GameObject), path + " 圆珠绳座",
-                settings, report.Problems);
-        }
+        InspectResourceId(definition.CordMaterialResourceId, typeof(Material), path + " 绳子材质",
+            settings, report.Problems);
+        InspectResourceId(definition.SocketPrefabResourceId, typeof(GameObject), path + " 圆珠绳座",
+            settings, report.Problems);
 
         using (SerializedObject owner = new SerializedObject(definition))
         {
             InspectFiniteFields(owner, path, report.Problems);
             InspectScale(owner.FindProperty("_modelScale"), path, report.Problems);
-            if (suspended)
-            {
-                InspectSuspension(owner, path, report.Problems);
-            }
+            InspectSuspension(owner, path, report.Problems);
         }
 
         report.Definitions.Add(new GunDemoAccessorySummary
@@ -363,8 +338,6 @@ public static class GunDemoAccessoryCliCommands
             AccessoryId = definition.AccessoryId,
             DisplayName = definition.DisplayName,
             Description = definition.Description,
-            Kind = definition.Kind.ToString(),
-            Targets = definition.Targets.ToString(),
             PrefabResourceId = definition.PrefabResourceId,
             ModelPosition = GetCoordinates(definition.ModelPosition),
             ModelEulerAngles = GetCoordinates(definition.ModelEulerAngles),
@@ -399,10 +372,9 @@ public static class GunDemoAccessoryCliCommands
         foreach (AccessoryMountHost host in settings.Hosts)
         {
             if (host == null || string.IsNullOrWhiteSpace(host.HostId) || host.Slots == null ||
-                (host.Target != AccessoryTargets.Character && host.Target != AccessoryTargets.Weapon) ||
-                !hostIds.Add((int)host.Target + ":" + host.HostId))
+                !hostIds.Add(host.HostId))
             {
-                report.Problems.Add(path + " 包含无效或重复的角色/武器安装点配置");
+                report.Problems.Add(path + " 包含无效或重复的武器安装点配置");
                 continue;
             }
             sources.Add(host);
@@ -429,37 +401,16 @@ public static class GunDemoAccessoryCliCommands
                 {
                     report.Problems.Add(path + " 安装点名称为空：" + slot.Id);
                 }
-                if (slot.Target != AccessoryTargets.Character && slot.Target != AccessoryTargets.Weapon)
-                {
-                    report.Problems.Add(path + " 安装点对象必须是角色或武器：" + slot.Id);
-                }
-                if (source != defaults && slot.Target != source.Target)
-                {
-                    report.Problems.Add(path + " 安装点与宿主类别不匹配：" + source.HostId + "/" + slot.Id);
-                }
-                if (slot.Kind != AccessoryKind.Suspended && slot.Kind != AccessoryKind.Wear)
-                {
-                    report.Problems.Add(path + " 安装点类型无效：" + slot.Id);
-                }
                 if (slot.Point == null || !slot.Point.IsValid)
                 {
                     report.Problems.Add(path + " 安装点位姿无效：" + slot.Id);
-                }
-                AccessoryMountPoint lobbyPoint = slot.GetPoint(AccessoryCharacterPresentation.LobbyBody);
-                if (lobbyPoint == null || !lobbyPoint.IsValid)
-                {
-                    report.Problems.Add(path + " 大厅安装点位姿无效：" + slot.Id);
                 }
                 summary.Slots.Add(new GunDemoAccessoryMountSlotSummary
                 {
                     Id = slot.Id,
                     HostId = source.HostId,
                     DisplayName = slot.DisplayName,
-                    Target = slot.Target.ToString(),
-                    Kind = slot.Kind.ToString(),
-                    BattlePoint = slot.Point == null ? null : JObject.Parse(JsonUtility.ToJson(slot.Point)),
-                    LobbyPoint = slot.Target == AccessoryTargets.Character && lobbyPoint != null
-                        ? JObject.Parse(JsonUtility.ToJson(lobbyPoint)) : null
+                    Point = slot.Point == null ? null : JObject.Parse(JsonUtility.ToJson(slot.Point))
                 });
             }
         }
@@ -472,11 +423,6 @@ public static class GunDemoAccessoryCliCommands
                     !property.propertyPath.StartsWith("_hosts.Array.data[", StringComparison.Ordinal))
                 {
                     continue;
-                }
-                if (property.propertyType == SerializedPropertyType.Enum && property.name == "_bone" &&
-                    (property.intValue < 0 || property.intValue >= (int)HumanBodyBones.LastBone))
-                {
-                    report.Problems.Add(path + "." + property.propertyPath + " 不是有效的 Humanoid 骨骼");
                 }
                 if (property.propertyType == SerializedPropertyType.Vector3)
                 {
@@ -671,8 +617,6 @@ public sealed class GunDemoAccessorySummary
     public string AccessoryId { get; set; }
     public string DisplayName { get; set; }
     public string Description { get; set; }
-    public string Kind { get; set; }
-    public string Targets { get; set; }
     public string PrefabResourceId { get; set; }
     public float[] ModelPosition { get; set; }
     public float[] ModelEulerAngles { get; set; }
@@ -703,10 +647,7 @@ public sealed class GunDemoAccessoryMountSlotSummary
     public string Id { get; set; }
     public string HostId { get; set; }
     public string DisplayName { get; set; }
-    public string Target { get; set; }
-    public string Kind { get; set; }
-    public JObject BattlePoint { get; set; }
-    public JObject LobbyPoint { get; set; }
+    public JObject Point { get; set; }
 }
 
 [Serializable]

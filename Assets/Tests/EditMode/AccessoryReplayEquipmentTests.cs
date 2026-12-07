@@ -74,11 +74,11 @@ namespace GunDemo.Tests
             Assert.That(JsonUtility.ToJson(restored), Does.Not.Contain("_position"));
             Assert.That(Hosts(Field(restored, "Accessories")).Count, Is.EqualTo(4));
             IList character = (IList)Call(Field(restored, "Accessories"), "GetEffectiveBindings",
-                Enum.Parse(RuntimeType("AccessoryTargets"), "Character"), "character.anbi");
+                "m1911");
             Assert.That(character.Count, Is.EqualTo(1));
-            Assert.That(Field(character[0], "BindingId"), Is.EqualTo("安比专用"));
+            Assert.That(Field(character[0], "BindingId"), Is.EqualTo("手枪专用"));
             IList empty = (IList)Call(Field(restored, "Accessories"), "GetEffectiveBindings",
-                Enum.Parse(RuntimeType("AccessoryTargets"), "Weapon"), "pdw90");
+                "pdw90");
             Assert.That(empty.Count, Is.Zero);
         }
 
@@ -99,12 +99,34 @@ namespace GunDemo.Tests
         }
 
         [Test]
+        public void LegacyReplayOperationCannotTurnBodyAndWearEquipmentIntoWeaponCharms()
+        {
+            Component controller = CreateController(out GameObject actor);
+            string cord = "{\"BindingId\":\"cord\",\"DefinitionResourceId\":\"character.accessory.c4_pocket.data\",\"Target\":2,\"MountId\":\"7bd8d23dfe124da29fc826f4a9b5fa96\"}";
+            string body = "{\"BindingId\":\"body\",\"DefinitionResourceId\":\"character.accessory.guitar.data\",\"Target\":1}";
+            string wear = "{\"BindingId\":\"wear\",\"DefinitionResourceId\":\"character.accessory.medallion.data\",\"Target\":2,\"MountId\":\"1aa0e15ef3454f8e915edb837e4f6470\"}";
+            string defaultWear = "{\"BindingId\":\"default-wear\",\"DefinitionResourceId\":\"character.accessory.bow.data\",\"Target\":2}";
+            string json = "{\"Bindings\":[" + body + "," + wear + "," + defaultWear + "," + cord + "],\"Hosts\":[{\"Target\":1,\"HostId\":\"character.anbi\",\"Bindings\":[" + body + "]},{\"Target\":2,\"HostId\":\"m1911\",\"Bindings\":[]}]}";
+
+            ApplyReplayOperation(actor, json);
+
+            object captured = Call(controller, "CaptureEquipment");
+            Assert.That(Bindings(captured).Count, Is.EqualTo(1));
+            Assert.That(Field(Bindings(captured)[0], "BindingId"), Is.EqualTo("cord"));
+            Assert.That(Hosts(captured).Count, Is.EqualTo(1));
+            Assert.That((IList)Call(captured, "GetEffectiveBindings", "m1911"), Is.Empty);
+            string upgraded = JsonUtility.ToJson(captured);
+            ApplyReplayOperation(actor, upgraded);
+            Assert.That(JsonUtility.ToJson(Call(controller, "CaptureEquipment")), Is.EqualTo(upgraded));
+        }
+
+        [Test]
         public void CompactOperationJsonReplaysEquipClearAndRestoreInRecordedOrder()
         {
             Component controller = CreateController(out GameObject actor);
             object first = CreateEquipment();
             object last = CreateEquipment();
-            Set(Bindings(last)[0], "BindingId", "归还后再次附身_角色");
+            Set(Bindings(last)[0], "BindingId", "归还后再次附身_武器");
             object[] equipment = { first, CreateEmptyEquipment(), last };
             string[] snapshots = new string[equipment.Length];
             IList stream = (IList)Activator.CreateInstance(RuntimeType("MatchReplayInstructionStream"));
@@ -128,7 +150,7 @@ namespace GunDemo.Tests
 
         [TestCase("empty")]
         [TestCase("duplicate")]
-        [TestCase("invalid_target")]
+        [TestCase("empty_binding")]
         public void CorruptRecordedEquipmentCannotReplaceTheLastValidSnapshot(string failure)
         {
             Component controller = CreateController(out GameObject actor);
@@ -141,9 +163,9 @@ namespace GunDemo.Tests
                 Set(Bindings(equipment)[1], "BindingId", Field(Bindings(equipment)[0], "BindingId"));
                 payload = JsonUtility.ToJson(equipment);
             }
-            else if (failure == "invalid_target")
+            else if (failure == "empty_binding")
             {
-                Set(Bindings(equipment)[0], "Target", Enum.Parse(RuntimeType("AccessoryTargets"), "Both"));
+                Set(Bindings(equipment)[0], "DefinitionResourceId", " ");
                 payload = JsonUtility.ToJson(equipment);
             }
 
@@ -158,7 +180,7 @@ namespace GunDemo.Tests
             actor = new GameObject("回放装扮快照测试");
             actor.SetActive(false);
             _objects.Add(actor);
-            return actor.AddComponent(RuntimeType("CharacterAccessoryCtrl"));
+            return actor.AddComponent(RuntimeType("WeaponAccessoryCtrl"));
         }
 
         private static object CreateParticipant(Component info, Component health)
@@ -179,33 +201,30 @@ namespace GunDemo.Tests
         {
             object data = CreateEmptyEquipment();
             object first = Activator.CreateInstance(RuntimeType("AccessoryEquipmentData"));
-            Set(first, "BindingId", "勋章_角色");
+            Set(first, "BindingId", "挂件_默认");
             Set(first, "DefinitionResourceId", "character.accessory.medallion.data");
-            Set(first, "Target", Enum.Parse(RuntimeType("AccessoryTargets"), "Character"));
             Bindings(data).Add(first);
             object second = Activator.CreateInstance(RuntimeType("AccessoryEquipmentData"));
-            Set(second, "BindingId", "勋章_武器");
+            Set(second, "BindingId", "挂件_武器");
             Set(second, "DefinitionResourceId", "character.accessory.medallion.data");
-            Set(second, "Target", Enum.Parse(RuntimeType("AccessoryTargets"), "Weapon"));
             Set(second, "MountId", "shared-weapon-slot");
             Bindings(data).Add(second);
-            object character = CreateHost("Character", "character.anbi");
+            object character = CreateHost("m1911");
             object characterBinding = Call(first, "Clone");
-            Set(characterBinding, "BindingId", "安比专用");
+            Set(characterBinding, "BindingId", "手枪专用");
             Bindings(character).Add(characterBinding);
             Hosts(data).Add(character);
-            object weapon = CreateHost("Weapon", "ak");
+            object weapon = CreateHost("ak");
             Bindings(weapon).Add(Call(second, "Clone"));
             Hosts(data).Add(weapon);
-            Hosts(data).Add(CreateHost("Character", "character.belle"));
-            Hosts(data).Add(CreateHost("Weapon", "pdw90"));
+            Hosts(data).Add(CreateHost("as-val"));
+            Hosts(data).Add(CreateHost("pdw90"));
             return data;
         }
 
-        private static object CreateHost(string target, string hostId)
+        private static object CreateHost(string hostId)
         {
             object host = Activator.CreateInstance(RuntimeType("AccessoryHostEquipmentData"));
-            Set(host, "Target", Enum.Parse(RuntimeType("AccessoryTargets"), target));
             Set(host, "HostId", hostId);
             return host;
         }

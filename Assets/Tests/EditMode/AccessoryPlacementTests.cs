@@ -29,7 +29,7 @@ namespace GunDemo.Tests
         [TestCase(2)]
         public void SuspendedPlacement_DerivesCordFromRotatedScaledPassThrough(int variation)
         {
-            ScriptableObject definition = CreateDefinition("Suspended");
+            ScriptableObject definition = CreateDefinition();
             Vector3 position = new Vector3(0.03f, -0.09f, 0.02f);
             Vector3 angles = variation == 0 ? Vector3.zero : new Vector3(27f, -33f, variation * 45f);
             Vector3 scale = variation == 2 ? new Vector3(0.7f, 1.6f, 0.35f) : Vector3.one;
@@ -48,70 +48,23 @@ namespace GunDemo.Tests
         }
 
         [Test]
-        public void WearPlacement_PreservesCordSettingsWhileSavingDirectPose()
+        public void MountingAPIOnlyExposesWeaponCordAttachments()
         {
-            ScriptableObject definition = CreateDefinition("Wear");
-            object cord = Read<object>(definition, "Cord");
-            cord.GetType().GetProperty("Length").SetValue(cord, 0.19f);
-            Vector3 originalDirection = Read<Vector3>(definition, "RestDirection");
-            Vector3 position = new Vector3(0.2f, -0.3f, 0.4f);
-
-            Invoke(definition, "SetPlacement", position, new Vector3(12f, 54f, 23f),
-                new Vector3(0.6f, 0.8f, 1.2f), Vector3.one * 0.03f);
-
-            Assert.That(Read<float>(cord, "Length"), Is.EqualTo(0.19f).Within(0.000001f));
-            AssertVector(Read<Vector3>(definition, "RestDirection"), originalDirection);
-            AssertVector(Read<Vector3>(definition, "ModelPosition"), position);
-        }
-
-        [TestCase(1, 1, true)]
-        [TestCase(1, 2, false)]
-        [TestCase(2, 1, false)]
-        [TestCase(2, 2, true)]
-        [TestCase(3, 1, true)]
-        [TestCase(3, 2, true)]
-        [TestCase(3, 3, false)]
-        [TestCase(3, 0, false)]
-        [TestCase(3, 4, false)]
-        public void Supports_RequiresOneValidAllowedHostTarget(int allowedMask, int requestedTarget, bool expected)
-        {
-            ScriptableObject definition = CreateDefinition("Suspended");
-            Type targetsType = FindType("AccessoryTargets");
-            SetField(definition, "_targets", Enum.ToObject(targetsType, allowedMask));
-
-            bool actual = (bool)Invoke(definition, "Supports", Enum.ToObject(targetsType, requestedTarget));
-
-            Assert.That(actual, Is.EqualTo(expected));
-        }
-
-        [Test]
-        public void SharedMountSettings_KeepsFourIndependentPointsAndRejectsCombinedTarget()
-        {
-            ScriptableObject settings = CreateAsset("AccessoryMountSettingsSO");
-            object character = Enum.Parse(FindType("AccessoryTargets"), "Character");
-            object weapon = Enum.Parse(FindType("AccessoryTargets"), "Weapon");
-            object suspended = Enum.Parse(FindType("AccessoryKind"), "Suspended");
-            object wear = Enum.Parse(FindType("AccessoryKind"), "Wear");
-            object[] points =
-            {
-                Invoke(settings, "GetPoint", character, suspended),
-                Invoke(settings, "GetPoint", character, wear),
-                Invoke(settings, "GetPoint", weapon, suspended),
-                Invoke(settings, "GetPoint", weapon, wear)
-            };
-
-            Invoke(points[0], "SetPose", Vector3.one * 0.4f, Vector3.up * 35f);
-            for (int i = 1; i < points.Length; i++)
-            {
-                Assert.That(points[i], Is.Not.SameAs(points[0]));
-                AssertVector(Read<Vector3>(points[i], "Position"), Vector3.zero);
-            }
-
-            TargetInvocationException exception = Assert.Throws<TargetInvocationException>(delegate
-            {
-                Invoke(settings, "GetPoint", Enum.Parse(FindType("AccessoryTargets"), "Both"), suspended);
-            });
-            Assert.That(exception.InnerException, Is.TypeOf<ArgumentOutOfRangeException>());
+            Assert.That(Type.GetType("AccessoryKind, Assembly-CSharp"), Is.Null);
+            Assert.That(Type.GetType("AccessoryTargets, Assembly-CSharp"), Is.Null);
+            Assert.That(Type.GetType("AccessoryCharacterPresentation, Assembly-CSharp"), Is.Null);
+            Assert.That(Type.GetType("CharacterAccessoryCtrl, Assembly-CSharp"), Is.Null);
+            Type definition = FindType("AccessoryDefinitionSO");
+            Assert.That(definition.GetProperty("Kind"), Is.Null);
+            Assert.That(definition.GetProperty("Targets"), Is.Null);
+            Assert.That(definition.GetMethod("Supports"), Is.Null);
+            Type binding = FindType("AccessoryMountBinding");
+            Assert.That(binding.GetMethod("CreateWeapon"), Is.Not.Null);
+            Assert.That(binding.GetMethod("CreateCharacter"), Is.Null);
+            Assert.That(binding.GetMethod("CreateFirstPerson"), Is.Null);
+            Assert.That(FindType("AccessoryMountPoint").GetProperty("Bone"), Is.Null);
+            Assert.That(FindType("AccessoryDisplayCtrl").GetMethod("ShowEquipmentOnCharacterAsync"), Is.Null);
+            Assert.That(FindType("AccessoryDisplayCtrl").GetMethod("ShowEquipmentOnFirstPersonAsync"), Is.Null);
         }
 
         [TestCase(false)]
@@ -322,248 +275,6 @@ namespace GunDemo.Tests
                 Read<Quaternion>(original, "Rotation")), Is.LessThan(0.01f));
         }
 
-        [TestCase("Anbi", HumanBodyBones.Head)]
-        [TestCase("Anbi", HumanBodyBones.RightHand)]
-        [TestCase("Belle", HumanBodyBones.Head)]
-        [TestCase("Belle", HumanBodyBones.RightHand)]
-        [TestCase("Ellen", HumanBodyBones.Head)]
-        [TestCase("Ellen", HumanBodyBones.RightHand)]
-        [TestCase("Miyabi", HumanBodyBones.Head)]
-        [TestCase("Miyabi", HumanBodyBones.RightHand)]
-        [TestCase("ZhuYuan", HumanBodyBones.Head)]
-        [TestCase("ZhuYuan", HumanBodyBones.RightHand)]
-        public void CharacterFrame_UsesAvatarReferenceAndFollowsSelectedBoneRotation(string model, HumanBodyBones selectedBone)
-        {
-            GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(
-                "Assets/Prefabs/Characters/Models/" + model + ".prefab");
-            Assert.That(prefab, Is.Not.Null, model);
-            GameObject instance = UnityEngine.Object.Instantiate(prefab);
-            _objects.Add(instance);
-            Animator animator = instance.GetComponentInChildren<Animator>(true);
-            Assert.That(animator && animator.isHuman, Is.True, model);
-            ApplyAvatarReference(animator);
-            animator.transform.SetPositionAndRotation(new Vector3(2f, -1f, 3f), Quaternion.Euler(11f, 25f, 8f));
-            Transform head = animator.GetBoneTransform(HumanBodyBones.Head);
-            Transform hips = animator.GetBoneTransform(HumanBodyBones.Hips);
-            Transform left = animator.GetBoneTransform(HumanBodyBones.LeftUpperArm);
-            Transform right = animator.GetBoneTransform(HumanBodyBones.RightUpperArm);
-            Quaternion canonical = Quaternion.LookRotation(Vector3.Cross(right.position - left.position,
-                head.position - hips.position), head.position - hips.position);
-            if (selectedBone == HumanBodyBones.RightHand)
-            {
-                canonical = GetBodyHandAxes(animator, true);
-            }
-            Transform bone = animator.GetBoneTransform(selectedBone);
-            Quaternion referenceBoneRotation = bone.rotation;
-            Quaternion initialChange = Quaternion.AngleAxis(31f, animator.transform.up);
-            bone.rotation = initialChange * bone.rotation;
-            object binding = FindType("AccessoryMountBinding").GetMethod("CreateCharacter",
-                BindingFlags.Public | BindingFlags.Static).Invoke(null, new object[] { animator });
-            object point = Activator.CreateInstance(FindType("AccessoryMountPoint"));
-            SetField(point, "_bone", selectedBone);
-            Invoke(point, "SetPose", new Vector3(0.03f, 0.01f, -0.02f), Vector3.zero);
-            object frame = Invoke(binding, "GetFrame", point);
-            Quaternion expected = bone.rotation * Quaternion.Inverse(referenceBoneRotation) * canonical;
-
-            Assert.That(Quaternion.Angle(Read<Quaternion>(frame, "Rotation"), expected), Is.LessThan(0.1f), model);
-            Quaternion change = Quaternion.AngleAxis(-24f, animator.transform.forward);
-            bone.rotation = change * bone.rotation;
-            object moved = Invoke(binding, "GetFrame", point);
-            Assert.That(Quaternion.Angle(Read<Quaternion>(moved, "Rotation"), change * expected),
-                Is.LessThan(0.1f), model);
-            AssertVector(Read<Vector3>(moved, "Position"), bone.position);
-        }
-
-        [TestCase(HumanBodyBones.LeftShoulder, "clavicle_l")]
-        [TestCase(HumanBodyBones.LeftUpperArm, "upperarm_l")]
-        [TestCase(HumanBodyBones.LeftLowerArm, "lowerarm_l")]
-        [TestCase(HumanBodyBones.LeftHand, "hand_l")]
-        [TestCase(HumanBodyBones.RightShoulder, "clavicle_r")]
-        [TestCase(HumanBodyBones.RightUpperArm, "upperarm_r")]
-        [TestCase(HumanBodyBones.RightLowerArm, "lowerarm_r")]
-        [TestCase(HumanBodyBones.RightHand, "hand_r")]
-        [TestCase(HumanBodyBones.LeftIndexDistal, "index_03_l")]
-        [TestCase(HumanBodyBones.RightLittleProximal, "pinky_01_r")]
-        public void FirstPersonFrame_FollowsSharedArmBoneAndIgnoresPoseAtBinding(HumanBodyBones selectedBone, string boneName)
-        {
-            Component models = CreatePlayerModels();
-            Animator animator = Read<Animator>(models, "FirstPersonAnimator");
-            SkinnedMeshRenderer skin = (SkinnedMeshRenderer)GetField(models, "_armsRenderer");
-            Assert.That(animator && !animator.isHuman && skin && skin.sharedMesh, Is.True);
-            ApplySkinReference(animator, skin);
-            Transform bone = FindSkinBone(skin, boneName);
-            Quaternion neutralBone = bone.rotation;
-            Quaternion canonical = GetSkinArmAxes(skin, boneName);
-            float expectedScale = Vector3.Distance(FindSkinBone(skin, "head").position,
-                FindSkinBone(skin, "pelvis").position) / 0.65f;
-            bone.rotation = Quaternion.Euler(17f, -43f, 28f) * bone.rotation;
-            object binding = CreateFirstPersonBinding(animator, skin);
-            object point = CreateMountPoint(selectedBone);
-
-            Assert.That((bool)Invoke(binding, "SupportsPoint", point), Is.True);
-            object frame = Invoke(binding, "GetFrame", point);
-            Quaternion expected = bone.rotation * Quaternion.Inverse(neutralBone) * canonical;
-            AssertVector(Read<Vector3>(frame, "Position"), bone.position);
-            AssertVector(Read<Vector3>(frame, "Scale"), Vector3.one * expectedScale, 0.0001f);
-            Assert.That(Quaternion.Angle(Read<Quaternion>(frame, "Rotation"), expected), Is.LessThan(0.1f));
-            Quaternion change = Quaternion.Euler(-25f, 11f, 33f);
-            bone.rotation = change * bone.rotation;
-
-            frame = Invoke(binding, "GetFrame", point);
-
-            Assert.That(Quaternion.Angle(Read<Quaternion>(frame, "Rotation"), change * expected), Is.LessThan(0.1f));
-        }
-
-        [TestCase("Anbi", "Assets/Resource/Characters/安比/FirstPerson/AnbyArmsRig.fbx")]
-        [TestCase("Belle", "Assets/Resource/Characters/Belle/FirstPerson/BelleArmsRig.fbx")]
-        [TestCase("Ellen", "Assets/Resource/Characters/Ellen/FirstPerson/EllenArmsRig.fbx")]
-        [TestCase("Miyabi", "Assets/Resource/Characters/Miyabi/FirstPerson/MiyabiArmsRig.fbx")]
-        [TestCase("ZhuYuan", "Assets/Resource/Characters/ZhuYuan/FirstPerson/ZhuYuanArmsRig.fbx")]
-        public void FirstPersonAndBodyHandFrames_UseCommonBodyAxesAndCorrectSides(string model, string armsPath)
-        {
-            Component models = CreatePlayerModels();
-            Animator armsAnimator = Read<Animator>(models, "FirstPersonAnimator");
-            SkinnedMeshRenderer skin = (SkinnedMeshRenderer)GetField(models, "_armsRenderer");
-            GameObject source = AssetDatabase.LoadAssetAtPath<GameObject>(armsPath);
-            Assert.That(source, Is.Not.Null, armsPath);
-            SkinnedMeshRenderer sourceSkin = source.GetComponentInChildren<SkinnedMeshRenderer>(true);
-            Assert.That(sourceSkin && sourceSkin.sharedMesh, Is.True, armsPath);
-            Dictionary<string, Transform> targetBones = new Dictionary<string, Transform>();
-            Transform[] hierarchy = armsAnimator.GetComponentsInChildren<Transform>(true);
-            for (int i = 0; i < hierarchy.Length; i++)
-            {
-                targetBones[hierarchy[i].name] = hierarchy[i];
-            }
-            Transform[] sourceBones = sourceSkin.bones;
-            Transform[] remappedBones = new Transform[sourceBones.Length];
-            for (int i = 0; i < sourceBones.Length; i++)
-            {
-                Assert.That(sourceBones[i] && targetBones.ContainsKey(sourceBones[i].name), Is.True, armsPath);
-                remappedBones[i] = targetBones[sourceBones[i].name];
-            }
-            skin.sharedMesh = sourceSkin.sharedMesh;
-            skin.bones = remappedBones;
-            ApplySkinReference(armsAnimator, skin);
-            Transform arms = armsAnimator.transform;
-            arms.rotation = Quaternion.Inverse(GetSkinBodyAxes(skin)) * arms.rotation;
-            object firstPerson = CreateFirstPersonBinding(armsAnimator, skin);
-            GameObject body = CreateAssetInstance("Assets/Prefabs/Characters/Models/" + model + ".prefab");
-            Animator bodyAnimator = body.GetComponentInChildren<Animator>(true);
-            Assert.That(bodyAnimator && bodyAnimator.isHuman, Is.True, model);
-            ApplyAvatarReference(bodyAnimator);
-            Vector3 up = bodyAnimator.GetBoneTransform(HumanBodyBones.Head).position -
-                bodyAnimator.GetBoneTransform(HumanBodyBones.Hips).position;
-            Vector3 across = bodyAnimator.GetBoneTransform(HumanBodyBones.RightUpperArm).position -
-                bodyAnimator.GetBoneTransform(HumanBodyBones.LeftUpperArm).position;
-            Quaternion bodyAxes = Quaternion.LookRotation(Vector3.Cross(across, up), up);
-            body.transform.rotation = Quaternion.Inverse(bodyAxes) * body.transform.rotation;
-            object thirdPerson = FindType("AccessoryMountBinding").GetMethod("CreateCharacter",
-                BindingFlags.Public | BindingFlags.Static).Invoke(null, new object[] { bodyAnimator });
-            object left = CreateMountPoint(HumanBodyBones.LeftHand);
-            object right = CreateMountPoint(HumanBodyBones.RightHand);
-            Quaternion target = Quaternion.Euler(17f, 34f, -21f);
-            AlignHand(FindSkinBone(skin, "hand_l"), GetSkinArmAxes(skin, "hand_l"), target);
-            AlignHand(FindSkinBone(skin, "hand_r"), GetSkinArmAxes(skin, "hand_r"), target);
-            AlignHand(bodyAnimator.GetBoneTransform(HumanBodyBones.LeftHand), GetBodyHandAxes(bodyAnimator, false), target);
-            AlignHand(bodyAnimator.GetBoneTransform(HumanBodyBones.RightHand), GetBodyHandAxes(bodyAnimator, true), target);
-            object firstLeft = Invoke(firstPerson, "GetFrame", left);
-            object firstRight = Invoke(firstPerson, "GetFrame", right);
-            object thirdLeft = Invoke(thirdPerson, "GetFrame", left);
-            object thirdRight = Invoke(thirdPerson, "GetFrame", right);
-
-            Assert.That(Quaternion.Angle(Read<Quaternion>(firstLeft, "Rotation"),
-                Read<Quaternion>(thirdLeft, "Rotation")), Is.LessThan(0.1f), model + " 左手方向");
-            Assert.That(Quaternion.Angle(Read<Quaternion>(firstRight, "Rotation"),
-                Read<Quaternion>(thirdRight, "Rotation")), Is.LessThan(0.1f), model + " 右手方向");
-            Assert.That(Quaternion.Angle(Read<Quaternion>(firstLeft, "Rotation"), target), Is.LessThan(0.1f));
-            Assert.That(Quaternion.Angle(Read<Quaternion>(firstRight, "Rotation"), target), Is.LessThan(0.1f));
-            Vector3 offset = new Vector3(0.02f, 0.01f, -0.03f);
-            Invoke(left, "SetPose", offset, Vector3.zero);
-            Pose firstPose = (Pose)Invoke(firstPerson, "GetPose", left);
-            Pose thirdPose = (Pose)Invoke(thirdPerson, "GetPose", left);
-            AssertVector((firstPose.position - Read<Vector3>(firstLeft, "Position")) / Read<Vector3>(firstLeft, "Scale").x,
-                target * offset, 0.0001f);
-            AssertVector((thirdPose.position - Read<Vector3>(thirdLeft, "Position")) / Read<Vector3>(thirdLeft, "Scale").x,
-                target * offset, 0.0001f);
-            Assert.That(Read<Vector3>(firstRight, "Position").x,
-                Is.GreaterThan(Read<Vector3>(firstLeft, "Position").x), model + " 第一人称左右手");
-            Assert.That(Read<Vector3>(thirdRight, "Position").x,
-                Is.GreaterThan(Read<Vector3>(thirdLeft, "Position").x), model + " 身体左右手");
-        }
-
-        [TestCase(HumanBodyBones.Head)]
-        [TestCase(HumanBodyBones.Neck)]
-        [TestCase(HumanBodyBones.Hips)]
-        [TestCase(HumanBodyBones.Spine)]
-        [TestCase(HumanBodyBones.Chest)]
-        [TestCase(HumanBodyBones.UpperChest)]
-        [TestCase(HumanBodyBones.LeftUpperLeg)]
-        [TestCase(HumanBodyBones.RightFoot)]
-        [TestCase(HumanBodyBones.LastBone)]
-        public void FirstPersonBinding_RejectsNonArmMountsEvenWhenSkeletonContainsThoseBones(HumanBodyBones bone)
-        {
-            Component models = CreatePlayerModels();
-            object binding = CreateFirstPersonBinding(Read<Animator>(models, "FirstPersonAnimator"),
-                (SkinnedMeshRenderer)GetField(models, "_armsRenderer"));
-            object point = CreateMountPoint(bone);
-
-            Assert.That((bool)Invoke(binding, "SupportsPoint", point), Is.False);
-            TargetInvocationException exception = Assert.Throws<TargetInvocationException>(delegate
-            {
-                Invoke(binding, "GetFrame", point);
-            });
-            Assert.That(exception.InnerException, Is.TypeOf<InvalidOperationException>());
-        }
-
-        [Test]
-        public void FirstPersonBinding_DoesNotReplaceMissingArmBoneWithAnotherPart()
-        {
-            Component models = CreatePlayerModels();
-            SkinnedMeshRenderer skin = (SkinnedMeshRenderer)GetField(models, "_armsRenderer");
-            Transform[] bones = skin.bones;
-            for (int i = 0; i < bones.Length; i++)
-            {
-                if (bones[i] && bones[i].name == "hand_l")
-                {
-                    bones[i] = null;
-                }
-            }
-            skin.bones = bones;
-            object binding = CreateFirstPersonBinding(Read<Animator>(models, "FirstPersonAnimator"), skin);
-
-            Assert.That((bool)Invoke(binding, "SupportsPoint", CreateMountPoint(HumanBodyBones.LeftHand)), Is.False);
-            Assert.That((bool)Invoke(binding, "SupportsPoint", CreateMountPoint(HumanBodyBones.RightHand)), Is.True);
-        }
-
-        [TestCase(0)]
-        [TestCase(1)]
-        [TestCase(2)]
-        public void FirstPersonBinding_VisibilityFollowsActualArmRenderer(int hiddenState)
-        {
-            Component models = CreatePlayerModels();
-            SkinnedMeshRenderer skin = (SkinnedMeshRenderer)GetField(models, "_armsRenderer");
-            skin.enabled = true;
-            skin.forceRenderingOff = false;
-            skin.gameObject.SetActive(true);
-            object binding = CreateFirstPersonBinding(Read<Animator>(models, "FirstPersonAnimator"), skin);
-            Assert.That(Read<bool>(binding, "IsVisible"), Is.True);
-
-            if (hiddenState == 0)
-            {
-                skin.enabled = false;
-            }
-            else if (hiddenState == 1)
-            {
-                skin.forceRenderingOff = true;
-            }
-            else
-            {
-                skin.gameObject.SetActive(false);
-            }
-
-            Assert.That(Read<bool>(binding, "IsVisible"), Is.False);
-        }
-
         [Test]
         public void Binding_VisibilitySourceCanTrackBodyPolicyAndBeCleared()
         {
@@ -581,7 +292,7 @@ namespace GunDemo.Tests
         [Test]
         public void SuspendedVisual_HidesWithHostAndRestoresPoseOnReappearance()
         {
-            ScriptableObject definition = CreateDefinition("Suspended");
+            ScriptableObject definition = CreateDefinition();
             object settings = Read<object>(definition, "Cord");
             settings.GetType().GetProperty("Gravity").SetValue(settings, Vector3.zero);
             Transform host = CreateWeapon();
@@ -651,7 +362,7 @@ namespace GunDemo.Tests
         [TestCase(true)]
         public void SuspendedVisual_AttachesCordToPassThroughUnderTransformedParent(bool nonuniformParentScale)
         {
-            ScriptableObject definition = CreateDefinition("Suspended");
+            ScriptableObject definition = CreateDefinition();
             Invoke(definition, "SetPlacement", new Vector3(0.015f, -0.08f, 0.01f),
                 new Vector3(12f, 43f, -19f), new Vector3(0.7f, 1.1f, 0.8f), new Vector3(0.01f, 0.025f, -0.015f));
             Transform host = CreateObject("Host").transform;
@@ -690,7 +401,7 @@ namespace GunDemo.Tests
         [Test]
         public void SuspendedVisual_KeepsFixedSurfaceExitAndWorldGravityAfterHostRotation()
         {
-            ScriptableObject definition = CreateDefinition("Suspended");
+            ScriptableObject definition = CreateDefinition();
             object settings = Read<object>(definition, "Cord");
             settings.GetType().GetProperty("Gravity").SetValue(settings, Vector3.left * 9.81f);
             Transform anchor = CreateObject("Anchor").transform;
@@ -731,7 +442,7 @@ namespace GunDemo.Tests
         [Test]
         public void SuspendedVisual_ShortCordReservesFreeLengthAtGuideExit()
         {
-            ScriptableObject definition = CreateDefinition("Suspended");
+            ScriptableObject definition = CreateDefinition();
             object settings = Read<object>(definition, "Cord");
             settings.GetType().GetProperty("Length").SetValue(settings, 0.005f);
             Transform anchor = CreateObject("Anchor").transform;
@@ -754,7 +465,7 @@ namespace GunDemo.Tests
         [Test]
         public void SuspendedVisual_PreviewEditsSocketScaleAndCordDirectionIndependently()
         {
-            ScriptableObject definition = CreateDefinition("Suspended");
+            ScriptableObject definition = CreateDefinition();
             string originalData = EditorJsonUtility.ToJson(definition);
             Transform anchor = CreateObject("Anchor").transform;
             anchor.SetPositionAndRotation(new Vector3(-1f, 2f, 3f), Quaternion.Euler(12f, -37f, 26f));
@@ -785,7 +496,7 @@ namespace GunDemo.Tests
         [Test]
         public void SuspendedVisual_BoundMountOwnsSocketScaleAndIndependentCordDirection()
         {
-            ScriptableObject definition = CreateDefinition("Suspended");
+            ScriptableObject definition = CreateDefinition();
             string originalData = EditorJsonUtility.ToJson(definition);
             Transform host = CreateWeapon();
             object binding = CreateWeaponBinding(host, null);
@@ -822,33 +533,6 @@ namespace GunDemo.Tests
             Assert.That(EditorJsonUtility.ToJson(definition), Is.EqualTo(originalData));
         }
 
-        [Test]
-        public void WearVisual_FollowsHostPoseAndDisablesCord()
-        {
-            ScriptableObject definition = CreateDefinition("Wear");
-            Vector3 position = new Vector3(0.01f, -0.02f, 0.005f);
-            Vector3 angles = new Vector3(15f, 33f, -29f);
-            Invoke(definition, "SetPlacement", position, angles, new Vector3(0.8f, 1.1f, 0.7f), Vector3.zero);
-            Transform host = CreateObject("Host").transform;
-            host.position = new Vector3(-1f, 2f, 3f);
-            host.rotation = Quaternion.Euler(32f, -48f, 17f);
-            host.localScale = new Vector3(1.3f, 0.8f, 1.7f);
-            Transform model = CreateObject("Model", host).transform;
-            Component cord = CreateObject("Cord", host).AddComponent(FindType("TubePathRenderer"));
-            Component visual = CreateObject("Visual", host).AddComponent(FindType("AccessoryVisualCtrl"));
-            Invoke(visual, "Initialize", definition, model, host, cord);
-            Transform socket = CreateObject("Socket", host).transform;
-            Invoke(visual, "BindSocket", socket);
-            host.position += Vector3.forward * 0.2f;
-            host.rotation *= Quaternion.Euler(0f, 20f, 0f);
-            Invoke(visual, "TickSimulation", 1f / 60f);
-
-            AssertVector(model.position, host.position + host.rotation * position);
-            Assert.That(Quaternion.Angle(model.rotation, host.rotation * Quaternion.Euler(angles)), Is.LessThan(0.02f));
-            Assert.That(Read<MeshRenderer>(cord, "MeshRenderer").enabled, Is.False);
-            Assert.That(socket.gameObject.activeSelf, Is.False);
-        }
-
         private static Vector3 GetCordPosition(Component cord, int index)
         {
             return (Vector3)Invoke(cord, "GetPosition", index);
@@ -870,11 +554,11 @@ namespace GunDemo.Tests
             }
         }
 
-        [TestCase("Wear", 0.5f)]
-        [TestCase("Suspended", 2f)]
-        public void MountScaleChangesModelAroundAttachmentWithoutChangingCordOrDefinition(string kind, float multiplier)
+        [TestCase(0.5f)]
+        [TestCase(2f)]
+        public void MountScaleChangesModelAroundAttachmentWithoutChangingCordOrDefinition(float multiplier)
         {
-            ScriptableObject definition = CreateDefinition(kind);
+            ScriptableObject definition = CreateDefinition();
             Vector3 modelScale = new Vector3(0.8f, 1.3f, 0.9f);
             Vector3 offset = new Vector3(0.01f, -0.05f, 0.02f);
             Vector3 cordPoint = new Vector3(0.01f, 0.02f, 0.005f);
@@ -886,12 +570,11 @@ namespace GunDemo.Tests
             Component cord = CreateObject("Cord").AddComponent(FindType("TubePathRenderer"));
             Component visual = CreateObject("Visual").AddComponent(FindType("AccessoryVisualCtrl"));
             Invoke(visual, "Initialize", definition, model, anchor, cord);
-            object point = CreateMountPoint(HumanBodyBones.LeftHand);
+            object point = CreateMountPoint();
             Assert.That(Read<float>(point, "AccessoryScale"), Is.EqualTo(1f));
             Invoke(point, "SetAccessoryScale", multiplier);
             Invoke(visual, "BindMount", null, point);
             AssertVector(model.localScale, modelScale * multiplier);
-            if (kind == "Suspended")
             {
                 Vector3 end = model.TransformPoint(cordPoint);
                 AssertVector(end, GetCordPosition(cord, 23));
@@ -899,19 +582,13 @@ namespace GunDemo.Tests
                     Is.EqualTo(Read<float>(Read<object>(definition, "Cord"), "Length") -
                         Vector3.Distance(anchor.position, GetCordPosition(cord, 2))).Within(0.00001f));
             }
-            else
-            {
-                AssertVector(model.position, anchor.position + offset * multiplier);
-            }
             Assert.That(EditorJsonUtility.ToJson(definition), Is.EqualTo(before));
             Assert.That(Read<float>(Invoke(point, "Clone"), "AccessoryScale"), Is.EqualTo(multiplier));
         }
 
-        private ScriptableObject CreateDefinition(string kind)
+        private ScriptableObject CreateDefinition()
         {
-            ScriptableObject definition = CreateAsset("AccessoryDefinitionSO");
-            SetField(definition, "_kind", Enum.Parse(FindType("AccessoryKind"), kind));
-            return definition;
+            return CreateAsset("AccessoryDefinitionSO");
         }
 
         private GameObject CreateAssetInstance(string path)
@@ -923,144 +600,9 @@ namespace GunDemo.Tests
             return instance;
         }
 
-        private Component CreatePlayerModels()
+        private static object CreateMountPoint()
         {
-            GameObject player = CreateAssetInstance("Assets/Prefabs/Characters/Player.prefab");
-            Component models = player.GetComponent(FindType("PlayerCharacterModelCtrl"));
-            Assert.That(models, Is.Not.Null);
-            return models;
-        }
-
-        private static object CreateFirstPersonBinding(Animator animator, SkinnedMeshRenderer skin)
-        {
-            return FindType("AccessoryMountBinding").GetMethod("CreateFirstPerson", BindingFlags.Public | BindingFlags.Static)
-                .Invoke(null, new object[] { animator, skin });
-        }
-
-        private static object CreateMountPoint(HumanBodyBones bone)
-        {
-            object point = Activator.CreateInstance(FindType("AccessoryMountPoint"));
-            SetField(point, "_bone", bone);
-            return point;
-        }
-
-        private static Transform FindSkinBone(SkinnedMeshRenderer skin, string name)
-        {
-            Transform[] bones = skin.bones;
-            for (int i = 0; i < bones.Length; i++)
-            {
-                if (bones[i] && bones[i].name == name)
-                {
-                    return bones[i];
-                }
-            }
-            Assert.Fail(skin.name + " 缺少共用骨骼 " + name);
-            return null;
-        }
-
-        private static Quaternion GetSkinBodyAxes(SkinnedMeshRenderer skin)
-        {
-            Vector3 up = FindSkinBone(skin, "head").position - FindSkinBone(skin, "pelvis").position;
-            Vector3 across = FindSkinBone(skin, "upperarm_r").position - FindSkinBone(skin, "upperarm_l").position;
-            return Quaternion.LookRotation(Vector3.Cross(across, up), up);
-        }
-
-        private static Quaternion GetBodyHandAxes(Animator animator, bool right)
-        {
-            Transform hand = animator.GetBoneTransform(right ? HumanBodyBones.RightHand : HumanBodyBones.LeftHand);
-            Transform middle = animator.GetBoneTransform(right ? HumanBodyBones.RightMiddleProximal : HumanBodyBones.LeftMiddleProximal);
-            Transform index = animator.GetBoneTransform(right ? HumanBodyBones.RightIndexProximal : HumanBodyBones.LeftIndexProximal);
-            Transform pinky = animator.GetBoneTransform(right ? HumanBodyBones.RightLittleProximal : HumanBodyBones.LeftLittleProximal);
-            Vector3 fingers = middle.position - hand.position;
-            Vector3 dorsal = Vector3.Cross(index.position - pinky.position, fingers) * (right ? 1f : -1f);
-            return Quaternion.LookRotation(fingers, dorsal);
-        }
-
-        private static Quaternion GetSkinArmAxes(SkinnedMeshRenderer skin, string boneName)
-        {
-            bool right = boneName.EndsWith("_r", StringComparison.Ordinal);
-            string suffix = right ? "_r" : "_l";
-            Vector3 fingers = FindSkinBone(skin, "middle_01" + suffix).position - FindSkinBone(skin, "hand" + suffix).position;
-            Vector3 across = FindSkinBone(skin, "index_01" + suffix).position - FindSkinBone(skin, "pinky_01" + suffix).position;
-            Vector3 dorsal = Vector3.Cross(across, fingers) * (right ? 1f : -1f);
-            Transform bone = FindSkinBone(skin, boneName);
-            Vector3 forward;
-            if (boneName.StartsWith("clavicle_", StringComparison.Ordinal))
-            {
-                forward = FindSkinBone(skin, "upperarm" + suffix).position - bone.position;
-            }
-            else if (boneName.StartsWith("upperarm_", StringComparison.Ordinal))
-            {
-                forward = FindSkinBone(skin, "lowerarm" + suffix).position - bone.position;
-            }
-            else if (boneName.StartsWith("lowerarm_", StringComparison.Ordinal))
-            {
-                forward = FindSkinBone(skin, "hand" + suffix).position - bone.position;
-            }
-            else if (boneName == "index_03_l")
-            {
-                forward = bone.position - FindSkinBone(skin, "index_02_l").position;
-            }
-            else if (boneName == "pinky_01_r")
-            {
-                forward = FindSkinBone(skin, "pinky_02_r").position - bone.position;
-            }
-            else
-            {
-                forward = fingers;
-            }
-            return Quaternion.LookRotation(forward, dorsal);
-        }
-
-        private static void AlignHand(Transform hand, Quaternion anatomical, Quaternion target)
-        {
-            hand.rotation = target * Quaternion.Inverse(anatomical) * hand.rotation;
-        }
-
-        private static void ApplySkinReference(Animator animator, SkinnedMeshRenderer skin)
-        {
-            Transform[] bones = skin.bones;
-            Matrix4x4[] bindposes = skin.sharedMesh.bindposes;
-            Assert.That(bindposes.Length, Is.EqualTo(bones.Length));
-            Dictionary<Transform, Matrix4x4> reference = new Dictionary<Transform, Matrix4x4>();
-            Matrix4x4 meshToWorld = skin.transform.localToWorldMatrix;
-            for (int i = 0; i < bones.Length; i++)
-            {
-                if (bones[i])
-                {
-                    reference[bones[i]] = meshToWorld * bindposes[i].inverse;
-                }
-            }
-            Transform[] hierarchy = animator.GetComponentsInChildren<Transform>(true);
-            for (int i = 0; i < hierarchy.Length; i++)
-            {
-                if (reference.TryGetValue(hierarchy[i], out Matrix4x4 pose))
-                {
-                    hierarchy[i].SetPositionAndRotation(pose.GetColumn(3), pose.rotation);
-                }
-            }
-        }
-
-        private static void ApplyAvatarReference(Animator animator)
-        {
-            Dictionary<string, SkeletonBone> reference = new Dictionary<string, SkeletonBone>();
-            SkeletonBone[] skeleton = animator.avatar.humanDescription.skeleton;
-            Assert.That(skeleton.Length, Is.GreaterThan(0));
-            for (int i = 0; i < skeleton.Length; i++)
-            {
-                reference[skeleton[i].name] = skeleton[i];
-            }
-            Transform[] hierarchy = animator.GetComponentsInChildren<Transform>(true);
-            for (int i = 0; i < hierarchy.Length; i++)
-            {
-                Transform bone = hierarchy[i];
-                if (bone != animator.transform && reference.TryGetValue(bone.name, out SkeletonBone pose))
-                {
-                    bone.localPosition = pose.position;
-                    bone.localRotation = pose.rotation;
-                    bone.localScale = pose.scale;
-                }
-            }
+            return Activator.CreateInstance(FindType("AccessoryMountPoint"));
         }
 
         private List<Vector3> CaptureBakedWeaponVertices(Transform root)

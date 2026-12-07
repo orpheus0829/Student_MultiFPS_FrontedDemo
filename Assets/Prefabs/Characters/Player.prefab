@@ -2993,10 +2993,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: f1431d1a25b3428d8c4253c9176df208, type: 3}
   m_Name:
-  m_EditorClassIdentifier: Assembly-CSharp::CharacterAccessoryCtrl
-  _definitionResourceId:
-  _player: {fileID: 111100012}
-  _lobby: {fileID: 0}
+  m_EditorClassIdentifier: Assembly-CSharp::WeaponAccessoryCtrl
 --- !u!4 &1037288004731990447 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: 5968208c8dd0b9449a2b08163d12a4fa, type: 3}

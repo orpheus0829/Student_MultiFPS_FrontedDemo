@@ -11,125 +11,73 @@ public sealed partial class AccessoryAuthoringWindow
         public AccessoryDefinitionSO Definition;
     }
 
-    [SerializeField] private AccessoryTargets _accountTarget = AccessoryTargets.Character;
-    [SerializeField] private int _accountCharacterIndex;
     [SerializeField] private int _accountWeaponIndex;
     private readonly List<AccountAccessoryChoice> _accountChoices = new List<AccountAccessoryChoice>();
     private Vector2 _accountScroll;
-    private bool _accountHostInitialized;
-    private string _editingAccountId;
-    private string _accountStatus;
-    private bool _accountSaveFailed;
+    private string _accountError;
 
     private void DrawAccountEquipmentUI()
     {
         AccountDataService account = AccountDataService.Current;
-        if (!string.Equals(_editingAccountId, account.AccountId, StringComparison.Ordinal))
+        EditorGUILayout.BeginVertical(_cardStyle);
+        EditorGUILayout.LabelField(string.IsNullOrWhiteSpace(account.Nickname) ? "未命名账户" : account.Nickname, _sectionStyle);
+        if (!account.CanSave)
         {
-            _editingAccountId = account.AccountId;
-            _accountHostInitialized = false;
-            _accountStatus = null;
+            EditorGUILayout.HelpBox("账户无法保存。", MessageType.Error);
         }
-        InitializeAccountHost(account);
-        DrawAccountIdentity(account);
-        DrawAccountTargetTabs();
-        List<HostEntry> hosts = _accountTarget == AccessoryTargets.Character ? _characters : _weapons;
-        if (hosts.Count == 0)
+        if (_weapons.Count > 0)
         {
-            EditorGUILayout.HelpBox("没有可编辑的角色或枪械，请刷新列表并检查资源登记。", MessageType.Warning);
-            GUILayout.FlexibleSpace();
-            DrawAccountActions(account);
-            return;
-        }
-        string[] names = new string[hosts.Count];
-        for (int i = 0; i < hosts.Count; i++)
-        {
-            names[i] = hosts[i].Name;
-        }
-        int current = GetAccountHostIndex(hosts.Count);
-        int selected = EditorGUILayout.Popup(_accountTarget == AccessoryTargets.Character ? "编辑角色" : "编辑枪械", current, names);
-        if (selected != current)
-        {
-            SetAccountHostIndex(selected);
-            _accountStatus = null;
-            _accountScroll = Vector2.zero;
-        }
-        HostEntry host = hosts[GetAccountHostIndex(hosts.Count)];
-        AccountAccessoryData equipment = account.Accessories;
-        List<AccessoryEquipmentData> bindings = equipment.GetEffectiveBindings(_accountTarget, host.Id);
-        EditorGUILayout.LabelField(HasAccountHost(equipment, host.Id)
-            ? "已为“" + host.Name + "”单独保存；每个安装点可选一个挂件。"
-            : "当前沿用通用装备；修改后会为“" + host.Name + "”单独保存。", _hintStyle);
-        _accountScroll = EditorGUILayout.BeginScrollView(_accountScroll, GUILayout.ExpandHeight(true));
-        using (new EditorGUI.DisabledScope(!account.CanSave))
-        {
-            int count = 0;
-            foreach (AccessoryMountSlot slot in _settings.GetHostSlots(_accountTarget, host.Id))
+            string[] names = new string[_weapons.Count];
+            for (int i = 0; i < _weapons.Count; i++)
             {
-                if (slot == null || slot.Target != _accountTarget)
-                {
-                    continue;
-                }
-                DrawAccountSlot(account, host, slot, bindings);
-                count++;
+                names[i] = _weapons[i].Name;
             }
-            if (count == 0)
+            _accountWeaponIndex = Mathf.Clamp(_accountWeaponIndex, 0, _weapons.Count - 1);
+            int next = EditorGUILayout.Popup("枪械", _accountWeaponIndex, names);
+            if (next != _accountWeaponIndex)
             {
-                EditorGUILayout.HelpBox("这一类还没有安装点，请切换到“全局安装点”新增。", MessageType.Info);
+                _accountWeaponIndex = next;
+                _accountError = null;
+                _accountScroll = Vector2.zero;
+            }
+        }
+        EditorGUILayout.EndVertical();
+        _accountScroll = EditorGUILayout.BeginScrollView(_accountScroll, GUILayout.ExpandHeight(true));
+        if (_weapons.Count > 0)
+        {
+            HostEntry host = _weapons[_accountWeaponIndex];
+            List<AccessoryEquipmentData> bindings = account.Accessories.GetEffectiveBindings(host.Id);
+            using (new EditorGUI.DisabledScope(!account.CanSave))
+            {
+                foreach (AccessoryMountSlot slot in _settings.GetHostSlots(host.Id))
+                {
+                    if (slot != null)
+                    {
+                        DrawAccountSlot(account, host, slot, bindings);
+                    }
+                }
             }
         }
         EditorGUILayout.EndScrollView();
         DrawAccountActions(account);
     }
 
-    private void DrawAccountIdentity(AccountDataService account)
-    {
-        EditorGUILayout.BeginVertical(_cardStyle);
-        string nickname = string.IsNullOrWhiteSpace(account.Nickname) ? "未命名" : account.Nickname;
-        EditorGUILayout.LabelField("当前账户：" + nickname, _sectionStyle);
-        EditorGUILayout.LabelField(account.AccountId, EditorStyles.miniLabel);
-        EditorGUILayout.LabelField("这里只修改账户装备；安装位置取自各角色、各枪械的游戏配置。", _hintStyle);
-        if (!account.CanSave)
-        {
-            EditorGUILayout.HelpBox("当前账户无法保存，请先解决账户读取或版本问题。", MessageType.Error);
-        }
-        EditorGUILayout.EndVertical();
-    }
-
-    private void DrawAccountTargetTabs()
-    {
-        EditorGUILayout.BeginHorizontal();
-        GUILayout.Space(6f);
-        int current = _accountTarget == AccessoryTargets.Character ? 0 : 1;
-        int selected = GUILayout.Toolbar(current, new[] { "角色装备", "枪械装备" },
-            GUILayout.Width(Mathf.Min(position.width - 16f, 320f)), GUILayout.Height(27f));
-        GUILayout.FlexibleSpace();
-        EditorGUILayout.EndHorizontal();
-        if (selected != current)
-        {
-            _accountTarget = selected == 0 ? AccessoryTargets.Character : AccessoryTargets.Weapon;
-            _accountScroll = Vector2.zero;
-            _accountStatus = null;
-            GUIUtility.ExitGUI();
-        }
-    }
-
     private void DrawAccountSlot(AccountDataService account, HostEntry host, AccessoryMountSlot slot,
         IReadOnlyList<AccessoryEquipmentData> bindings)
     {
         EditorGUILayout.BeginVertical(_cardStyle);
-        EditorGUILayout.LabelField(slot.DisplayName + (slot.Kind == AccessoryKind.Suspended ? "  ·  穿绳" : "  ·  佩戴"), _sectionStyle);
+        EditorGUILayout.LabelField(slot.DisplayName, _sectionStyle);
         List<AccountAccessoryChoice> choices = new List<AccountAccessoryChoice>();
         List<string> names = new List<string> { "不装备" };
         foreach (AccountAccessoryChoice choice in _accountChoices)
         {
-            if (choice.Definition && choice.Definition.Kind == slot.Kind && choice.Definition.Supports(slot.Target))
+            if (choice.Definition)
             {
                 choices.Add(choice);
                 names.Add(choice.Definition.DisplayName);
             }
         }
-        string equipped = AccessoryAccountAuthoring.GetHostSlotDefinitionResourceId(_settings, _accountTarget, host.Id, slot, bindings);
+        string equipped = AccessoryAccountAuthoring.GetHostSlotDefinitionResourceId(_settings, host.Id, slot, bindings);
         int selected = 0;
         for (int i = 0; i < choices.Count; i++)
         {
@@ -142,39 +90,16 @@ public sealed partial class AccessoryAuthoringWindow
         bool unavailable = !string.IsNullOrEmpty(equipped) && selected == 0;
         if (unavailable)
         {
-            names.Add("已装备的挂件不可用或不匹配");
+            names.Add("资源不可用");
             selected = names.Count - 1;
         }
-        int next = EditorGUILayout.Popup("装备挂件", selected, names.ToArray());
+        int next = EditorGUILayout.Popup("挂件", selected, names.ToArray());
         if (next != selected && next <= choices.Count)
         {
-            string definitionId = next == 0 ? null : choices[next - 1].ResourceId;
-            if (AccessoryAccountAuthoring.TrySetSlot(account, _settings, _accountTarget, host.Id, slot.Id,
-                definitionId, out string error))
-            {
-                string accessoryName = next == 0 ? "不装备" : choices[next - 1].Definition.DisplayName;
-                _accountStatus = "已保存：" + host.Name + " / " + slot.DisplayName + " → " + accessoryName;
-                _accountSaveFailed = false;
-                ShowNotification(new GUIContent("账户挂件已保存"));
-            }
-            else
-            {
-                _accountStatus = error;
-                _accountSaveFailed = true;
-            }
+            string resourceId = next == 0 ? null : choices[next - 1].ResourceId;
+            bool saved = AccessoryAccountAuthoring.TrySetSlot(account, _settings, host.Id, slot.Id, resourceId, out string error);
+            _accountError = saved ? null : error;
             GUIUtility.ExitGUI();
-        }
-        if (unavailable)
-        {
-            EditorGUILayout.HelpBox("这条旧装备的资源或类型已变化，请重新选择，或选择“不装备”移除。", MessageType.Warning);
-        }
-        else if (selected > 0 && selected <= choices.Count)
-        {
-            EditorGUILayout.LabelField(choices[selected - 1].Definition.Description, _hintStyle);
-        }
-        if (choices.Count == 0)
-        {
-            EditorGUILayout.LabelField("暂无类型和附着对象均匹配的正式挂件。", _hintStyle);
         }
         EditorGUILayout.EndVertical();
     }
@@ -182,81 +107,26 @@ public sealed partial class AccessoryAuthoringWindow
     private void DrawAccountActions(AccountDataService account)
     {
         EditorGUILayout.BeginVertical(_cardStyle);
-        if (!string.IsNullOrEmpty(_accountStatus))
+        if (!string.IsNullOrEmpty(_accountError))
         {
-            EditorGUILayout.HelpBox(_accountStatus, _accountSaveFailed ? MessageType.Error : MessageType.Info);
+            EditorGUILayout.HelpBox(_accountError, MessageType.Error);
         }
-        EditorGUILayout.LabelField("选择后立即保存；游戏运行时，本机角色与枪械会自动刷新。", _hintStyle);
         EditorGUILayout.BeginHorizontal();
-        if (GUILayout.Button("刷新列表", GUILayout.Width(90f), GUILayout.Height(28f)))
+        if (GUILayout.Button("刷新", GUILayout.Height(28f)))
         {
             RefreshCatalog();
             GUIUtility.ExitGUI();
         }
-        GUILayout.FlexibleSpace();
         using (new EditorGUI.DisabledScope(!account.CanSave))
         {
-            if (GUILayout.Button("清空账户全部挂件", GUILayout.Width(160f), GUILayout.Height(28f)))
+            if (GUILayout.Button("清空账户全部挂件", GUILayout.Height(28f)))
             {
-                bool cleared = account.ClearAccessories();
-                _accountStatus = cleared ? "已清空当前账户所有角色和枪械的挂件配置。" : "清空保存失败，账户配置未修改。";
-                _accountSaveFailed = !cleared;
-                if (cleared)
-                {
-                    ShowNotification(new GUIContent("账户挂件已清空"));
-                }
+                _accountError = account.ClearAccessories() ? null : "账户挂件清空失败。";
                 GUIUtility.ExitGUI();
             }
         }
         EditorGUILayout.EndHorizontal();
         EditorGUILayout.EndVertical();
-    }
-
-    private void InitializeAccountHost(AccountDataService account)
-    {
-        if (_accountHostInitialized)
-        {
-            return;
-        }
-        for (int i = 0; i < _characters.Count; i++)
-        {
-            if (string.Equals(_characters[i].Id, account.LastModelId, StringComparison.Ordinal))
-            {
-                _accountCharacterIndex = i;
-                break;
-            }
-        }
-        _accountHostInitialized = true;
-    }
-
-    private int GetAccountHostIndex(int count)
-    {
-        return Mathf.Clamp(_accountTarget == AccessoryTargets.Character ? _accountCharacterIndex : _accountWeaponIndex,
-            0, Mathf.Max(0, count - 1));
-    }
-
-    private void SetAccountHostIndex(int index)
-    {
-        if (_accountTarget == AccessoryTargets.Character)
-        {
-            _accountCharacterIndex = index;
-        }
-        else
-        {
-            _accountWeaponIndex = index;
-        }
-    }
-
-    private bool HasAccountHost(AccountAccessoryData equipment, string hostId)
-    {
-        foreach (AccessoryHostEquipmentData host in equipment.Hosts)
-        {
-            if (host != null && host.Target == _accountTarget && string.Equals(host.HostId, hostId, StringComparison.Ordinal))
-            {
-                return true;
-            }
-        }
-        return false;
     }
 
     private void RefreshAccountChoices()

@@ -15,8 +15,6 @@ MonoBehaviour:
   _accessoryId: bow
   _displayName: "\u7EA2\u8272\u8774\u8776\u7ED3"
   _description: "\u628A\u4E00\u4EFD\u5C0F\u5C0F\u7684\u5FC3\u610F\uFF0C\u7CFB\u5728\u6BCF\u4E00\u6B21\u51FA\u53D1\u4E4B\u524D\u3002"
-  _kind: 1
-  _targets: 3
   _prefabResourceId: character.accessory.bow.prefab
   _modelPosition: {x: 0, y: -0.07, z: 0}
   _modelEulerAngles: {x: 90, y: 0, z: 0}

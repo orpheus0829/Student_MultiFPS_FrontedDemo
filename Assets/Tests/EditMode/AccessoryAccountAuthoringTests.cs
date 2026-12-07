@@ -61,33 +61,32 @@ namespace GunDemo.Tests
         public void SettingAndReplacingSlot_PreservesOtherSlotsHostsAndGlobalAssets()
         {
             object account = CreateService("authoring.replace");
-            object selected = AddSlot("Character", "Suspended", "Account selected mount");
-            object other = AddSlot("Character", "Wear", "Account other mount");
+            object selected = AddSlot("Account selected mount");
+            object other = AddSlot("Account other mount");
             string selectedId = Read<string>(selected, "Id");
             Assert.That(Invoke(account, "SetAccessoryBindings", CreateBindings(
-                CreateBinding("other", "Character", Read<string>(other, "Id"), BowId),
-                CreateBinding("weapon", "Weapon", null, MedallionId))), Is.True);
+                CreateBinding("other", Read<string>(other, "Id"), BowId))), Is.True);
             string sourceBefore = JsonUtility.ToJson(Read<object>(account, "Accessories"));
             string settingsBefore = EditorJsonUtility.ToJson(_settings);
             ScriptableObject definition = AssetDatabase.LoadAssetAtPath<ScriptableObject>("Assets/SO/Accessories/Medallion_Charm.asset");
             string definitionBefore = EditorJsonUtility.ToJson(definition);
 
-            Assert.That(TrySetSlot(account, "Character", "character.anbi", selectedId, MedallionId, out string error), Is.True, error);
-            IList equipped = GetEffectiveBindings(account, "Character", "character.anbi");
+            Assert.That(TrySetSlot(account, "ak", selectedId, MedallionId, out string error), Is.True, error);
+            IList equipped = GetEffectiveBindings(account, "ak");
             Assert.That(equipped.Count, Is.EqualTo(2));
             Assert.That(GetSlotResource(selected, equipped), Is.EqualTo(MedallionId));
             Assert.That(GetSlotResource(other, equipped), Is.EqualTo(BowId));
             string bindingId = (string)Field(equipped[1], "BindingId");
 
-            Assert.That(TrySetSlot(account, "Character", "character.anbi", selectedId, C4Id, out error), Is.True, error);
+            Assert.That(TrySetSlot(account, "ak", selectedId, C4Id, out error), Is.True, error);
 
-            IList reloaded = GetEffectiveBindings(CreateService("authoring.replace"), "Character", "character.anbi");
+            IList reloaded = GetEffectiveBindings(CreateService("authoring.replace"), "ak");
             Assert.That(reloaded.Count, Is.EqualTo(2));
             Assert.That(GetSlotResource(selected, reloaded), Is.EqualTo(C4Id));
             Assert.That(GetSlotResource(other, reloaded), Is.EqualTo(BowId));
             Assert.That(Field(reloaded[1], "BindingId"), Is.EqualTo(bindingId));
-            Assert.That(GetEffectiveBindings(account, "Character", "character.ellen").Count, Is.EqualTo(1));
-            Assert.That(GetEffectiveBindings(account, "Weapon", "ak").Count, Is.EqualTo(1));
+            Assert.That(GetEffectiveBindings(account, "pdw90").Count, Is.EqualTo(1));
+            Assert.That(GetEffectiveBindings(account, "m1911").Count, Is.EqualTo(1));
             object sharedOnly = Activator.CreateInstance(FindType("AccountAccessoryData"));
             SetField(sharedOnly, "Bindings", Field(Read<object>(account, "Accessories"), "Bindings"));
             Assert.That(JsonUtility.ToJson(sharedOnly), Is.EqualTo(sourceBefore));
@@ -99,32 +98,31 @@ namespace GunDemo.Tests
         public void SameAccessoryOnRifleAndPistol_PersistsIndependentlyAndClearsOnlySelectedWeapon()
         {
             object account = CreateService("authoring.two-weapons");
-            object slot = FindDefaultSlot("Weapon", "Suspended");
+            object slot = FindDefaultSlot();
             string slotId = Read<string>(slot, "Id");
-            Assert.That(TrySetSlot(account, "Weapon", "ak", slotId, C4Id, out string error), Is.True, error);
-            Assert.That(TrySetSlot(account, "Weapon", "m1911", slotId, C4Id, out error), Is.True, error);
+            Assert.That(TrySetSlot(account, "ak", slotId, C4Id, out string error), Is.True, error);
+            Assert.That(TrySetSlot(account, "m1911", slotId, C4Id, out error), Is.True, error);
 
             object reloaded = CreateService("authoring.two-weapons");
-            Assert.That(GetSlotResource(slot, GetEffectiveBindings(reloaded, "Weapon", "ak")), Is.EqualTo(C4Id));
-            Assert.That(GetSlotResource(slot, GetEffectiveBindings(reloaded, "Weapon", "m1911")), Is.EqualTo(C4Id));
-            Assert.That(TrySetSlot(reloaded, "Weapon", "m1911", slotId, null, out error), Is.True, error);
+            Assert.That(GetSlotResource(slot, GetEffectiveBindings(reloaded, "ak")), Is.EqualTo(C4Id));
+            Assert.That(GetSlotResource(slot, GetEffectiveBindings(reloaded, "m1911")), Is.EqualTo(C4Id));
+            Assert.That(TrySetSlot(reloaded, "m1911", slotId, null, out error), Is.True, error);
 
             reloaded = CreateService("authoring.two-weapons");
-            Assert.That(GetSlotResource(slot, GetEffectiveBindings(reloaded, "Weapon", "ak")), Is.EqualTo(C4Id));
-            Assert.That(GetEffectiveBindings(reloaded, "Weapon", "m1911"), Is.Empty);
+            Assert.That(GetSlotResource(slot, GetEffectiveBindings(reloaded, "ak")), Is.EqualTo(C4Id));
+            Assert.That(GetEffectiveBindings(reloaded, "m1911"), Is.Empty);
         }
 
         [Test]
         public void HostSpecificSlot_OnlyAcceptsEquipmentForItsOwnWeapon()
         {
             object account = CreateService("authoring.host-slot");
-            object target = Parse("AccessoryTargets", "Weapon");
-            object slot = Invoke(_settings, "AddHostSlot", target, "m1911", Parse("AccessoryKind", "Suspended"), "手枪独有点");
+            object slot = Invoke(_settings, "AddHostSlot", "m1911", "手枪独有点");
             string id = Read<string>(slot, "Id");
-            Assert.That(TrySetSlot(account, "Weapon", "m1911", id, C4Id, out string error), Is.True, error);
-            Assert.That(TrySetSlot(account, "Weapon", "ak", id, C4Id, out error), Is.False);
-            Assert.That(GetEffectiveBindings(account, "Weapon", "ak"), Is.Empty);
-            Assert.That(GetSlotResource(slot, GetEffectiveBindings(CreateService("authoring.host-slot"), "Weapon", "m1911")), Is.EqualTo(C4Id));
+            Assert.That(TrySetSlot(account, "m1911", id, C4Id, out string error), Is.True, error);
+            Assert.That(TrySetSlot(account, "ak", id, C4Id, out error), Is.False);
+            Assert.That(GetEffectiveBindings(account, "ak"), Is.Empty);
+            Assert.That(GetSlotResource(slot, GetEffectiveBindings(CreateService("authoring.host-slot"), "m1911")), Is.EqualTo(C4Id));
         }
 
         [Test]
@@ -158,7 +156,7 @@ namespace GunDemo.Tests
                     {
                         foundC4 = true;
                         object definition = Field(choice, "Definition");
-                        Assert.That(Invoke(definition, "Supports", Parse("AccessoryTargets", "Weapon")), Is.True);
+                        Assert.That(Read<string>(definition, "PrefabResourceId"), Is.Not.Empty);
                     }
                 }
                 Assert.That(foundC4, Is.True);
@@ -184,21 +182,21 @@ namespace GunDemo.Tests
         public void ClearingLegacyDefaultSlot_PersistsAnEmptyHostOverrideWithoutSharedFallback()
         {
             object account = CreateService("authoring.clear");
-            object selected = FindDefaultSlot("Character", "Suspended");
+            object selected = FindDefaultSlot();
             Assert.That(Invoke(account, "SetAccessoryBindings", CreateBindings(
-                CreateBinding("legacy", "Character", null, MedallionId))), Is.True);
-            Assert.That(GetSlotResource(selected, GetEffectiveBindings(account, "Character", "character.anbi")), Is.EqualTo(MedallionId));
+                CreateBinding("legacy", null, MedallionId))), Is.True);
+            Assert.That(GetSlotResource(selected, GetEffectiveBindings(account, "ak")), Is.EqualTo(MedallionId));
 
-            Assert.That(TrySetSlot(account, "Character", "character.anbi", Read<string>(selected, "Id"), null,
+            Assert.That(TrySetSlot(account, "ak", Read<string>(selected, "Id"), null,
                 out string error), Is.True, error);
 
             object reloaded = CreateService("authoring.clear");
-            Assert.That(GetEffectiveBindings(reloaded, "Character", "character.anbi"), Is.Empty);
-            Assert.That(GetEffectiveBindings(reloaded, "Character", "character.ellen").Count, Is.EqualTo(1));
+            Assert.That(GetEffectiveBindings(reloaded, "ak"), Is.Empty);
+            Assert.That(GetEffectiveBindings(reloaded, "pdw90").Count, Is.EqualTo(1));
             Assert.That(((IList)Field(Read<object>(reloaded, "Accessories"), "Bindings")).Count, Is.EqualTo(1));
             IList hosts = (IList)Field(Read<object>(reloaded, "Accessories"), "Hosts");
             Assert.That(hosts.Count, Is.EqualTo(1));
-            Assert.That(Field(hosts[0], "HostId"), Is.EqualTo("character.anbi"));
+            Assert.That(Field(hosts[0], "HostId"), Is.EqualTo("ak"));
             Assert.That((IList)Field(hosts[0], "Bindings"), Is.Empty);
         }
 
@@ -206,10 +204,10 @@ namespace GunDemo.Tests
         [TestCase(BowId)]
         public void SlotLookup_PreservesInvalidExplicitChoicesAndMapsLegacyOnlyToTheDefault(string explicitId)
         {
-            object selected = AddSlot("Character", "Suspended", "Additional point");
-            object defaultSlot = FindDefaultSlot("Character", "Suspended");
-            IList bindings = CreateBindings(CreateBinding("legacy", "Character", null, MedallionId),
-                CreateBinding("explicit", "Character", Read<string>(selected, "Id"), explicitId));
+            object selected = AddSlot("Additional point");
+            object defaultSlot = FindDefaultSlot();
+            IList bindings = CreateBindings(CreateBinding("legacy", null, MedallionId),
+                CreateBinding("explicit", Read<string>(selected, "Id"), explicitId));
 
             Assert.That(GetSlotResource(defaultSlot, bindings), Is.EqualTo(MedallionId));
             Assert.That(GetSlotResource(selected, bindings), Is.EqualTo(explicitId));
@@ -218,39 +216,32 @@ namespace GunDemo.Tests
         }
 
         [TestCase("missing-slot")]
-        [TestCase("wrong-target")]
-        [TestCase("invalid-target")]
         [TestCase("missing-host")]
         [TestCase("missing-resource")]
         [TestCase("wrong-resource-type")]
-        [TestCase("wrong-kind")]
         [TestCase("whitespace-resource")]
         public void InvalidSelection_DoesNotChangeAccountRevisionOrSavedDocument(string invalid)
         {
             object account = CreateService("authoring.invalid");
-            object selected = AddSlot("Character", "Suspended", "Validated point");
+            object selected = AddSlot("Validated point");
             string slotId = Read<string>(selected, "Id");
-            Assert.That(TrySetSlot(account, "Character", "character.anbi", slotId, MedallionId, out _), Is.True);
+            Assert.That(TrySetSlot(account, "ak", slotId, MedallionId, out _), Is.True);
             string before = JsonUtility.ToJson(Read<object>(account, "Accessories"));
             int revision = Read<int>(account, "AccessoryRevision");
             string file = Directory.GetFiles(_storageDirectory, "*.json")[0];
             string savedBefore = File.ReadAllText(file);
-            string target = "Character";
-            string hostId = "character.anbi";
+            string hostId = "ak";
             string resourceId = C4Id;
             switch (invalid)
             {
                 case "missing-slot": slotId = "unknown"; break;
-                case "wrong-target": target = "Weapon"; break;
-                case "invalid-target": target = "Both"; break;
                 case "missing-host": hostId = " "; break;
                 case "missing-resource": resourceId = "character.accessory.missing.data"; break;
                 case "wrong-resource-type": resourceId = "character.accessory.medallion.prefab"; break;
-                case "wrong-kind": resourceId = BowId; break;
                 case "whitespace-resource": resourceId = " "; break;
             }
 
-            Assert.That(TrySetSlot(account, target, hostId, slotId, resourceId, out string error), Is.False);
+            Assert.That(TrySetSlot(account, hostId, slotId, resourceId, out string error), Is.False);
 
             Assert.That(error, Is.Not.Null.And.Not.Empty);
             Assert.That(JsonUtility.ToJson(Read<object>(account, "Accessories")), Is.EqualTo(before));
@@ -262,16 +253,16 @@ namespace GunDemo.Tests
         public void FailedSave_ReportsFailureWithoutChangingEquippedSlot()
         {
             object account = CreateService("authoring.write-failure");
-            object selected = AddSlot("Weapon", "Suspended", "Account weapon point");
+            object selected = AddSlot("Account weapon point");
             string slotId = Read<string>(selected, "Id");
-            Assert.That(TrySetSlot(account, "Weapon", "ak", slotId, MedallionId, out _), Is.True);
+            Assert.That(TrySetSlot(account, "ak", slotId, MedallionId, out _), Is.True);
             string before = JsonUtility.ToJson(Read<object>(account, "Accessories"));
             int revision = Read<int>(account, "AccessoryRevision");
             Directory.Move(_storageDirectory, Path.Combine(_directory, "preserved"));
             File.WriteAllText(_storageDirectory, "阻止写入");
             LogAssert.Expect(LogType.Error, new Regex("保存账户数据失败"));
 
-            Assert.That(TrySetSlot(account, "Weapon", "ak", slotId, C4Id, out string error), Is.False);
+            Assert.That(TrySetSlot(account, "ak", slotId, C4Id, out string error), Is.False);
 
             Assert.That(error, Is.Not.Null.And.Not.Empty);
             Assert.That(JsonUtility.ToJson(Read<object>(account, "Accessories")), Is.EqualTo(before));
@@ -284,31 +275,26 @@ namespace GunDemo.Tests
                 null, new object[] { accountId }, null);
         }
 
-        private object AddSlot(string target, string kind, string name)
+        private object AddSlot(string name)
         {
-            return Invoke(_settings, "AddSlot", Parse("AccessoryTargets", target), Parse("AccessoryKind", kind), name);
+            return Invoke(_settings, "AddSlot", name);
         }
 
-        private object FindDefaultSlot(string target, string kind)
+        private object FindDefaultSlot()
         {
             foreach (object slot in Read<IEnumerable>(_settings, "Slots"))
             {
-                if (Read<object>(slot, "Target").Equals(Parse("AccessoryTargets", target)) &&
-                    Read<object>(slot, "Kind").Equals(Parse("AccessoryKind", kind)))
-                {
-                    return slot;
-                }
+                return slot;
             }
-            Assert.Fail("Default mount not found: " + target + "/" + kind);
-            return null;
+            throw new InvalidOperationException("未找到默认穿绳点。");
         }
 
-        private bool TrySetSlot(object account, string target, string hostId, string mountId,
+        private bool TrySetSlot(object account, string hostId, string mountId,
             string resourceId, out string error)
         {
-            object[] arguments = { account, _settings, Parse("AccessoryTargets", target), hostId, mountId, resourceId, null };
+            object[] arguments = { account, _settings, hostId, mountId, resourceId, null };
             bool success = (bool)FindType("AccessoryAccountAuthoring").GetMethod("TrySetSlot").Invoke(null, arguments);
-            error = (string)arguments[6];
+            error = (string)arguments[5];
             return success;
         }
 
@@ -318,12 +304,11 @@ namespace GunDemo.Tests
                 .Invoke(null, new object[] { _settings, slot, bindings });
         }
 
-        private static object CreateBinding(string bindingId, string target, string mountId, string resourceId)
+        private static object CreateBinding(string bindingId, string mountId, string resourceId)
         {
             object binding = Activator.CreateInstance(FindType("AccessoryEquipmentData"));
             SetField(binding, "BindingId", bindingId);
             SetField(binding, "DefinitionResourceId", resourceId);
-            SetField(binding, "Target", Parse("AccessoryTargets", target));
             SetField(binding, "MountId", mountId);
             return binding;
         }
@@ -338,9 +323,9 @@ namespace GunDemo.Tests
             return list;
         }
 
-        private static IList GetEffectiveBindings(object service, string target, string hostId)
+        private static IList GetEffectiveBindings(object service, string hostId)
         {
-            return (IList)Invoke(Read<object>(service, "Accessories"), "GetEffectiveBindings", Parse("AccessoryTargets", target), hostId);
+            return (IList)Invoke(Read<object>(service, "Accessories"), "GetEffectiveBindings", hostId);
         }
 
         private static T Read<T>(object target, string property)
@@ -361,11 +346,6 @@ namespace GunDemo.Tests
         private static object Invoke(object target, string method, params object[] arguments)
         {
             return target.GetType().GetMethod(method).Invoke(target, arguments);
-        }
-
-        private static object Parse(string type, string value)
-        {
-            return Enum.Parse(FindType(type), value);
         }
 
         private static Type FindType(string name)

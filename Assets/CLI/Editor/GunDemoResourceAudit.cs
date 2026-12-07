@@ -180,14 +180,14 @@ public static class GunDemoResourceAudit
             }
             if (registered == null)
             {
-                report.Problems.Add("角色挂件未登记：" + path);
+                report.Problems.Add("武器挂件未登记：" + path);
                 continue;
             }
             if (!registered.address.StartsWith("character.accessory.", StringComparison.Ordinal) ||
                 registered.parentGroup.Name != "Characters" ||
                 !registered.labels.Contains("type.accessory"))
             {
-                report.Problems.Add("角色挂件登记分类不正确：" + path);
+                report.Problems.Add("武器挂件登记分类不正确：" + path);
             }
         }
     }

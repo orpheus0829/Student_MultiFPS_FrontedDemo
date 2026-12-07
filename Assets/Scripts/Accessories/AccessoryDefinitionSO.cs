@@ -1,19 +1,6 @@
 using System;
 using UnityEngine;
 
-public enum AccessoryKind
-{
-    [InspectorName("挂件（穿绳）")] Suspended,
-    [InspectorName("佩戴（固定）")] Wear
-}
-
-public enum AccessoryTargets
-{
-    [InspectorName("角色")] Character = 1,
-    [InspectorName("武器")] Weapon = 2,
-    [InspectorName("角色与武器")] Both = Character | Weapon
-}
-
 [CreateAssetMenu(fileName = "Accessory", menuName = "Gun Demo/装扮/挂件数据")]
 public sealed class AccessoryDefinitionSO : ScriptableObject
 {
@@ -21,8 +8,6 @@ public sealed class AccessoryDefinitionSO : ScriptableObject
     [SerializeField, InspectorName("固定 ID")] private string _accessoryId;
     [SerializeField, InspectorName("名称")] private string _displayName;
     [SerializeField, TextArea, InspectorName("简介")] private string _description;
-    [SerializeField, InspectorName("装扮类型")] private AccessoryKind _kind;
-    [SerializeField, InspectorName("可附着对象")] private AccessoryTargets _targets = AccessoryTargets.Both;
     [SerializeField, ResourceId(typeof(GameObject)), InspectorName("模型资源 ID")] private string _prefabResourceId;
 
     [Header("模型静止位姿")]
@@ -46,8 +31,6 @@ public sealed class AccessoryDefinitionSO : ScriptableObject
     public string AccessoryId { get { return _accessoryId; } }
     public string DisplayName { get { return _displayName; } }
     public string Description { get { return _description; } }
-    public AccessoryKind Kind { get { return _kind; } }
-    public AccessoryTargets Targets { get { return _targets; } }
     public string PrefabResourceId { get { return _prefabResourceId; } }
     public Vector3 ModelPosition { get { return _modelPosition; } }
     public Vector3 ModelEulerAngles { get { return _modelEulerAngles; } }
@@ -62,12 +45,6 @@ public sealed class AccessoryDefinitionSO : ScriptableObject
     public float SocketDiameter { get { return float.IsFinite(_socketDiameter) ? Mathf.Clamp(_socketDiameter, 0.0001f, 1f) : 0.006f; } }
     public float CordExitLength { get { return float.IsFinite(_cordExitLength) ? Mathf.Clamp(_cordExitLength, 0f, 10f) : 0.012f; } }
     public float EffectiveCordExitLength { get { return Mathf.Min(CordExitLength, Cord.Length * 0.35f); } }
-
-    public bool Supports(AccessoryTargets target)
-    {
-        return (target == AccessoryTargets.Character || target == AccessoryTargets.Weapon) &&
-            (_targets & target) == target;
-    }
 
     public Vector3 GetSocketSize(Vector3 scale)
     {
@@ -113,7 +90,7 @@ public sealed class AccessoryDefinitionSO : ScriptableObject
             throw new ArgumentException("挂件位姿必须是有效坐标，缩放的三个分量必须大于零。");
         }
         Vector3 end = position + Quaternion.Euler(eulerAngles) * Vector3.Scale(scale, cordPoint);
-        if (_kind == AccessoryKind.Suspended && (end.magnitude < 0.005f || end.magnitude > 10f))
+        if (end.magnitude < 0.005f || end.magnitude > 10f)
         {
             throw new ArgumentException("绳子连接两端的距离必须在 0.005 至 10 米之间。");
         }
@@ -121,17 +98,14 @@ public sealed class AccessoryDefinitionSO : ScriptableObject
         _modelEulerAngles = eulerAngles;
         _modelScale = scale;
         _cordPoint = cordPoint;
-        if (_kind == AccessoryKind.Suspended)
+        if (end.sqrMagnitude > 0.000001f)
         {
-            if (end.sqrMagnitude > 0.000001f)
+            _restDirection = end.normalized;
+            if (_cord == null)
             {
-                _restDirection = end.normalized;
-                if (_cord == null)
-                {
-                    _cord = new ElasticTetherSettings();
-                }
-                _cord.Length = end.magnitude;
+                _cord = new ElasticTetherSettings();
             }
+            _cord.Length = end.magnitude;
         }
     }
 

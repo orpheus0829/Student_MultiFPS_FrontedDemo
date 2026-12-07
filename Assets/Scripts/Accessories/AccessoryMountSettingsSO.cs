@@ -5,7 +5,6 @@ using UnityEngine;
 [Serializable]
 public sealed class AccessoryMountPoint
 {
-    [SerializeField, InspectorName("角色骨骼")] private HumanBodyBones _bone = HumanBodyBones.UpperChest;
     [SerializeField, InspectorName("标准化位置")] private Vector3 _position;
     [SerializeField, InspectorName("旋转")] private Vector3 _eulerAngles;
     [SerializeField, InspectorName("底座缩放")] private Vector3 _socketScale = Vector3.one;
@@ -14,7 +13,6 @@ public sealed class AccessoryMountPoint
     [SerializeField, Min(0f), InspectorName("绳子直径（米，零沿用挂件）")] private float _cordWidth;
     [SerializeField, Range(0.01f, 100f), InspectorName("挂件大小倍数")] private float _accessoryScale = 1f;
 
-    public HumanBodyBones Bone { get { return _bone; } }
     public Vector3 Position { get { return _position; } }
     public Vector3 EulerAngles { get { return _eulerAngles; } }
     public Vector3 SocketScale
@@ -37,7 +35,7 @@ public sealed class AccessoryMountPoint
     {
         get
         {
-            return _bone >= 0 && _bone < HumanBodyBones.LastBone &&
+            return
                 IsFinite(_position) && IsFinite(_eulerAngles) && IsFinite(_socketScale) &&
                 IsFinite(_cordExitEulerAngles) && float.IsFinite(_cordLength) && float.IsFinite(_cordWidth) &&
                 _cordLength >= 0f && _cordLength <= 10f && _cordWidth >= 0f && _cordWidth <= 0.1f &&
@@ -50,7 +48,6 @@ public sealed class AccessoryMountPoint
     {
         return new AccessoryMountPoint
         {
-            _bone = _bone,
             _position = _position,
             _eulerAngles = _eulerAngles,
             _socketScale = _socketScale,
@@ -59,15 +56,6 @@ public sealed class AccessoryMountPoint
             _cordWidth = _cordWidth,
             _accessoryScale = _accessoryScale
         };
-    }
-
-    public void SetBone(HumanBodyBones bone)
-    {
-        if (bone < 0 || bone >= HumanBodyBones.LastBone)
-        {
-            throw new ArgumentOutOfRangeException(nameof(bone));
-        }
-        _bone = bone;
     }
 
     public void SetPose(Vector3 position, Vector3 eulerAngles)
@@ -117,37 +105,16 @@ public sealed class AccessoryMountSlot
 {
     [SerializeField, InspectorName("固定 ID")] private string _id;
     [SerializeField, InspectorName("名称")] private string _displayName;
-    [SerializeField, InspectorName("附着对象")] private AccessoryTargets _target;
-    [SerializeField, InspectorName("安装类型")] private AccessoryKind _kind;
     [SerializeField, InspectorName("安装点")] private AccessoryMountPoint _point;
-    [SerializeField, InspectorName("大厅安装点")] private AccessoryMountPoint _lobbyPoint;
 
     public string Id { get { return _id; } }
     public string DisplayName { get { return _displayName; } }
-    public AccessoryTargets Target { get { return _target; } }
-    public AccessoryKind Kind { get { return _kind; } }
     public AccessoryMountPoint Point { get { return _point; } }
 
-    public AccessoryMountPoint GetPoint(AccessoryCharacterPresentation presentation)
-    {
-        if (_target != AccessoryTargets.Character || presentation != AccessoryCharacterPresentation.LobbyBody)
-        {
-            return _point;
-        }
-        if (_lobbyPoint == null)
-        {
-            _lobbyPoint = _point == null ? new AccessoryMountPoint() : _point.Clone();
-        }
-        return _lobbyPoint;
-    }
-
-    public AccessoryMountSlot(string id, string displayName, AccessoryTargets target, AccessoryKind kind,
-        AccessoryMountPoint point)
+    public AccessoryMountSlot(string id, string displayName, AccessoryMountPoint point)
     {
         _id = id;
         _displayName = displayName;
-        _target = target;
-        _kind = kind;
         _point = point;
     }
 
@@ -162,91 +129,52 @@ public sealed class AccessoryMountSlot
 
     public AccessoryMountSlot Clone()
     {
-        AccessoryMountSlot copy = new AccessoryMountSlot(_id, _displayName, _target, _kind,
-            _point == null ? new AccessoryMountPoint() : _point.Clone());
-        AccessoryMountPoint lobby = _lobbyPoint ?? _point;
-        copy._lobbyPoint = lobby == null ? new AccessoryMountPoint() : lobby.Clone();
-        return copy;
+        return new AccessoryMountSlot(_id, _displayName, _point == null ? new AccessoryMountPoint() : _point.Clone());
     }
 
-    public void SetPoint(AccessoryCharacterPresentation presentation, AccessoryMountPoint point)
+    public void SetPoint(AccessoryMountPoint point)
     {
         if (point == null || !point.IsValid)
         {
             throw new ArgumentException("安装点数据无效。", nameof(point));
         }
-        if (_target == AccessoryTargets.Character && presentation == AccessoryCharacterPresentation.LobbyBody)
-        {
-            _lobbyPoint = point.Clone();
-        }
-        else
-        {
-            _point = point.Clone();
-        }
+        _point = point.Clone();
     }
 }
 
 [Serializable]
 public sealed class AccessoryMountHost
 {
-    public AccessoryTargets Target;
     public string HostId;
     public List<AccessoryMountSlot> Slots = new List<AccessoryMountSlot>();
 }
 
-[CreateAssetMenu(fileName = "SharedMountSettings", menuName = "Gun Demo/装扮/角色与武器安装位置")]
-public sealed class AccessoryMountSettingsSO : ScriptableObject, ISerializationCallbackReceiver
+[CreateAssetMenu(fileName = "SharedMountSettings", menuName = "Gun Demo/装扮/武器挂件安装位置")]
+public sealed class AccessoryMountSettingsSO : ScriptableObject
 {
     public const string DefaultResourceId = "character.accessory.mount_settings";
     public const string DefaultWeaponHostId = "ak";
-    public const string DefaultCharacterHostId = "character.anbi";
 
-    [SerializeField, InspectorName("默认模板（武器来自AK，角色来自安比）")] private List<AccessoryMountSlot> _slots = new List<AccessoryMountSlot>();
-    [SerializeField, InspectorName("各角色与武器的独立安装点")] private List<AccessoryMountHost> _hosts = new List<AccessoryMountHost>();
-    [SerializeField, HideInInspector] private bool _slotsMigrated;
-    [SerializeField, HideInInspector] private AccessoryMountPoint _characterSuspended;
-    [SerializeField, HideInInspector] private AccessoryMountPoint _characterWear;
-    [SerializeField, HideInInspector] private AccessoryMountPoint _weaponSuspended;
-    [SerializeField, HideInInspector] private AccessoryMountPoint _weaponWear;
+    [SerializeField, InspectorName("默认挂点模板")] private List<AccessoryMountSlot> _slots = new List<AccessoryMountSlot>();
+    [SerializeField, InspectorName("各武器独立挂点")] private List<AccessoryMountHost> _hosts = new List<AccessoryMountHost>();
 
-    public IReadOnlyList<AccessoryMountSlot> Slots
-    {
-        get
-        {
-            EnsureSlots();
-            return _slots.AsReadOnly();
-        }
-    }
-
+    public IReadOnlyList<AccessoryMountSlot> Slots { get { return _slots.AsReadOnly(); } }
     public IReadOnlyList<AccessoryMountHost> Hosts { get { return _hosts.AsReadOnly(); } }
 
-    public IReadOnlyList<AccessoryMountSlot> GetHostSlots(AccessoryTargets target, string hostId)
+    public IReadOnlyList<AccessoryMountSlot> GetHostSlots(string hostId)
     {
-        EnsureSlots();
-        AccessoryMountHost host = FindHost(target, hostId);
-        if (host != null)
-        {
-            return host.Slots.AsReadOnly();
-        }
-        List<AccessoryMountSlot> defaults = new List<AccessoryMountSlot>();
-        foreach (AccessoryMountSlot slot in _slots)
-        {
-            if (slot != null && slot.Target == target)
-            {
-                defaults.Add(slot);
-            }
-        }
-        return defaults.AsReadOnly();
+        AccessoryMountHost host = FindHost(hostId);
+        return host == null ? Slots : host.Slots.AsReadOnly();
     }
 
-    public bool HasHostSettings(AccessoryTargets target, string hostId)
+    public bool HasHostSettings(string hostId)
     {
-        return FindHost(target, hostId) != null;
+        return FindHost(hostId) != null;
     }
 
-    public AccessoryMountSlot FindHostSlot(AccessoryTargets target, string hostId, string slotId)
+    public AccessoryMountSlot FindHostSlot(string hostId, string slotId)
     {
-        foreach (AccessoryMountSlot slot in GetHostSlots(target, hostId))
+        foreach (AccessoryMountSlot slot in GetHostSlots(hostId))
         {
             if (slot != null && string.Equals(slot.Id, slotId, StringComparison.Ordinal))
             {
@@ -256,10 +184,9 @@ public sealed class AccessoryMountSettingsSO : ScriptableObject, ISerializationC
         return null;
     }
 
-    public AccessoryMountSlot GetEditableHostSlot(AccessoryTargets target, string hostId, string slotId)
+    public AccessoryMountSlot GetEditableHostSlot(string hostId, string slotId)
     {
-        AccessoryMountHost host = EnsureHost(target, hostId);
-        foreach (AccessoryMountSlot slot in host.Slots)
+        foreach (AccessoryMountSlot slot in EnsureHost(hostId).Slots)
         {
             if (slot != null && string.Equals(slot.Id, slotId, StringComparison.Ordinal))
             {
@@ -269,61 +196,41 @@ public sealed class AccessoryMountSettingsSO : ScriptableObject, ISerializationC
         return null;
     }
 
-    public bool SaveHostPoint(AccessoryTargets target, string hostId, string slotId,
-        AccessoryCharacterPresentation presentation, AccessoryMountPoint point)
+    public bool SaveHostPoint(string hostId, string slotId, AccessoryMountPoint point)
     {
-        if (point == null || !point.IsValid || FindHostSlot(target, hostId, slotId) == null)
+        if (point == null || !point.IsValid || FindHostSlot(hostId, slotId) == null)
         {
             return false;
         }
-        GetEditableHostSlot(target, hostId, slotId).SetPoint(presentation, point);
+        GetEditableHostSlot(hostId, slotId).SetPoint(point);
         return true;
     }
 
-    public AccessoryMountSlot AddHostSlot(AccessoryTargets target, string hostId, AccessoryKind kind, string displayName)
+    public AccessoryMountSlot AddHostSlot(string hostId, string displayName)
     {
-        ValidateTargetAndKind(target, kind);
-        if (string.IsNullOrWhiteSpace(displayName))
-        {
-            throw new ArgumentException("安装点名称不能为空。", nameof(displayName));
-        }
-        AccessoryMountSlot slot = new AccessoryMountSlot(Guid.NewGuid().ToString("N"), displayName.Trim(),
-            target, kind, new AccessoryMountPoint());
-        EnsureHost(target, hostId).Slots.Add(slot);
+        AccessoryMountSlot slot = CreateSlot(displayName);
+        EnsureHost(hostId).Slots.Add(slot);
         return slot;
     }
 
-    public bool RemoveHostSlot(AccessoryTargets target, string hostId, string slotId)
+    public bool RemoveHostSlot(string hostId, string slotId)
     {
-        if (FindHostSlot(target, hostId, slotId) == null)
+        if (FindHostSlot(hostId, slotId) == null)
         {
             return false;
         }
-        AccessoryMountHost host = EnsureHost(target, hostId);
-        for (int i = 0; i < host.Slots.Count; i++)
-        {
-            if (host.Slots[i] != null && host.Slots[i].Id == slotId)
-            {
-                host.Slots.RemoveAt(i);
-                return true;
-            }
-        }
-        return false;
+        return EnsureHost(hostId).Slots.RemoveAll(slot => slot != null && slot.Id == slotId) > 0;
     }
 
-    private AccessoryMountHost FindHost(AccessoryTargets target, string hostId)
+    private AccessoryMountHost FindHost(string hostId)
     {
-        if (_hosts == null)
-        {
-            _hosts = new List<AccessoryMountHost>();
-        }
         if (string.IsNullOrWhiteSpace(hostId))
         {
             return null;
         }
         foreach (AccessoryMountHost host in _hosts)
         {
-            if (host != null && host.Target == target && string.Equals(host.HostId, hostId.Trim(), StringComparison.Ordinal))
+            if (host != null && string.Equals(host.HostId, hostId.Trim(), StringComparison.Ordinal))
             {
                 return host;
             }
@@ -331,18 +238,17 @@ public sealed class AccessoryMountSettingsSO : ScriptableObject, ISerializationC
         return null;
     }
 
-    private AccessoryMountHost EnsureHost(AccessoryTargets target, string hostId)
+    private AccessoryMountHost EnsureHost(string hostId)
     {
-        ValidateTargetAndKind(target, AccessoryKind.Suspended);
-        if (string.IsNullOrWhiteSpace(hostId))
+        if (!AccountAccessoryData.IsWeaponId(hostId))
         {
-            throw new ArgumentException("请选择角色或武器身份。", nameof(hostId));
+            throw new ArgumentException("请选择武器。", nameof(hostId));
         }
-        AccessoryMountHost host = FindHost(target, hostId);
+        AccessoryMountHost host = FindHost(hostId);
         if (host == null)
         {
-            host = new AccessoryMountHost { Target = target, HostId = hostId.Trim() };
-            foreach (AccessoryMountSlot slot in GetHostSlots(target, hostId))
+            host = new AccessoryMountHost { HostId = hostId.Trim() };
+            foreach (AccessoryMountSlot slot in _slots)
             {
                 host.Slots.Add(slot.Clone());
             }
@@ -353,11 +259,6 @@ public sealed class AccessoryMountSettingsSO : ScriptableObject, ISerializationC
 
     public AccessoryMountSlot FindSlot(string id)
     {
-        EnsureSlots();
-        if (string.IsNullOrEmpty(id))
-        {
-            return null;
-        }
         foreach (AccessoryMountSlot slot in _slots)
         {
             if (slot != null && string.Equals(slot.Id, id, StringComparison.Ordinal))
@@ -368,94 +269,30 @@ public sealed class AccessoryMountSettingsSO : ScriptableObject, ISerializationC
         return null;
     }
 
-    public AccessoryMountSlot AddSlot(AccessoryTargets target, AccessoryKind kind, string displayName)
+    public AccessoryMountSlot AddSlot(string displayName)
     {
-        ValidateTargetAndKind(target, kind);
-        if (string.IsNullOrWhiteSpace(displayName))
-        {
-            throw new ArgumentException("安装点名称不能为空。", nameof(displayName));
-        }
-        EnsureSlots();
-        AccessoryMountSlot slot = new AccessoryMountSlot(Guid.NewGuid().ToString("N"), displayName.Trim(),
-            target, kind, new AccessoryMountPoint());
+        AccessoryMountSlot slot = CreateSlot(displayName);
         _slots.Add(slot);
         return slot;
     }
 
     public bool RemoveSlot(string id)
     {
-        EnsureSlots();
         AccessoryMountSlot slot = FindSlot(id);
         return slot != null && _slots.Remove(slot);
     }
 
-    public AccessoryMountPoint GetPoint(AccessoryTargets target, AccessoryKind kind)
+    public AccessoryMountPoint GetPoint()
     {
-        ValidateTargetAndKind(target, kind);
-        EnsureSlots();
-        foreach (AccessoryMountSlot slot in _slots)
-        {
-            if (slot != null && slot.Target == target && slot.Kind == kind)
-            {
-                return slot.Point;
-            }
-        }
-        return null;
+        return _slots.Count == 0 ? null : _slots[0].Point;
     }
 
-    public void OnBeforeSerialize()
+    private static AccessoryMountSlot CreateSlot(string displayName)
     {
-    }
-
-    public void OnAfterDeserialize()
-    {
-        EnsureSlots();
-    }
-
-    private void EnsureSlots()
-    {
-        if (_slots == null)
+        if (string.IsNullOrWhiteSpace(displayName))
         {
-            _slots = new List<AccessoryMountSlot>();
+            throw new ArgumentException("安装点名称不能为空。", nameof(displayName));
         }
-        if (_slotsMigrated)
-        {
-            return;
-        }
-        if (_slots.Count == 0)
-        {
-            MigratePoint("b9729e531ab94960928f7414184b929d", "角色穿绳点", AccessoryTargets.Character,
-                AccessoryKind.Suspended, _characterSuspended);
-            MigratePoint("ae607405c9ce4e57a3f1e68e6a38cc91", "角色佩戴点", AccessoryTargets.Character,
-                AccessoryKind.Wear, _characterWear);
-            MigratePoint("7bd8d23dfe124da29fc826f4a9b5fa96", "武器穿绳点", AccessoryTargets.Weapon,
-                AccessoryKind.Suspended, _weaponSuspended);
-            MigratePoint("1aa0e15ef3454f8e915edb837e4f6470", "武器佩戴点", AccessoryTargets.Weapon,
-                AccessoryKind.Wear, _weaponWear);
-        }
-        _characterSuspended = null;
-        _characterWear = null;
-        _weaponSuspended = null;
-        _weaponWear = null;
-        _slotsMigrated = true;
-    }
-
-    private void MigratePoint(string id, string displayName, AccessoryTargets target, AccessoryKind kind,
-        AccessoryMountPoint point)
-    {
-        _slots.Add(new AccessoryMountSlot(id, displayName, target, kind,
-            point == null ? new AccessoryMountPoint() : point.Clone()));
-    }
-
-    private static void ValidateTargetAndKind(AccessoryTargets target, AccessoryKind kind)
-    {
-        if (kind != AccessoryKind.Suspended && kind != AccessoryKind.Wear)
-        {
-            throw new ArgumentOutOfRangeException(nameof(kind));
-        }
-        if (target != AccessoryTargets.Character && target != AccessoryTargets.Weapon)
-        {
-            throw new ArgumentOutOfRangeException(nameof(target));
-        }
+        return new AccessoryMountSlot(Guid.NewGuid().ToString("N"), displayName.Trim(), new AccessoryMountPoint());
     }
 }

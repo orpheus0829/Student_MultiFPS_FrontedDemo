@@ -325,7 +325,7 @@ public sealed class MatchReplayRecorder
         actor.TryGetComponent(out WeaponActionCtrl action);
         actor.TryGetComponent(out PlayerAnimationCtrl animation);
         actor.TryGetComponent(out PlayerKinemationViewCtrl kinemation);
-        actor.TryGetComponent(out CharacterAccessoryCtrl accessories);
+        actor.TryGetComponent(out WeaponAccessoryCtrl accessories);
         FirstPersonCameraCtrl camera = actor.GetComponentInChildren<FirstPersonCameraCtrl>(true);
         return new MatchReplayActorBootstrap
         {

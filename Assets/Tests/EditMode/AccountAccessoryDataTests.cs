@@ -49,9 +49,9 @@ namespace GunDemo.Tests
         {
             object first = CreateService("accessory.first");
             IList bindings = CreateBindings(
-                CreateBinding(" chest ", "Character", "hand-slot"),
-                CreateBinding("shoulder", "Character", "shoulder-slot"),
-                CreateBinding("weapon", "Weapon", null));
+                CreateBinding(" chest ", "hand-slot"),
+                CreateBinding("shoulder", "shoulder-slot"),
+                CreateBinding("weapon", null));
 
             Assert.That(SetBindings(first, bindings), Is.True);
             Assert.That(Read<int>(first, "AccessoryRevision"), Is.EqualTo(1));
@@ -65,7 +65,7 @@ namespace GunDemo.Tests
 
             object second = CreateService("accessory.second");
             Assert.That(GetBindings(second).Count, Is.Zero);
-            Assert.That(SetBindings(second, CreateBindings(CreateBinding("other", "Weapon", "weapon-slot"))), Is.True);
+            Assert.That(SetBindings(second, CreateBindings(CreateBinding("other", "weapon-slot"))), Is.True);
             Assert.That(GetBindings(CreateService("accessory.first")).Count, Is.EqualTo(3));
             Assert.That(GetBindings(CreateService("accessory.second")).Count, Is.EqualTo(1));
             Assert.That(Read<int>(first, "AccessoryRevision"), Is.EqualTo(1));
@@ -75,8 +75,8 @@ namespace GunDemo.Tests
         public void SubmittedAndReturnedSnapshots_CannotMutateEquippedSelections()
         {
             object service = CreateService("accessory.snapshot");
-            object entry = CreateBinding("body", "Character", "hand-slot");
-            IList bindings = CreateBindings(entry, CreateBinding("default", "Weapon", null));
+            object entry = CreateBinding("body", "hand-slot");
+            IList bindings = CreateBindings(entry, CreateBinding("default", null));
             Assert.That(SetBindings(service, bindings), Is.True);
 
             SetField(entry, "DefinitionResourceId", "changed.external");
@@ -104,7 +104,7 @@ namespace GunDemo.Tests
         public void FailedWrite_RetainsPreviousBindingsRevisionAndSavedDocument()
         {
             object service = CreateService("accessory.rollback");
-            Assert.That(SetBindings(service, CreateBindings(CreateBinding("saved", "Character", "hand-slot"))), Is.True);
+            Assert.That(SetBindings(service, CreateBindings(CreateBinding("saved", "hand-slot"))), Is.True);
             string file = Directory.GetFiles(_storageDirectory, "*.json")[0];
             string previousJson = File.ReadAllText(file);
             string preservedDirectory = Path.Combine(_directory, "preserved");
@@ -112,7 +112,7 @@ namespace GunDemo.Tests
             File.WriteAllText(_storageDirectory, "阻止创建目录");
 
             LogAssert.Expect(LogType.Error, new Regex("保存账户数据失败"));
-            bool success = SetBindings(service, CreateBindings(CreateBinding("failed", "Weapon", "weapon-slot")));
+            bool success = SetBindings(service, CreateBindings(CreateBinding("failed", "weapon-slot")));
 
             Assert.That(success, Is.False);
             Assert.That(Read<int>(service, "AccessoryRevision"), Is.EqualTo(1));
@@ -131,11 +131,99 @@ namespace GunDemo.Tests
             Assert.That(Read<bool>(service, "CanSave"), Is.True);
             Assert.That(GetBindings(service).Count, Is.Zero);
             Assert.That(Read<int>(service, "AccessoryRevision"), Is.Zero);
-            Assert.That(SetBindings(service, CreateBindings(CreateBinding("new", "Character", null))), Is.True);
+            Assert.That(SetBindings(service, CreateBindings(CreateBinding("new", null))), Is.True);
             object reloaded = CreateService("accessory.legacy");
             Assert.That(Read<string>(reloaded, "Nickname"), Is.EqualTo("旧账户"));
             Assert.That(Read<string>(reloaded, "LastModelId"), Is.EqualTo("character.ellen"));
             Assert.That(Field(GetBindings(reloaded)[0], "MountId"), Is.Null.Or.Empty);
+        }
+
+        [Test]
+        public void LegacyMixedEquipmentMigratesOnlyWeaponCordSelectionsAndKeepsExplicitEmptyHosts()
+        {
+            string weapon = "{\"BindingId\":\"cord\",\"DefinitionResourceId\":\"character.accessory.c4_pocket.data\",\"Target\":2,\"MountId\":\"7bd8d23dfe124da29fc826f4a9b5fa96\"}";
+            string character = "{\"BindingId\":\"body\",\"DefinitionResourceId\":\"character.accessory.guitar.data\",\"Target\":1,\"MountId\":\"b9729e531ab94960928f7414184b929d\"}";
+            string wear = "{\"BindingId\":\"wear\",\"DefinitionResourceId\":\"character.accessory.medallion.data\",\"Target\":2,\"MountId\":\"1aa0e15ef3454f8e915edb837e4f6470\"}";
+            string defaultWear = "{\"BindingId\":\"default-wear\",\"DefinitionResourceId\":\"character.accessory.bow.data\",\"Target\":2}";
+            string equipment = "{\"Bindings\":[" + character + "," + wear + "," + defaultWear + "," + weapon + "],\"Hosts\":[" +
+                "{\"Target\":1,\"HostId\":\"character.anbi\",\"Bindings\":[" + character + "]}," +
+                "{\"Target\":2,\"HostId\":\"ak\",\"Bindings\":[" + wear + "," + defaultWear + "," + weapon + "]}," +
+                "{\"Target\":2,\"HostId\":\"m1911\",\"Bindings\":[]}]}";
+            string document = "{\"Version\":1,\"AccountId\":\"accessory.migrate\",\"Identity\":{\"Nickname\":\"旧账户\",\"LastModelId\":\"character.ellen\"},\"Accessories\":" + equipment + "}";
+            Assert.That(Invoke(_storage, "TryWrite", "accessory.migrate", document), Is.True);
+
+            object service = CreateService("accessory.migrate");
+
+            Assert.That(Read<bool>(service, "CanSave"), Is.True);
+            Assert.That(GetBindings(service).Count, Is.EqualTo(1));
+            Assert.That(Field(GetBindings(service)[0], "BindingId"), Is.EqualTo("cord"));
+            Assert.That(GetHosts(service).Count, Is.EqualTo(2));
+            Assert.That(GetEffectiveBindings(service, "ak").Count, Is.EqualTo(1));
+            Assert.That(GetEffectiveBindings(service, "m1911"), Is.Empty);
+            string snapshot = JsonUtility.ToJson(Read<object>(service, "Accessories"));
+            Assert.That(snapshot, Does.Not.Contain("\"Target\""));
+            Assert.That(snapshot, Does.Not.Contain("character.anbi"));
+            Assert.That(snapshot, Does.Not.Contain("1aa0e15ef3454f8e915edb837e4f6470"));
+            Assert.That(Field(Read<object>(service, "Accessories"), "Version"), Is.EqualTo(2));
+            Assert.That(Invoke(service, "SetNickname", "迁移保存"), Is.True);
+            object reloaded = CreateService("accessory.migrate");
+            Assert.That(JsonUtility.ToJson(Read<object>(reloaded, "Accessories")), Is.EqualTo(snapshot));
+            Assert.That(Read<string>(reloaded, "Nickname"), Is.EqualTo("迁移保存"));
+            Assert.That(Read<string>(reloaded, "LastModelId"), Is.EqualTo("character.ellen"));
+        }
+
+        [TestCase(0)]
+        [TestCase(3)]
+        public void ExplicitUnknownNestedAccessoryVersionCannotLoadOrOverwriteAnAccount(int version)
+        {
+            const string accountId = "accessory.invalid-nested-version";
+            string document = "{\"Version\":1,\"AccountId\":\"" + accountId + "\",\"Identity\":{\"Nickname\":\"保留旧昵称\"},\"Accessories\":{\"Version\":" + version + ",\"Bindings\":[],\"Hosts\":[]}}";
+            Assert.That(Invoke(_storage, "TryWrite", accountId, document), Is.True);
+            string file = Directory.GetFiles(_storageDirectory, "*.json")[0];
+            LogAssert.Expect(LogType.Error, "账户数据未能安全加载，本次禁止覆盖存档：" + accountId);
+
+            object service = CreateService(accountId);
+
+            Assert.That(Read<bool>(service, "CanSave"), Is.False);
+            Assert.That(Invoke(service, "SetNickname", "覆盖测试"), Is.False);
+            Assert.That(Invoke(service, "SaveChanged"), Is.False);
+            Assert.That(File.ReadAllText(file), Is.EqualTo(document));
+        }
+
+        [TestCase(3, false, false)]
+        [TestCase(17, false, false)]
+        [TestCase(2, true, false)]
+        [TestCase(3, false, true)]
+        [TestCase(17, false, true)]
+        [TestCase(2, true, true)]
+        public void CorruptLegacyBindingCannotBeSilentlyRemovedAndPermitAccountOverwrite(int target, bool nullBinding, bool hostBinding)
+        {
+            const string accountId = "accessory.corrupt-legacy";
+            string binding = nullBinding ? "null" : "{\"BindingId\":\"invalid\",\"DefinitionResourceId\":\"character.accessory.c4_pocket.data\",\"Target\":" + target + "}";
+            string equipment = hostBinding
+                ? "{\"Bindings\":[],\"Hosts\":[{\"Target\":2,\"HostId\":\"ak\",\"Bindings\":[" + binding + "]}]}"
+                : "{\"Bindings\":[" + binding + "],\"Hosts\":[]}";
+            string document = "{\"Version\":1,\"AccountId\":\"" + accountId + "\",\"Identity\":{\"Nickname\":\"保留旧昵称\"},\"Accessories\":" + equipment + "}";
+            Assert.That(Invoke(_storage, "TryWrite", accountId, document), Is.True);
+            string file = Directory.GetFiles(_storageDirectory, "*.json")[0];
+            LogAssert.Expect(LogType.Error, "账户数据未能安全加载，本次禁止覆盖存档：" + accountId);
+
+            object service = CreateService(accountId);
+
+            Assert.That(Read<bool>(service, "CanSave"), Is.False);
+            Assert.That(Invoke(service, "SetNickname", "覆盖测试"), Is.False);
+            Assert.That(Invoke(service, "ClearAccessories"), Is.False);
+            Assert.That(File.ReadAllText(file), Is.EqualTo(document));
+        }
+
+        [TestCase(0)]
+        [TestCase(3)]
+        [TestCase(999)]
+        public void UnknownAccessoryFormatCannotBeReadAsCurrentWeaponEquipment(int version)
+        {
+            object[] arguments = { "{\"Version\":" + version + ",\"Bindings\":[],\"Hosts\":[]}", null };
+            Assert.That(FindType("AccountAccessoryData").GetMethod("TryReadJson").Invoke(null, arguments), Is.False);
+            Assert.That(arguments[1], Is.Null);
         }
 
         [TestCase("null-list")]
@@ -143,27 +231,21 @@ namespace GunDemo.Tests
         [TestCase("empty-id")]
         [TestCase("duplicate-id")]
         [TestCase("empty-resource")]
-        [TestCase("target-none")]
-        [TestCase("target-both")]
-        [TestCase("target-invalid")]
         public void InvalidBindings_AreRejectedWithoutChangingAccountOrDisk(string invalid)
         {
             object service = CreateService("accessory.invalid");
-            Assert.That(SetBindings(service, CreateBindings(CreateBinding("saved", "Character", null))), Is.True);
+            Assert.That(SetBindings(service, CreateBindings(CreateBinding("saved", null))), Is.True);
             string file = Directory.GetFiles(_storageDirectory, "*.json")[0];
             string previousJson = File.ReadAllText(file);
-            object binding = CreateBinding("candidate", "Character", "hand-slot");
+            object binding = CreateBinding("candidate", "hand-slot");
             IList bindings = CreateBindings(binding);
             switch (invalid)
             {
                 case "null-list": bindings = null; break;
                 case "null-binding": bindings.Add(null); break;
                 case "empty-id": SetField(binding, "BindingId", " "); break;
-                case "duplicate-id": bindings.Add(CreateBinding(" candidate ", "Weapon", null)); break;
+                case "duplicate-id": bindings.Add(CreateBinding(" candidate ", null)); break;
                 case "empty-resource": SetField(binding, "DefinitionResourceId", " "); break;
-                case "target-none": SetField(binding, "Target", Enum.ToObject(FindType("AccessoryTargets"), 0)); break;
-                case "target-both": SetField(binding, "Target", Enum.ToObject(FindType("AccessoryTargets"), 3)); break;
-                case "target-invalid": SetField(binding, "Target", Enum.ToObject(FindType("AccessoryTargets"), 17)); break;
             }
 
             Assert.That(SetBindings(service, bindings), Is.False);
@@ -173,41 +255,11 @@ namespace GunDemo.Tests
             Assert.That(File.ReadAllText(file), Is.EqualTo(previousJson));
         }
 
-        [TestCase("Character", "hand-slot")]
-        [TestCase("Weapon", "weapon-slot")]
-        [TestCase("Character", null)]
-        public void LegacyAccountMountOverrides_AreIgnoredAndExcludedFromAllLaterSaves(string target, string mountId)
-        {
-            object binding = CreateBinding("legacy", target, mountId);
-            string bindingJson = JsonUtility.ToJson(binding);
-            bindingJson = bindingJson.Substring(0, bindingJson.Length - 1) +
-                ",\"Mount\":{\"_bone\":10,\"_position\":{\"x\":99,\"y\":88,\"z\":77}," +
-                "\"_socketScale\":{\"x\":200,\"y\":200,\"z\":200}},\"_usesDefaultMount\":false}";
-            string json = "{\"Version\":1,\"AccountId\":\"accessory.legacy-mount\",\"Accessories\":{\"Bindings\":[" +
-                bindingJson + "]}}";
-            Assert.That(Invoke(_storage, "TryWrite", "accessory.legacy-mount", json), Is.True);
-
-            object service = CreateService("accessory.legacy-mount");
-
-            Assert.That(GetBindings(service).Count, Is.EqualTo(1));
-            Assert.That(Field(GetBindings(service)[0], "MountId") ?? string.Empty, Is.EqualTo(mountId ?? string.Empty));
-            string snapshot = JsonUtility.ToJson(Read<object>(service, "Accessories"));
-            Assert.That(snapshot, Does.Not.Contain("\"Mount\""));
-            Assert.That(snapshot, Does.Not.Contain("_usesDefaultMount"));
-            Assert.That(Invoke(service, "SetNickname", "迁移测试"), Is.True);
-            string saved = File.ReadAllText(Directory.GetFiles(_storageDirectory, "*.json")[0]);
-            Assert.That(saved, Does.Not.Contain("\"Mount\""));
-            Assert.That(saved, Does.Not.Contain("_position"));
-            Assert.That(saved, Does.Not.Contain("_socketScale"));
-            Assert.That(Field(GetBindings(CreateService("accessory.legacy-mount"))[0], "MountId") ?? string.Empty,
-                Is.EqualTo(mountId ?? string.Empty));
-        }
-
         [Test]
         public void EmptyBindings_RemoveAllEquipmentAndPersistTheRemoval()
         {
             object service = CreateService("accessory.clear");
-            Assert.That(SetBindings(service, CreateBindings(CreateBinding("saved", "Character", "hand-slot"))), Is.True);
+            Assert.That(SetBindings(service, CreateBindings(CreateBinding("saved", "hand-slot"))), Is.True);
 
             Assert.That(SetBindings(service, CreateBindings()), Is.True);
 
@@ -219,7 +271,7 @@ namespace GunDemo.Tests
         public void MountId_IsNormalizedPersistedAndClonedWithoutAnyPositionData()
         {
             object service = CreateService("accessory.slot");
-            object binding = CreateBinding("body", "Character", null);
+            object binding = CreateBinding("body", null);
             SetField(binding, "MountId", "  fixed-slot  ");
 
             Assert.That(SetBindings(service, CreateBindings(binding)), Is.True);
@@ -237,24 +289,23 @@ namespace GunDemo.Tests
         {
             object service = CreateService("accessory.hosts");
             Assert.That(SetBindings(service, CreateBindings(
-                CreateBinding("legacy-body", "Character", "hand-slot"),
-                CreateBinding("legacy-weapon", "Weapon", "weapon-slot"))), Is.True);
-            Assert.That(SetHostBindings(service, "Character", " character.anbi ",
-                CreateBinding("anbi-guitar", "Character", "hand-slot")), Is.True);
-            Assert.That(SetHostBindings(service, "Character", "character.belle"), Is.True);
-            Assert.That(SetHostBindings(service, "Weapon", "ak",
-                CreateBinding("ak-headset", "Weapon", "weapon-slot")), Is.True);
-            Assert.That(SetHostBindings(service, "Weapon", "pdw90"), Is.True);
+                CreateBinding("legacy-weapon", "weapon-slot"))), Is.True);
+            Assert.That(SetHostBindings(service, " as-val ",
+                CreateBinding("anbi-guitar", "hand-slot")), Is.True);
+            Assert.That(SetHostBindings(service, "g3"), Is.True);
+            Assert.That(SetHostBindings(service, "ak",
+                CreateBinding("ak-headset", "weapon-slot")), Is.True);
+            Assert.That(SetHostBindings(service, "pdw90"), Is.True);
 
             object reloaded = CreateService("accessory.hosts");
 
-            Assert.That(GetEffectiveBindings(reloaded, "Character", "character.anbi").Count, Is.EqualTo(1));
-            Assert.That(Field(GetEffectiveBindings(reloaded, "Character", "character.anbi")[0], "BindingId"), Is.EqualTo("anbi-guitar"));
-            Assert.That(GetEffectiveBindings(reloaded, "Character", "character.belle").Count, Is.Zero);
-            Assert.That(Field(GetEffectiveBindings(reloaded, "Character", "character.ellen")[0], "BindingId"), Is.EqualTo("legacy-body"));
-            Assert.That(Field(GetEffectiveBindings(reloaded, "Weapon", "ak")[0], "BindingId"), Is.EqualTo("ak-headset"));
-            Assert.That(GetEffectiveBindings(reloaded, "Weapon", "pdw90").Count, Is.Zero);
-            Assert.That(Field(GetEffectiveBindings(reloaded, "Weapon", "mp5")[0], "BindingId"), Is.EqualTo("legacy-weapon"));
+            Assert.That(GetEffectiveBindings(reloaded, "as-val").Count, Is.EqualTo(1));
+            Assert.That(Field(GetEffectiveBindings(reloaded, "as-val")[0], "BindingId"), Is.EqualTo("anbi-guitar"));
+            Assert.That(GetEffectiveBindings(reloaded, "g3").Count, Is.Zero);
+            Assert.That(Field(GetEffectiveBindings(reloaded, "svd")[0], "BindingId"), Is.EqualTo("legacy-weapon"));
+            Assert.That(Field(GetEffectiveBindings(reloaded, "ak")[0], "BindingId"), Is.EqualTo("ak-headset"));
+            Assert.That(GetEffectiveBindings(reloaded, "pdw90").Count, Is.Zero);
+            Assert.That(Field(GetEffectiveBindings(reloaded, "mp5")[0], "BindingId"), Is.EqualTo("legacy-weapon"));
             Assert.That(GetHosts(reloaded).Count, Is.EqualTo(4));
             Assert.That(GetHosts(CreateService("accessory.unrelated")).Count, Is.Zero);
             Assert.That(JsonUtility.ToJson(Read<object>(reloaded, "Accessories")), Does.Not.Contain("_position"));
@@ -264,16 +315,16 @@ namespace GunDemo.Tests
         public void ChangingLegacyEquipmentPreservesHostOverridesAndResettingAHostRestoresInheritance()
         {
             object service = CreateService("accessory.inheritance");
-            Assert.That(SetHostBindings(service, "Character", "character.anbi"), Is.True);
-            Assert.That(SetHostBindings(service, "Weapon", "ak", CreateBinding("ak", "Weapon", "gun-slot")), Is.True);
+            Assert.That(SetHostBindings(service, "as-val"), Is.True);
+            Assert.That(SetHostBindings(service, "ak", CreateBinding("ak", "gun-slot")), Is.True);
 
-            Assert.That(SetBindings(service, CreateBindings(CreateBinding("shared", "Character", "body-slot"))), Is.True);
+            Assert.That(SetBindings(service, CreateBindings(CreateBinding("shared", "weapon-slot"))), Is.True);
 
-            Assert.That(GetEffectiveBindings(service, "Character", "character.anbi").Count, Is.Zero);
-            Assert.That(GetEffectiveBindings(service, "Weapon", "ak").Count, Is.EqualTo(1));
+            Assert.That(GetEffectiveBindings(service, "as-val").Count, Is.Zero);
+            Assert.That(GetEffectiveBindings(service, "ak").Count, Is.EqualTo(1));
             Assert.That(GetHosts(service).Count, Is.EqualTo(2));
-            Assert.That(Invoke(service, "ResetAccessoryHostBindings", ParseTarget("Character"), "character.anbi"), Is.True);
-            Assert.That(Field(GetEffectiveBindings(service, "Character", "character.anbi")[0], "BindingId"), Is.EqualTo("shared"));
+            Assert.That(Invoke(service, "ResetAccessoryHostBindings", "as-val"), Is.True);
+            Assert.That(Field(GetEffectiveBindings(service, "as-val")[0], "BindingId"), Is.EqualTo("shared"));
             Assert.That(GetHosts(CreateService("accessory.inheritance")).Count, Is.EqualTo(1));
         }
 
@@ -281,20 +332,20 @@ namespace GunDemo.Tests
         public void HostSelectionInputsSnapshotsAndEffectiveQueriesCannotMutateSavedEquipment()
         {
             object service = CreateService("accessory.host-snapshots");
-            object binding = CreateBinding("saved", "Character", "body-slot");
+            object binding = CreateBinding("saved", "body-slot");
             IList inputs = CreateBindings(binding);
-            Assert.That(Invoke(service, "SetAccessoryHostBindings", ParseTarget("Character"), "character.anbi", inputs), Is.True);
+            Assert.That(Invoke(service, "SetAccessoryHostBindings", "as-val", inputs), Is.True);
             SetField(binding, "DefinitionResourceId", "changed.input");
             inputs.Clear();
             object snapshot = Read<object>(service, "Accessories");
-            IList effective = (IList)Invoke(snapshot, "GetEffectiveBindings", ParseTarget("Character"), "character.anbi");
+            IList effective = (IList)Invoke(snapshot, "GetEffectiveBindings", "as-val");
             SetField(effective[0], "MountId", "changed.query");
             effective.Clear();
             IList hosts = (IList)Field(snapshot, "Hosts");
             SetField(((IList)Field(hosts[0], "Bindings"))[0], "DefinitionResourceId", "changed.snapshot");
             hosts.Clear();
 
-            IList current = GetEffectiveBindings(service, "Character", "character.anbi");
+            IList current = GetEffectiveBindings(service, "as-val");
 
             Assert.That(current.Count, Is.EqualTo(1));
             Assert.That(Field(current[0], "DefinitionResourceId"), Is.EqualTo("character.accessory.medallion.data"));
@@ -303,31 +354,26 @@ namespace GunDemo.Tests
         }
 
         [TestCase("empty-host")]
-        [TestCase("combined-target")]
-        [TestCase("wrong-binding-target")]
         [TestCase("null-list")]
         [TestCase("null-binding")]
         [TestCase("duplicate-binding")]
         public void InvalidHostEquipmentCannotChangeAccountRevisionOrDocument(string invalid)
         {
             object service = CreateService("accessory.invalid-host");
-            Assert.That(SetHostBindings(service, "Weapon", "ak", CreateBinding("saved", "Weapon", "slot")), Is.True);
+            Assert.That(SetHostBindings(service, "ak", CreateBinding("saved", "slot")), Is.True);
             string file = Directory.GetFiles(_storageDirectory, "*.json")[0];
             string expected = File.ReadAllText(file);
-            string hostId = "character.anbi";
-            object target = ParseTarget("Character");
-            IList bindings = CreateBindings(CreateBinding("candidate", "Character", "slot"));
+            string hostId = "as-val";
+            IList bindings = CreateBindings(CreateBinding("candidate", "slot"));
             switch (invalid)
             {
                 case "empty-host": hostId = "  "; break;
-                case "combined-target": target = ParseTarget("Both"); break;
-                case "wrong-binding-target": SetField(bindings[0], "Target", ParseTarget("Weapon")); break;
                 case "null-list": bindings = null; break;
                 case "null-binding": bindings.Add(null); break;
-                case "duplicate-binding": bindings.Add(CreateBinding("candidate", "Character", "other-slot")); break;
+                case "duplicate-binding": bindings.Add(CreateBinding("candidate", "other-slot")); break;
             }
 
-            Assert.That(Invoke(service, "SetAccessoryHostBindings", target, hostId, bindings), Is.False);
+            Assert.That(Invoke(service, "SetAccessoryHostBindings", hostId, bindings), Is.False);
 
             Assert.That(Read<int>(service, "AccessoryRevision"), Is.EqualTo(1));
             Assert.That(GetHosts(service).Count, Is.EqualTo(1));
@@ -335,14 +381,14 @@ namespace GunDemo.Tests
         }
 
         [Test]
-        public void DuplicateHostKeysAreRejectedButCharacterAndWeaponMayShareTheSameHostId()
+        public void DuplicateNormalizedWeaponHostsAreRejected()
         {
             object data = Activator.CreateInstance(FindType("AccountAccessoryData"));
             IList hosts = (IList)Field(data, "Hosts");
-            hosts.Add(CreateHost("Character", "shared-id"));
-            hosts.Add(CreateHost("Weapon", "shared-id"));
+            hosts.Add(CreateHost("ak"));
+            hosts.Add(CreateHost("m1911"));
             Assert.That(TryCreateEquipment(data), Is.True);
-            hosts.Add(CreateHost("Character", " shared-id "));
+            hosts.Add(CreateHost(" ak "));
             Assert.That(TryCreateEquipment(data), Is.False);
         }
 
@@ -355,11 +401,11 @@ namespace GunDemo.Tests
             object loadout = FindType("PlayerLoadoutProfile").GetMethod("CreateDefault").Invoke(null, null);
             Assert.That(Invoke(service, "SetLoadout", loadout, true), Is.True);
             string expectedLoadout = JsonUtility.ToJson(Read<object>(service, "Loadout"));
-            Assert.That(SetBindings(service, CreateBindings(CreateBinding("legacy", "Character", "slot"))), Is.True);
-            Assert.That(SetHostBindings(service, "Character", "character.anbi", CreateBinding("anbi", "Character", "slot")), Is.True);
-            Assert.That(SetHostBindings(service, "Weapon", "ak"), Is.True);
+            Assert.That(SetBindings(service, CreateBindings(CreateBinding("legacy", "slot"))), Is.True);
+            Assert.That(SetHostBindings(service, "as-val", CreateBinding("anbi", "slot")), Is.True);
+            Assert.That(SetHostBindings(service, "ak"), Is.True);
             object other = CreateService("accessory.other");
-            Assert.That(SetHostBindings(other, "Weapon", "ak", CreateBinding("other", "Weapon", "slot")), Is.True);
+            Assert.That(SetHostBindings(other, "ak", CreateBinding("other", "slot")), Is.True);
             int revision = Read<int>(service, "AccessoryRevision");
 
             Assert.That(Invoke(service, "ClearAccessories"), Is.True);
@@ -379,8 +425,8 @@ namespace GunDemo.Tests
         public void FailedHostSaveOrClearLeavesAllEquipmentAndRevisionUntouched(bool clear)
         {
             object service = CreateService("accessory.host-rollback");
-            Assert.That(SetBindings(service, CreateBindings(CreateBinding("legacy", "Weapon", "slot"))), Is.True);
-            Assert.That(SetHostBindings(service, "Character", "character.anbi", CreateBinding("saved", "Character", "slot")), Is.True);
+            Assert.That(SetBindings(service, CreateBindings(CreateBinding("legacy", "slot"))), Is.True);
+            Assert.That(SetHostBindings(service, "as-val", CreateBinding("saved", "slot")), Is.True);
             string file = Directory.GetFiles(_storageDirectory, "*.json")[0];
             string previousJson = File.ReadAllText(file);
             string preservedDirectory = Path.Combine(_directory, "preserved");
@@ -388,11 +434,11 @@ namespace GunDemo.Tests
             File.WriteAllText(_storageDirectory, "阻止创建目录");
             LogAssert.Expect(LogType.Error, new Regex("保存账户数据失败"));
 
-            bool result = clear ? (bool)Invoke(service, "ClearAccessories") : SetHostBindings(service, "Character", "character.anbi");
+            bool result = clear ? (bool)Invoke(service, "ClearAccessories") : SetHostBindings(service, "as-val");
             Assert.That(result, Is.False);
 
             Assert.That(Read<int>(service, "AccessoryRevision"), Is.EqualTo(2));
-            Assert.That(Field(GetEffectiveBindings(service, "Character", "character.anbi")[0], "BindingId"), Is.EqualTo("saved"));
+            Assert.That(Field(GetEffectiveBindings(service, "as-val")[0], "BindingId"), Is.EqualTo("saved"));
             Assert.That(Field(GetBindings(service)[0], "BindingId"), Is.EqualTo("legacy"));
             Assert.That(File.ReadAllText(Path.Combine(preservedDirectory, Path.GetFileName(file))), Is.EqualTo(previousJson));
         }
@@ -401,7 +447,7 @@ namespace GunDemo.Tests
         public void WhitespaceMountId_IsRejectedWithoutChangingEquipment()
         {
             object service = CreateService("accessory.whitespace-slot");
-            object binding = CreateBinding("body", "Character", null);
+            object binding = CreateBinding("body", null);
             SetField(binding, "MountId", "   ");
 
             Assert.That(SetBindings(service, CreateBindings(binding)), Is.False);
@@ -416,12 +462,11 @@ namespace GunDemo.Tests
                 null, new object[] { accountId }, null);
         }
 
-        private static object CreateBinding(string bindingId, string target, string mountId)
+        private static object CreateBinding(string bindingId, string mountId)
         {
             object binding = Activator.CreateInstance(FindType("AccessoryEquipmentData"));
             SetField(binding, "BindingId", bindingId);
             SetField(binding, "DefinitionResourceId", "character.accessory.medallion.data");
-            SetField(binding, "Target", Enum.Parse(FindType("AccessoryTargets"), target));
             SetField(binding, "MountId", mountId);
             return binding;
         }
@@ -446,20 +491,19 @@ namespace GunDemo.Tests
             return (IList)Field(Read<object>(service, "Accessories"), "Hosts");
         }
 
-        private static IList GetEffectiveBindings(object service, string target, string hostId)
+        private static IList GetEffectiveBindings(object service, string hostId)
         {
-            return (IList)Invoke(Read<object>(service, "Accessories"), "GetEffectiveBindings", ParseTarget(target), hostId);
+            return (IList)Invoke(Read<object>(service, "Accessories"), "GetEffectiveBindings", hostId);
         }
 
-        private static bool SetHostBindings(object service, string target, string hostId, params object[] bindings)
+        private static bool SetHostBindings(object service, string hostId, params object[] bindings)
         {
-            return (bool)Invoke(service, "SetAccessoryHostBindings", ParseTarget(target), hostId, CreateBindings(bindings));
+            return (bool)Invoke(service, "SetAccessoryHostBindings", hostId, CreateBindings(bindings));
         }
 
-        private static object CreateHost(string target, string hostId)
+        private static object CreateHost(string hostId)
         {
             object host = Activator.CreateInstance(FindType("AccessoryHostEquipmentData"));
-            SetField(host, "Target", ParseTarget(target));
             SetField(host, "HostId", hostId);
             return host;
         }
@@ -467,11 +511,6 @@ namespace GunDemo.Tests
         private static bool TryCreateEquipment(object source)
         {
             return (bool)FindType("AccountAccessoryData").GetMethod("TryCreateEquipment").Invoke(null, new object[] { source, null });
-        }
-
-        private static object ParseTarget(string target)
-        {
-            return Enum.Parse(FindType("AccessoryTargets"), target);
         }
 
         private static bool SetBindings(object service, IList bindings)

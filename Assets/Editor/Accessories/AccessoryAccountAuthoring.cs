@@ -7,7 +7,7 @@ using UnityEditor.AddressableAssets.Settings;
 public static class AccessoryAccountAuthoring
 {
     public static bool TrySetSlot(AccountDataService account, AccessoryMountSettingsSO settings,
-        AccessoryTargets target, string hostId, string mountId, string definitionResourceId, out string error)
+        string hostId, string mountId, string definitionResourceId, out string error)
     {
         error = null;
         if (account == null || !account.CanSave)
@@ -15,14 +15,13 @@ public static class AccessoryAccountAuthoring
             error = "账户无法保存，请先检查账户存档。";
             return false;
         }
-        if ((target != AccessoryTargets.Character && target != AccessoryTargets.Weapon) ||
-            string.IsNullOrWhiteSpace(hostId))
+        if (string.IsNullOrWhiteSpace(hostId))
         {
-            error = "请选择一个角色或枪械。";
+            error = "请选择一把枪械。";
             return false;
         }
-        AccessoryMountSlot slot = settings ? settings.FindHostSlot(target, hostId, mountId) : null;
-        if (slot == null || slot.Target != target)
+        AccessoryMountSlot slot = settings ? settings.FindHostSlot(hostId, mountId) : null;
+        if (slot == null)
         {
             error = "这个挂载点不存在，或不属于当前对象。";
             return false;
@@ -37,17 +36,12 @@ public static class AccessoryAccountAuthoring
                 error = "挂件数据未作为正式资源登记，或资源类型不正确。";
                 return false;
             }
-            if (definition.Kind != slot.Kind || !definition.Supports(target))
-            {
-                error = "这个挂件的安装方式或适用对象与挂载点不匹配。";
-                return false;
-            }
         }
-        List<AccessoryEquipmentData> bindings = account.Accessories.GetEffectiveBindings(target, hostId);
+        List<AccessoryEquipmentData> bindings = account.Accessories.GetEffectiveBindings(hostId);
         string bindingId = null;
         for (int i = bindings.Count - 1; i >= 0; i--)
         {
-            if (IsBoundToSlot(settings.GetHostSlots(target, hostId), slot, bindings[i]))
+            if (IsBoundToSlot(settings.GetHostSlots(hostId), slot, bindings[i]))
             {
                 bindingId = bindings[i].BindingId;
                 bindings.RemoveAt(i);
@@ -59,11 +53,10 @@ public static class AccessoryAccountAuthoring
             {
                 BindingId = string.IsNullOrWhiteSpace(bindingId) ? Guid.NewGuid().ToString("N") : bindingId,
                 DefinitionResourceId = resourceId,
-                Target = target,
                 MountId = slot.Id
             });
         }
-        if (!account.SetAccessoryHostBindings(target, hostId.Trim(), bindings))
+        if (!account.SetAccessoryHostBindings(hostId.Trim(), bindings))
         {
             error = "账户挂件配置保存失败，原有装备已保留。";
             return false;
@@ -88,7 +81,7 @@ public static class AccessoryAccountAuthoring
         return null;
     }
 
-    public static string GetHostSlotDefinitionResourceId(AccessoryMountSettingsSO settings, AccessoryTargets target,
+    public static string GetHostSlotDefinitionResourceId(AccessoryMountSettingsSO settings,
         string hostId, AccessoryMountSlot slot, IReadOnlyList<AccessoryEquipmentData> bindings)
     {
         if (!settings || slot == null || bindings == null)
@@ -97,7 +90,7 @@ public static class AccessoryAccountAuthoring
         }
         foreach (AccessoryEquipmentData binding in bindings)
         {
-            if (IsBoundToSlot(settings.GetHostSlots(target, hostId), slot, binding))
+            if (IsBoundToSlot(settings.GetHostSlots(hostId), slot, binding))
             {
                 return binding.DefinitionResourceId;
             }
@@ -108,7 +101,7 @@ public static class AccessoryAccountAuthoring
     private static bool IsBoundToSlot(IReadOnlyList<AccessoryMountSlot> slots, AccessoryMountSlot slot,
         AccessoryEquipmentData binding)
     {
-        if (binding == null || binding.Target != slot.Target)
+        if (binding == null)
         {
             return false;
         }
@@ -117,14 +110,14 @@ public static class AccessoryAccountAuthoring
             return string.Equals(binding.MountId, slot.Id, StringComparison.Ordinal);
         }
         AccessoryDefinitionSO definition = LoadRegisteredDefinition(binding.DefinitionResourceId);
-        if (!definition || definition.Kind != slot.Kind)
+        if (!definition)
         {
             return false;
         }
         for (int i = 0; i < slots.Count; i++)
         {
             AccessoryMountSlot current = slots[i];
-            if (current != null && current.Target == slot.Target && current.Kind == slot.Kind)
+            if (current != null)
             {
                 return string.Equals(current.Id, slot.Id, StringComparison.Ordinal);
             }
