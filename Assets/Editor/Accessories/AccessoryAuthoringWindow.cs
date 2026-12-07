@@ -19,6 +19,7 @@ public sealed partial class AccessoryAuthoringWindow : EditorWindow
     private const string SocketResourceId = "character.accessory.socket.prefab";
     private const string DraftCacheName = "AllMountDrafts";
     private const string DraftDirectionName = "CordDirection";
+    private const string DraftCordName = "CordDimensions";
 
     private sealed class HostEntry
     {
@@ -34,6 +35,9 @@ public sealed partial class AccessoryAuthoringWindow : EditorWindow
     {
         public string Id;
         public AccessoryMountPoint Point;
+        public AccessoryCharacterPresentation Presentation;
+        public AccessoryTargets Target;
+        public string HostId;
     }
 
     [SerializeField] private AccessoryMountSettingsSO _settings;
@@ -114,6 +118,7 @@ public sealed partial class AccessoryAuthoringWindow : EditorWindow
         }
         LoadCharacters();
         LoadWeapons();
+        RefreshAccountChoices();
         Repaint();
     }
 
@@ -153,6 +158,10 @@ public sealed partial class AccessoryAuthoringWindow : EditorWindow
         }
         CaptureDrafts();
         HostEntry entry = GetHosts()[GetHostIndex()];
+        if (_target == AccessoryTargets.Weapon)
+        {
+            _characterPresentation = AccessoryCharacterPresentation.BattleBody;
+        }
         GameObject root = null;
         AccessoryAuthoringPreview next = null;
         try
@@ -286,24 +295,25 @@ public sealed partial class AccessoryAuthoringWindow : EditorWindow
         CaptureDrafts();
         for (int i = 0; i < _drafts.Count; i++)
         {
-            if (_settings.FindSlot(_drafts[i].Id) != null && (_drafts[i].Point == null || !_drafts[i].Point.IsValid))
+            if (_settings.FindHostSlot(_drafts[i].Target, _drafts[i].HostId, _drafts[i].Id) != null && (_drafts[i].Point == null || !_drafts[i].Point.IsValid))
             {
                 ShowNotification(new GUIContent("挂载点存在无效坐标或缩放，请先修正。"));
                 return false;
             }
         }
-        Undo.RecordObject(_settings, "保存全部共用挂载点");
+        Undo.RecordObject(_settings, "保存各角色与武器挂载点");
         for (int i = 0; i < _drafts.Count; i++)
         {
-            AccessoryMountSlot slot = _settings.FindSlot(_drafts[i].Id);
+            MountDraft draft = _drafts[i];
+            AccessoryMountSlot slot = _settings.FindHostSlot(draft.Target, draft.HostId, draft.Id);
             if (slot != null)
             {
-                CopyPoint(_drafts[i].Point, slot.Point);
+                _settings.SaveHostPoint(draft.Target, draft.HostId, draft.Id, draft.Presentation, draft.Point);
             }
         }
         EditorUtility.SetDirty(_settings);
         AssetDatabase.SaveAssetIfDirty(_settings);
-        ShowNotification(new GUIContent("已保存全部共用挂载点。"));
+        ShowNotification(new GUIContent("已分别保存各角色与武器的挂载点。"));
         return true;
     }
 
@@ -330,13 +340,25 @@ public sealed partial class AccessoryAuthoringWindow : EditorWindow
         {
             return;
         }
+        foreach (MountDraft existing in _drafts)
+        {
+            if (string.IsNullOrEmpty(existing.HostId))
+            {
+                AccessoryMountSlot original = _settings.FindSlot(existing.Id);
+                existing.Target = original == null ? _preview.Target : original.Target;
+                existing.HostId = existing.Target == _preview.Target ? _preview.HostId :
+                    existing.Target == AccessoryTargets.Weapon ? AccessoryMountSettingsSO.DefaultWeaponHostId : AccessoryMountSettingsSO.DefaultCharacterHostId;
+            }
+        }
         Dictionary<string, AccessoryMountPoint> snapshots = _preview.GetMountSnapshots();
         foreach (KeyValuePair<string, AccessoryMountPoint> pair in snapshots)
         {
             MountDraft draft = null;
             for (int i = 0; i < _drafts.Count; i++)
             {
-                if (_drafts[i].Id == pair.Key)
+                MountDraft existing = _drafts[i];
+                if (existing.Id == pair.Key && existing.Target == _preview.Target && existing.HostId == _preview.HostId &&
+                    existing.Presentation == GetMountPresentation(_preview.Presentation))
                 {
                     draft = _drafts[i];
                     break;
@@ -344,7 +366,8 @@ public sealed partial class AccessoryAuthoringWindow : EditorWindow
             }
             if (draft == null)
             {
-                draft = new MountDraft { Id = pair.Key };
+                draft = new MountDraft { Id = pair.Key, Presentation = GetMountPresentation(_preview.Presentation),
+                    Target = _preview.Target, HostId = _preview.HostId };
                 _drafts.Add(draft);
             }
             draft.Point = pair.Value == null ? null : pair.Value.Clone();
@@ -371,12 +394,13 @@ public sealed partial class AccessoryAuthoringWindow : EditorWindow
         for (int i = 0; i < _drafts.Count; i++)
         {
             MountDraft draft = _drafts[i];
-            if (_settings.FindSlot(draft.Id) == null)
+            if (_settings.FindHostSlot(draft.Target, draft.HostId, draft.Id) == null)
             {
                 continue;
             }
             AccessoryMountPoint point = draft.Point;
-            Transform node = CreateDraftNode(cache, draft.Id + "|" + (point == null ? "invalid" : ((int)point.Bone).ToString()));
+            Transform node = CreateDraftNode(cache, draft.Id + "|" + (point == null ? "invalid" : ((int)point.Bone).ToString()) + "|" +
+                (int)draft.Presentation + "|" + (int)draft.Target + "|" + draft.HostId);
             node.gameObject.hideFlags = HideFlags.HideInHierarchy | HideFlags.NotEditable;
             if (point == null)
             {
@@ -388,6 +412,9 @@ public sealed partial class AccessoryAuthoringWindow : EditorWindow
             Transform direction = CreateDraftNode(node, DraftDirectionName);
             direction.gameObject.hideFlags = HideFlags.HideInHierarchy | HideFlags.NotEditable;
             direction.localRotation = Quaternion.Euler(point.CordExitEulerAngles);
+            Transform cord = CreateDraftNode(node, DraftCordName);
+            cord.gameObject.hideFlags = HideFlags.HideInHierarchy | HideFlags.NotEditable;
+            cord.localPosition = new Vector3(point.CordLength, point.CordWidth, point.AccessoryScale);
         }
     }
 
@@ -403,7 +430,12 @@ public sealed partial class AccessoryAuthoringWindow : EditorWindow
         {
             Transform node = cache.GetChild(i);
             string[] data = node.name.Split('|');
-            if (data.Length != 2 || _settings.FindSlot(data[0]) == null)
+            AccessoryMountSlot original = data.Length > 0 ? _settings.FindSlot(data[0]) : null;
+            AccessoryTargets target = data.Length > 3 ? (data[3] == "2" ? AccessoryTargets.Weapon : AccessoryTargets.Character) :
+                original == null ? _target : original.Target;
+            string hostId = data.Length > 4 ? data[4] : target == _target ? GetEditingHostId() :
+                target == AccessoryTargets.Weapon ? AccessoryMountSettingsSO.DefaultWeaponHostId : AccessoryMountSettingsSO.DefaultCharacterHostId;
+            if (data.Length < 2 || _settings.FindHostSlot(target, hostId, data[0]) == null)
             {
                 continue;
             }
@@ -415,8 +447,16 @@ public sealed partial class AccessoryAuthoringWindow : EditorWindow
                 point.SetPose(node.localPosition, node.localEulerAngles);
                 Transform direction = node.Find(DraftDirectionName);
                 point.SetSocketPose(node.localScale, direction ? direction.localEulerAngles : Vector3.zero);
+                Transform cord = node.Find(DraftCordName);
+                if (cord)
+                {
+                    point.SetCordDimensions(cord.localPosition.x, cord.localPosition.y);
+                    point.SetAccessoryScale(cord.localPosition.z > 0f ? cord.localPosition.z : 1f);
+                }
             }
-            _drafts.Add(new MountDraft { Id = data[0], Point = point });
+            AccessoryCharacterPresentation presentation = data.Length > 2 && data[2] == "2"
+                ? AccessoryCharacterPresentation.LobbyBody : AccessoryCharacterPresentation.BattleBody;
+            _drafts.Add(new MountDraft { Id = data[0], Point = point, Presentation = presentation, Target = target, HostId = hostId });
         }
     }
 
@@ -432,7 +472,8 @@ public sealed partial class AccessoryAuthoringWindow : EditorWindow
         Dictionary<string, AccessoryMountPoint> result = new Dictionary<string, AccessoryMountPoint>(StringComparer.Ordinal);
         for (int i = 0; i < _drafts.Count; i++)
         {
-            if (_drafts[i].Point != null)
+            if (_drafts[i].Point != null && _drafts[i].Target == _target && _drafts[i].HostId == GetEditingHostId() &&
+                _drafts[i].Presentation == GetMountPresentation(_characterPresentation))
             {
                 result[_drafts[i].Id] = _drafts[i].Point.Clone();
             }
@@ -440,11 +481,26 @@ public sealed partial class AccessoryAuthoringWindow : EditorWindow
         return result;
     }
 
-    private static void CopyPoint(AccessoryMountPoint source, AccessoryMountPoint destination)
+    private static AccessoryCharacterPresentation GetMountPresentation(AccessoryCharacterPresentation presentation)
     {
-        destination.SetBone(source.Bone);
-        destination.SetPose(source.Position, source.EulerAngles);
-        destination.SetSocketPose(source.SocketScale, source.CordExitEulerAngles);
+        return presentation == AccessoryCharacterPresentation.LobbyBody
+            ? AccessoryCharacterPresentation.LobbyBody : AccessoryCharacterPresentation.BattleBody;
+    }
+
+    private string GetEditingHostId()
+    {
+        List<HostEntry> hosts = GetHosts();
+        return hosts.Count == 0 ? null : hosts[GetHostIndex()].Id;
+    }
+
+    private IReadOnlyList<AccessoryMountSlot> GetEditingSlots()
+    {
+        return _settings.GetHostSlots(_target, GetEditingHostId());
+    }
+
+    private AccessoryMountSlot FindEditingSlot(string id)
+    {
+        return _settings.FindHostSlot(_target, GetEditingHostId(), id);
     }
 
     private static bool CanEditScene()
@@ -455,7 +511,8 @@ public sealed partial class AccessoryAuthoringWindow : EditorWindow
     private bool CanEditPreview()
     {
         return CanEditScene() && _preview && _preview.Root && _preview.Root.scene == SceneManager.GetActiveScene()
-            && _preview.Settings == _settings && _preview.Target == _target;
+            && _preview.Settings == _settings && _preview.Target == _target && _preview.HostId == GetEditingHostId() &&
+            GetMountPresentation(_preview.Presentation) == GetMountPresentation(_characterPresentation);
     }
 
     private void RestorePreview()
@@ -522,8 +579,8 @@ public sealed partial class AccessoryAuthoringWindow : EditorWindow
         }
         _settings = settings;
         _target = (AccessoryTargets)target;
-        ReadDraftCache(root);
-        _characterPresentation = presentation == 1 ? AccessoryCharacterPresentation.FirstPersonArms : AccessoryCharacterPresentation.BattleBody;
+        _characterPresentation = presentation == 2 ? AccessoryCharacterPresentation.LobbyBody :
+            presentation == 1 ? AccessoryCharacterPresentation.FirstPersonArms : AccessoryCharacterPresentation.BattleBody;
         RefreshCatalog();
         List<HostEntry> hosts = GetHosts();
         HostEntry entry = null;
@@ -536,6 +593,7 @@ public sealed partial class AccessoryAuthoringWindow : EditorWindow
                 break;
             }
         }
+        ReadDraftCache(root);
         Animator animator = FindHumanoidAnimator(host.gameObject);
         SkinnedMeshRenderer skin = null;
         if (_target == AccessoryTargets.Character && _characterPresentation == AccessoryCharacterPresentation.FirstPersonArms)
@@ -604,9 +662,9 @@ public sealed partial class AccessoryAuthoringWindow : EditorWindow
 
     private AccessoryMountSlot FindFirstSlot(AccessoryKind kind)
     {
-        for (int i = 0; i < _settings.Slots.Count; i++)
+        for (int i = 0; i < GetEditingSlots().Count; i++)
         {
-            AccessoryMountSlot slot = _settings.Slots[i];
+            AccessoryMountSlot slot = GetEditingSlots()[i];
             if (slot != null && slot.Target == _target && slot.Kind == kind)
             {
                 return slot;
@@ -723,7 +781,7 @@ public sealed partial class AccessoryAuthoringWindow : EditorWindow
                 continue;
             }
             string[] data = node.name.Split('|');
-            AccessoryMountSlot slot = data.Length > 1 ? _settings.FindSlot(data[1]) : null;
+            AccessoryMountSlot slot = data.Length > 1 ? FindEditingSlot(data[1]) : null;
             if (slot == null)
             {
                 continue;
@@ -857,6 +915,10 @@ public sealed partial class AccessoryAuthoringWindow : EditorWindow
         GameObject player = AssetDatabase.LoadAssetAtPath<GameObject>(PlayerPrefabPath);
         if (presentation != AccessoryCharacterPresentation.FirstPersonArms)
         {
+            if (presentation == AccessoryCharacterPresentation.LobbyBody)
+            {
+                return CreateLobbyHost(entry, parent, out animator);
+            }
             GameObject source = string.IsNullOrEmpty(entry.ResourceId) ? player : LoadResource<GameObject>(entry.ResourceId);
             if (!source)
             {
@@ -887,7 +949,19 @@ public sealed partial class AccessoryAuthoringWindow : EditorWindow
         Animator sourceAnimator = models ? models.FirstPersonAnimator : null;
         SkinnedMeshRenderer sourceSkin = models ? models.GetCurrentArmsRenderer() : null;
         SkinnedMeshRenderer sourceSleeve = models ? models.GetCurrentSleeveRenderer() : null;
-        if (!sourceAnimator || !sourceSkin || !sourceSleeve)
+        Transform sourceWeaponRoot = null;
+        if (player)
+        {
+            foreach (PlayerAnimationView view in player.GetComponentsInChildren<PlayerAnimationView>(true))
+            {
+                if (view.CharacterAnimator == sourceAnimator)
+                {
+                    sourceWeaponRoot = view.WeaponRoot;
+                    break;
+                }
+            }
+        }
+        if (!sourceAnimator || !sourceSkin || !sourceSleeve || !sourceWeaponRoot)
         {
             throw new InvalidOperationException("Player Prefab 的第一人称骨架、手臂或袖子引用不完整。");
         }
@@ -900,6 +974,7 @@ public sealed partial class AccessoryAuthoringWindow : EditorWindow
                 .GetComponent<SkinnedMeshRenderer>();
             SkinnedMeshRenderer sleeve = host.transform.Find(AnimationUtility.CalculateTransformPath(sourceSleeve.transform, player.transform))
                 .GetComponent<SkinnedMeshRenderer>();
+            Transform weaponRoot = host.transform.Find(AnimationUtility.CalculateTransformPath(sourceWeaponRoot, player.transform));
             if (!string.IsNullOrEmpty(entry.ArmsResourceId))
             {
                 GameObject arms = LoadResource<GameObject>(entry.ArmsResourceId);
@@ -921,6 +996,7 @@ public sealed partial class AccessoryAuthoringWindow : EditorWindow
             HashSet<string> rendererPaths = new HashSet<string>(StringComparer.Ordinal);
             HashSet<string> hierarchyPaths = new HashSet<string>(StringComparer.Ordinal);
             KeepSourceHierarchy(animator.transform, host.transform, hierarchyPaths);
+            KeepSourceHierarchy(weaponRoot, host.transform, hierarchyPaths);
             KeepPreviewSkin(skin, host.transform, rendererPaths, hierarchyPaths);
             KeepPreviewSkin(sleeve, host.transform, rendererPaths, hierarchyPaths);
             PrunePreviewParts(host, rendererPaths, hierarchyPaths);
@@ -944,6 +1020,7 @@ public sealed partial class AccessoryAuthoringWindow : EditorWindow
             {
                 current.gameObject.SetActive(true);
             }
+            PrepareFirstPersonHold(animator, weaponRoot);
             return host;
         }
         catch
@@ -951,6 +1028,31 @@ public sealed partial class AccessoryAuthoringWindow : EditorWindow
             Undo.DestroyObjectImmediate(host);
             throw;
         }
+    }
+
+    private static GameObject CreateLobbyHost(HostEntry entry, Transform parent, out Animator animator)
+    {
+        GameObject lobby = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Characters/LobbyPlayer.prefab");
+        GameObject source = entry.Id == "character.anbi" ? lobby : LoadResource<GameObject>(entry.Id + ".prefab");
+        if (!source)
+        {
+            throw new InvalidOperationException("大厅模型的实际加载资源不可用：" + entry.Id);
+        }
+        GameObject host = CreatePreviewModel(source, parent, "宿主_" + entry.Name + "_大厅");
+        animator = FindHumanoidAnimator(host);
+        if (!animator)
+        {
+            Undo.DestroyObjectImmediate(host);
+            throw new InvalidOperationException("大厅模型缺少 Humanoid Animator：" + entry.Id);
+        }
+        foreach (Renderer renderer in host.GetComponentsInChildren<Renderer>(true))
+        {
+            if (!renderer.transform.IsChildOf(animator.transform))
+            {
+                renderer.enabled = false;
+            }
+        }
+        return host;
     }
 
     private static void ApplyFirstPersonSkin(SkinnedMeshRenderer target, SkinnedMeshRenderer source,
@@ -979,6 +1081,32 @@ public sealed partial class AccessoryAuthoringWindow : EditorWindow
         {
             target.transform.localScale = source.transform.localScale;
         }
+    }
+
+    private static void PrepareFirstPersonHold(Animator animator, Transform weaponRoot)
+    {
+        WeaponDefinitionSO weapon = LoadResource<WeaponDefinitionSO>(
+            "weapon." + AccessoryMountSettingsSO.DefaultWeaponHostId + ".data");
+        if (!weapon)
+        {
+            throw new InvalidOperationException("第一人称持枪预览缺少默认枪械数据。");
+        }
+        RuntimeAnimatorController controller = LoadResource<RuntimeAnimatorController>(
+            weapon.Animation.CharacterAnimatorControllerResourceId);
+        GameObject prefab = LoadResource<GameObject>(weapon.Resources.FirstPersonPrefabResourceId);
+        Transform weaponBone = weaponRoot ? weaponRoot.parent : null;
+        if (!controller || !prefab || !weaponBone)
+        {
+            throw new InvalidOperationException("第一人称持枪预览缺少正式动画、枪械模型或持枪骨骼。");
+        }
+        animator.runtimeAnimatorController = controller;
+        WeaponView.InitializeIdlePose(animator);
+        weaponBone.SetPositionAndRotation(weaponBone.position + animator.transform.TransformVector(weapon.Ik.WeaponPositionOffset),
+            weaponBone.rotation * weapon.Ik.WeaponRotationOffset);
+        GameObject gun = CreatePreviewModel(prefab, weaponRoot, "持枪参照_" + weapon.Basic.WeaponName, true);
+        gun.transform.SetLocalPositionAndRotation(Vector3.zero, Quaternion.identity);
+        gun.transform.localScale = Vector3.one;
+        animator.enabled = false;
     }
 
     private static void KeepPreviewSkin(SkinnedMeshRenderer skin, Transform root,
@@ -1030,7 +1158,7 @@ public sealed partial class AccessoryAuthoringWindow : EditorWindow
         }
         if (prepareWeaponIdle)
         {
-            PrepareWeaponIdle(weaponAnimator);
+            WeaponView.InitializeIdlePose(weaponAnimator);
         }
         Animator[] animators = model.GetComponentsInChildren<Animator>(true);
         for (int i = 0; i < animators.Length; i++)
@@ -1039,34 +1167,6 @@ public sealed partial class AccessoryAuthoringWindow : EditorWindow
             animators[i].enabled = false;
         }
         return model;
-    }
-
-    private static void PrepareWeaponIdle(Animator animator)
-    {
-        if (!animator || !animator.runtimeAnimatorController)
-        {
-            throw new InvalidOperationException("武器宿主 Prefab 缺少武器 Animator 或动画控制器，无法采样正式待机姿态。");
-        }
-        animator.enabled = true;
-        animator.applyRootMotion = false;
-        animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
-        animator.Rebind();
-        int idleHash = Animator.StringToHash("Idle");
-        for (int layer = 0; layer < animator.layerCount; layer++)
-        {
-            int fullPathHash = Animator.StringToHash(animator.GetLayerName(layer) + ".Idle");
-            if (animator.HasState(layer, fullPathHash))
-            {
-                animator.Play(fullPathHash, layer, 0f);
-                break;
-            }
-            if (animator.HasState(layer, idleHash))
-            {
-                animator.Play(idleHash, layer, 0f);
-                break;
-            }
-        }
-        animator.Update(0f);
     }
 
     private static void StripGameplay(GameObject model)

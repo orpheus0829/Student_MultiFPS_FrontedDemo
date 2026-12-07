@@ -19,40 +19,1170 @@ MonoBehaviour:
     _kind: 0
     _point:
       _bone: 0
-      _position: {x: 0.17999825, y: -0.08, z: 0.099999905}
-      _eulerAngles: {x: -0, y: 0, z: 0}
+      _position: {x: 0.06965857, y: 0.31165102, z: 0.1952267}
+      _eulerAngles: {x: 0, y: 0, z: 0}
       _socketScale: {x: 1, y: 1, z: 1}
-      _cordExitEulerAngles: {x: -0, y: 0, z: 0}
+      _cordExitEulerAngles: {x: 0, y: 0, z: 0}
+      _cordLength: 0
+      _cordWidth: 0
+      _accessoryScale: 1
+    _lobbyPoint:
+      _bone: 54
+      _position: {x: -0.15485843, y: 0.44824314, z: 0.013638323}
+      _eulerAngles: {x: 20.11436, y: 0.48524705, z: 346.06335}
+      _socketScale: {x: 2, y: 2, z: 2}
+      _cordExitEulerAngles: {x: 0, y: 0, z: 0}
+      _cordLength: 0
+      _cordWidth: 0
+      _accessoryScale: 1
   - _id: ae607405c9ce4e57a3f1e68e6a38cc91
     _displayName: "\u89D2\u8272\u4F69\u6234\u70B9"
     _target: 1
     _kind: 1
     _point:
       _bone: 54
-      _position: {x: -0.062337838, y: 0.5586515, z: 0.1339607}
-      _eulerAngles: {x: 0.0000005855807, y: 260.5028, z: -0.000000040499046}
+      _position: {x: -0.16308983, y: 0.4515446, z: -0.033652905}
+      _eulerAngles: {x: 0.0000005235295, y: 270.77496, z: 0.000000925171}
       _socketScale: {x: 1, y: 1, z: 1}
-      _cordExitEulerAngles: {x: -0, y: 0, z: 0}
+      _cordExitEulerAngles: {x: 0, y: 0, z: 0}
+      _cordLength: 0
+      _cordWidth: 0
+      _accessoryScale: 1
+    _lobbyPoint:
+      _bone: 54
+      _position: {x: -0.045725055, y: 0.2323355, z: 0.050065268}
+      _eulerAngles: {x: 306.74588, y: 3.236669e-11, z: -4.8769593e-11}
+      _socketScale: {x: 1, y: 1, z: 1}
+      _cordExitEulerAngles: {x: 0, y: 0, z: 0}
+      _cordLength: 0
+      _cordWidth: 0
+      _accessoryScale: 1
   - _id: 7bd8d23dfe124da29fc826f4a9b5fa96
     _displayName: "\u6B66\u5668\u7A7F\u7EF3\u70B9"
     _target: 2
     _kind: 0
     _point:
       _bone: 54
-      _position: {x: -0.35619527, y: 0.26881367, z: -0.1592562}
-      _eulerAngles: {x: -0, y: 275.17603, z: 0}
+      _position: {x: -0.12728472, y: 0.24103749, z: 0.3701734}
+      _eulerAngles: {x: 89.97202, y: 275.17603, z: 0}
       _socketScale: {x: 1, y: 1, z: 1}
-      _cordExitEulerAngles: {x: -0, y: 0, z: 0}
+      _cordExitEulerAngles: {x: 0, y: 0, z: 0}
+      _cordLength: 0.049999997
+      _cordWidth: 0.0015
+      _accessoryScale: 1
+    _lobbyPoint:
+      _bone: 54
+      _position: {x: 0, y: 0, z: 0}
+      _eulerAngles: {x: 0, y: 0, z: 0}
+      _socketScale: {x: 1, y: 1, z: 1}
+      _cordExitEulerAngles: {x: 0, y: 0, z: 0}
+      _cordLength: 0
+      _cordWidth: 0
+      _accessoryScale: 1
   - _id: 1aa0e15ef3454f8e915edb837e4f6470
     _displayName: "\u6B66\u5668\u4F69\u6234\u70B9"
     _target: 2
     _kind: 1
     _point:
       _bone: 54
-      _position: {x: -0.33317634, y: 0.20810288, z: -0.0067993044}
-      _eulerAngles: {x: -0, y: 0, z: 0}
+      _position: {x: -0.33317634, y: 0.376744, z: -0.07714759}
+      _eulerAngles: {x: 0, y: 0, z: 0}
       _socketScale: {x: 1, y: 1, z: 1}
-      _cordExitEulerAngles: {x: -0, y: 0, z: 0}
+      _cordExitEulerAngles: {x: 0, y: 0, z: 0}
+      _cordLength: 0
+      _cordWidth: 0
+      _accessoryScale: 1
+    _lobbyPoint:
+      _bone: 54
+      _position: {x: 0, y: 0, z: 0}
+      _eulerAngles: {x: 0, y: 0, z: 0}
+      _socketScale: {x: 1, y: 1, z: 1}
+      _cordExitEulerAngles: {x: 0, y: 0, z: 0}
+      _cordLength: 0
+      _cordWidth: 0
+      _accessoryScale: 1
+  _hosts:
+  - Target: 1
+    HostId: character.anbi
+    Slots:
+    - _id: b9729e531ab94960928f7414184b929d
+      _displayName: "\u89D2\u8272\u7A7F\u7EF3\u70B9"
+      _target: 1
+      _kind: 0
+      _point:
+        _bone: 0
+        _position: {x: 0.06965857, y: 0.31165102, z: 0.1952267}
+        _eulerAngles: {x: -0, y: 0, z: 0}
+        _socketScale: {x: 1, y: 1, z: 1}
+        _cordExitEulerAngles: {x: -0, y: 0, z: 0}
+        _cordLength: 0
+        _cordWidth: 0
+        _accessoryScale: 1
+      _lobbyPoint:
+        _bone: 54
+        _position: {x: -0.15485843, y: 0.44824314, z: 0.013638324}
+        _eulerAngles: {x: 20.114365, y: 0.48524705, z: 346.06335}
+        _socketScale: {x: 2, y: 2, z: 2}
+        _cordExitEulerAngles: {x: -0, y: 0, z: 0}
+        _cordLength: 0
+        _cordWidth: 0
+        _accessoryScale: 1
+    - _id: ae607405c9ce4e57a3f1e68e6a38cc91
+      _displayName: "\u89D2\u8272\u4F69\u6234\u70B9"
+      _target: 1
+      _kind: 1
+      _point:
+        _bone: 54
+        _position: {x: -0.16308983, y: 0.4515446, z: -0.033652905}
+        _eulerAngles: {x: 0.0000005235295, y: 270.77496, z: 0.000000925171}
+        _socketScale: {x: 1, y: 1, z: 1}
+        _cordExitEulerAngles: {x: -0, y: 0, z: 0}
+        _cordLength: 0
+        _cordWidth: 0
+        _accessoryScale: 1
+      _lobbyPoint:
+        _bone: 54
+        _position: {x: -0.045725055, y: 0.2323355, z: 0.050065268}
+        _eulerAngles: {x: 306.74588, y: 3.236669e-11, z: -4.8769593e-11}
+        _socketScale: {x: 1, y: 1, z: 1}
+        _cordExitEulerAngles: {x: -0, y: 0, z: 0}
+        _cordLength: 0
+        _cordWidth: 0
+        _accessoryScale: 1
+  - Target: 2
+    HostId: m1911
+    Slots:
+    - _id: 7bd8d23dfe124da29fc826f4a9b5fa96
+      _displayName: "\u6B66\u5668\u7A7F\u7EF3\u70B9"
+      _target: 2
+      _kind: 0
+      _point:
+        _bone: 54
+        _position: {x: -0.15519224, y: 0.31971803, z: 0.398422}
+        _eulerAngles: {x: -0, y: 275.17603, z: 0}
+        _socketScale: {x: 1, y: 1, z: 1}
+        _cordExitEulerAngles: {x: -0, y: 0, z: 0}
+        _cordLength: 0.049999997
+        _cordWidth: 0.0015
+        _accessoryScale: 0.7
+      _lobbyPoint:
+        _bone: 54
+        _position: {x: 0, y: 0, z: 0}
+        _eulerAngles: {x: 0, y: 0, z: 0}
+        _socketScale: {x: 1, y: 1, z: 1}
+        _cordExitEulerAngles: {x: 0, y: 0, z: 0}
+        _cordLength: 0
+        _cordWidth: 0
+        _accessoryScale: 1
+    - _id: 1aa0e15ef3454f8e915edb837e4f6470
+      _displayName: "\u6B66\u5668\u4F69\u6234\u70B9"
+      _target: 2
+      _kind: 1
+      _point:
+        _bone: 54
+        _position: {x: -0.33317634, y: 0.33560514, z: 0.040987596}
+        _eulerAngles: {x: -0, y: 0, z: 0}
+        _socketScale: {x: 1, y: 1, z: 1}
+        _cordExitEulerAngles: {x: -0, y: 0, z: 0}
+        _cordLength: 0
+        _cordWidth: 0
+        _accessoryScale: 1
+      _lobbyPoint:
+        _bone: 54
+        _position: {x: 0, y: 0, z: 0}
+        _eulerAngles: {x: 0, y: 0, z: 0}
+        _socketScale: {x: 1, y: 1, z: 1}
+        _cordExitEulerAngles: {x: 0, y: 0, z: 0}
+        _cordLength: 0
+        _cordWidth: 0
+        _accessoryScale: 1
+  - Target: 2
+    HostId: ak
+    Slots:
+    - _id: 7bd8d23dfe124da29fc826f4a9b5fa96
+      _displayName: "\u6B66\u5668\u7A7F\u7EF3\u70B9"
+      _target: 2
+      _kind: 0
+      _point:
+        _bone: 54
+        _position: {x: -0.12728472, y: 0.24103749, z: 0.3701734}
+        _eulerAngles: {x: 89.97202, y: 275.17603, z: 0}
+        _socketScale: {x: 1, y: 1, z: 1}
+        _cordExitEulerAngles: {x: -0, y: 0, z: 0}
+        _cordLength: 0.049999997
+        _cordWidth: 0.0015
+        _accessoryScale: 1
+      _lobbyPoint:
+        _bone: 54
+        _position: {x: 0, y: 0, z: 0}
+        _eulerAngles: {x: 0, y: 0, z: 0}
+        _socketScale: {x: 1, y: 1, z: 1}
+        _cordExitEulerAngles: {x: 0, y: 0, z: 0}
+        _cordLength: 0
+        _cordWidth: 0
+        _accessoryScale: 1
+    - _id: 1aa0e15ef3454f8e915edb837e4f6470
+      _displayName: "\u6B66\u5668\u4F69\u6234\u70B9"
+      _target: 2
+      _kind: 1
+      _point:
+        _bone: 54
+        _position: {x: -0.33317634, y: 0.376744, z: -0.07714759}
+        _eulerAngles: {x: -0, y: 0, z: 0}
+        _socketScale: {x: 1, y: 1, z: 1}
+        _cordExitEulerAngles: {x: -0, y: 0, z: 0}
+        _cordLength: 0
+        _cordWidth: 0
+        _accessoryScale: 1
+      _lobbyPoint:
+        _bone: 54
+        _position: {x: 0, y: 0, z: 0}
+        _eulerAngles: {x: 0, y: 0, z: 0}
+        _socketScale: {x: 1, y: 1, z: 1}
+        _cordExitEulerAngles: {x: 0, y: 0, z: 0}
+        _cordLength: 0
+        _cordWidth: 0
+        _accessoryScale: 1
+  - Target: 2
+    HostId: as-val
+    Slots:
+    - _id: 7bd8d23dfe124da29fc826f4a9b5fa96
+      _displayName: "\u6B66\u5668\u7A7F\u7EF3\u70B9"
+      _target: 2
+      _kind: 0
+      _point:
+        _bone: 54
+        _position: {x: 0.0828634, y: 0.26881367, z: 0.37974995}
+        _eulerAngles: {x: -0, y: 275.17603, z: 0}
+        _socketScale: {x: 1, y: 1, z: 1}
+        _cordExitEulerAngles: {x: -0, y: 0, z: 0}
+        _cordLength: 0.049999997
+        _cordWidth: 0.0015
+        _accessoryScale: 1
+      _lobbyPoint:
+        _bone: 54
+        _position: {x: 0, y: 0, z: 0}
+        _eulerAngles: {x: 0, y: 0, z: 0}
+        _socketScale: {x: 1, y: 1, z: 1}
+        _cordExitEulerAngles: {x: 0, y: 0, z: 0}
+        _cordLength: 0
+        _cordWidth: 0
+        _accessoryScale: 1
+    - _id: 1aa0e15ef3454f8e915edb837e4f6470
+      _displayName: "\u6B66\u5668\u4F69\u6234\u70B9"
+      _target: 2
+      _kind: 1
+      _point:
+        _bone: 54
+        _position: {x: -0.33317634, y: 0.20810288, z: -0.0067993077}
+        _eulerAngles: {x: -0, y: 0, z: 0}
+        _socketScale: {x: 1, y: 1, z: 1}
+        _cordExitEulerAngles: {x: -0, y: 0, z: 0}
+        _cordLength: 0
+        _cordWidth: 0
+        _accessoryScale: 1
+      _lobbyPoint:
+        _bone: 54
+        _position: {x: 0, y: 0, z: 0}
+        _eulerAngles: {x: 0, y: 0, z: 0}
+        _socketScale: {x: 1, y: 1, z: 1}
+        _cordExitEulerAngles: {x: 0, y: 0, z: 0}
+        _cordLength: 0
+        _cordWidth: 0
+        _accessoryScale: 1
+  - Target: 2
+    HostId: dgl-50
+    Slots:
+    - _id: 7bd8d23dfe124da29fc826f4a9b5fa96
+      _displayName: "\u6B66\u5668\u7A7F\u7EF3\u70B9"
+      _target: 2
+      _kind: 0
+      _point:
+        _bone: 54
+        _position: {x: -0.15519224, y: 0.31971803, z: 0.398422}
+        _eulerAngles: {x: -0, y: 275.17603, z: 0}
+        _socketScale: {x: 1, y: 1, z: 1}
+        _cordExitEulerAngles: {x: -0, y: 0, z: 0}
+        _cordLength: 0.06
+        _cordWidth: 0.0015
+        _accessoryScale: 0.6
+      _lobbyPoint:
+        _bone: 54
+        _position: {x: 0, y: 0, z: 0}
+        _eulerAngles: {x: 0, y: 0, z: 0}
+        _socketScale: {x: 1, y: 1, z: 1}
+        _cordExitEulerAngles: {x: 0, y: 0, z: 0}
+        _cordLength: 0
+        _cordWidth: 0
+        _accessoryScale: 1
+    - _id: 1aa0e15ef3454f8e915edb837e4f6470
+      _displayName: "\u6B66\u5668\u4F69\u6234\u70B9"
+      _target: 2
+      _kind: 1
+      _point:
+        _bone: 54
+        _position: {x: -0.33317634, y: 0.33560514, z: 0.040987596}
+        _eulerAngles: {x: -0, y: 0, z: 0}
+        _socketScale: {x: 1, y: 1, z: 1}
+        _cordExitEulerAngles: {x: 0, y: 0, z: 0}
+        _cordLength: 0
+        _cordWidth: 0
+        _accessoryScale: 1
+      _lobbyPoint:
+        _bone: 54
+        _position: {x: 0, y: 0, z: 0}
+        _eulerAngles: {x: 0, y: 0, z: 0}
+        _socketScale: {x: 1, y: 1, z: 1}
+        _cordExitEulerAngles: {x: 0, y: 0, z: 0}
+        _cordLength: 0
+        _cordWidth: 0
+        _accessoryScale: 1
+  - Target: 2
+    HostId: drake-12
+    Slots:
+    - _id: 7bd8d23dfe124da29fc826f4a9b5fa96
+      _displayName: "\u6B66\u5668\u7A7F\u7EF3\u70B9"
+      _target: 2
+      _kind: 0
+      _point:
+        _bone: 54
+        _position: {x: -0.12728472, y: 0.24103749, z: 0.3701734}
+        _eulerAngles: {x: 89.97202, y: 275.17603, z: 0}
+        _socketScale: {x: 1, y: 1, z: 1}
+        _cordExitEulerAngles: {x: -0, y: 0, z: 0}
+        _cordLength: 0.049999997
+        _cordWidth: 0.0015
+        _accessoryScale: 1
+      _lobbyPoint:
+        _bone: 54
+        _position: {x: 0, y: 0, z: 0}
+        _eulerAngles: {x: 0, y: 0, z: 0}
+        _socketScale: {x: 1, y: 1, z: 1}
+        _cordExitEulerAngles: {x: 0, y: 0, z: 0}
+        _cordLength: 0
+        _cordWidth: 0
+        _accessoryScale: 1
+    - _id: 1aa0e15ef3454f8e915edb837e4f6470
+      _displayName: "\u6B66\u5668\u4F69\u6234\u70B9"
+      _target: 2
+      _kind: 1
+      _point:
+        _bone: 54
+        _position: {x: -0.33317634, y: 0.376744, z: -0.07714759}
+        _eulerAngles: {x: -0, y: 0, z: 0}
+        _socketScale: {x: 1, y: 1, z: 1}
+        _cordExitEulerAngles: {x: 0, y: 0, z: 0}
+        _cordLength: 0
+        _cordWidth: 0
+        _accessoryScale: 1
+      _lobbyPoint:
+        _bone: 54
+        _position: {x: 0, y: 0, z: 0}
+        _eulerAngles: {x: 0, y: 0, z: 0}
+        _socketScale: {x: 1, y: 1, z: 1}
+        _cordExitEulerAngles: {x: 0, y: 0, z: 0}
+        _cordLength: 0
+        _cordWidth: 0
+        _accessoryScale: 1
+  - Target: 2
+    HostId: g3
+    Slots:
+    - _id: 7bd8d23dfe124da29fc826f4a9b5fa96
+      _displayName: "\u6B66\u5668\u7A7F\u7EF3\u70B9"
+      _target: 2
+      _kind: 0
+      _point:
+        _bone: 54
+        _position: {x: -0.17155476, y: 0.116813034, z: 0.34707484}
+        _eulerAngles: {x: 89.97202, y: 275.17603, z: 0}
+        _socketScale: {x: 1, y: 1, z: 1}
+        _cordExitEulerAngles: {x: -0, y: 0, z: 0}
+        _cordLength: 0.049999997
+        _cordWidth: 0.0015
+        _accessoryScale: 1
+      _lobbyPoint:
+        _bone: 54
+        _position: {x: 0, y: 0, z: 0}
+        _eulerAngles: {x: 0, y: 0, z: 0}
+        _socketScale: {x: 1, y: 1, z: 1}
+        _cordExitEulerAngles: {x: 0, y: 0, z: 0}
+        _cordLength: 0
+        _cordWidth: 0
+        _accessoryScale: 1
+    - _id: 1aa0e15ef3454f8e915edb837e4f6470
+      _displayName: "\u6B66\u5668\u4F69\u6234\u70B9"
+      _target: 2
+      _kind: 1
+      _point:
+        _bone: 54
+        _position: {x: -0.33317634, y: 0.376744, z: -0.07714759}
+        _eulerAngles: {x: -0, y: 0, z: 0}
+        _socketScale: {x: 1, y: 1, z: 1}
+        _cordExitEulerAngles: {x: 0, y: 0, z: 0}
+        _cordLength: 0
+        _cordWidth: 0
+        _accessoryScale: 1
+      _lobbyPoint:
+        _bone: 54
+        _position: {x: 0, y: 0, z: 0}
+        _eulerAngles: {x: 0, y: 0, z: 0}
+        _socketScale: {x: 1, y: 1, z: 1}
+        _cordExitEulerAngles: {x: 0, y: 0, z: 0}
+        _cordLength: 0
+        _cordWidth: 0
+        _accessoryScale: 1
+  - Target: 2
+    HostId: kar98k
+    Slots:
+    - _id: 7bd8d23dfe124da29fc826f4a9b5fa96
+      _displayName: "\u6B66\u5668\u7A7F\u7EF3\u70B9"
+      _target: 2
+      _kind: 0
+      _point:
+        _bone: 54
+        _position: {x: -0.2762377, y: 0.3948768, z: 0.37162682}
+        _eulerAngles: {x: 89.97202, y: 275.17603, z: 0}
+        _socketScale: {x: 1, y: 1, z: 1}
+        _cordExitEulerAngles: {x: -0, y: 0, z: 0}
+        _cordLength: 0.049999997
+        _cordWidth: 0.0015
+        _accessoryScale: 1
+      _lobbyPoint:
+        _bone: 54
+        _position: {x: 0, y: 0, z: 0}
+        _eulerAngles: {x: 0, y: 0, z: 0}
+        _socketScale: {x: 1, y: 1, z: 1}
+        _cordExitEulerAngles: {x: 0, y: 0, z: 0}
+        _cordLength: 0
+        _cordWidth: 0
+        _accessoryScale: 1
+    - _id: 1aa0e15ef3454f8e915edb837e4f6470
+      _displayName: "\u6B66\u5668\u4F69\u6234\u70B9"
+      _target: 2
+      _kind: 1
+      _point:
+        _bone: 54
+        _position: {x: -0.33317634, y: 0.376744, z: -0.07714759}
+        _eulerAngles: {x: -0, y: 0, z: 0}
+        _socketScale: {x: 1, y: 1, z: 1}
+        _cordExitEulerAngles: {x: 0, y: 0, z: 0}
+        _cordLength: 0
+        _cordWidth: 0
+        _accessoryScale: 1
+      _lobbyPoint:
+        _bone: 54
+        _position: {x: 0, y: 0, z: 0}
+        _eulerAngles: {x: 0, y: 0, z: 0}
+        _socketScale: {x: 1, y: 1, z: 1}
+        _cordExitEulerAngles: {x: 0, y: 0, z: 0}
+        _cordLength: 0
+        _cordWidth: 0
+        _accessoryScale: 1
+  - Target: 2
+    HostId: kolibri
+    Slots:
+    - _id: 7bd8d23dfe124da29fc826f4a9b5fa96
+      _displayName: "\u6B66\u5668\u7A7F\u7EF3\u70B9"
+      _target: 2
+      _kind: 0
+      _point:
+        _bone: 54
+        _position: {x: -0.15519224, y: 0.31971803, z: 0.398422}
+        _eulerAngles: {x: -0, y: 275.17603, z: 0}
+        _socketScale: {x: 1, y: 1, z: 1}
+        _cordExitEulerAngles: {x: -0, y: 0, z: 0}
+        _cordLength: 0.049999997
+        _cordWidth: 0.0015
+        _accessoryScale: 1
+      _lobbyPoint:
+        _bone: 54
+        _position: {x: 0, y: 0, z: 0}
+        _eulerAngles: {x: 0, y: 0, z: 0}
+        _socketScale: {x: 1, y: 1, z: 1}
+        _cordExitEulerAngles: {x: 0, y: 0, z: 0}
+        _cordLength: 0
+        _cordWidth: 0
+        _accessoryScale: 1
+    - _id: 1aa0e15ef3454f8e915edb837e4f6470
+      _displayName: "\u6B66\u5668\u4F69\u6234\u70B9"
+      _target: 2
+      _kind: 1
+      _point:
+        _bone: 54
+        _position: {x: -0.33317634, y: 0.33560514, z: 0.0409876}
+        _eulerAngles: {x: -0, y: 0, z: 0}
+        _socketScale: {x: 1, y: 1, z: 1}
+        _cordExitEulerAngles: {x: 0, y: 0, z: 0}
+        _cordLength: 0
+        _cordWidth: 0
+        _accessoryScale: 1
+      _lobbyPoint:
+        _bone: 54
+        _position: {x: 0, y: 0, z: 0}
+        _eulerAngles: {x: 0, y: 0, z: 0}
+        _socketScale: {x: 1, y: 1, z: 1}
+        _cordExitEulerAngles: {x: 0, y: 0, z: 0}
+        _cordLength: 0
+        _cordWidth: 0
+        _accessoryScale: 1
+  - Target: 2
+    HostId: kxg-12
+    Slots:
+    - _id: 7bd8d23dfe124da29fc826f4a9b5fa96
+      _displayName: "\u6B66\u5668\u7A7F\u7EF3\u70B9"
+      _target: 2
+      _kind: 0
+      _point:
+        _bone: 54
+        _position: {x: -0.09476576, y: 0.0014204119, z: 0.4012617}
+        _eulerAngles: {x: 89.97202, y: 275.17603, z: 0}
+        _socketScale: {x: 1, y: 1, z: 1}
+        _cordExitEulerAngles: {x: -0, y: 0, z: 0}
+        _cordLength: 0.049999997
+        _cordWidth: 0.0015
+        _accessoryScale: 0.8
+      _lobbyPoint:
+        _bone: 54
+        _position: {x: 0, y: 0, z: 0}
+        _eulerAngles: {x: 0, y: 0, z: 0}
+        _socketScale: {x: 1, y: 1, z: 1}
+        _cordExitEulerAngles: {x: 0, y: 0, z: 0}
+        _cordLength: 0
+        _cordWidth: 0
+        _accessoryScale: 1
+    - _id: 1aa0e15ef3454f8e915edb837e4f6470
+      _displayName: "\u6B66\u5668\u4F69\u6234\u70B9"
+      _target: 2
+      _kind: 1
+      _point:
+        _bone: 54
+        _position: {x: -0.33317634, y: 0.376744, z: -0.07714759}
+        _eulerAngles: {x: -0, y: 0, z: 0}
+        _socketScale: {x: 1, y: 1, z: 1}
+        _cordExitEulerAngles: {x: 0, y: 0, z: 0}
+        _cordLength: 0
+        _cordWidth: 0
+        _accessoryScale: 1
+      _lobbyPoint:
+        _bone: 54
+        _position: {x: 0, y: 0, z: 0}
+        _eulerAngles: {x: 0, y: 0, z: 0}
+        _socketScale: {x: 1, y: 1, z: 1}
+        _cordExitEulerAngles: {x: 0, y: 0, z: 0}
+        _cordLength: 0
+        _cordWidth: 0
+        _accessoryScale: 1
+  - Target: 2
+    HostId: l96x
+    Slots:
+    - _id: 7bd8d23dfe124da29fc826f4a9b5fa96
+      _displayName: "\u6B66\u5668\u7A7F\u7EF3\u70B9"
+      _target: 2
+      _kind: 0
+      _point:
+        _bone: 54
+        _position: {x: -0.12673306, y: 0.33295372, z: 0.37018025}
+        _eulerAngles: {x: 89.97202, y: 275.17603, z: 0}
+        _socketScale: {x: 1, y: 1, z: 1}
+        _cordExitEulerAngles: {x: -0, y: 0, z: 0}
+        _cordLength: 0.049999997
+        _cordWidth: 0.0015
+        _accessoryScale: 1
+      _lobbyPoint:
+        _bone: 54
+        _position: {x: 0, y: 0, z: 0}
+        _eulerAngles: {x: 0, y: 0, z: 0}
+        _socketScale: {x: 1, y: 1, z: 1}
+        _cordExitEulerAngles: {x: 0, y: 0, z: 0}
+        _cordLength: 0
+        _cordWidth: 0
+        _accessoryScale: 1
+    - _id: 1aa0e15ef3454f8e915edb837e4f6470
+      _displayName: "\u6B66\u5668\u4F69\u6234\u70B9"
+      _target: 2
+      _kind: 1
+      _point:
+        _bone: 54
+        _position: {x: -0.3331763, y: 0.376744, z: -0.07714759}
+        _eulerAngles: {x: -0, y: 0, z: 0}
+        _socketScale: {x: 1, y: 1, z: 1}
+        _cordExitEulerAngles: {x: 0, y: 0, z: 0}
+        _cordLength: 0
+        _cordWidth: 0
+        _accessoryScale: 1
+      _lobbyPoint:
+        _bone: 54
+        _position: {x: 0, y: 0, z: 0}
+        _eulerAngles: {x: 0, y: 0, z: 0}
+        _socketScale: {x: 1, y: 1, z: 1}
+        _cordExitEulerAngles: {x: 0, y: 0, z: 0}
+        _cordLength: 0
+        _cordWidth: 0
+        _accessoryScale: 1
+  - Target: 2
+    HostId: mgx5
+    Slots:
+    - _id: 7bd8d23dfe124da29fc826f4a9b5fa96
+      _displayName: "\u6B66\u5668\u7A7F\u7EF3\u70B9"
+      _target: 2
+      _kind: 0
+      _point:
+        _bone: 54
+        _position: {x: -0.12720893, y: 0.11757236, z: 0.3701904}
+        _eulerAngles: {x: 89.97202, y: 275.17603, z: 0}
+        _socketScale: {x: 1, y: 1, z: 1}
+        _cordExitEulerAngles: {x: -0, y: 0, z: 0}
+        _cordLength: 0.049999997
+        _cordWidth: 0.0015
+        _accessoryScale: 1
+      _lobbyPoint:
+        _bone: 54
+        _position: {x: 0, y: 0, z: 0}
+        _eulerAngles: {x: 0, y: 0, z: 0}
+        _socketScale: {x: 1, y: 1, z: 1}
+        _cordExitEulerAngles: {x: 0, y: 0, z: 0}
+        _cordLength: 0
+        _cordWidth: 0
+        _accessoryScale: 1
+    - _id: 1aa0e15ef3454f8e915edb837e4f6470
+      _displayName: "\u6B66\u5668\u4F69\u6234\u70B9"
+      _target: 2
+      _kind: 1
+      _point:
+        _bone: 54
+        _position: {x: -0.33317634, y: 0.376744, z: -0.07714759}
+        _eulerAngles: {x: -0, y: 0, z: 0}
+        _socketScale: {x: 1, y: 1, z: 1}
+        _cordExitEulerAngles: {x: 0, y: 0, z: 0}
+        _cordLength: 0
+        _cordWidth: 0
+        _accessoryScale: 1
+      _lobbyPoint:
+        _bone: 54
+        _position: {x: 0, y: 0, z: 0}
+        _eulerAngles: {x: 0, y: 0, z: 0}
+        _socketScale: {x: 1, y: 1, z: 1}
+        _cordExitEulerAngles: {x: 0, y: 0, z: 0}
+        _cordLength: 0
+        _cordWidth: 0
+        _accessoryScale: 1
+  - Target: 2
+    HostId: mk14-ebr
+    Slots:
+    - _id: 7bd8d23dfe124da29fc826f4a9b5fa96
+      _displayName: "\u6B66\u5668\u7A7F\u7EF3\u70B9"
+      _target: 2
+      _kind: 0
+      _point:
+        _bone: 54
+        _position: {x: -0.031343497, y: 0.2806445, z: 0.36943534}
+        _eulerAngles: {x: 89.97202, y: 275.17603, z: 0}
+        _socketScale: {x: 1, y: 1, z: 1}
+        _cordExitEulerAngles: {x: -0, y: 0, z: 0}
+        _cordLength: 0.049999997
+        _cordWidth: 0.0015
+        _accessoryScale: 1
+      _lobbyPoint:
+        _bone: 54
+        _position: {x: 0, y: 0, z: 0}
+        _eulerAngles: {x: 0, y: 0, z: 0}
+        _socketScale: {x: 1, y: 1, z: 1}
+        _cordExitEulerAngles: {x: 0, y: 0, z: 0}
+        _cordLength: 0
+        _cordWidth: 0
+        _accessoryScale: 1
+    - _id: 1aa0e15ef3454f8e915edb837e4f6470
+      _displayName: "\u6B66\u5668\u4F69\u6234\u70B9"
+      _target: 2
+      _kind: 1
+      _point:
+        _bone: 54
+        _position: {x: -0.33317634, y: 0.376744, z: -0.07714759}
+        _eulerAngles: {x: -0, y: 0, z: 0}
+        _socketScale: {x: 1, y: 1, z: 1}
+        _cordExitEulerAngles: {x: 0, y: 0, z: 0}
+        _cordLength: 0
+        _cordWidth: 0
+        _accessoryScale: 1
+      _lobbyPoint:
+        _bone: 54
+        _position: {x: 0, y: 0, z: 0}
+        _eulerAngles: {x: 0, y: 0, z: 0}
+        _socketScale: {x: 1, y: 1, z: 1}
+        _cordExitEulerAngles: {x: 0, y: 0, z: 0}
+        _cordLength: 0
+        _cordWidth: 0
+        _accessoryScale: 1
+  - Target: 2
+    HostId: mps5
+    Slots:
+    - _id: 7bd8d23dfe124da29fc826f4a9b5fa96
+      _displayName: "\u6B66\u5668\u7A7F\u7EF3\u70B9"
+      _target: 2
+      _kind: 0
+      _point:
+        _bone: 54
+        _position: {x: -0.12728472, y: 0.24103749, z: 0.3701734}
+        _eulerAngles: {x: 89.97202, y: 275.17603, z: 0}
+        _socketScale: {x: 1, y: 1, z: 1}
+        _cordExitEulerAngles: {x: -0, y: 0, z: 0}
+        _cordLength: 0.049999997
+        _cordWidth: 0.0015
+        _accessoryScale: 1
+      _lobbyPoint:
+        _bone: 54
+        _position: {x: 0, y: 0, z: 0}
+        _eulerAngles: {x: 0, y: 0, z: 0}
+        _socketScale: {x: 1, y: 1, z: 1}
+        _cordExitEulerAngles: {x: 0, y: 0, z: 0}
+        _cordLength: 0
+        _cordWidth: 0
+        _accessoryScale: 1
+    - _id: 1aa0e15ef3454f8e915edb837e4f6470
+      _displayName: "\u6B66\u5668\u4F69\u6234\u70B9"
+      _target: 2
+      _kind: 1
+      _point:
+        _bone: 54
+        _position: {x: -0.33317634, y: 0.376744, z: -0.07714759}
+        _eulerAngles: {x: -0, y: 0, z: 0}
+        _socketScale: {x: 1, y: 1, z: 1}
+        _cordExitEulerAngles: {x: 0, y: 0, z: 0}
+        _cordLength: 0
+        _cordWidth: 0
+        _accessoryScale: 1
+      _lobbyPoint:
+        _bone: 54
+        _position: {x: 0, y: 0, z: 0}
+        _eulerAngles: {x: 0, y: 0, z: 0}
+        _socketScale: {x: 1, y: 1, z: 1}
+        _cordExitEulerAngles: {x: 0, y: 0, z: 0}
+        _cordLength: 0
+        _cordWidth: 0
+        _accessoryScale: 1
+  - Target: 2
+    HostId: mx16a4
+    Slots:
+    - _id: 7bd8d23dfe124da29fc826f4a9b5fa96
+      _displayName: "\u6B66\u5668\u7A7F\u7EF3\u70B9"
+      _target: 2
+      _kind: 0
+      _point:
+        _bone: 54
+        _position: {x: -0.06683904, y: 0.24103358, z: 0.3698334}
+        _eulerAngles: {x: 89.97202, y: 275.17603, z: 0}
+        _socketScale: {x: 1, y: 1, z: 1}
+        _cordExitEulerAngles: {x: -0, y: 0, z: 0}
+        _cordLength: 0.049999997
+        _cordWidth: 0.0015
+        _accessoryScale: 1
+      _lobbyPoint:
+        _bone: 54
+        _position: {x: 0, y: 0, z: 0}
+        _eulerAngles: {x: 0, y: 0, z: 0}
+        _socketScale: {x: 1, y: 1, z: 1}
+        _cordExitEulerAngles: {x: 0, y: 0, z: 0}
+        _cordLength: 0
+        _cordWidth: 0
+        _accessoryScale: 1
+    - _id: 1aa0e15ef3454f8e915edb837e4f6470
+      _displayName: "\u6B66\u5668\u4F69\u6234\u70B9"
+      _target: 2
+      _kind: 1
+      _point:
+        _bone: 54
+        _position: {x: -0.33317634, y: 0.376744, z: -0.07714759}
+        _eulerAngles: {x: -0, y: 0, z: 0}
+        _socketScale: {x: 1, y: 1, z: 1}
+        _cordExitEulerAngles: {x: 0, y: 0, z: 0}
+        _cordLength: 0
+        _cordWidth: 0
+        _accessoryScale: 1
+      _lobbyPoint:
+        _bone: 54
+        _position: {x: 0, y: 0, z: 0}
+        _eulerAngles: {x: 0, y: 0, z: 0}
+        _socketScale: {x: 1, y: 1, z: 1}
+        _cordExitEulerAngles: {x: 0, y: 0, z: 0}
+        _cordLength: 0
+        _cordWidth: 0
+        _accessoryScale: 1
+  - Target: 2
+    HostId: pdw90
+    Slots:
+    - _id: 7bd8d23dfe124da29fc826f4a9b5fa96
+      _displayName: "\u6B66\u5668\u7A7F\u7EF3\u70B9"
+      _target: 2
+      _kind: 0
+      _point:
+        _bone: 54
+        _position: {x: -0.12717603, y: -0.046535984, z: 0.37012342}
+        _eulerAngles: {x: 89.97202, y: 275.17603, z: 0}
+        _socketScale: {x: 1, y: 1, z: 1}
+        _cordExitEulerAngles: {x: -0, y: 0, z: 0}
+        _cordLength: 0.049999997
+        _cordWidth: 0.0015
+        _accessoryScale: 1
+      _lobbyPoint:
+        _bone: 54
+        _position: {x: 0, y: 0, z: 0}
+        _eulerAngles: {x: 0, y: 0, z: 0}
+        _socketScale: {x: 1, y: 1, z: 1}
+        _cordExitEulerAngles: {x: 0, y: 0, z: 0}
+        _cordLength: 0
+        _cordWidth: 0
+        _accessoryScale: 1
+    - _id: 1aa0e15ef3454f8e915edb837e4f6470
+      _displayName: "\u6B66\u5668\u4F69\u6234\u70B9"
+      _target: 2
+      _kind: 1
+      _point:
+        _bone: 54
+        _position: {x: -0.33317634, y: 0.376744, z: -0.07714759}
+        _eulerAngles: {x: -0, y: 0, z: 0}
+        _socketScale: {x: 1, y: 1, z: 1}
+        _cordExitEulerAngles: {x: 0, y: 0, z: 0}
+        _cordLength: 0
+        _cordWidth: 0
+        _accessoryScale: 1
+      _lobbyPoint:
+        _bone: 54
+        _position: {x: 0, y: 0, z: 0}
+        _eulerAngles: {x: 0, y: 0, z: 0}
+        _socketScale: {x: 1, y: 1, z: 1}
+        _cordExitEulerAngles: {x: 0, y: 0, z: 0}
+        _cordLength: 0
+        _cordWidth: 0
+        _accessoryScale: 1
+  - Target: 2
+    HostId: striker-v
+    Slots:
+    - _id: 7bd8d23dfe124da29fc826f4a9b5fa96
+      _displayName: "\u6B66\u5668\u7A7F\u7EF3\u70B9"
+      _target: 2
+      _kind: 0
+      _point:
+        _bone: 54
+        _position: {x: -0.065734416, y: 0.24096979, z: 0.36975923}
+        _eulerAngles: {x: 89.97202, y: 275.17603, z: 0}
+        _socketScale: {x: 1, y: 1, z: 1}
+        _cordExitEulerAngles: {x: -0, y: 0, z: 0}
+        _cordLength: 0.049999997
+        _cordWidth: 0.0015
+        _accessoryScale: 1
+      _lobbyPoint:
+        _bone: 54
+        _position: {x: 0, y: 0, z: 0}
+        _eulerAngles: {x: 0, y: 0, z: 0}
+        _socketScale: {x: 1, y: 1, z: 1}
+        _cordExitEulerAngles: {x: 0, y: 0, z: 0}
+        _cordLength: 0
+        _cordWidth: 0
+        _accessoryScale: 1
+    - _id: 1aa0e15ef3454f8e915edb837e4f6470
+      _displayName: "\u6B66\u5668\u4F69\u6234\u70B9"
+      _target: 2
+      _kind: 1
+      _point:
+        _bone: 54
+        _position: {x: -0.33317634, y: 0.376744, z: -0.07714759}
+        _eulerAngles: {x: -0, y: 0, z: 0}
+        _socketScale: {x: 1, y: 1, z: 1}
+        _cordExitEulerAngles: {x: 0, y: 0, z: 0}
+        _cordLength: 0
+        _cordWidth: 0
+        _accessoryScale: 1
+      _lobbyPoint:
+        _bone: 54
+        _position: {x: 0, y: 0, z: 0}
+        _eulerAngles: {x: 0, y: 0, z: 0}
+        _socketScale: {x: 1, y: 1, z: 1}
+        _cordExitEulerAngles: {x: 0, y: 0, z: 0}
+        _cordLength: 0
+        _cordWidth: 0
+        _accessoryScale: 1
+  - Target: 2
+    HostId: svd
+    Slots:
+    - _id: 7bd8d23dfe124da29fc826f4a9b5fa96
+      _displayName: "\u6B66\u5668\u7A7F\u7EF3\u70B9"
+      _target: 2
+      _kind: 0
+      _point:
+        _bone: 54
+        _position: {x: -0.12728472, y: 0.24103749, z: 0.37017342}
+        _eulerAngles: {x: 89.97202, y: 275.17603, z: 0}
+        _socketScale: {x: 1, y: 1, z: 1}
+        _cordExitEulerAngles: {x: -0, y: 0, z: 0}
+        _cordLength: 0.049999997
+        _cordWidth: 0.0015
+        _accessoryScale: 1
+      _lobbyPoint:
+        _bone: 54
+        _position: {x: 0, y: 0, z: 0}
+        _eulerAngles: {x: 0, y: 0, z: 0}
+        _socketScale: {x: 1, y: 1, z: 1}
+        _cordExitEulerAngles: {x: 0, y: 0, z: 0}
+        _cordLength: 0
+        _cordWidth: 0
+        _accessoryScale: 1
+    - _id: 1aa0e15ef3454f8e915edb837e4f6470
+      _displayName: "\u6B66\u5668\u4F69\u6234\u70B9"
+      _target: 2
+      _kind: 1
+      _point:
+        _bone: 54
+        _position: {x: -0.33317634, y: 0.376744, z: -0.07714759}
+        _eulerAngles: {x: -0, y: 0, z: 0}
+        _socketScale: {x: 1, y: 1, z: 1}
+        _cordExitEulerAngles: {x: 0, y: 0, z: 0}
+        _cordLength: 0
+        _cordWidth: 0
+        _accessoryScale: 1
+      _lobbyPoint:
+        _bone: 54
+        _position: {x: 0, y: 0, z: 0}
+        _eulerAngles: {x: 0, y: 0, z: 0}
+        _socketScale: {x: 1, y: 1, z: 1}
+        _cordExitEulerAngles: {x: 0, y: 0, z: 0}
+        _cordLength: 0
+        _cordWidth: 0
+        _accessoryScale: 1
+  - Target: 2
+    HostId: viper-357
+    Slots:
+    - _id: 7bd8d23dfe124da29fc826f4a9b5fa96
+      _displayName: "\u6B66\u5668\u7A7F\u7EF3\u70B9"
+      _target: 2
+      _kind: 0
+      _point:
+        _bone: 54
+        _position: {x: -0.15519224, y: 0.31971803, z: 0.398422}
+        _eulerAngles: {x: 82.00007, y: 95.17603, z: 180}
+        _socketScale: {x: 1, y: 1, z: 1}
+        _cordExitEulerAngles: {x: -0, y: 0, z: 0}
+        _cordLength: 0.049999997
+        _cordWidth: 0.0015
+        _accessoryScale: 1
+      _lobbyPoint:
+        _bone: 54
+        _position: {x: 0, y: 0, z: 0}
+        _eulerAngles: {x: 0, y: 0, z: 0}
+        _socketScale: {x: 1, y: 1, z: 1}
+        _cordExitEulerAngles: {x: 0, y: 0, z: 0}
+        _cordLength: 0
+        _cordWidth: 0
+        _accessoryScale: 1
+    - _id: 1aa0e15ef3454f8e915edb837e4f6470
+      _displayName: "\u6B66\u5668\u4F69\u6234\u70B9"
+      _target: 2
+      _kind: 1
+      _point:
+        _bone: 54
+        _position: {x: -0.33317634, y: 0.33560514, z: 0.0409876}
+        _eulerAngles: {x: -0, y: 0, z: 0}
+        _socketScale: {x: 1, y: 1, z: 1}
+        _cordExitEulerAngles: {x: 0, y: 0, z: 0}
+        _cordLength: 0
+        _cordWidth: 0
+        _accessoryScale: 1
+      _lobbyPoint:
+        _bone: 54
+        _position: {x: 0, y: 0, z: 0}
+        _eulerAngles: {x: 0, y: 0, z: 0}
+        _socketScale: {x: 1, y: 1, z: 1}
+        _cordExitEulerAngles: {x: 0, y: 0, z: 0}
+        _cordLength: 0
+        _cordWidth: 0
+        _accessoryScale: 1
+  - Target: 2
+    HostId: x18
+    Slots:
+    - _id: 7bd8d23dfe124da29fc826f4a9b5fa96
+      _displayName: "\u6B66\u5668\u7A7F\u7EF3\u70B9"
+      _target: 2
+      _kind: 0
+      _point:
+        _bone: 54
+        _position: {x: -0.15519224, y: 0.31971803, z: 0.39842203}
+        _eulerAngles: {x: 89.97202, y: 275.17603, z: 0}
+        _socketScale: {x: 1, y: 1, z: 1}
+        _cordExitEulerAngles: {x: -0, y: 0, z: 0}
+        _cordLength: 0.049999997
+        _cordWidth: 0.0015
+        _accessoryScale: 1
+      _lobbyPoint:
+        _bone: 54
+        _position: {x: 0, y: 0, z: 0}
+        _eulerAngles: {x: 0, y: 0, z: 0}
+        _socketScale: {x: 1, y: 1, z: 1}
+        _cordExitEulerAngles: {x: 0, y: 0, z: 0}
+        _cordLength: 0
+        _cordWidth: 0
+        _accessoryScale: 1
+    - _id: 1aa0e15ef3454f8e915edb837e4f6470
+      _displayName: "\u6B66\u5668\u4F69\u6234\u70B9"
+      _target: 2
+      _kind: 1
+      _point:
+        _bone: 54
+        _position: {x: -0.33317634, y: 0.33560514, z: 0.040987592}
+        _eulerAngles: {x: -0, y: 0, z: 0}
+        _socketScale: {x: 1, y: 1, z: 1}
+        _cordExitEulerAngles: {x: 0, y: 0, z: 0}
+        _cordLength: 0
+        _cordWidth: 0
+        _accessoryScale: 1
+      _lobbyPoint:
+        _bone: 54
+        _position: {x: 0, y: 0, z: 0}
+        _eulerAngles: {x: 0, y: 0, z: 0}
+        _socketScale: {x: 1, y: 1, z: 1}
+        _cordExitEulerAngles: {x: 0, y: 0, z: 0}
+        _cordLength: 0
+        _cordWidth: 0
+        _accessoryScale: 1
+  - Target: 1
+    HostId: character.ellen
+    Slots:
+    - _id: b9729e531ab94960928f7414184b929d
+      _displayName: "\u89D2\u8272\u7A7F\u7EF3\u70B9"
+      _target: 1
+      _kind: 0
+      _point:
+        _bone: 0
+        _position: {x: 0.06965857, y: 0.31165102, z: 0.1952267}
+        _eulerAngles: {x: 0, y: 0, z: 0}
+        _socketScale: {x: 1, y: 1, z: 1}
+        _cordExitEulerAngles: {x: 0, y: 0, z: 0}
+        _cordLength: 0
+        _cordWidth: 0
+        _accessoryScale: 1
+      _lobbyPoint:
+        _bone: 54
+        _position: {x: -0.18529661, y: 0.37190664, z: -0.07401281}
+        _eulerAngles: {x: 20.114367, y: 0.48524684, z: 346.06335}
+        _socketScale: {x: 2, y: 2, z: 2}
+        _cordExitEulerAngles: {x: -0, y: 0, z: 0}
+        _cordLength: 0
+        _cordWidth: 0
+        _accessoryScale: 1
+    - _id: ae607405c9ce4e57a3f1e68e6a38cc91
+      _displayName: "\u89D2\u8272\u4F69\u6234\u70B9"
+      _target: 1
+      _kind: 1
+      _point:
+        _bone: 54
+        _position: {x: -0.16308983, y: 0.4515446, z: -0.033652905}
+        _eulerAngles: {x: 0.0000005235295, y: 270.77496, z: 0.000000925171}
+        _socketScale: {x: 1, y: 1, z: 1}
+        _cordExitEulerAngles: {x: 0, y: 0, z: 0}
+        _cordLength: 0
+        _cordWidth: 0
+        _accessoryScale: 1
+      _lobbyPoint:
+        _bone: 54
+        _position: {x: -0.04572494, y: 0.2323355, z: 0.050065085}
+        _eulerAngles: {x: 306.74588, y: -1.3598311e-11, z: -3.2586347e-11}
+        _socketScale: {x: 1, y: 1, z: 1}
+        _cordExitEulerAngles: {x: 0, y: 0, z: 0}
+        _cordLength: 0
+        _cordWidth: 0
+        _accessoryScale: 1
+  - Target: 1
+    HostId: character.zhuyuan
+    Slots:
+    - _id: b9729e531ab94960928f7414184b929d
+      _displayName: "\u89D2\u8272\u7A7F\u7EF3\u70B9"
+      _target: 1
+      _kind: 0
+      _point:
+        _bone: 0
+        _position: {x: 0.06965857, y: 0.31165102, z: 0.1952267}
+        _eulerAngles: {x: 0, y: 0, z: 0}
+        _socketScale: {x: 1, y: 1, z: 1}
+        _cordExitEulerAngles: {x: 0, y: 0, z: 0}
+        _cordLength: 0
+        _cordWidth: 0
+        _accessoryScale: 1
+      _lobbyPoint:
+        _bone: 54
+        _position: {x: -0.15485843, y: 0.44824314, z: 0.013638323}
+        _eulerAngles: {x: 20.11436, y: 0.48524705, z: 346.06335}
+        _socketScale: {x: 2, y: 2, z: 2}
+        _cordExitEulerAngles: {x: 0, y: 0, z: 0}
+        _cordLength: 0
+        _cordWidth: 0
+        _accessoryScale: 1
+    - _id: ae607405c9ce4e57a3f1e68e6a38cc91
+      _displayName: "\u89D2\u8272\u4F69\u6234\u70B9"
+      _target: 1
+      _kind: 1
+      _point:
+        _bone: 54
+        _position: {x: -0.16308983, y: 0.4515446, z: -0.033652905}
+        _eulerAngles: {x: 0.0000005235295, y: 270.77496, z: 0.000000925171}
+        _socketScale: {x: 1, y: 1, z: 1}
+        _cordExitEulerAngles: {x: 0, y: 0, z: 0}
+        _cordLength: 0
+        _cordWidth: 0
+        _accessoryScale: 1
+      _lobbyPoint:
+        _bone: 54
+        _position: {x: -0.045725055, y: 0.2323355, z: 0.050065268}
+        _eulerAngles: {x: 306.74588, y: 3.236669e-11, z: -4.8769593e-11}
+        _socketScale: {x: 1, y: 1, z: 1}
+        _cordExitEulerAngles: {x: 0, y: 0, z: 0}
+        _cordLength: 0
+        _cordWidth: 0
+        _accessoryScale: 1
+  - Target: 1
+    HostId: character.belle
+    Slots:
+    - _id: b9729e531ab94960928f7414184b929d
+      _displayName: "\u89D2\u8272\u7A7F\u7EF3\u70B9"
+      _target: 1
+      _kind: 0
+      _point:
+        _bone: 0
+        _position: {x: 0.06965857, y: 0.31165102, z: 0.1952267}
+        _eulerAngles: {x: 0, y: 0, z: 0}
+        _socketScale: {x: 1, y: 1, z: 1}
+        _cordExitEulerAngles: {x: 0, y: 0, z: 0}
+        _cordLength: 0
+        _cordWidth: 0
+        _accessoryScale: 1
+      _lobbyPoint:
+        _bone: 54
+        _position: {x: -0.15485843, y: 0.44824314, z: 0.013638323}
+        _eulerAngles: {x: 20.11436, y: 0.48524705, z: 346.06335}
+        _socketScale: {x: 2, y: 2, z: 2}
+        _cordExitEulerAngles: {x: 0, y: 0, z: 0}
+        _cordLength: 0
+        _cordWidth: 0
+        _accessoryScale: 1
+    - _id: ae607405c9ce4e57a3f1e68e6a38cc91
+      _displayName: "\u89D2\u8272\u4F69\u6234\u70B9"
+      _target: 1
+      _kind: 1
+      _point:
+        _bone: 54
+        _position: {x: -0.16308983, y: 0.4515446, z: -0.033652905}
+        _eulerAngles: {x: 0.0000005235295, y: 270.77496, z: 0.000000925171}
+        _socketScale: {x: 1, y: 1, z: 1}
+        _cordExitEulerAngles: {x: 0, y: 0, z: 0}
+        _cordLength: 0
+        _cordWidth: 0
+        _accessoryScale: 1
+      _lobbyPoint:
+        _bone: 54
+        _position: {x: -0.045725055, y: 0.2323355, z: 0.050065268}
+        _eulerAngles: {x: 306.74588, y: 3.236669e-11, z: -4.8769593e-11}
+        _socketScale: {x: 1, y: 1, z: 1}
+        _cordExitEulerAngles: {x: 0, y: 0, z: 0}
+        _cordLength: 0
+        _cordWidth: 0
+        _accessoryScale: 1
   _slotsMigrated: 1
   _characterSuspended:
     _bone: 54
@@ -60,21 +1190,33 @@ MonoBehaviour:
     _eulerAngles: {x: 0, y: 0, z: 0}
     _socketScale: {x: 1, y: 1, z: 1}
     _cordExitEulerAngles: {x: 0, y: 0, z: 0}
+    _cordLength: 0
+    _cordWidth: 0
+    _accessoryScale: 1
   _characterWear:
     _bone: 54
     _position: {x: 0, y: 0, z: 0}
     _eulerAngles: {x: 0, y: 0, z: 0}
     _socketScale: {x: 1, y: 1, z: 1}
     _cordExitEulerAngles: {x: 0, y: 0, z: 0}
+    _cordLength: 0
+    _cordWidth: 0
+    _accessoryScale: 1
   _weaponSuspended:
     _bone: 54
     _position: {x: 0, y: 0, z: 0}
     _eulerAngles: {x: 0, y: 0, z: 0}
     _socketScale: {x: 1, y: 1, z: 1}
     _cordExitEulerAngles: {x: 0, y: 0, z: 0}
+    _cordLength: 0
+    _cordWidth: 0
+    _accessoryScale: 1
   _weaponWear:
     _bone: 54
     _position: {x: 0, y: 0, z: 0}
     _eulerAngles: {x: 0, y: 0, z: 0}
     _socketScale: {x: 1, y: 1, z: 1}
     _cordExitEulerAngles: {x: 0, y: 0, z: 0}
+    _cordLength: 0
+    _cordWidth: 0
+    _accessoryScale: 1

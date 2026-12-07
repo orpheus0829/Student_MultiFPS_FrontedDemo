@@ -123,6 +123,48 @@ namespace GunDemo.Tests
         }
 
         [Test]
+        public void ReplayPreview_WaitsForTheTailAndKeepsRecordingAnIndependentSnapshot()
+        {
+            BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
+            object tracker = CreateTracker();
+            object owner = CreateParticipant(0, "最佳玩家");
+            RecordKill(tracker, owner, CreateParticipant(1, "目标"), 10d);
+            object config = Activator.CreateInstance(GetRuntimeType("MatchHighlightConfig"), new object[] { null });
+            object recorder = Activator.CreateInstance(GetRuntimeType("MatchReplayRecorder"), new[] { config });
+            Type type = recorder.GetType();
+            try
+            {
+                type.GetMethod("SelectPeak").Invoke(recorder, new[] { GetProperty(tracker, "BestPeak") });
+                SeedInputRecorder(recorder, 0, 15d);
+                FieldInfo recording = type.GetField("_recording", flags);
+                recording.SetValue(recorder, true);
+                MethodInfo preview = type.GetMethod("CreatePreviewClip");
+                Assert.That(preview.Invoke(recorder, new object[] { null, null }), Is.Null,
+                    "高光后半段还没录完时不能预制完整片段。");
+                type.GetField("_lastTime", flags).SetValue(recorder, 16d);
+                object clip = preview.Invoke(recorder, new object[] { null, null });
+                Assert.That(clip, Is.Not.Null);
+                Assert.That(recording.GetValue(recorder), Is.True);
+                IList source = (IList)type.GetField("_instructions", flags).GetValue(recorder);
+                IList snapshot = (IList)clip.GetType().GetField("Instructions").GetValue(clip);
+                source.Add(CreateOperationInstruction(0, 17d, 2L, "Input"));
+                Assert.That(snapshot.Count, Is.EqualTo(2));
+                object final = type.GetMethod("BuildClip").Invoke(recorder, new object[] { null, null });
+                foreach (string field in new[] { "HighlightSlot", "HighlightOwnerSlot", "PeakTime", "StartTime", "EndTime" })
+                {
+                    Assert.That(final.GetType().GetField(field).GetValue(final),
+                        Is.EqualTo(clip.GetType().GetField(field).GetValue(clip)), field);
+                }
+                Assert.That(recording.GetValue(recorder), Is.False);
+                Assert.That(((IList)final.GetType().GetField("Instructions").GetValue(final)).Count, Is.EqualTo(3));
+            }
+            finally
+            {
+                type.GetMethod("Reset").Invoke(recorder, null);
+            }
+        }
+
+        [Test]
         public void AssistLedger_KeepsOwnerAfterPossessionEnds()
         {
             object tracker = Activator.CreateInstance(GetRuntimeType("AssistTracker"));

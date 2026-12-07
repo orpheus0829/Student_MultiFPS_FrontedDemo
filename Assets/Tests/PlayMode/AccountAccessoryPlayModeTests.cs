@@ -210,6 +210,130 @@ namespace GunDemo.Tests
         }
 
         [UnityTest]
+        public IEnumerator CameraHidesOnlyTheThirdPersonBodyAndWeaponAcrossViewAndModelChanges()
+        {
+            SetBindings(_account,
+                CreateBinding("body", MedallionId, "Character"),
+                CreateBinding("weapon", MedallionId, "Weapon"));
+            CreateActor("LocalPlayer", true, true);
+            yield return LoadWeapon("weapon.ak.data");
+            yield return WaitForSettled();
+            Component camera = _actor.GetComponentInChildren(RuntimeType("FirstPersonCameraCtrl"), true);
+            Assert.That(camera, Is.Not.Null);
+            ((Behaviour)camera).enabled = true;
+            yield return WaitForSettled();
+            AssertCameraVisibility(false);
+
+            Call(camera, "SetThirdPerson", true);
+            yield return WaitForSettled();
+            AssertCameraVisibility(true);
+            Call(camera, "SetThirdPerson", false);
+            yield return WaitForSettled();
+            AssertCameraVisibility(false);
+
+            yield return LoadWeapon("weapon.pdw90.data");
+            yield return WaitForSettled();
+            AssertCameraVisibility(false);
+            Task<bool> switchModel = (Task<bool>)Call(_model, "SwitchModelAsync", "character.belle");
+            yield return WaitForTask(switchModel, "第一人称切换角色");
+            Assert.That(switchModel.Result, Is.True);
+            yield return WaitForSettled();
+            AssertCameraVisibility(false);
+            Call(camera, "SetThirdPerson", true);
+            yield return WaitForSettled();
+            AssertCameraVisibility(true);
+        }
+
+        [UnityTest]
+        public IEnumerator PickupsPublishWeaponViewsWithTheCurrentAccountsAccessoriesAlreadyAttached()
+        {
+            SetHostBindings(_account, "Weapon", "ak", CreateBinding("weapon", BowId, "Weapon"));
+            SetHostBindings(_account, "Weapon", "m1911", CreateBinding("weapon", MedallionId, "Weapon"));
+            CreateActor("LocalPlayer", true, true);
+            yield return null;
+            Component interaction = _actor.GetComponent(RuntimeType("PlayerWeaponWorldInteractionCtrl"));
+            string[] weapons = { "ak", "m1911", "ak" };
+            string[] definitions = { BowId, MedallionId, BowId };
+            for (int i = 0; i < weapons.Length; i++)
+            {
+                Task<bool> pickup = (Task<bool>)Call(interaction, "TryAcquireWeaponAsync", "weapon." + weapons[i] + ".data", -1, -1);
+                yield return WaitForTask(pickup, "拾取" + weapons[i]);
+                Assert.That(pickup.Result, Is.True);
+                Task prepared = Property<Task>(_weapons, "ViewPreparationTask");
+                while (!prepared.IsCompleted)
+                {
+                    GameObject first = Property<GameObject>(_weapons, "FirstPersonWeapon");
+                    GameObject third = Property<GameObject>(_weapons, "ThirdPersonWeapon");
+                    if ((first && first.activeInHierarchy) || (third && third.activeInHierarchy))
+                    {
+                        AssertPublishedWeaponAccessories(definitions[i]);
+                    }
+                    yield return null;
+                }
+                yield return WaitForTask(prepared, "出枪前装配");
+                AssertPublishedWeaponAccessories(definitions[i]);
+                Assert.That(Property<GameObject>(_weapons, "FirstPersonWeapon").activeInHierarchy, Is.True);
+                Assert.That(Property<GameObject>(_weapons, "ThirdPersonWeapon").activeInHierarchy, Is.True);
+            }
+            SetAuthority(_actor.GetComponent(RuntimeType("PlayerControlAuthorityCtrl")), "AI");
+            yield return WaitForSettled();
+            AssertNoAccessories();
+        }
+
+        [UnityTest]
+        public IEnumerator ChangingCharacterAndWeaponUsesTheirOwnMountsForBothViews()
+        {
+            object characterSlot = AddTestSlot("Character", "Wear", "角色独立位姿", Vector3.zero);
+            object weaponSlot = AddTestSlot("Weapon", "Wear", "枪械独立位姿", Vector3.zero);
+            object[] slots = { characterSlot, weaponSlot };
+            string[] characters = { "character.anbi", "character.belle" };
+            string[] weapons = { "ak", "m1911" };
+            object presentation = Enum.Parse(RuntimeType("AccessoryCharacterPresentation"), "BattleBody");
+            for (int index = 0; index < 2; index++)
+            {
+                for (int targetIndex = 0; targetIndex < 2; targetIndex++)
+                {
+                    object slot = slots[targetIndex];
+                    object point = Call(Property<object>(slot, "Point"), "Clone");
+                    Call(point, "SetPose", new Vector3(index == 0 ? 0.03f : -0.04f, 0.02f, targetIndex * 0.01f), Vector3.up * (index * 17f));
+                    Assert.That(Call(_testMountSettings, "SaveHostPoint", Property<object>(slot, "Target"),
+                        targetIndex == 0 ? characters[index] : weapons[index], Property<string>(slot, "Id"), presentation, point), Is.True);
+                }
+            }
+            object body = CreateBinding("body", BowId, "Character");
+            object weapon = CreateBinding("weapon", BowId, "Weapon");
+            SetField(body, "MountId", Property<string>(characterSlot, "Id"));
+            SetField(weapon, "MountId", Property<string>(weaponSlot, "Id"));
+            SetBindings(_account, body, weapon);
+            string savedAccount = JsonUtility.ToJson(Property<object>(_account, "Accessories"));
+            CreateActor("LocalPlayer", true, true);
+            for (int pass = 0; pass < 3; pass++)
+            {
+                int index = pass % 2;
+                Task<bool> model = (Task<bool>)Call(_model, "SwitchModelAsync", characters[index]);
+                yield return WaitForTask(model, "切换独立挂点角色");
+                Assert.That(model.Result, Is.True);
+                yield return LoadWeapon("weapon." + weapons[index] + ".data");
+                yield return WaitForSettled();
+                for (int targetIndex = 0; targetIndex < 2; targetIndex++)
+                {
+                    object slot = slots[targetIndex];
+                    string hostId = targetIndex == 0 ? characters[index] : weapons[index];
+                    object savedSlot = Call(_testMountSettings, "FindHostSlot", Property<object>(slot, "Target"), hostId, Property<string>(slot, "Id"));
+                    object equipment = FindEquipment(targetIndex == 0 ? "body" : "weapon");
+                    foreach (string view in new[] { "Primary", "Secondary" })
+                    {
+                        Component display = (Component)Field(equipment, view);
+                        Assert.That(display, Is.Not.Null);
+                        Assert.That(Field(display, "_hostId"), Is.EqualTo(hostId));
+                        AssertSharedMount(display, savedSlot);
+                    }
+                }
+                Assert.That(JsonUtility.ToJson(Property<object>(_account, "Accessories")), Is.EqualTo(savedAccount));
+            }
+        }
+
+        [UnityTest]
         public IEnumerator HostEquipmentFollowsCharacterAndWeaponChangesAndExplicitEmptyOverridesStayEmpty()
         {
             SetHostBindings(_account, "Character", "character.anbi", CreateBinding("body", MedallionId, "Character"));
@@ -515,6 +639,7 @@ namespace GunDemo.Tests
             ScriptableObject source = AssetDatabase.LoadAssetAtPath<ScriptableObject>("Assets/SO/Accessories/SharedMountSettings.asset");
             Assert.That(source, Is.Not.Null);
             _testMountSettings = UnityEngine.Object.Instantiate(source);
+            ((IList)Field(_testMountSettings, "_hosts")).Clear();
             foreach (string kind in new[] { "Suspended", "Wear" })
             {
                 object point = Call(_testMountSettings, "GetPoint", Enum.Parse(RuntimeType("AccessoryTargets"), "Character"),
@@ -740,12 +865,41 @@ namespace GunDemo.Tests
             }
         }
 
+        private void AssertCameraVisibility(bool thirdPerson)
+        {
+            Renderer[] bodyRenderers = (Renderer[])Call(_model, "GetCurrentBodyRenderers");
+            Assert.That(bodyRenderers.Length, Is.GreaterThan(0));
+            foreach (Renderer renderer in bodyRenderers)
+            {
+                Assert.That(renderer.forceRenderingOff, Is.EqualTo(!thirdPerson), renderer.name);
+            }
+            foreach (Renderer renderer in Property<GameObject>(_weapons, "FirstPersonWeapon").GetComponentsInChildren<Renderer>(true))
+            {
+                Assert.That(renderer.forceRenderingOff, Is.EqualTo(thirdPerson), renderer.name);
+            }
+            foreach (Renderer renderer in Property<GameObject>(_weapons, "ThirdPersonWeapon").GetComponentsInChildren<Renderer>(true))
+            {
+                Assert.That(renderer.forceRenderingOff, Is.EqualTo(!thirdPerson), renderer.name);
+            }
+            AssertVisible((Component)Field(FindEquipment("body"), "Primary"), thirdPerson);
+            AssertVisible((Component)Field(FindEquipment("body"), "Secondary"), !thirdPerson);
+            AssertVisible((Component)Field(FindEquipment("weapon"), "Primary"), !thirdPerson);
+            AssertVisible((Component)Field(FindEquipment("weapon"), "Secondary"), thirdPerson);
+        }
+
         private static void AssertVisible(Component display, bool expected)
         {
             GameObject root = (GameObject)Field(display, "_visualRoot");
             Component visual = root.GetComponent(RuntimeType("AccessoryVisualCtrl"));
             Transform model = (Transform)Field(visual, "_model");
             Assert.That(model.gameObject.activeInHierarchy, Is.EqualTo(expected));
+            if (expected)
+            {
+                foreach (Renderer renderer in root.GetComponentsInChildren<Renderer>())
+                {
+                    Assert.That(renderer.forceRenderingOff, Is.False, "挂件不能被身体显隐逻辑强制隐藏：" + renderer.name);
+                }
+            }
             Transform socket = (Transform)Field(visual, "_socket");
             if (socket)
             {
@@ -755,6 +909,35 @@ namespace GunDemo.Tests
             {
                 Component cord = (Component)Field(visual, "_cord");
                 Assert.That(Property<MeshRenderer>(cord, "MeshRenderer").enabled, Is.EqualTo(expected));
+            }
+        }
+
+        private void AssertPublishedWeaponAccessories(string definitionId)
+        {
+            object visual = FindEquipment("weapon");
+            Assert.That(visual, Is.Not.Null);
+            Assert.That(Field(Field(visual, "Equipment"), "DefinitionResourceId"), Is.EqualTo(definitionId));
+            foreach (string field in new[] { "Primary", "Secondary" })
+            {
+                Component display = (Component)Field(visual, field);
+                Assert.That(display, Is.Not.Null);
+                Assert.That((GameObject)Field(display, "_visualRoot"), Is.Not.Null, "枪显示时不能还在等待加载挂件。");
+                GameObject weapon = Property<GameObject>(_weapons, field == "Primary" ? "FirstPersonWeapon" : "ThirdPersonWeapon");
+                Assert.That(Property<Transform>(Field(display, "_binding"), "Root"), Is.SameAs(weapon.transform));
+                if (weapon.activeInHierarchy)
+                {
+                    object binding = Field(display, "_binding");
+                    object point = Activator.CreateInstance(RuntimeType("AccessoryMountPoint"));
+                    object current = RuntimeType("AccessoryMountBinding").GetMethod("CreateWeapon").Invoke(null,
+                        new object[] { weapon.transform, field == "Primary" ? Property<Transform>(_weapons, "MuzzlePoint") :
+                            Property<Transform>(_weapons, "ThirdPersonMuzzlePoint") });
+                    object preparedFrame = Call(binding, "GetFrame", point);
+                    object visibleFrame = Call(current, "GetFrame", point);
+                    Assert.That(Vector3.Distance(Property<Vector3>(preparedFrame, "Position"),
+                        Property<Vector3>(visibleFrame, "Position")), Is.LessThan(0.001f), "隐藏装配时的挂点原点必须与出枪后相同。");
+                    Assert.That(Quaternion.Angle(Property<Quaternion>(preparedFrame, "Rotation"),
+                        Property<Quaternion>(visibleFrame, "Rotation")), Is.LessThan(0.1f), "出枪不能让已装配挂点发生坐标轴错位。");
+                }
             }
         }
 

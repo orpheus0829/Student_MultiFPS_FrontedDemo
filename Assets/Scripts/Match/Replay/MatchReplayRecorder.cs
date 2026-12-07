@@ -144,6 +144,31 @@ public sealed class MatchReplayRecorder
 
     public MatchReplayClip BuildClip(MatchConfig matchConfig, IReadOnlyList<MatchParticipant> roster)
     {
+        MatchReplayClip clip = CreateClip(matchConfig, roster);
+        if (clip == null)
+        {
+            return null;
+        }
+        _recording = false;
+        if (_physicsDriver)
+        {
+            UnityEngine.Object.Destroy(_physicsDriver.gameObject);
+            _physicsDriver = null;
+        }
+        return clip;
+    }
+
+    public MatchReplayClip CreatePreviewClip(MatchConfig matchConfig, IReadOnlyList<MatchParticipant> roster)
+    {
+        if (_candidatePeak == null || _lastTime < _candidatePeak.PeakTime + _config.PostRollDuration)
+        {
+            return null;
+        }
+        return CreateClip(matchConfig, roster);
+    }
+
+    private MatchReplayClip CreateClip(MatchConfig matchConfig, IReadOnlyList<MatchParticipant> roster)
+    {
         if (!_config.Enabled || _candidatePeak == null || _bootstraps.Count == 0 ||
             _instructions.Count < 2)
         {
@@ -194,12 +219,6 @@ public sealed class MatchReplayRecorder
                 clip.FinalAssists = participant.Assists;
                 break;
             }
-        }
-        _recording = false;
-        if (_physicsDriver)
-        {
-            UnityEngine.Object.Destroy(_physicsDriver.gameObject);
-            _physicsDriver = null;
         }
         return clip;
     }

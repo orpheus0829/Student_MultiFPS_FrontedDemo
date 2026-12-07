@@ -11,6 +11,7 @@ public sealed class AccessoryAuthoringPreview : ScriptableObject
     private const string SocketModelName = "金属半球模型";
     private const string DraftNodePrefix = "挂点草稿|";
     private const string DraftDirectionName = "出绳方向草稿";
+    private const string DraftCordName = "绳子尺寸草稿";
     private const float SocketDiameter = 0.006f;
 
     [SerializeField] private GameObject _root;
@@ -26,6 +27,13 @@ public sealed class AccessoryAuthoringPreview : ScriptableObject
     [SerializeField] private GameObject _socketPrefab;
     [SerializeField] private List<MountNode> _nodes = new List<MountNode>();
     [NonSerialized] private AccessoryMountBinding _binding;
+    [NonSerialized] private AccessoryDefinitionSO _sampleDefinition;
+    [NonSerialized] private GameObject _sampleRoot;
+    [NonSerialized] private AccessoryVisualCtrl _sampleVisual;
+    [NonSerialized] private Transform _sampleAnchor;
+    [NonSerialized] private string _sampleSlotId;
+
+    public GameObject AccessoryPreviewRoot { get { return _sampleRoot; } }
 
     public GameObject Root { get { return _root; } }
     public AccessoryMountSettingsSO Settings { get { return _settings; } }
@@ -83,6 +91,106 @@ public sealed class AccessoryAuthoringPreview : ScriptableObject
     private void OnDisable()
     {
         EditorApplication.update -= UpdateAuthoring;
+        ClearAccessoryPreview();
+    }
+
+    public bool ShowAccessoryPreview(AccessoryDefinitionSO definition, GameObject prefab, Material cordMaterial)
+    {
+        if (!definition)
+        {
+            ClearAccessoryPreview();
+            return true;
+        }
+        AccessoryMountSlot slot = FindSelectedSlot();
+        if (!CanEditInActiveScene() || slot == null || !prefab || definition.Kind != slot.Kind ||
+            !definition.Supports(_target) || (definition.Kind == AccessoryKind.Suspended && !cordMaterial))
+        {
+            return false;
+        }
+        if (_sampleRoot && _sampleDefinition == definition && _sampleSlotId == slot.Id)
+        {
+            RefreshAccessoryPreview();
+            return true;
+        }
+        ClearAccessoryPreview();
+        _sampleDefinition = definition;
+        _sampleSlotId = slot.Id;
+        _sampleRoot = new GameObject("试看挂件_" + definition.DisplayName);
+        _sampleRoot.tag = "EditorOnly";
+        _sampleRoot.hideFlags = HideFlags.HideAndDontSave;
+        _sampleRoot.transform.SetParent(_root.transform, false);
+        _sampleAnchor = new GameObject("试看锚点").transform;
+        _sampleAnchor.SetParent(_sampleRoot.transform, false);
+        Transform wrapper = new GameObject("试看模型位姿").transform;
+        wrapper.SetParent(_sampleRoot.transform, false);
+        Instantiate(prefab, wrapper, false);
+        TubePathRenderer cord = null;
+        if (definition.Kind == AccessoryKind.Suspended)
+        {
+            GameObject line = new GameObject("试看绳子");
+            line.transform.SetParent(_sampleRoot.transform, false);
+            cord = line.AddComponent<TubePathRenderer>();
+            cord.SharedMaterial = cordMaterial;
+        }
+        _sampleVisual = _sampleRoot.AddComponent<AccessoryVisualCtrl>();
+        _sampleVisual.Initialize(definition, wrapper, _sampleAnchor, cord);
+        if (definition.Kind == AccessoryKind.Suspended && _socketPrefab)
+        {
+            Transform socket = new GameObject("试看底座").transform;
+            socket.SetParent(_sampleRoot.transform, false);
+            Instantiate(_socketPrefab, socket, false);
+            _sampleVisual.BindSocket(socket);
+        }
+        RefreshAccessoryPreview();
+        SceneView.RepaintAll();
+        return true;
+    }
+
+    public void ClearAccessoryPreview()
+    {
+        if (_sampleRoot)
+        {
+            DestroyImmediate(_sampleRoot);
+        }
+        _sampleRoot = null;
+        _sampleVisual = null;
+        _sampleAnchor = null;
+        _sampleDefinition = null;
+        _sampleSlotId = null;
+        for (int i = 0; i < _nodes.Count; i++)
+        {
+            if (_nodes[i].SocketModel)
+            {
+                _nodes[i].SocketModel.gameObject.SetActive(true);
+            }
+        }
+    }
+
+    private void RefreshAccessoryPreview()
+    {
+        if (!_sampleRoot || !_sampleVisual)
+        {
+            return;
+        }
+        if (_sampleSlotId != _selectedSlotId || FindSelectedSlot() == null || !_root || Application.isPlaying)
+        {
+            ClearAccessoryPreview();
+            return;
+        }
+        MountNode node = FindNode(_selectedSlotId);
+        AccessoryMountPoint point = CaptureNode(node);
+        if (point == null)
+        {
+            _sampleRoot.SetActive(false);
+            return;
+        }
+        _sampleRoot.SetActive(true);
+        _sampleVisual.BindMount(CreateBinding(), point);
+        _sampleVisual.TickSimulation(0f);
+        if (node.SocketModel)
+        {
+            node.SocketModel.gameObject.SetActive(false);
+        }
     }
 
     public void Initialize(GameObject root, AccessoryMountSettingsSO settings, AccessoryTargets target,
@@ -125,7 +233,7 @@ public sealed class AccessoryAuthoringPreview : ScriptableObject
 
     public bool SelectSlot(string slotId)
     {
-        AccessoryMountSlot slot = _settings ? _settings.FindSlot(slotId) : null;
+        AccessoryMountSlot slot = _settings ? _settings.FindHostSlot(_target, _hostId, slotId) : null;
         if (slot == null || slot.Target != _target)
         {
             return false;
@@ -217,6 +325,45 @@ public sealed class AccessoryAuthoringPreview : ScriptableObject
         SceneView.RepaintAll();
     }
 
+    public void SetAccessoryScale(float scale)
+    {
+        if (!CanEditInActiveScene())
+        {
+            return;
+        }
+        MountNode node = FindNode(_selectedSlotId);
+        AccessoryMountPoint snapshot = CaptureNode(node);
+        if (snapshot == null)
+        {
+            return;
+        }
+        snapshot.SetAccessoryScale(scale);
+        Undo.RecordObjects(GetEditableObjects(), "调整挂点的挂件大小倍数");
+        node.Point = snapshot;
+        WriteDraft(node);
+        RefreshAccessoryPreview();
+        SceneView.RepaintAll();
+    }
+
+    public void SetCordDimensions(float length, float width)
+    {
+        if (!CanEditInActiveScene())
+        {
+            return;
+        }
+        MountNode node = FindNode(_selectedSlotId);
+        AccessoryMountPoint snapshot = CaptureNode(node);
+        if (snapshot == null)
+        {
+            return;
+        }
+        snapshot.SetCordDimensions(length, width);
+        Undo.RecordObjects(GetEditableObjects(), "调整挂点绳长和直径");
+        node.Point = snapshot;
+        WriteDraft(node);
+        SceneView.RepaintAll();
+    }
+
     public bool SaveSharedMount()
     {
         if (!CanEditInActiveScene() || CreateBinding() == null)
@@ -225,7 +372,7 @@ public sealed class AccessoryAuthoringPreview : ScriptableObject
         }
         Dictionary<string, AccessoryMountPoint> snapshots = new Dictionary<string, AccessoryMountPoint>(
             StringComparer.Ordinal);
-        IReadOnlyList<AccessoryMountSlot> slots = _settings.Slots;
+        IReadOnlyList<AccessoryMountSlot> slots = _settings.GetHostSlots(_target, _hostId);
         for (int i = 0; i < slots.Count; i++)
         {
             AccessoryMountSlot slot = slots[i];
@@ -245,8 +392,8 @@ public sealed class AccessoryAuthoringPreview : ScriptableObject
         Undo.RecordObjects(GetEditableObjects(), "保存安装点草稿");
         foreach (KeyValuePair<string, AccessoryMountPoint> entry in snapshots)
         {
-            AccessoryMountSlot slot = _settings.FindSlot(entry.Key);
-            CopyPoint(entry.Value, slot.Point);
+            AccessoryMountSlot slot = _settings.FindHostSlot(_target, _hostId, entry.Key);
+            _settings.SaveHostPoint(_target, _hostId, entry.Key, _presentation, entry.Value);
             MountNode node = FindNode(entry.Key);
             node.Point = entry.Value.Clone();
             WriteDraft(node);
@@ -266,12 +413,12 @@ public sealed class AccessoryAuthoringPreview : ScriptableObject
         {
             return false;
         }
-        IReadOnlyList<AccessoryMountSlot> slots = _settings.Slots;
+        IReadOnlyList<AccessoryMountSlot> slots = _settings.GetHostSlots(_target, _hostId);
         for (int i = 0; i < slots.Count; i++)
         {
             AccessoryMountSlot slot = slots[i];
             if (slot != null && slot.Target == _target &&
-                !ArePointsEqual(CaptureNode(FindNode(slot.Id)), slot.Point))
+                !ArePointsEqual(CaptureNode(FindNode(slot.Id)), slot.GetPoint(_presentation)))
             {
                 return true;
             }
@@ -289,12 +436,12 @@ public sealed class AccessoryAuthoringPreview : ScriptableObject
         for (int i = 0; i < _nodes.Count; i++)
         {
             MountNode node = _nodes[i];
-            AccessoryMountSlot slot = _settings.FindSlot(node.SlotId);
+            AccessoryMountSlot slot = _settings.FindHostSlot(_target, _hostId, node.SlotId);
             if (slot == null || slot.Target != _target)
             {
                 continue;
             }
-            node.Point = slot.Point.Clone();
+            node.Point = slot.GetPoint(_presentation).Clone();
             ApplyNodePose(node);
             WriteDraft(node);
             RenameNode(node);
@@ -362,7 +509,7 @@ public sealed class AccessoryAuthoringPreview : ScriptableObject
     public void AddMountNode(AccessoryMountSlot slot)
     {
         if (!CanEditInActiveScene() || slot == null || slot.Target != _target ||
-            _settings.FindSlot(slot.Id) == null)
+            _settings.FindHostSlot(_target, _hostId, slot.Id) == null)
         {
             return;
         }
@@ -386,7 +533,7 @@ public sealed class AccessoryAuthoringPreview : ScriptableObject
         node = new MountNode
         {
             SlotId = slot.Id,
-            Point = slot.Point.Clone(),
+            Point = slot.GetPoint(_presentation).Clone(),
             Anchor = anchor
         };
         node.DraftData = FindChildWithPrefix(anchor, DraftNodePrefix);
@@ -511,7 +658,7 @@ public sealed class AccessoryAuthoringPreview : ScriptableObject
     {
         for (int i = _nodes.Count - 1; i >= 0; i--)
         {
-            AccessoryMountSlot slot = _settings.FindSlot(_nodes[i].SlotId);
+            AccessoryMountSlot slot = _settings.FindHostSlot(_target, _hostId, _nodes[i].SlotId);
             if (slot == null || slot.Target != _target || !_nodes[i].Anchor)
             {
                 RemoveMountNode(_nodes[i].SlotId);
@@ -525,13 +672,13 @@ public sealed class AccessoryAuthoringPreview : ScriptableObject
                 continue;
             }
             string[] data = child.name.Split('|');
-            AccessoryMountSlot slot = data.Length > 1 ? _settings.FindSlot(data[1]) : null;
+            AccessoryMountSlot slot = data.Length > 1 ? _settings.FindHostSlot(_target, _hostId, data[1]) : null;
             if (slot == null || slot.Target != _target)
             {
                 Undo.DestroyObjectImmediate(child.gameObject);
             }
         }
-        IReadOnlyList<AccessoryMountSlot> slots = _settings.Slots;
+        IReadOnlyList<AccessoryMountSlot> slots = _settings.GetHostSlots(_target, _hostId);
         for (int i = 0; i < slots.Count; i++)
         {
             if (slots[i] != null && slots[i].Target == _target)
@@ -559,7 +706,7 @@ public sealed class AccessoryAuthoringPreview : ScriptableObject
 
     private AccessoryMountSlot FindSelectedSlot()
     {
-        return _settings ? _settings.FindSlot(_selectedSlotId) : null;
+        return _settings ? _settings.FindHostSlot(_target, _hostId, _selectedSlotId) : null;
     }
 
     private AccessoryMountPoint CaptureNode(MountNode node)
@@ -581,7 +728,7 @@ public sealed class AccessoryAuthoringPreview : ScriptableObject
         AccessoryMountFrame frame = binding.GetFrame(snapshot);
         snapshot.SetPose(frame.InverseTransformPoint(node.Anchor.position),
             (Quaternion.Inverse(frame.Rotation) * node.Anchor.rotation).eulerAngles);
-        AccessoryMountSlot slot = _settings ? _settings.FindSlot(node.SlotId) : null;
+        AccessoryMountSlot slot = _settings ? _settings.FindHostSlot(_target, _hostId, node.SlotId) : null;
         if (slot != null && slot.Kind == AccessoryKind.Suspended)
         {
             Vector3 scale = node.Anchor.localScale;
@@ -630,7 +777,7 @@ public sealed class AccessoryAuthoringPreview : ScriptableObject
         }
         Pose pose = binding.GetPose(node.Point);
         node.Anchor.SetPositionAndRotation(pose.position, pose.rotation);
-        AccessoryMountSlot slot = _settings.FindSlot(node.SlotId);
+        AccessoryMountSlot slot = _settings.FindHostSlot(_target, _hostId, node.SlotId);
         node.Anchor.localScale = slot != null && slot.Kind == AccessoryKind.Suspended
             ? node.Point.SocketScale : Vector3.one;
         if (node.CordDirection)
@@ -708,6 +855,15 @@ public sealed class AccessoryAuthoringPreview : ScriptableObject
             node.DraftDirection = CreateNode(node.DraftData, DraftDirectionName);
         }
         node.DraftDirection.gameObject.hideFlags = HideFlags.HideInHierarchy | HideFlags.NotEditable;
+        if (!node.DraftCord)
+        {
+            node.DraftCord = node.DraftData.Find(DraftCordName);
+            if (!node.DraftCord)
+            {
+                node.DraftCord = CreateNode(node.DraftData, DraftCordName);
+            }
+        }
+        node.DraftCord.gameObject.hideFlags = HideFlags.HideInHierarchy | HideFlags.NotEditable;
     }
 
     private void ReadDraft(MountNode node)
@@ -728,6 +884,12 @@ public sealed class AccessoryAuthoringPreview : ScriptableObject
         }
         point.SetPose(node.DraftData.localPosition, node.DraftData.localEulerAngles);
         point.SetSocketPose(scale, direction);
+        Transform cord = node.DraftData.Find(DraftCordName);
+        if (cord)
+        {
+            point.SetCordDimensions(cord.localPosition.x, cord.localPosition.y);
+            point.SetAccessoryScale(cord.localPosition.z > 0f ? cord.localPosition.z : 1f);
+        }
         node.Point = point;
     }
 
@@ -760,11 +922,15 @@ public sealed class AccessoryAuthoringPreview : ScriptableObject
         {
             node.DraftDirection.localRotation = direction;
         }
+        if (node.DraftCord)
+        {
+            node.DraftCord.localPosition = new Vector3(node.Point.CordLength, node.Point.CordWidth, node.Point.AccessoryScale);
+        }
     }
 
     private void RenameNode(MountNode node)
     {
-        AccessoryMountSlot slot = _settings.FindSlot(node.SlotId);
+        AccessoryMountSlot slot = _settings.FindHostSlot(_target, _hostId, node.SlotId);
         if (slot == null || !node.Anchor)
         {
             return;
@@ -810,6 +976,10 @@ public sealed class AccessoryAuthoringPreview : ScriptableObject
             {
                 objects.Add(node.DraftDirection);
             }
+            if (node.DraftCord)
+            {
+                objects.Add(node.DraftCord);
+            }
         }
         return objects.ToArray();
     }
@@ -835,13 +1005,6 @@ public sealed class AccessoryAuthoringPreview : ScriptableObject
         return null;
     }
 
-    private static void CopyPoint(AccessoryMountPoint source, AccessoryMountPoint destination)
-    {
-        destination.SetBone(source.Bone);
-        destination.SetPose(source.Position, source.EulerAngles);
-        destination.SetSocketPose(source.SocketScale, source.CordExitEulerAngles);
-    }
-
     private static bool ArePointsEqual(AccessoryMountPoint first, AccessoryMountPoint second)
     {
         return first != null && second != null && first.Bone == second.Bone &&
@@ -849,7 +1012,10 @@ public sealed class AccessoryAuthoringPreview : ScriptableObject
             Quaternion.Angle(Quaternion.Euler(first.EulerAngles), Quaternion.Euler(second.EulerAngles)) < 0.001f &&
             (first.SocketScale - second.SocketScale).sqrMagnitude < 0.0000000001f &&
             Quaternion.Angle(Quaternion.Euler(first.CordExitEulerAngles),
-                Quaternion.Euler(second.CordExitEulerAngles)) < 0.001f;
+                Quaternion.Euler(second.CordExitEulerAngles)) < 0.001f &&
+            Mathf.Abs(first.CordLength - second.CordLength) < 0.000001f &&
+            Mathf.Abs(first.CordWidth - second.CordWidth) < 0.000001f &&
+            Mathf.Abs(first.AccessoryScale - second.AccessoryScale) < 0.000001f;
     }
 
     private static bool IsFinite(Vector3 value)
@@ -871,6 +1037,7 @@ public sealed class AccessoryAuthoringPreview : ScriptableObject
         }
         RefreshMountVisibility();
         CaptureDrafts();
+        RefreshAccessoryPreview();
     }
 
     [Serializable]
@@ -883,5 +1050,6 @@ public sealed class AccessoryAuthoringPreview : ScriptableObject
         public Transform SocketModel;
         public Transform DraftData;
         public Transform DraftDirection;
+        public Transform DraftCord;
     }
 }

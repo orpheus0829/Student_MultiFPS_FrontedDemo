@@ -82,6 +82,7 @@ public sealed class MatchInputReplayRunner : IDisposable
     public int MissingContinuationCount { get { return _missingContinuations.Count; } }
     public double WorldPreparationMilliseconds { get; private set; }
     public double HiddenPreRollMilliseconds { get; private set; }
+    public float PreparationFrameBudgetMilliseconds { get; set; } = 8f;
     public GameplaySimulationContext Simulation { get { return _simulation; } }
     public Scene Scene { get { return _scene; } }
     public PlayerInfo Viewer
@@ -113,9 +114,19 @@ public sealed class MatchInputReplayRunner : IDisposable
         {
             return;
         }
+        bool continuePreparation = IsReady && !_visible && _simulation != null &&
+            _clip != null && _clip.Bootstraps.Count > 0 &&
+            ReferenceEquals(_clip.Bootstraps[0], clip.Bootstraps[0]) &&
+            clip.StartTime >= _clip.StartTime && _instructionIndex <= clip.Instructions.Count;
+        Actor previousViewer = FindViewer();
+        int previousTeam = previousViewer != null ? previousViewer.Bootstrap.Team : -1;
+        if (_clip == null)
+        {
+            RenderPipelineManager.beginCameraRendering += HandleCameraRendering;
+            RenderPipelineManager.endCameraRendering += HandleCameraRendered;
+        }
         _clip = clip;
-        RenderPipelineManager.beginCameraRendering += HandleCameraRendering;
-        RenderPipelineManager.endCameraRendering += HandleCameraRendered;
+        IsReady = false;
         _match = match;
         _outputCamera = outputCamera;
         int bootstrap = FindBootstrap(clip.StartTime);
@@ -123,22 +134,61 @@ public sealed class MatchInputReplayRunner : IDisposable
         {
             throw new InvalidOperationException("操作回放缺少起始世界。");
         }
-        _sourceScene = ResolveSourceScene(_clip.Bootstraps[bootstrap].SceneName, match);
         System.Diagnostics.Stopwatch preparation = System.Diagnostics.Stopwatch.StartNew();
-        await BuildWorldAsync(bootstrap);
-        if (_disposed)
+        if (!continuePreparation)
         {
-            return;
+            _sourceScene = ResolveSourceScene(_clip.Bootstraps[bootstrap].SceneName, match);
+            await BuildWorldAsync(bootstrap);
+            if (_disposed)
+            {
+                return;
+            }
+            WorldPreparationMilliseconds = preparation.Elapsed.TotalMilliseconds;
+            HiddenPreRollMilliseconds = 0d;
+            _instructionIndex = FindInstructionStart(_clip.Bootstraps[bootstrap].Stamp.Sequence);
         }
-        WorldPreparationMilliseconds = preparation.Elapsed.TotalMilliseconds;
-        _instructionIndex = FindInstructionStart(_clip.Bootstraps[bootstrap].Stamp.Sequence);
+        else
+        {
+            Actor viewer = FindViewer();
+            if (!IsSolo() && previousTeam >= 0 && viewer != null &&
+                viewer.Bootstrap.Team >= 0 && viewer.Bootstrap.Team != previousTeam)
+            {
+                int friendlyKills = _friendlyKills;
+                _friendlyKills = _hostileKills;
+                _hostileKills = friendlyKills;
+            }
+            if (previousViewer != viewer)
+            {
+                _subtitleSpeaker = null;
+                _subtitleText = null;
+                _subtitleExpiresAt = 0f;
+            }
+            foreach (Actor actor in _actors.Values)
+            {
+                bool observed = actor.Bootstrap.Slot == clip.HighlightSlot;
+                if (actor.Endpoint)
+                {
+                    if (observed)
+                    {
+                        actor.Endpoint.AcquireSimulationObservation(this);
+                    }
+                    else
+                    {
+                        actor.Endpoint.ReleaseObservation(this);
+                    }
+                    actor.Endpoint.SetCameraOutput(false);
+                }
+                actor.WeaponView?.SetObservedPresentation(observed);
+                actor.Voice?.SetSimulationListener(Viewer);
+            }
+        }
         preparation.Restart();
         await AdvanceToAsync(clip.StartTime);
         if (_disposed)
         {
             return;
         }
-        HiddenPreRollMilliseconds = preparation.Elapsed.TotalMilliseconds;
+        HiddenPreRollMilliseconds += preparation.Elapsed.TotalMilliseconds;
         RefreshView();
         IsReady = true;
     }
@@ -241,7 +291,8 @@ public sealed class MatchInputReplayRunner : IDisposable
                 }
                 ExecutedInstructionCount++;
                 work++;
-                if (!_visible && work >= 128 && batch.ElapsedMilliseconds >= 8)
+                if (!_visible && work >= 128 && batch.Elapsed.TotalMilliseconds >=
+                    Mathf.Clamp(PreparationFrameBudgetMilliseconds, 1f, 50f))
                 {
                     work = 0;
                     SetNativeExecution(false);

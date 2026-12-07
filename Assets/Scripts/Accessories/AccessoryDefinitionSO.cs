@@ -71,28 +71,38 @@ public sealed class AccessoryDefinitionSO : ScriptableObject
 
     public Vector3 GetSocketSize(Vector3 scale)
     {
+        return GetSocketSizeForLength(scale, Cord.Length);
+    }
+
+    public Vector3 GetSocketSizeForLength(Vector3 scale, float length)
+    {
         if (!IsFinite(scale) || scale.x <= 0f || scale.y <= 0f || scale.z <= 0f)
         {
             scale = Vector3.one;
         }
         Vector3 size = scale * SocketDiameter;
         float maximum = Mathf.Max(size.x, Mathf.Max(size.y, size.z));
-        float budget = Cord.Length * 0.35f;
+        float budget = length * 0.35f;
         return maximum > budget ? size * (budget / maximum) : size;
     }
 
     public float GetCordExitLength(Vector3 scale, Vector3 exitEulerAngles)
+    {
+        return GetCordExitLengthForLength(scale, exitEulerAngles, Cord.Length);
+    }
+
+    public float GetCordExitLengthForLength(Vector3 scale, Vector3 exitEulerAngles, float length)
     {
         if (!IsFinite(exitEulerAngles))
         {
             exitEulerAngles = Vector3.zero;
         }
         Vector3 direction = Quaternion.Euler(exitEulerAngles) * Vector3.forward;
-        Vector3 radii = GetSocketSize(scale) * 0.5f;
+        Vector3 radii = GetSocketSizeForLength(scale, length) * 0.5f;
         Vector3 normalized = new Vector3(direction.x / radii.x, direction.y / radii.y, direction.z / radii.z);
         float surfaceDistance = direction.z >= 0f ? 1f / normalized.magnitude : 0f;
-        float budget = Cord.Length * 0.35f;
-        return Mathf.Min(Mathf.Max(EffectiveCordExitLength, surfaceDistance + budget * 0.1f), budget);
+        float budget = length * 0.35f;
+        return Mathf.Min(Mathf.Max(Mathf.Min(CordExitLength, budget), surfaceDistance + budget * 0.1f), budget);
     }
 
     public void SetPlacement(Vector3 position, Vector3 eulerAngles, Vector3 scale, Vector3 cordPoint)

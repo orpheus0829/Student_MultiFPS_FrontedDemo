@@ -371,6 +371,13 @@ public sealed class PlayerCharacterModelCtrl : MonoBehaviour
             _sleeveRenderer.rootBone = sleeveRootBone;
             _sleeveRenderer.transform.localScale = sleeveScale;
             SetDefaultBodyVisible(isDefault);
+            GameObject previousBody = _currentBodyInstance;
+            string previousArmsId = _currentArmsResourceId;
+            _currentBodyInstance = newBody;
+            _currentArmsResourceId = armsId;
+            _currentModelId = modelId;
+            newBody = null;
+            newArmsAsset = null;
             PlayerControlAuthorityCtrl authority =
                 GetComponent<PlayerControlAuthorityCtrl>();
             if (authority && authority.IsLocallyControlled &&
@@ -379,13 +386,6 @@ public sealed class PlayerCharacterModelCtrl : MonoBehaviour
                 _cameraCtrl.RefreshCharacterVisibility();
             }
 
-            GameObject previousBody = _currentBodyInstance;
-            string previousArmsId = _currentArmsResourceId;
-            _currentBodyInstance = newBody;
-            _currentArmsResourceId = armsId;
-            _currentModelId = modelId;
-            newBody = null;
-            newArmsAsset = null;
             if (previousBody)
             {
                 _resources.ReleaseInstance(previousBody);

@@ -559,6 +559,24 @@ namespace GunDemo.Tests
                 object preparedSimulation = runnerType.GetProperty("Simulation").GetValue(runner);
                 GameObject preparedActor = (GameObject)preparedSimulation.GetType().GetMethod("TryGetActor", new[] { typeof(int) })
                     .Invoke(preparedSimulation, new object[] { 0 });
+                object laterClip = Activator.CreateInstance(clip.GetType());
+                foreach (FieldInfo field in clip.GetType().GetFields(BindingFlags.Instance | BindingFlags.Public))
+                {
+                    field.SetValue(laterClip, field.GetValue(clip));
+                }
+                clip.GetType().GetField("StartTime").SetValue(laterClip, 4d);
+                clip.GetType().GetField("PeakTime").SetValue(laterClip, 5d);
+                Task continuePreparation = (Task)runnerType.GetMethod("PrepareAsync").Invoke(runner,
+                    new object[] { laterClip, match, output });
+                deadline = Time.realtimeSinceStartup + 20f;
+                while (!continuePreparation.IsCompleted && Time.realtimeSinceStartup < deadline) yield return null;
+                Assert.That(continuePreparation.IsCompletedSuccessfully, Is.True, continuePreparation.Exception?.ToString());
+                Assert.That(runnerType.GetProperty("Simulation").GetValue(runner), Is.SameAs(preparedSimulation),
+                    "候选更新应沿用同一回放世界继续计算。");
+                Assert.That(preparedSimulation.GetType().GetMethod("TryGetActor", new[] { typeof(int) })
+                    .Invoke(preparedSimulation, new object[] { 0 }), Is.SameAs(preparedActor));
+                Assert.That((double)runnerType.GetProperty("Time").GetValue(runner), Is.GreaterThanOrEqualTo(4d));
+                Assert.That(preparedCamera.enabled, Is.False, "更新候选不能提前开播。");
                 GameObject rendererProbe = new GameObject("后台渲染隔离探针");
                 rendererProbe.transform.SetParent(preparedActor.transform, false);
                 LineRenderer rendererState = rendererProbe.AddComponent<LineRenderer>();

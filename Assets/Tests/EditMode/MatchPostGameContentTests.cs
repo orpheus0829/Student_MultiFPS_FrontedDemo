@@ -128,6 +128,42 @@ namespace GunDemo.Tests
         }
 
         [Test]
+        public void FinalScoreboard_HidesDeathPresentationWithoutRemovingTheDeathCount()
+        {
+            Type rowType = Type.GetType("ScoreboardPlayerRowUI, Assembly-CSharp", true);
+            GameObject root = new GameObject("FinalScoreboardTest");
+            try
+            {
+                Component row = root.AddComponent(rowType);
+                Image icon = new GameObject("DeathIcon", typeof(RectTransform), typeof(Image)).GetComponent<Image>();
+                Image overlay = new GameObject("DeathOverlay", typeof(RectTransform), typeof(Image)).GetComponent<Image>();
+                Type textType = AppDomain.CurrentDomain.GetAssemblies()
+                    .Select(assembly => assembly.GetType("TMPro.TextMeshProUGUI"))
+                    .First(type => type != null);
+                Component deaths = new GameObject("DeathCount", typeof(RectTransform)).AddComponent(textType);
+                icon.transform.SetParent(root.transform);
+                overlay.transform.SetParent(root.transform);
+                deaths.transform.SetParent(root.transform);
+                BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
+                rowType.GetField("_deadIcon", flags).SetValue(row, icon);
+                rowType.GetField("_deadOverlay", flags).SetValue(row, overlay);
+                rowType.GetField("_deathsText", flags).SetValue(row, deaths);
+                object[] values = { 1, "测试玩家", 8, 4, 2, 1000, true, false, false, false, true };
+                rowType.GetMethod("Bind").Invoke(row, values);
+                Assert.That(icon.gameObject.activeSelf && overlay.gameObject.activeSelf, Is.True);
+                values[10] = false;
+                rowType.GetMethod("Bind").Invoke(row, values);
+                Assert.That(icon.gameObject.activeSelf || overlay.gameObject.activeSelf, Is.False);
+                Assert.That(textType.GetProperty("text").GetValue(deaths), Is.EqualTo("4"));
+                Assert.That(deaths.gameObject.activeSelf, Is.True);
+            }
+            finally
+            {
+                Object.DestroyImmediate(root);
+            }
+        }
+
+        [Test]
         public void StagePrefab_KeepsAuthoredHierarchyAndRequiredReferences()
         {
             GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(StagePath);

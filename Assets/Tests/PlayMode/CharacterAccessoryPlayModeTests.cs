@@ -66,6 +66,7 @@ namespace GunDemo.Tests
             Component model = CreateActor("Player", "PlayerCharacterModelCtrl");
             Animator body = Property<Animator>(model, "CurrentBodyAnimator");
             Animator arms = Property<Animator>(model, "FirstPersonAnimator");
+            int gameplayColliderCount = _actor.GetComponentsInChildren<Collider>(true).Length;
             SkinnedMeshRenderer skin = (SkinnedMeshRenderer)Call(model, "GetCurrentArmsRenderer");
             Renderer bodyRenderer = null;
             foreach (Renderer renderer in (Renderer[])Call(model, "GetCurrentBodyRenderers"))
@@ -92,6 +93,17 @@ namespace GunDemo.Tests
             BindPoint(armsDisplay, point);
             yield return null;
             yield return null;
+            Assert.That(_actor.GetComponentsInChildren<Collider>(true).Length, Is.EqualTo(gameplayColliderCount),
+                "挂件不得给玩家、身体或手臂增加游戏碰撞组件。");
+            object bodyPhysics = Field(GetVisual(bodyDisplay), "_physics");
+            object armsPhysics = Field(GetVisual(armsDisplay), "_physics");
+            Assert.That(bodyPhysics, Is.Not.Null);
+            Assert.That(armsPhysics, Is.Not.Null);
+            Rigidbody bodyPhysicsBody = Property<Rigidbody>(bodyPhysics, "Body");
+            Rigidbody armsPhysicsBody = Property<Rigidbody>(armsPhysics, "Body");
+            Assert.That(bodyPhysicsBody.gameObject.scene.GetPhysicsScene(), Is.Not.EqualTo(Physics.defaultPhysicsScene));
+            Assert.That(armsPhysicsBody.gameObject.scene.GetPhysicsScene(), Is.Not.EqualTo(bodyPhysicsBody.gameObject.scene.GetPhysicsScene()));
+            Assert.That(Property<int>(bodyPhysics, "ObstacleCount"), Is.GreaterThan(6));
             AssertVisible(bodyDisplay, true);
             AssertVisible(armsDisplay, true);
             GameObject bodySocket = GetLoadedSocketInstance(bodyDisplay);

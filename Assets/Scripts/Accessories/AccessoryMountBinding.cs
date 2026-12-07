@@ -18,6 +18,57 @@ public sealed class AccessoryMountBinding
     private Renderer _visibilitySource;
     private bool _hasVisibilitySource;
 
+    public Transform Root { get { return _root; } }
+
+    public void AddCollisionShapes(PhysicsTether tether)
+    {
+        if (!IsValid || tether == null)
+        {
+            return;
+        }
+        if (!_isCharacter)
+        {
+            foreach (Renderer renderer in _root.GetComponentsInChildren<Renderer>(true))
+            {
+                if (!renderer.GetComponentInParent<AccessoryVisualCtrl>(true) &&
+                    (renderer is MeshRenderer || renderer is SkinnedMeshRenderer))
+                {
+                    tether.AddMesh(renderer);
+                }
+            }
+            return;
+        }
+        AddCapsule(tether, HumanBodyBones.LeftUpperArm, HumanBodyBones.LeftLowerArm, 0.033f);
+        AddCapsule(tether, HumanBodyBones.LeftLowerArm, HumanBodyBones.LeftHand, 0.026f);
+        AddCapsule(tether, HumanBodyBones.LeftHand, HumanBodyBones.LeftMiddleProximal, 0.024f);
+        AddCapsule(tether, HumanBodyBones.RightUpperArm, HumanBodyBones.RightLowerArm, 0.033f);
+        AddCapsule(tether, HumanBodyBones.RightLowerArm, HumanBodyBones.RightHand, 0.026f);
+        AddCapsule(tether, HumanBodyBones.RightHand, HumanBodyBones.RightMiddleProximal, 0.024f);
+        if (_isFirstPerson)
+        {
+            return;
+        }
+        AddCapsule(tether, HumanBodyBones.Hips, HumanBodyBones.Spine, 0.105f);
+        AddCapsule(tether, HumanBodyBones.Spine, HumanBodyBones.Chest, 0.105f);
+        AddCapsule(tether, HumanBodyBones.Chest, HumanBodyBones.UpperChest, 0.095f);
+        AddCapsule(tether, HumanBodyBones.Neck, HumanBodyBones.Head, 0.062f);
+        AddCapsule(tether, HumanBodyBones.Head, HumanBodyBones.Head, 0.075f);
+        AddCapsule(tether, HumanBodyBones.LeftUpperLeg, HumanBodyBones.LeftLowerLeg, 0.065f);
+        AddCapsule(tether, HumanBodyBones.LeftLowerLeg, HumanBodyBones.LeftFoot, 0.042f);
+        AddCapsule(tether, HumanBodyBones.RightUpperLeg, HumanBodyBones.RightLowerLeg, 0.065f);
+        AddCapsule(tether, HumanBodyBones.RightLowerLeg, HumanBodyBones.RightFoot, 0.042f);
+    }
+
+    private void AddCapsule(PhysicsTether tether, HumanBodyBones start, HumanBodyBones end, float radius)
+    {
+        Transform first = _bones[(int)start];
+        Transform second = _bones[(int)end];
+        if (first)
+        {
+            tether.AddCapsule(first, second ? second : first, radius * _characterScale);
+        }
+    }
+
     public bool IsValid
     {
         get

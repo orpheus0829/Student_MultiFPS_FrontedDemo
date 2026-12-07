@@ -6,7 +6,9 @@ using System.Reflection;
 using System.Text.RegularExpressions;
 using NUnit.Framework;
 using UnityEditor;
+using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 
 namespace GunDemo.Tests
@@ -35,6 +37,7 @@ namespace GunDemo.Tests
             _storageField.SetValue(null, storage);
             _settings = UnityEngine.Object.Instantiate(AssetDatabase.LoadAssetAtPath<ScriptableObject>(
                 "Assets/SO/Accessories/SharedMountSettings.asset"));
+            ((IList)_settings.GetType().GetField("_hosts", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(_settings)).Clear();
         }
 
         [TearDown]
@@ -90,6 +93,91 @@ namespace GunDemo.Tests
             Assert.That(JsonUtility.ToJson(sharedOnly), Is.EqualTo(sourceBefore));
             Assert.That(EditorJsonUtility.ToJson(_settings), Is.EqualTo(settingsBefore));
             Assert.That(EditorJsonUtility.ToJson(definition), Is.EqualTo(definitionBefore));
+        }
+
+        [Test]
+        public void SameAccessoryOnRifleAndPistol_PersistsIndependentlyAndClearsOnlySelectedWeapon()
+        {
+            object account = CreateService("authoring.two-weapons");
+            object slot = FindDefaultSlot("Weapon", "Suspended");
+            string slotId = Read<string>(slot, "Id");
+            Assert.That(TrySetSlot(account, "Weapon", "ak", slotId, C4Id, out string error), Is.True, error);
+            Assert.That(TrySetSlot(account, "Weapon", "m1911", slotId, C4Id, out error), Is.True, error);
+
+            object reloaded = CreateService("authoring.two-weapons");
+            Assert.That(GetSlotResource(slot, GetEffectiveBindings(reloaded, "Weapon", "ak")), Is.EqualTo(C4Id));
+            Assert.That(GetSlotResource(slot, GetEffectiveBindings(reloaded, "Weapon", "m1911")), Is.EqualTo(C4Id));
+            Assert.That(TrySetSlot(reloaded, "Weapon", "m1911", slotId, null, out error), Is.True, error);
+
+            reloaded = CreateService("authoring.two-weapons");
+            Assert.That(GetSlotResource(slot, GetEffectiveBindings(reloaded, "Weapon", "ak")), Is.EqualTo(C4Id));
+            Assert.That(GetEffectiveBindings(reloaded, "Weapon", "m1911"), Is.Empty);
+        }
+
+        [Test]
+        public void HostSpecificSlot_OnlyAcceptsEquipmentForItsOwnWeapon()
+        {
+            object account = CreateService("authoring.host-slot");
+            object target = Parse("AccessoryTargets", "Weapon");
+            object slot = Invoke(_settings, "AddHostSlot", target, "m1911", Parse("AccessoryKind", "Suspended"), "手枪独有点");
+            string id = Read<string>(slot, "Id");
+            Assert.That(TrySetSlot(account, "Weapon", "m1911", id, C4Id, out string error), Is.True, error);
+            Assert.That(TrySetSlot(account, "Weapon", "ak", id, C4Id, out error), Is.False);
+            Assert.That(GetEffectiveBindings(account, "Weapon", "ak"), Is.Empty);
+            Assert.That(GetSlotResource(slot, GetEffectiveBindings(CreateService("authoring.host-slot"), "Weapon", "m1911")), Is.EqualTo(C4Id));
+        }
+
+        [Test]
+        public void ReenablingWindow_RebuildsAccountChoicesAfterTransientCacheIsLost()
+        {
+            Scene previous = SceneManager.GetActiveScene();
+            Scene isolation = SceneManager.GetSceneByPath("Assets/A_Scenes/example.unity");
+            bool opened = !isolation.IsValid() || !isolation.isLoaded;
+            if (opened)
+            {
+                isolation = EditorSceneManager.OpenScene("Assets/A_Scenes/example.unity", OpenSceneMode.Additive);
+            }
+            SceneManager.SetActiveScene(isolation);
+            ScriptableObject window = null;
+            try
+            {
+                Type type = FindType("AccessoryAuthoringWindow");
+                window = ScriptableObject.CreateInstance(type);
+                window.hideFlags = HideFlags.HideAndDontSave;
+                const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
+                IList choices = (IList)type.GetField("_accountChoices", flags).GetValue(window);
+                Assert.That(choices.Count, Is.GreaterThan(0));
+                type.GetMethod("OnDisable", flags).Invoke(window, null);
+                choices.Clear();
+                type.GetMethod("OnEnable", flags).Invoke(window, null);
+                Assert.That(choices.Count, Is.GreaterThan(0));
+                bool foundC4 = false;
+                foreach (object choice in choices)
+                {
+                    if ((string)Field(choice, "ResourceId") == C4Id)
+                    {
+                        foundC4 = true;
+                        object definition = Field(choice, "Definition");
+                        Assert.That(Invoke(definition, "Supports", Parse("AccessoryTargets", "Weapon")), Is.True);
+                    }
+                }
+                Assert.That(foundC4, Is.True);
+            }
+            finally
+            {
+                if (window)
+                {
+                    UnityEngine.Object.DestroyImmediate(window);
+                }
+                if (previous.IsValid() && previous.isLoaded)
+                {
+                    SceneManager.SetActiveScene(previous);
+                }
+                if (opened)
+                {
+                    EditorSceneManager.CloseScene(isolation, true);
+                }
+            }
         }
 
         [Test]

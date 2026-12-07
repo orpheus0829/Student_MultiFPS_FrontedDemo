@@ -39,6 +39,7 @@ public class FirstPersonCameraCtrl : MonoBehaviour
     private PlayerMoveCtrl _moveCtrl;
     private PlayerActionCtrl _actionCtrl;
     private PlayerAnimationCtrl _animationCtrl;
+    private PlayerCharacterModelCtrl _characterModelCtrl;
     private PlayerWeaponViewCtrl _weaponViewCtrl;
     private PlayerViewEndpoint _viewEndpoint;
     private Vector3 _pitchPivotBasePosition;
@@ -110,6 +111,7 @@ public class FirstPersonCameraCtrl : MonoBehaviour
         }
 
         _animationCtrl = GetComponentInParent<PlayerAnimationCtrl>();
+        _characterModelCtrl = GetComponentInParent<PlayerCharacterModelCtrl>();
         _weaponViewCtrl = GetComponentInParent<PlayerWeaponViewCtrl>();
         if (_animationCtrl)
         {
@@ -151,6 +153,11 @@ public class FirstPersonCameraCtrl : MonoBehaviour
         {
             _actionCtrl.FireShot += FaceAimDirection;
         }
+    }
+
+    private void Start()
+    {
+        RefreshCharacterVisibility();
     }
 
     private void OnDisable()
@@ -601,7 +608,18 @@ public class FirstPersonCameraCtrl : MonoBehaviour
             (_controlAuthority && !_controlAuthority.IsLocallyControlled &&
              (!_viewEndpoint || !_viewEndpoint.IsObserved));
 
-        if (_animationCtrl && _animationCtrl.ThirdPersonView &&
+        if (_characterModelCtrl)
+        {
+            Renderer[] bodyRenderers = _characterModelCtrl.GetCurrentBodyRenderers();
+            for (int i = 0; i < bodyRenderers.Length; i++)
+            {
+                if (bodyRenderers[i])
+                {
+                    bodyRenderers[i].forceRenderingOff = !effectiveVisible;
+                }
+            }
+        }
+        else if (_animationCtrl && _animationCtrl.ThirdPersonView &&
             _animationCtrl.ThirdPersonView.CharacterAnimator)
         {
             Transform characterRoot = _animationCtrl.ThirdPersonView.CharacterAnimator.transform;

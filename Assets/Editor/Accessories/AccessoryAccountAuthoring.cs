@@ -21,7 +21,7 @@ public static class AccessoryAccountAuthoring
             error = "请选择一个角色或枪械。";
             return false;
         }
-        AccessoryMountSlot slot = settings ? settings.FindSlot(mountId) : null;
+        AccessoryMountSlot slot = settings ? settings.FindHostSlot(target, hostId, mountId) : null;
         if (slot == null || slot.Target != target)
         {
             error = "这个挂载点不存在，或不属于当前对象。";
@@ -47,7 +47,7 @@ public static class AccessoryAccountAuthoring
         string bindingId = null;
         for (int i = bindings.Count - 1; i >= 0; i--)
         {
-            if (IsBoundToSlot(settings, slot, bindings[i]))
+            if (IsBoundToSlot(settings.GetHostSlots(target, hostId), slot, bindings[i]))
             {
                 bindingId = bindings[i].BindingId;
                 bindings.RemoveAt(i);
@@ -80,7 +80,7 @@ public static class AccessoryAccountAuthoring
         }
         for (int i = 0; i < bindings.Count; i++)
         {
-            if (IsBoundToSlot(settings, slot, bindings[i]))
+            if (IsBoundToSlot(settings.Slots, slot, bindings[i]))
             {
                 return bindings[i].DefinitionResourceId;
             }
@@ -88,7 +88,24 @@ public static class AccessoryAccountAuthoring
         return null;
     }
 
-    private static bool IsBoundToSlot(AccessoryMountSettingsSO settings, AccessoryMountSlot slot,
+    public static string GetHostSlotDefinitionResourceId(AccessoryMountSettingsSO settings, AccessoryTargets target,
+        string hostId, AccessoryMountSlot slot, IReadOnlyList<AccessoryEquipmentData> bindings)
+    {
+        if (!settings || slot == null || bindings == null)
+        {
+            return null;
+        }
+        foreach (AccessoryEquipmentData binding in bindings)
+        {
+            if (IsBoundToSlot(settings.GetHostSlots(target, hostId), slot, binding))
+            {
+                return binding.DefinitionResourceId;
+            }
+        }
+        return null;
+    }
+
+    private static bool IsBoundToSlot(IReadOnlyList<AccessoryMountSlot> slots, AccessoryMountSlot slot,
         AccessoryEquipmentData binding)
     {
         if (binding == null || binding.Target != slot.Target)
@@ -104,7 +121,6 @@ public static class AccessoryAccountAuthoring
         {
             return false;
         }
-        IReadOnlyList<AccessoryMountSlot> slots = settings.Slots;
         for (int i = 0; i < slots.Count; i++)
         {
             AccessoryMountSlot current = slots[i];

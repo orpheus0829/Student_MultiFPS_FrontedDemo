@@ -19,7 +19,6 @@ public sealed class CharacterAccessoryCtrl : MonoBehaviour
     [SerializeField, InspectorName("大厅角色模型")] private LobbyCharacterModelCtrl _lobby;
 
     private PlayerWeaponViewCtrl _weapons;
-    private WeaponActionCtrl _weaponActions;
     private PlayerControlAuthorityCtrl _authority;
     private PlayerInputCtrl _playerInput;
     private LobbyPlayerInputCtrl _lobbyInput;
@@ -43,6 +42,8 @@ public sealed class CharacterAccessoryCtrl : MonoBehaviour
     private bool _manualEquipment;
     private bool _followActiveAccount;
     private bool _started;
+    private ResourceScope _preloadResources;
+    private readonly Dictionary<string, Task> _preloads = new Dictionary<string, Task>();
     private Task _preparationTask = Task.CompletedTask;
     private Task _characterPreparationTask = Task.CompletedTask;
     private Task _weaponPreparationTask = Task.CompletedTask;
@@ -71,7 +72,6 @@ public sealed class CharacterAccessoryCtrl : MonoBehaviour
             TryGetComponent(out _lobby);
         }
         TryGetComponent(out _weapons);
-        TryGetComponent(out _weaponActions);
         TryGetComponent(out _authority);
         TryGetComponent(out _playerInput);
         TryGetComponent(out _lobbyInput);
@@ -82,10 +82,6 @@ public sealed class CharacterAccessoryCtrl : MonoBehaviour
         if (_authority)
         {
             _authority.AuthorityChanged += HandleAuthorityChanged;
-        }
-        if (_weapons)
-        {
-            _weapons.FirstPersonWeaponReady += HandleWeaponReady;
         }
         if (_started)
         {
@@ -136,11 +132,8 @@ public sealed class CharacterAccessoryCtrl : MonoBehaviour
         {
             _authority.AuthorityChanged -= HandleAuthorityChanged;
         }
-        if (_weapons)
-        {
-            _weapons.FirstPersonWeaponReady -= HandleWeaponReady;
-        }
         ClearVisuals();
+        ReleasePreloads();
     }
 
     public Task<bool> ShowAsync(string definitionResourceId)
@@ -273,13 +266,77 @@ public sealed class CharacterAccessoryCtrl : MonoBehaviour
         RefreshControllerAccount();
     }
 
-    private void HandleWeaponReady(WeaponDefinitionSO definition, Transform muzzle)
+    public Task PrepareWeaponPresentationAsync()
     {
+        if (!_weapons || !isActiveAndEnabled)
+        {
+            return Task.CompletedTask;
+        }
         if (!_manualEquipment)
         {
             RefreshControllerAccount();
         }
-        _weaponPreparationTask = RefreshWeaponsAsync();
+        RefreshAccount();
+        if (_firstWeapon != _weapons.FirstPersonWeapon || _thirdWeapon != _weapons.ThirdPersonWeapon || _weaponId != GetWeaponId())
+        {
+            _weaponPreparationTask = RefreshWeaponsAsync();
+        }
+        return _weaponPreparationTask;
+    }
+
+    public Task PreloadWeaponAsync(WeaponDefinitionSO definition)
+    {
+        if (!definition || !isActiveAndEnabled)
+        {
+            return Task.CompletedTask;
+        }
+        if (!_manualEquipment)
+        {
+            RefreshControllerAccount();
+        }
+        RefreshAccount();
+        List<Task> tasks = new List<Task>();
+        foreach (AccessoryEquipmentData equipment in _equipment.GetEffectiveBindings(AccessoryTargets.Weapon, definition.Basic.WeaponId))
+        {
+            if (!_preloads.TryGetValue(equipment.DefinitionResourceId, out Task task))
+            {
+                if (_preloadResources == null)
+                {
+                    _preloadResources = new ResourceScope(ResourceMgr.instance);
+                }
+                task = PreloadDefinitionAsync(_preloadResources, equipment.DefinitionResourceId);
+                _preloads.Add(equipment.DefinitionResourceId, task);
+            }
+            tasks.Add(task);
+        }
+        return Task.WhenAll(tasks);
+    }
+
+    private static async Task PreloadDefinitionAsync(ResourceScope resources, string resourceId)
+    {
+        AccessoryDefinitionSO definition = await resources.LoadAsync<AccessoryDefinitionSO>(resourceId);
+        if (!definition || resources.IsDisposed)
+        {
+            return;
+        }
+        List<Task> tasks = new List<Task>
+        {
+            resources.LoadAsync<AccessoryMountSettingsSO>(AccessoryMountSettingsSO.DefaultResourceId),
+            resources.LoadAsync<GameObject>(definition.PrefabResourceId)
+        };
+        if (definition.Kind == AccessoryKind.Suspended)
+        {
+            tasks.Add(resources.LoadAsync<GameObject>(definition.SocketPrefabResourceId));
+            tasks.Add(resources.LoadAsync<Material>(definition.CordMaterialResourceId));
+        }
+        await Task.WhenAll(tasks);
+    }
+
+    private void ReleasePreloads()
+    {
+        _preloadResources?.Dispose();
+        _preloadResources = null;
+        _preloads.Clear();
     }
 
     private Task<bool> ApplyEquipmentAsync(AccountAccessoryData data)
@@ -298,6 +355,7 @@ public sealed class CharacterAccessoryCtrl : MonoBehaviour
                 StringValue = json
             });
         }
+        ReleasePreloads();
         ClearVisuals();
         _equipment = copy;
         _equipmentJson = json;
@@ -339,27 +397,22 @@ public sealed class CharacterAccessoryCtrl : MonoBehaviour
             {
                 _definitionResourceId = visual.Equipment.DefinitionResourceId;
             }
-            if (visual.Primary)
-            {
-                visual.Primary.Clear();
-            }
-            if (visual.Secondary)
-            {
-                visual.Secondary.Clear();
-            }
             if (!_body || !isActiveAndEnabled)
             {
                 continue;
             }
-            visual.Primary = EnsureDisplay(visual.Primary, visual.Equipment.BindingId + "_身体");
-            tasks.Add(visual.Primary.ShowEquipmentOnCharacterAsync(visual.Equipment, _body, visibility));
+            visual.Primary = CreateDisplay(visual.Equipment.BindingId + "_身体");
+            visual.Primary.SetHostIdentity(_modelId);
+            tasks.Add(_lobby ? visual.Primary.ShowEquipmentOnLobbyCharacterAsync(visual.Equipment, _body, visibility)
+                : visual.Primary.ShowEquipmentOnCharacterAsync(visual.Equipment, _body, visibility));
             if (!_bodyDisplay)
             {
                 _bodyDisplay = visual.Primary;
             }
             if (_arms && _skin)
             {
-                visual.Secondary = EnsureDisplay(visual.Secondary, visual.Equipment.BindingId + "_手臂");
+                visual.Secondary = CreateDisplay(visual.Equipment.BindingId + "_手臂");
+                visual.Secondary.SetHostIdentity(_modelId);
                 tasks.Add(visual.Secondary.ShowEquipmentOnFirstPersonAsync(visual.Equipment, _arms, _skin));
                 if (!_armsDisplay)
                 {
@@ -388,27 +441,21 @@ public sealed class CharacterAccessoryCtrl : MonoBehaviour
             {
                 continue;
             }
-            if (visual.Primary)
-            {
-                visual.Primary.Clear();
-            }
-            if (visual.Secondary)
-            {
-                visual.Secondary.Clear();
-            }
             if (!isActiveAndEnabled)
             {
                 continue;
             }
             if (_firstWeapon)
             {
-                visual.Primary = EnsureDisplay(visual.Primary, visual.Equipment.BindingId + "_第一人称枪");
+                visual.Primary = CreateDisplay(visual.Equipment.BindingId + "_第一人称枪");
+                visual.Primary.SetHostIdentity(_weaponId);
                 tasks.Add(visual.Primary.ShowEquipmentOnWeaponAsync(visual.Equipment, _firstWeapon.transform,
                     _weapons.MuzzlePoint, firstVisibility));
             }
             if (_thirdWeapon)
             {
-                visual.Secondary = EnsureDisplay(visual.Secondary, visual.Equipment.BindingId + "_第三人称枪");
+                visual.Secondary = CreateDisplay(visual.Equipment.BindingId + "_第三人称枪");
+                visual.Secondary.SetHostIdentity(_weaponId);
                 tasks.Add(visual.Secondary.ShowEquipmentOnWeaponAsync(visual.Equipment, _thirdWeapon.transform,
                     _weapons.ThirdPersonMuzzlePoint, thirdVisibility));
             }
@@ -425,7 +472,7 @@ public sealed class CharacterAccessoryCtrl : MonoBehaviour
 
     private string GetWeaponId()
     {
-        WeaponDefinitionSO definition = _weaponActions ? _weaponActions.CurrentWeaponData : null;
+        WeaponDefinitionSO definition = _weapons ? _weapons.CurrentWeaponData : null;
         return definition && definition.Basic != null ? definition.Basic.WeaponId : null;
     }
 
@@ -474,12 +521,8 @@ public sealed class CharacterAccessoryCtrl : MonoBehaviour
         return fallback;
     }
 
-    private AccessoryDisplayCtrl EnsureDisplay(AccessoryDisplayCtrl display, string displayName)
+    private AccessoryDisplayCtrl CreateDisplay(string displayName)
     {
-        if (display)
-        {
-            return display;
-        }
         GameObject root = new GameObject("装扮_" + displayName);
         root.transform.SetParent(transform, false);
         return root.AddComponent<AccessoryDisplayCtrl>();

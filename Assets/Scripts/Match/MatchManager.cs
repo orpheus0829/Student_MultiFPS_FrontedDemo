@@ -512,6 +512,12 @@ public sealed class MatchManager : BaseMgr<MatchManager>
         MatchFinished?.Invoke(winningTeam);
     }
 
+    public MatchReplayClip CreateReplayPreview()
+    {
+        return _state == MatchState.InRound
+            ? _replayRecorder?.CreatePreviewClip(_config, _roster) : null;
+    }
+
     public void SetPostMatchTransitionMovement(bool enabled)
     {
         if (_state != MatchState.MatchOver)

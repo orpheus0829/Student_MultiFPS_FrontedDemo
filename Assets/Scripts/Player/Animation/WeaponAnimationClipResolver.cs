@@ -35,6 +35,15 @@ public static class WeaponAnimationClipResolver
             }
         }
 
+        for (int i = 0; i < clips.Length; i++)
+        {
+            AnimationClip clip = clips[i];
+            if (clip && clip.name.EndsWith("_Pose", StringComparison.OrdinalIgnoreCase))
+            {
+                return clip;
+            }
+        }
+
         return null;
     }
 }

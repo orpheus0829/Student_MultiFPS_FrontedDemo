@@ -18,7 +18,7 @@ public sealed class ScoreboardPlayerRowUI : MonoBehaviour
     [SerializeField] private TMP_Text _scoreText;
 
     public void Bind(int rank, string playerName, int kills, int deaths, int assists,
-        int score, bool friendly, bool local, bool alive, bool roomOnly)
+        int score, bool friendly, bool local, bool alive, bool roomOnly, bool showLifeState = true)
     {
         gameObject.SetActive(true);
         Color side = friendly
@@ -40,13 +40,14 @@ public sealed class ScoreboardPlayerRowUI : MonoBehaviour
                 _nameLayout.preferredWidth = Mathf.Clamp(_nameText.preferredWidth, 40f, 500f);
             }
         }
+        bool showDeath = showLifeState && !roomOnly && !alive;
         if (_deadIcon)
         {
-            _deadIcon.gameObject.SetActive(!roomOnly && !alive);
+            _deadIcon.gameObject.SetActive(showDeath);
         }
         if (_deadOverlay)
         {
-            _deadOverlay.gameObject.SetActive(!roomOnly && !alive);
+            _deadOverlay.gameObject.SetActive(showDeath);
         }
         SetStatVisible(_killsText, !roomOnly, kills.ToString());
         SetStatVisible(_deathsText, !roomOnly, deaths.ToString());

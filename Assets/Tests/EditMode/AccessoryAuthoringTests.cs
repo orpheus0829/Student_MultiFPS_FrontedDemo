@@ -124,7 +124,7 @@ namespace GunDemo.Tests
         public void CharacterPresentationSwitch_PreservesUnsavedPointsAndHidesUnsupportedHead(string modelId)
         {
             CreateAuthoringScene();
-            _settings = UnityEngine.Object.Instantiate(LoadSettings());
+            _settings = CloneSettings();
             object hand = AddSlot("Character", "Suspended", "Left hand test");
             object head = AddSlot("Character", "Wear", "Head test");
             Invoke(Read<object>(hand, "Point"), "SetBone", HumanBodyBones.LeftHand);
@@ -148,7 +148,37 @@ namespace GunDemo.Tests
 
             Assert.That(Read<bool>(_preview, "SupportsMount"), Is.True);
             Assert.That(actualSkin.sharedMesh, Is.SameAs(GetCatalogArmsMesh(modelId)));
-            Assert.That(arms.GetComponentsInChildren<Animator>(true).Length, Is.EqualTo(1));
+            Assert.That(arms.GetComponentsInChildren<Animator>(true).Length, Is.EqualTo(2));
+            Assert.That(armsAnimator.enabled, Is.False);
+            Assert.That(arms.GetComponentsInChildren<MonoBehaviour>(true), Is.Empty);
+            Transform heldGun = null;
+            foreach (Transform child in armsAnimator.GetComponentsInChildren<Transform>(true))
+            {
+                if (child.name.StartsWith("持枪参照_", StringComparison.Ordinal))
+                {
+                    heldGun = child;
+                    break;
+                }
+            }
+            Assert.That(heldGun, Is.Not.Null, "手臂预览必须包含正式持枪动作对应的枪械参照。");
+            Assert.That(heldGun.parent.parent.name, Is.EqualTo("ik_hand_gun"));
+            AssertVector(heldGun.lossyScale, Vector3.one);
+            Transform leftHand = null;
+            Transform rightHand = null;
+            foreach (Transform bone in actualSkin.bones)
+            {
+                if (bone && bone.name == "hand_l")
+                {
+                    leftHand = bone;
+                }
+                if (bone && bone.name == "hand_r")
+                {
+                    rightHand = bone;
+                }
+            }
+            Assert.That(leftHand && rightHand, Is.True);
+            Assert.That(Vector3.Distance(leftHand.position, rightHand.position), Is.LessThan(0.6f),
+                "持枪时双手应收拢，不能仍是展开的参考绑姿。");
             foreach (Transform bone in actualSkin.bones)
             {
                 Assert.That(bone && bone.IsChildOf(arms.transform), Is.True);
@@ -210,8 +240,8 @@ namespace GunDemo.Tests
             Assert.That(EditorJsonUtility.ToJson(_settings), Is.EqualTo(settingsBefore));
             Assert.That(Invoke(_preview, "HasUnsavedSharedMount"), Is.True);
             Assert.That(Invoke(_preview, "SaveSharedMount"), Is.True);
-            AssertMount(Read<object>(first, "Point"), firstDraft);
-            AssertMount(Read<object>(second, "Point"), secondDraft);
+            AssertMount(ReadSavedHostPoint(first), firstDraft);
+            AssertMount(ReadSavedHostPoint(second), secondDraft);
             AssertMount(Read<object>(character, "Point"), characterBefore);
             Assert.That(Invoke(_preview, "HasUnsavedSharedMount"), Is.False);
             Assert.That(EditorJsonUtility.ToJson(LoadSettings()), Is.EqualTo(sourceBefore));
@@ -334,7 +364,7 @@ namespace GunDemo.Tests
         public void Window_HostAndTargetChangesPreserveDraftsAndSaveStableIds()
         {
             CreateAuthoringScene();
-            _settings = UnityEngine.Object.Instantiate(LoadSettings());
+            _settings = CloneSettings();
             object weapon = AddSlot("Weapon", "Wear", "Weapon integration point");
             object character = AddSlot("Character", "Suspended", "Character integration point");
             Invoke(Read<object>(character, "Point"), "SetBone", HumanBodyBones.LeftHand);
@@ -347,12 +377,15 @@ namespace GunDemo.Tests
             string sourceBefore = EditorJsonUtility.ToJson(LoadSettings());
             string settingsBefore = EditorJsonUtility.ToJson(_settings);
             BuildWindowPreview("Weapon", firstWeapon, Read<string>(weapon, "Id"));
+            object weaponDefault = Invoke(_preview, "GetCurrentMountSnapshot");
             SetSelectedPose(new Vector3(0.027f, -0.019f, 0.038f), new Vector3(17f, -31f, 23f));
             object weaponDraft = Invoke(_preview, "GetCurrentMountSnapshot");
 
             BuildWindowPreview("Weapon", secondWeapon, Read<string>(weapon, "Id"));
             Assert.That(Read<string>(_preview, "HostId"), Is.EqualTo(secondWeapon));
-            AssertMount(Invoke(_preview, "GetCurrentMountSnapshot"), weaponDraft);
+            AssertMount(Invoke(_preview, "GetCurrentMountSnapshot"), weaponDefault);
+            SetSelectedPose(new Vector3(-0.011f, 0.023f, -0.017f), new Vector3(-11f, 27f, 9f));
+            object secondWeaponDraft = Invoke(_preview, "GetCurrentMountSnapshot");
             BuildWindowPreview("Character", "character.anbi", Read<string>(character, "Id"));
             SetSelectedPose(new Vector3(-0.018f, 0.024f, 0.013f), new Vector3(-21f, 39f, 11f));
             object characterDraft = Invoke(_preview, "GetCurrentMountSnapshot");
@@ -361,8 +394,10 @@ namespace GunDemo.Tests
             AssertMount(Invoke(_preview, "GetCurrentMountSnapshot"), weaponDraft);
             Assert.That(EditorJsonUtility.ToJson(_settings), Is.EqualTo(settingsBefore));
             Assert.That(Invoke(_window, "SaveSharedMount"), Is.True);
-            AssertMount(Read<object>(weapon, "Point"), weaponDraft);
-            AssertMount(Read<object>(character, "Point"), characterDraft);
+            AssertMount(ReadSavedHostPoint(weapon, firstWeapon), weaponDraft);
+            AssertMount(ReadSavedHostPoint(weapon, secondWeapon), secondWeaponDraft);
+            AssertMount(ReadSavedHostPoint(character, "character.anbi"), characterDraft);
+            AssertMount(Read<object>(weapon, "Point"), weaponDefault);
             Assert.That(GetSlotIds(), Is.EqualTo(ids));
             Assert.That(EditorJsonUtility.ToJson(LoadSettings()), Is.EqualTo(sourceBefore));
         }
@@ -372,7 +407,7 @@ namespace GunDemo.Tests
         public void Window_UnsavedStateUsesLatestVisiblePoseAndPreservesOtherTargetDrafts(bool hasWeaponDraft)
         {
             CreateAuthoringScene();
-            _settings = UnityEngine.Object.Instantiate(LoadSettings());
+            _settings = CloneSettings();
             object character = AddSlot("Character", "Suspended", "Character status point");
             object weapon = AddSlot("Weapon", "Wear", "Weapon status point");
             Invoke(Read<object>(character, "Point"), "SetBone", HumanBodyBones.LeftHand);
@@ -407,7 +442,7 @@ namespace GunDemo.Tests
         public void Window_UnsavedStateIncludesGlobalListEditsAndClearsAfterSaving(string edit)
         {
             CreateAuthoringScene();
-            _settings = UnityEngine.Object.Instantiate(LoadSettings());
+            _settings = CloneSettings();
             object character = AddSlot("Character", "Wear", "Global status point");
             Invoke(Read<object>(character, "Point"), "SetBone", HumanBodyBones.LeftHand);
             PersistSettings();
@@ -441,7 +476,7 @@ namespace GunDemo.Tests
         public void Window_InvalidCurrentMountRejectsSavingEarlierValidDrafts()
         {
             CreateAuthoringScene();
-            _settings = UnityEngine.Object.Instantiate(LoadSettings());
+            _settings = CloneSettings();
             object slot = AddSlot("Weapon", "Suspended", "Invalid scale integration point");
             CreateIsolatedWindow();
             IList weapons = ReadField<IList>(_window, "_weapons");
@@ -464,7 +499,7 @@ namespace GunDemo.Tests
         public void Window_CloseAndReopenPreservesAllTargetDraftsAndLatestScenePlacement(string weaponKind)
         {
             CreateAuthoringScene();
-            _settings = UnityEngine.Object.Instantiate(LoadSettings());
+            _settings = CloneSettings();
             object character = AddSlot("Character", "Suspended", "Character persistent draft");
             object weapon = AddSlot("Weapon", weaponKind, "Weapon persistent draft");
             Invoke(Read<object>(character, "Point"), "SetBone", HumanBodyBones.LeftHand);
@@ -479,9 +514,11 @@ namespace GunDemo.Tests
             SetSelectedPose(new Vector3(0.023f, -0.017f, 0.031f), new Vector3(17f, -29f, 13f));
             Read<Transform>(_preview, "SocketPlacement").localScale = new Vector3(1.4f, 0.8f, 1.2f);
             Read<Transform>(_preview, "CordDirection").localRotation = Quaternion.Euler(19f, -23f, 37f);
+            Invoke(_preview, "SetAccessoryScale", 1.7f);
             object characterDraft = Invoke(_preview, "GetCurrentMountSnapshot");
             BuildWindowPreview("Weapon", weaponId, Read<string>(weapon, "Id"));
             SetSelectedPose(new Vector3(-0.019f, 0.027f, 0.038f), new Vector3(-23f, 41f, 17f));
+            Invoke(_preview, "SetAccessoryScale", 0.65f);
             if (weaponKind == "Suspended")
             {
                 Read<Transform>(_preview, "SocketPlacement").localScale = new Vector3(0.7f, 1.3f, 1.1f);
@@ -514,8 +551,8 @@ namespace GunDemo.Tests
             BuildWindowPreview("Character", "character.anbi", Read<string>(character, "Id"));
             AssertMount(Invoke(_preview, "GetCurrentMountSnapshot"), characterDraft);
             Assert.That(Invoke(_window, "SaveSharedMount"), Is.True);
-            AssertMount(Read<object>(character, "Point"), characterDraft);
-            AssertMount(Read<object>(weapon, "Point"), weaponDraft);
+            AssertMount(ReadSavedHostPoint(character), characterDraft);
+            AssertMount(ReadSavedHostPoint(weapon, weaponId), weaponDraft);
             Assert.That(EditorJsonUtility.ToJson(LoadSettings()), Is.EqualTo(sourceBefore));
         }
 
@@ -523,7 +560,7 @@ namespace GunDemo.Tests
         public void Window_EmptyMountListCanBuildPreviewAndAddItsFirstPoint()
         {
             CreateAuthoringScene();
-            _settings = UnityEngine.Object.Instantiate(LoadSettings());
+            _settings = CloneSettings();
             string[] ids = GetSlotIds();
             foreach (string id in ids)
             {
@@ -542,27 +579,102 @@ namespace GunDemo.Tests
             object expected = Invoke(_preview, "GetCurrentMountSnapshot");
 
             Assert.That(Invoke(_window, "SaveSharedMount"), Is.True);
-            AssertMount(Read<object>(slot, "Point"), expected);
+            AssertMount(ReadSavedHostPoint(slot), expected);
             Assert.That(GetSlotIds(), Is.EqualTo(new[] { Read<string>(slot, "Id") }));
         }
 
         [Test]
-        public void MountPreview_RemainsIndependentFromAccountEquipmentSelection()
+        public void MountPreviewFiltersAccessoriesAndChangesSizeWithoutChangingAccountOrSourceAssets()
         {
-            Type preview = FindType("AccessoryAuthoringPreview");
-            Assert.That(preview.GetProperty("Definition"), Is.Null);
-            Assert.That(preview.GetProperty("ModelWrapper"), Is.Null);
-            foreach (FieldInfo field in preview.GetFields(BindingFlags.Instance | BindingFlags.NonPublic))
+            CreateAuthoringScene();
+            _settings = CloneSettings();
+            object slot = AddSlot("Weapon", "Suspended", "挂件大小预览测试");
+            CreateIsolatedWindow();
+            BuildWindowPreview("Weapon", "ak", Read<string>(slot, "Id"));
+            object account = FindType("AccountDataService").GetProperty("Current").GetValue(null);
+            string equipment = JsonUtility.ToJson(Read<object>(account, "Accessories"));
+            UnityEngine.Object definition = AssetDatabase.LoadMainAssetAtPath("Assets/SO/Accessories/C4_Pocket_Charm.asset");
+            string definitionBefore = EditorJsonUtility.ToJson(definition);
+            Assert.That(Invoke(_window, "PreviewAccessory", "character.accessory.bow.data"), Is.False,
+                "佩戴类不能在穿绳点预览。");
+            Assert.That(Invoke(_window, "PreviewAccessory", "character.accessory.c4_pocket.data"), Is.True);
+            GameObject sample = Read<GameObject>(_preview, "AccessoryPreviewRoot");
+            Assert.That(sample.hideFlags & HideFlags.DontSaveInEditor, Is.Not.Zero);
+            Transform model = sample.transform.Find("试看模型位姿");
+            Vector3 originalScale = model.localScale;
+            Vector3 anchor = Read<Transform>(_preview, "Anchor").position;
+            Invoke(_preview, "SetAccessoryScale", 2f);
+            AssertVector(model.localScale, originalScale * 2f);
+            AssertVector(Read<Transform>(_preview, "Anchor").position, anchor);
+            Assert.That(Read<float>(Invoke(_preview, "GetCurrentMountSnapshot"), "AccessoryScale"), Is.EqualTo(2f));
+            Assert.That(Invoke(_window, "SaveSharedMount"), Is.True);
+            Assert.That(Read<float>(ReadSavedHostPoint(slot, "ak"), "AccessoryScale"), Is.EqualTo(2f));
+            Assert.That(JsonUtility.ToJson(Read<object>(account, "Accessories")), Is.EqualTo(equipment));
+            Assert.That(EditorJsonUtility.ToJson(definition), Is.EqualTo(definitionBefore));
+            Assert.That(Invoke(_window, "PreviewAccessory", "character.accessory.guitar.data"), Is.True);
+            Assert.That(!sample, Is.True, "切换试看须移除旧模型。");
+            GameObject replacement = Read<GameObject>(_preview, "AccessoryPreviewRoot");
+            Assert.That(Invoke(_window, "PreviewAccessory", new object[] { null }), Is.True);
+            Assert.That(!replacement, Is.True);
+        }
+
+        [TestCase("character.anbi")]
+        [TestCase("character.ellen")]
+        [TestCase("character.zhuyuan")]
+        [TestCase("character.belle")]
+        public void LobbyHostUsesItsActualLoadSourceAndNeverIncludesFirstPersonArms(string modelId)
+        {
+            CreateAuthoringScene();
+            _host = CreateCatalogCharacterHost(modelId, "LobbyBody", out Animator animator, out SkinnedMeshRenderer skin);
+            Assert.That(animator && animator.isHuman, Is.True);
+            Assert.That(skin, Is.Null);
+            Assert.That(_host.name, Does.EndWith("_大厅"));
+            Assert.That(_host.GetComponentsInChildren<MonoBehaviour>(true), Is.Empty);
+            Assert.That(_host.GetComponentsInChildren<Collider>(true), Is.Empty);
+            int visible = 0;
+            foreach (Renderer renderer in _host.GetComponentsInChildren<Renderer>(true))
             {
-                Assert.That(field.FieldType.Name, Is.Not.EqualTo("AccessoryDefinitionSO"), field.Name);
-                if (field.FieldType.IsGenericType)
+                if (renderer.enabled)
                 {
-                    foreach (Type argument in field.FieldType.GetGenericArguments())
-                    {
-                        Assert.That(argument.Name, Is.Not.EqualTo("AccessoryDefinitionSO"), field.Name);
-                    }
+                    Assert.That(renderer.transform.IsChildOf(animator.transform), Is.True);
+                    visible++;
                 }
             }
+            Assert.That(visible, Is.GreaterThan(0));
+        }
+
+        [Test]
+        public void SwitchingLobbyAndBattleKeepsCordDimensionsAndSavesIndependentCharacterPoses()
+        {
+            CreateAuthoringScene();
+            _settings = CloneSettings();
+            object slot = AddSlot("Character", "Suspended", "独立大厅点测试");
+            Invoke(Read<object>(slot, "Point"), "SetBone", HumanBodyBones.LeftHand);
+            string id = Read<string>(slot, "Id");
+            HideOtherPreviewRoots(null);
+            CreateIsolatedWindow();
+            BuildWindowPreview("Character", "character.anbi", id);
+            Invoke(_preview, "SetCordDimensions", 0.11f, 0.0022f);
+            SetSelectedPose(new Vector3(0.02f, 0.01f, -0.03f), new Vector3(13f, 27f, -19f));
+            object battle = Invoke(_preview, "GetCurrentMountSnapshot");
+            _window.GetType().GetField("_characterPresentation", BindingFlags.Instance | BindingFlags.NonPublic)
+                .SetValue(_window, Parse("AccessoryCharacterPresentation", "LobbyBody"));
+            BuildWindowPreview("Character", "character.anbi", id);
+            Invoke(_preview, "SetCordDimensions", 0.05f, 0.0015f);
+            SetSelectedPose(new Vector3(-0.04f, 0.03f, 0.01f), new Vector3(25f, -31f, 17f));
+            object lobby = Invoke(_preview, "GetCurrentMountSnapshot");
+            _window.GetType().GetField("_characterPresentation", BindingFlags.Instance | BindingFlags.NonPublic)
+                .SetValue(_window, Parse("AccessoryCharacterPresentation", "BattleBody"));
+            BuildWindowPreview("Character", "character.anbi", id);
+            AssertMount(Invoke(_preview, "GetCurrentMountSnapshot"), battle);
+            Assert.That(Read<float>(Read<object>(_preview, "MountPoint"), "CordLength"), Is.EqualTo(0.11f));
+            Assert.That(Invoke(_window, "SaveSharedMount"), Is.True);
+            AssertMount(ReadSavedHostPoint(slot), battle);
+            object savedSlot = Invoke(_settings, "FindHostSlot", Parse("AccessoryTargets", "Character"), "character.anbi", id);
+            object savedLobby = Invoke(savedSlot, "GetPoint", Parse("AccessoryCharacterPresentation", "LobbyBody"));
+            AssertMount(savedLobby, lobby);
+            Assert.That(Read<float>(savedLobby, "CordLength"), Is.EqualTo(0.05f));
+            Assert.That(Read<float>(savedLobby, "CordWidth"), Is.EqualTo(0.0015f));
         }
 
         [TestCase(false)]
@@ -635,7 +747,7 @@ namespace GunDemo.Tests
         private void CreateWeaponPreview(string kind, out object slot)
         {
             CreateAuthoringScene();
-            _settings = UnityEngine.Object.Instantiate(LoadSettings());
+            _settings = CloneSettings();
             slot = AddSlot("Weapon", kind, "Selected test point");
             _host = new GameObject("AuthoringWeaponHost");
             _host.transform.SetParent(_root.transform, false);
@@ -658,6 +770,13 @@ namespace GunDemo.Tests
             _preview = ScriptableObject.CreateInstance(FindType("AccessoryAuthoringPreview"));
             Invoke(_preview, "Initialize", _root, _settings, Parse("AccessoryTargets", target), hostId, _host,
                 animator, muzzle, Parse("AccessoryCharacterPresentation", presentation), skin, selectedId, null);
+        }
+
+        private object ReadSavedHostPoint(object slot, string hostId = null)
+        {
+            object saved = Invoke(_settings, "FindHostSlot", Read<object>(slot, "Target"),
+                hostId ?? Read<string>(_preview, "HostId"), Read<string>(slot, "Id"));
+            return Read<object>(saved, "Point");
         }
 
         private object AddSlot(string target, string kind, string name)
@@ -801,6 +920,13 @@ namespace GunDemo.Tests
             throw new InvalidOperationException("Missing character: " + modelId);
         }
 
+        private static ScriptableObject CloneSettings()
+        {
+            ScriptableObject settings = UnityEngine.Object.Instantiate(LoadSettings());
+            ((IList)settings.GetType().GetField("_hosts", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(settings)).Clear();
+            return settings;
+        }
+
         private static ScriptableObject LoadSettings()
         {
             ScriptableObject settings = AssetDatabase.LoadAssetAtPath<ScriptableObject>(
@@ -817,6 +943,7 @@ namespace GunDemo.Tests
             Assert.That(Quaternion.Angle(Quaternion.Euler(Read<Vector3>(actual, "EulerAngles")),
                 Quaternion.Euler(Read<Vector3>(expected, "EulerAngles"))), Is.LessThan(0.02f));
             AssertVector(Read<Vector3>(actual, "SocketScale"), Read<Vector3>(expected, "SocketScale"));
+            Assert.That(Read<float>(actual, "AccessoryScale"), Is.EqualTo(Read<float>(expected, "AccessoryScale")));
             Assert.That(Quaternion.Angle(Quaternion.Euler(Read<Vector3>(actual, "CordExitEulerAngles")),
                 Quaternion.Euler(Read<Vector3>(expected, "CordExitEulerAngles"))), Is.LessThan(0.02f));
         }

@@ -258,7 +258,7 @@ public sealed class ScoreboardUI : MonoBehaviour
             bool alive = participant.IsBound && participant.Health && !participant.Health.IsDead;
             _rows[i].Bind(i + 1, displayName, participant.Kills, participant.Deaths,
                 participant.Assists, participant.Score, friendly,
-                participant.IsLocalPlayer, alive, false);
+                participant.IsLocalPlayer, alive, false, _manager.State != MatchState.MatchOver);
         }
         if (_teamDivider && !solo)
         {

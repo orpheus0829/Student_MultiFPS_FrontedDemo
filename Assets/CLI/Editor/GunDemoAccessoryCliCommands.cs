@@ -388,52 +388,88 @@ public static class GunDemoAccessoryCliCommands
         InspectRegistration(path, AccessoryMountSettingsSO.DefaultResourceId, "type.data",
             addressables, report.Problems);
         GunDemoAccessoryMountSummary summary = new GunDemoAccessoryMountSummary { AssetPath = path };
-        HashSet<string> ids = new HashSet<string>(StringComparer.Ordinal);
+        List<AccessoryMountHost> sources = new List<AccessoryMountHost>();
+        AccessoryMountHost defaults = new AccessoryMountHost { HostId = "default" };
         foreach (AccessoryMountSlot slot in settings.Slots)
         {
-            if (slot == null)
+            defaults.Slots.Add(slot);
+        }
+        sources.Add(defaults);
+        HashSet<string> hostIds = new HashSet<string>(StringComparer.Ordinal);
+        foreach (AccessoryMountHost host in settings.Hosts)
+        {
+            if (host == null || string.IsNullOrWhiteSpace(host.HostId) || host.Slots == null ||
+                (host.Target != AccessoryTargets.Character && host.Target != AccessoryTargets.Weapon) ||
+                !hostIds.Add((int)host.Target + ":" + host.HostId))
             {
-                report.Problems.Add(path + " 包含空安装点");
+                report.Problems.Add(path + " 包含无效或重复的角色/武器安装点配置");
                 continue;
             }
-            if (string.IsNullOrWhiteSpace(slot.Id))
+            sources.Add(host);
+        }
+        foreach (AccessoryMountHost source in sources)
+        {
+            HashSet<string> ids = new HashSet<string>(StringComparer.Ordinal);
+            foreach (AccessoryMountSlot slot in source.Slots)
             {
-                report.Problems.Add(path + " 安装点 ID 为空");
+                if (slot == null)
+                {
+                    report.Problems.Add(path + " 包含空安装点");
+                    continue;
+                }
+                if (string.IsNullOrWhiteSpace(slot.Id))
+                {
+                    report.Problems.Add(path + " 安装点 ID 为空");
+                }
+                else if (!ids.Add(slot.Id))
+                {
+                    report.Problems.Add(path + " 安装点 ID 重复：" + slot.Id);
+                }
+                if (string.IsNullOrWhiteSpace(slot.DisplayName))
+                {
+                    report.Problems.Add(path + " 安装点名称为空：" + slot.Id);
+                }
+                if (slot.Target != AccessoryTargets.Character && slot.Target != AccessoryTargets.Weapon)
+                {
+                    report.Problems.Add(path + " 安装点对象必须是角色或武器：" + slot.Id);
+                }
+                if (source != defaults && slot.Target != source.Target)
+                {
+                    report.Problems.Add(path + " 安装点与宿主类别不匹配：" + source.HostId + "/" + slot.Id);
+                }
+                if (slot.Kind != AccessoryKind.Suspended && slot.Kind != AccessoryKind.Wear)
+                {
+                    report.Problems.Add(path + " 安装点类型无效：" + slot.Id);
+                }
+                if (slot.Point == null || !slot.Point.IsValid)
+                {
+                    report.Problems.Add(path + " 安装点位姿无效：" + slot.Id);
+                }
+                AccessoryMountPoint lobbyPoint = slot.GetPoint(AccessoryCharacterPresentation.LobbyBody);
+                if (lobbyPoint == null || !lobbyPoint.IsValid)
+                {
+                    report.Problems.Add(path + " 大厅安装点位姿无效：" + slot.Id);
+                }
+                summary.Slots.Add(new GunDemoAccessoryMountSlotSummary
+                {
+                    Id = slot.Id,
+                    HostId = source.HostId,
+                    DisplayName = slot.DisplayName,
+                    Target = slot.Target.ToString(),
+                    Kind = slot.Kind.ToString(),
+                    BattlePoint = slot.Point == null ? null : JObject.Parse(JsonUtility.ToJson(slot.Point)),
+                    LobbyPoint = slot.Target == AccessoryTargets.Character && lobbyPoint != null
+                        ? JObject.Parse(JsonUtility.ToJson(lobbyPoint)) : null
+                });
             }
-            else if (!ids.Add(slot.Id))
-            {
-                report.Problems.Add(path + " 安装点 ID 重复：" + slot.Id);
-            }
-            if (string.IsNullOrWhiteSpace(slot.DisplayName))
-            {
-                report.Problems.Add(path + " 安装点名称为空：" + slot.Id);
-            }
-            if (slot.Target != AccessoryTargets.Character && slot.Target != AccessoryTargets.Weapon)
-            {
-                report.Problems.Add(path + " 安装点对象必须是角色或武器：" + slot.Id);
-            }
-            if (slot.Kind != AccessoryKind.Suspended && slot.Kind != AccessoryKind.Wear)
-            {
-                report.Problems.Add(path + " 安装点类型无效：" + slot.Id);
-            }
-            if (slot.Point == null || !slot.Point.IsValid)
-            {
-                report.Problems.Add(path + " 安装点位姿无效：" + slot.Id);
-            }
-            summary.Slots.Add(new GunDemoAccessoryMountSlotSummary
-            {
-                Id = slot.Id,
-                DisplayName = slot.DisplayName,
-                Target = slot.Target.ToString(),
-                Kind = slot.Kind.ToString()
-            });
         }
         using (SerializedObject owner = new SerializedObject(settings))
         {
             SerializedProperty property = owner.GetIterator();
             while (property.Next(true))
             {
-                if (!property.propertyPath.StartsWith("_slots.Array.data[", StringComparison.Ordinal))
+                if (!property.propertyPath.StartsWith("_slots.Array.data[", StringComparison.Ordinal) &&
+                    !property.propertyPath.StartsWith("_hosts.Array.data[", StringComparison.Ordinal))
                 {
                     continue;
                 }
@@ -472,10 +508,6 @@ public static class GunDemoAccessoryCliCommands
         }
 
         InspectRange(owner, "_cord._length", 0.005f, 10f, path, problems);
-        InspectRange(owner, "_cord._springFrequency", 0.1f, 12f, path, problems);
-        InspectRange(owner, "_cord._dampingRatio", 0f, 2f, path, problems);
-        InspectRange(owner, "_cord._maxSwingAngle", 0f, 85f, path, problems);
-        InspectRange(owner, "_cord._maxStretchRatio", 0f, 0.5f, path, problems);
         InspectRange(owner, "_cord._teleportDistance", 0.01f, 100f, path, problems);
         InspectRange(owner, "_socketDiameter", 0.0001f, 1f, path, problems);
         InspectRange(owner, "_cordExitLength", 0f, 10f, path, problems);
@@ -617,11 +649,7 @@ public static class GunDemoAccessoryCliCommands
         return new GunDemoAccessoryCordSummary
         {
             Length = cord.Length,
-            SpringFrequency = cord.SpringFrequency,
-            DampingRatio = cord.DampingRatio,
             Gravity = GetCoordinates(cord.Gravity),
-            MaxSwingAngle = cord.MaxSwingAngle,
-            MaxStretchRatio = cord.MaxStretchRatio,
             TeleportDistance = cord.TeleportDistance
         };
     }
@@ -673,9 +701,12 @@ public sealed class GunDemoAccessoryMountSummary
 public sealed class GunDemoAccessoryMountSlotSummary
 {
     public string Id { get; set; }
+    public string HostId { get; set; }
     public string DisplayName { get; set; }
     public string Target { get; set; }
     public string Kind { get; set; }
+    public JObject BattlePoint { get; set; }
+    public JObject LobbyPoint { get; set; }
 }
 
 [Serializable]
@@ -689,10 +720,6 @@ public sealed class GunDemoAccessoryVectorSummary
 public sealed class GunDemoAccessoryCordSummary
 {
     public float Length { get; set; }
-    public float SpringFrequency { get; set; }
-    public float DampingRatio { get; set; }
     public float[] Gravity { get; set; }
-    public float MaxSwingAngle { get; set; }
-    public float MaxStretchRatio { get; set; }
     public float TeleportDistance { get; set; }
 }

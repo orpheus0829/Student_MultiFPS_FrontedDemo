@@ -55,6 +55,7 @@ public sealed partial class AccessoryAuthoringWindow
     private string _pointSearch = string.Empty;
     private bool _showExactValues;
     private bool _showMaintenance;
+    [SerializeField] private string _previewAccessoryId;
 
     private void DrawAuthoringUI()
     {
@@ -87,7 +88,19 @@ public sealed partial class AccessoryAuthoringWindow
             }
         }
         DrawTargetTabs();
+        EditorGUILayout.LabelField(_target == AccessoryTargets.Weapon ? "每把枪独立保存安装点；未配置时使用 AK 默认模板。" :
+            _characterPresentation == AccessoryCharacterPresentation.LobbyBody
+            ? "每个角色独立保存大厅位姿；未配置时使用安比默认模板。"
+            : "每个角色独立保存；全身与手臂共用位姿，未配置时使用安比默认模板。", _hintStyle);
         DrawPreviewToolbar();
+        if (_target == AccessoryTargets.Character && _characterPresentation == AccessoryCharacterPresentation.FirstPersonArms)
+        {
+            EditorGUILayout.LabelField("手臂使用 AK 正式持枪待机姿势，枪械仅作位置参照。", _hintStyle);
+        }
+        string editingHostId = GetEditingHostId();
+        EditorGUILayout.LabelField(_settings.HasHostSettings(_target, editingHostId)
+            ? "当前模型已单独配置；调整、增删安装点只影响当前模型。"
+            : "当前沿用默认模板；保存或增删后为当前模型独立配置。", _hintStyle);
         bool wide = position.width >= 720f;
         if (wide)
         {
@@ -123,13 +136,13 @@ public sealed partial class AccessoryAuthoringWindow
         EditorGUILayout.BeginHorizontal();
         GUILayout.Label(_accountMode ? "账户挂件试装" : "挂件安装位置", _titleStyle);
         GUILayout.FlexibleSpace();
-        GUILayout.Label(_accountMode ? "当前账户" : "全游戏共用", EditorStyles.miniButton, GUILayout.Width(90f), GUILayout.Height(22f));
+        GUILayout.Label(_accountMode ? "当前账户" : "游戏配置", EditorStyles.miniButton, GUILayout.Width(90f), GUILayout.Height(22f));
         GUILayout.Space(8f);
         EditorGUILayout.EndHorizontal();
         EditorGUILayout.BeginHorizontal();
         GUILayout.Space(6f);
         int current = _accountMode ? 1 : 0;
-        int selected = GUILayout.Toolbar(current, new[] { "全局安装点", "账户试装" },
+        int selected = GUILayout.Toolbar(current, new[] { "模型安装点", "账户试装" },
             GUILayout.Width(270f), GUILayout.Height(26f));
         GUILayout.FlexibleSpace();
         EditorGUILayout.EndHorizontal();
@@ -148,16 +161,18 @@ public sealed partial class AccessoryAuthoringWindow
     {
         EditorGUILayout.BeginHorizontal();
         GUILayout.Space(6f);
-        int current = _target == AccessoryTargets.Character ? 0 : 1;
+        int current = _target == AccessoryTargets.Weapon ? 2 :
+            _characterPresentation == AccessoryCharacterPresentation.LobbyBody ? 1 : 0;
         int selected = GUILayout.Toolbar(current,
-            new[] { "角色位置  ·  " + CountSlots(AccessoryTargets.Character), "枪械位置  ·  " + CountSlots(AccessoryTargets.Weapon) },
-            GUILayout.Width(Mathf.Min(position.width - 16f, 360f)), GUILayout.Height(28f));
+            new[] { "战斗角色", "大厅模型", "枪械模型" },
+            GUILayout.Width(Mathf.Min(position.width - 16f, 400f)), GUILayout.Height(28f));
         GUILayout.FlexibleSpace();
         EditorGUILayout.EndHorizontal();
         if (selected != current)
         {
             CaptureDrafts();
-            _target = selected == 0 ? AccessoryTargets.Character : AccessoryTargets.Weapon;
+            _target = selected == 2 ? AccessoryTargets.Weapon : AccessoryTargets.Character;
+            _characterPresentation = selected == 1 ? AccessoryCharacterPresentation.LobbyBody : AccessoryCharacterPresentation.BattleBody;
             _selectedSlotId = null;
             _pointSearch = string.Empty;
             if (CanEditScene() && _preview)
@@ -190,7 +205,7 @@ public sealed partial class AccessoryAuthoringWindow
                 }
                 GUIUtility.ExitGUI();
             }
-            if (_target == AccessoryTargets.Character)
+            if (_target == AccessoryTargets.Character && _characterPresentation != AccessoryCharacterPresentation.LobbyBody)
             {
                 int current = _characterPresentation == AccessoryCharacterPresentation.FirstPersonArms ? 1 : 0;
                 int selected = GUILayout.Toolbar(current, new[] { "全身", "手臂" }, EditorStyles.toolbarButton, GUILayout.Width(105f));
@@ -257,7 +272,7 @@ public sealed partial class AccessoryAuthoringWindow
     private int DrawPointGroup(AccessoryKind kind, string title)
     {
         int count = 0;
-        IReadOnlyList<AccessoryMountSlot> slots = _settings.Slots;
+        IReadOnlyList<AccessoryMountSlot> slots = GetEditingSlots();
         for (int i = 0; i < slots.Count; i++)
         {
             AccessoryMountSlot slot = slots[i];
@@ -290,7 +305,7 @@ public sealed partial class AccessoryAuthoringWindow
     {
         EditorGUILayout.BeginVertical(_cardStyle, GUILayout.ExpandHeight(true));
         _detailScroll = EditorGUILayout.BeginScrollView(_detailScroll, GUILayout.ExpandHeight(true));
-        AccessoryMountSlot slot = _settings.FindSlot(_selectedSlotId);
+        AccessoryMountSlot slot = FindEditingSlot(_selectedSlotId);
         if (slot == null || slot.Target != _target)
         {
             EditorGUILayout.LabelField("从列表中选择一个安装位置", _sectionStyle);
@@ -316,7 +331,7 @@ public sealed partial class AccessoryAuthoringWindow
             if (!string.IsNullOrWhiteSpace(name) && name != slot.DisplayName)
             {
                 Undo.RecordObject(_settings, "重命名全局挂载点");
-                slot.SetDisplayName(name);
+                _settings.GetEditableHostSlot(_target, GetEditingHostId(), slot.Id).SetDisplayName(name);
                 EditorUtility.SetDirty(_settings);
                 if (_preview)
                 {
@@ -349,6 +364,7 @@ public sealed partial class AccessoryAuthoringWindow
         }
         using (new EditorGUI.DisabledScope(!_preview.SupportsMount))
         {
+            DrawAccessoryPreviewControls(slot);
             EditorGUILayout.LabelField("在 Scene 中调整", _sectionStyle);
             EditorGUILayout.BeginHorizontal();
             DrawSceneToolButton("移动位置", Tool.Move);
@@ -373,6 +389,7 @@ public sealed partial class AccessoryAuthoringWindow
             EditorGUILayout.EndHorizontal();
             if (_preview.CordDirection)
             {
+                DrawCordDimensions();
                 EditorGUILayout.Space(8f);
                 EditorGUILayout.LabelField("绳子从哪里伸出", _sectionStyle);
                 EditorGUILayout.LabelField("先摆好底座，再转动黄色箭头，让绳子朝外伸出。", _hintStyle);
@@ -405,6 +422,88 @@ public sealed partial class AccessoryAuthoringWindow
         if (next != selected)
         {
             _preview.SetMountBone(BodyParts[next]);
+        }
+    }
+
+    private void DrawAccessoryPreviewControls(AccessoryMountSlot slot)
+    {
+        EditorGUILayout.LabelField("挂件大小与试看", _sectionStyle);
+        EditorGUI.BeginChangeCheck();
+        float scale = EditorGUILayout.FloatField("挂件大小倍数", _preview.MountPoint.AccessoryScale);
+        if (EditorGUI.EndChangeCheck() && float.IsFinite(scale))
+        {
+            _preview.SetAccessoryScale(Mathf.Clamp(scale, 0.01f, 100f));
+        }
+        List<AccountAccessoryChoice> choices = new List<AccountAccessoryChoice>();
+        List<string> names = new List<string> { "不显示挂件" };
+        int selected = 0;
+        foreach (AccountAccessoryChoice choice in _accountChoices)
+        {
+            if (choice.Definition && choice.Definition.Kind == slot.Kind && choice.Definition.Supports(slot.Target))
+            {
+                choices.Add(choice);
+                names.Add(choice.Definition.DisplayName);
+                if (choice.ResourceId == _previewAccessoryId)
+                {
+                    selected = choices.Count;
+                }
+            }
+        }
+        int next = EditorGUILayout.Popup("试看挂件", selected, names.ToArray());
+        string id = next == 0 ? null : choices[next - 1].ResourceId;
+        if (id != _previewAccessoryId || (next != 0 && !_preview.AccessoryPreviewRoot))
+        {
+            PreviewAccessory(id);
+        }
+        EditorGUILayout.LabelField("倍数保存于此安装点，1为原大小；只缩放挂件本体。试看不改变账户装备。", _hintStyle);
+        EditorGUILayout.Space(8f);
+    }
+
+    public bool PreviewAccessory(string resourceId)
+    {
+        if (!CanEditPreview())
+        {
+            return false;
+        }
+        if (string.IsNullOrEmpty(resourceId))
+        {
+            _previewAccessoryId = null;
+            _preview.ClearAccessoryPreview();
+            return true;
+        }
+        AccessoryDefinitionSO definition = LoadResource<AccessoryDefinitionSO>(resourceId);
+        if (!definition)
+        {
+            return false;
+        }
+        GameObject prefab = LoadResource<GameObject>(definition.PrefabResourceId);
+        Material material = definition.Kind == AccessoryKind.Suspended
+            ? LoadResource<Material>(definition.CordMaterialResourceId) : null;
+        if (!_preview.ShowAccessoryPreview(definition, prefab, material))
+        {
+            return false;
+        }
+        _previewAccessoryId = resourceId;
+        return true;
+    }
+
+    private void DrawCordDimensions()
+    {
+        EditorGUILayout.Space(8f);
+        EditorGUILayout.LabelField("绳子尺寸", _sectionStyle);
+        AccessoryMountPoint point = _preview.MountPoint;
+        EditorGUI.BeginChangeCheck();
+        float length = EditorGUILayout.FloatField("绳长（厘米）", (point.CordLength > 0f ? point.CordLength : 0.07f) * 100f);
+        float width = EditorGUILayout.FloatField("粗细（毫米）", (point.CordWidth > 0f ? point.CordWidth : 0.0012f) * 1000f);
+        if (EditorGUI.EndChangeCheck() && float.IsFinite(length) && float.IsFinite(width))
+        {
+            _preview.SetCordDimensions(Mathf.Clamp(length * 0.01f, 0.005f, 10f),
+                Mathf.Clamp(width * 0.001f, 0.0001f, 0.1f));
+        }
+        EditorGUILayout.LabelField("保存后，此安装点的所有挂件共用这组尺寸。粗细为直径。", _hintStyle);
+        if (point.CordLength == 0f && point.CordWidth == 0f)
+        {
+            EditorGUILayout.LabelField("当前沿用各挂件原尺寸；首次调整后采用此处数值。", _hintStyle);
         }
     }
 
@@ -497,7 +596,7 @@ public sealed partial class AccessoryAuthoringWindow
             }
         }
         EditorGUILayout.EndHorizontal();
-        EditorGUILayout.LabelField("挂载点列表由游戏统一提供；账户只记录装备选择与所用位置。", _hintStyle);
+        EditorGUILayout.LabelField("各角色、各枪械分别保存安装点；账户只记录装备选择与所用位置。", _hintStyle);
         EditorGUILayout.EndVertical();
     }
 
@@ -513,12 +612,16 @@ public sealed partial class AccessoryAuthoringWindow
         }
         for (int i = 0; i < _drafts.Count; i++)
         {
-            AccessoryMountSlot slot = _settings.FindSlot(_drafts[i].Id);
-            if (_preview && _preview.Settings == _settings && slot != null && slot.Target == _preview.Target)
+            MountDraft draft = _drafts[i];
+            AccessoryMountSlot slot = _settings.FindHostSlot(draft.Target, draft.HostId, draft.Id);
+            if (_preview && _preview.Settings == _settings && slot != null && draft.Target == _preview.Target && draft.HostId == _preview.HostId)
             {
-                continue;
+                if (_drafts[i].Presentation == GetMountPresentation(_preview.Presentation))
+                {
+                    continue;
+                }
             }
-            if (slot != null && !ArePointsEqual(_drafts[i].Point, slot.Point))
+            if (slot != null && !ArePointsEqual(_drafts[i].Point, slot.GetPoint(_drafts[i].Presentation)))
             {
                 return true;
             }
@@ -532,13 +635,15 @@ public sealed partial class AccessoryAuthoringWindow
             Vector3.Distance(first.Position, second.Position) < 0.00001f &&
             Quaternion.Angle(Quaternion.Euler(first.EulerAngles), Quaternion.Euler(second.EulerAngles)) < 0.01f &&
             Vector3.Distance(first.SocketScale, second.SocketScale) < 0.00001f &&
-            Quaternion.Angle(Quaternion.Euler(first.CordExitEulerAngles), Quaternion.Euler(second.CordExitEulerAngles)) < 0.01f;
+            Quaternion.Angle(Quaternion.Euler(first.CordExitEulerAngles), Quaternion.Euler(second.CordExitEulerAngles)) < 0.01f &&
+            Mathf.Abs(first.CordLength - second.CordLength) < 0.000001f &&
+            Mathf.Abs(first.CordWidth - second.CordWidth) < 0.000001f;
     }
 
     private int CountSlots(AccessoryTargets target)
     {
         int count = 0;
-        foreach (AccessoryMountSlot slot in _settings.Slots)
+        foreach (AccessoryMountSlot slot in GetEditingSlots())
         {
             if (slot != null && slot.Target == target)
             {
@@ -580,7 +685,7 @@ public sealed partial class AccessoryAuthoringWindow
         while (exists)
         {
             exists = false;
-            foreach (AccessoryMountSlot current in _settings.Slots)
+            foreach (AccessoryMountSlot current in GetEditingSlots())
             {
                 if (current != null && current.Target == _target && current.DisplayName == prefix + suffix)
                 {
@@ -590,7 +695,7 @@ public sealed partial class AccessoryAuthoringWindow
                 }
             }
         }
-        AccessoryMountSlot slot = _settings.AddSlot(_target, kind, prefix + suffix);
+        AccessoryMountSlot slot = _settings.AddHostSlot(_target, GetEditingHostId(), kind, prefix + suffix);
         EditorUtility.SetDirty(_settings);
         _preview.AddMountNode(slot);
         SelectPoint(slot.Id);
@@ -601,12 +706,12 @@ public sealed partial class AccessoryAuthoringWindow
     {
         CaptureDrafts();
         Undo.RecordObject(_settings, "删除游戏全局安装点");
-        _settings.RemoveSlot(id);
+        _settings.RemoveHostSlot(_target, GetEditingHostId(), id);
         EditorUtility.SetDirty(_settings);
         _preview.RemoveMountNode(id);
         for (int i = _drafts.Count - 1; i >= 0; i--)
         {
-            if (_drafts[i].Id == id)
+            if (_drafts[i].Id == id && _drafts[i].Target == _target && _drafts[i].HostId == GetEditingHostId())
             {
                 _drafts.RemoveAt(i);
             }

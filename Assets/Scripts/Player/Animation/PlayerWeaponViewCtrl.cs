@@ -51,6 +51,13 @@ public sealed class PlayerWeaponViewCtrl : MonoBehaviour
     private bool _gameplayFirstPersonVisible = true;
     private bool _weaponModelsVisible = true;
     private Task _viewPreparationTask = Task.CompletedTask;
+    private CharacterAccessoryCtrl _accessories;
+    private WeaponDefinitionSO _currentWeaponData;
+
+    public WeaponDefinitionSO CurrentWeaponData
+    {
+        get { return _currentWeaponData; }
+    }
 
     public Task ViewPreparationTask
     {
@@ -120,6 +127,7 @@ public sealed class PlayerWeaponViewCtrl : MonoBehaviour
 
     private void Awake()
     {
+        TryGetComponent(out _accessories);
         if (!_weaponActionCtrl)
         {
             TryGetComponent(out _weaponActionCtrl);
@@ -268,10 +276,13 @@ public sealed class PlayerWeaponViewCtrl : MonoBehaviour
                 controllerTask = _resourceMgr.LoadAsync<RuntimeAnimatorController>(controllerId);
             }
 
+            Task accessoriesTask = _accessories && _accessories.isActiveAndEnabled
+                ? _accessories.PreloadWeaponAsync(weaponData) : Task.CompletedTask;
+
             await GameplaySimulation.AwaitAsync(this, Task.WhenAll(
                 firstPersonTask ?? Task.FromResult<GameObject>(null),
                 thirdPersonTask ?? Task.FromResult<GameObject>(null),
-                controllerTask ?? Task.FromResult<RuntimeAnimatorController>(null)), "PlayerWeaponViewCtrl.await.1");
+                controllerTask ?? Task.FromResult<RuntimeAnimatorController>(null), accessoriesTask), "PlayerWeaponViewCtrl.await.1");
             if (!this || !isActiveAndEnabled || prepareVersion != _prepareVersion ||
                 (firstPersonTask != null && !firstPersonTask.Result) ||
                 (thirdPersonTask != null && !thirdPersonTask.Result) ||
@@ -364,11 +375,14 @@ public sealed class PlayerWeaponViewCtrl : MonoBehaviour
         Task<GameObject> firstPersonTask = null;
         Task<GameObject> thirdPersonTask = null;
         bool adoptedInstances = false;
+        int prepareVersion = _prepareVersion;
         try
         {
             string firstPersonId = weaponData.Resources.FirstPersonPrefabResourceId;
             string thirdPersonId = weaponData.Resources.WorldModelPrefabResourceId;
             Task controllerTask = LoadFirstPersonCharacterControllerAsync(weaponData, loadVersion);
+            Task accessoriesTask = _accessories && _accessories.isActiveAndEnabled
+                ? _accessories.PreloadWeaponAsync(weaponData) : Task.CompletedTask;
             bool usePrepared = _preparedWeaponData == weaponData &&
                 _preparedFirstPersonWeapon && _preparedThirdPersonWeapon;
             firstPersonTask = usePrepared
@@ -379,7 +393,7 @@ public sealed class PlayerWeaponViewCtrl : MonoBehaviour
                 ? Task.FromResult(_preparedThirdPersonWeapon)
                 : InstantiateWeaponAsync(
                     thirdPersonId, _thirdPersonView.WeaponRoot, weaponData.Ik, false);
-            await GameplaySimulation.AwaitAsync(this, Task.WhenAll(controllerTask, firstPersonTask, thirdPersonTask), "PlayerWeaponViewCtrl.await.3");
+            await GameplaySimulation.AwaitAsync(this, Task.WhenAll(controllerTask, firstPersonTask, thirdPersonTask, accessoriesTask), "PlayerWeaponViewCtrl.await.3");
             firstPersonWeapon = firstPersonTask.Result;
             thirdPersonWeapon = thirdPersonTask.Result;
             if (usePrepared)
@@ -392,25 +406,34 @@ public sealed class PlayerWeaponViewCtrl : MonoBehaviour
                 return;
             }
 
-            firstPersonWeapon.transform.SetParent(_firstPersonView.WeaponRoot, false);
-            thirdPersonWeapon.transform.SetParent(_thirdPersonView.WeaponRoot, false);
-
             _firstPersonWeapon = firstPersonWeapon;
             _thirdPersonWeapon = thirdPersonWeapon;
+            _currentWeaponData = weaponData;
             firstPersonWeapon = null;
             thirdPersonWeapon = null;
             adoptedInstances = true;
             InitializeFirstPersonOptic(weaponData);
             Animator firstPersonAnimator = GetWeaponAnimator(_firstPersonWeapon);
             Animator thirdPersonAnimator = GetWeaponAnimator(_thirdPersonWeapon);
-            InitializeWeaponIdle(firstPersonAnimator);
-            InitializeWeaponIdle(thirdPersonAnimator);
             _firstPersonView.SetWeaponAnimator(firstPersonAnimator);
             _thirdPersonView.SetWeaponAnimator(thirdPersonAnimator);
-            RefreshFirstPersonRendererCache();
             _muzzlePoint = ResolveWeaponPoint(_firstPersonWeapon, weaponData.Ik.MuzzlePointPath);
             _thirdPersonMuzzlePoint = ResolveWeaponPoint(
                 _thirdPersonWeapon, weaponData.Ik.MuzzlePointPath);
+            if (_accessories && _accessories.isActiveAndEnabled)
+            {
+                await GameplaySimulation.AwaitAsync(this, _accessories.PrepareWeaponPresentationAsync(),
+                    "PlayerWeaponViewCtrl.accessories");
+            }
+            if (!IsLoadCurrent(loadVersion))
+            {
+                return;
+            }
+            _firstPersonWeapon.transform.SetParent(_firstPersonView.WeaponRoot, false);
+            _thirdPersonWeapon.transform.SetParent(_thirdPersonView.WeaponRoot, false);
+            InitializeWeaponIdle(firstPersonAnimator);
+            InitializeWeaponIdle(thirdPersonAnimator);
+            RefreshFirstPersonRendererCache();
             FirstPersonWeaponReady?.Invoke(weaponData, _muzzlePoint);
             ThirdPersonWeaponReady?.Invoke(weaponData, _thirdPersonMuzzlePoint);
             ApplyPresentationVisibility();
@@ -422,7 +445,7 @@ public sealed class PlayerWeaponViewCtrl : MonoBehaviour
             {
                 if (!(exception is OperationCanceledException))
                 {
-                    Debug.LogWarning($"{name} 加载双视角枪械表现失败：{exception.Message}", this);
+                    Debug.LogWarning($"{name} 加载双视角枪械表现失败：{exception}", this);
                 }
                 ReleaseWeaponViews();
             }
@@ -444,7 +467,10 @@ public sealed class PlayerWeaponViewCtrl : MonoBehaviour
             }
             ReleaseInstance(ref firstPersonWeapon);
             ReleaseInstance(ref thirdPersonWeapon);
-            ReleasePreparedViews();
+            if (prepareVersion == _prepareVersion)
+            {
+                ReleasePreparedViews();
+            }
         }
     }
 
@@ -586,6 +612,7 @@ public sealed class PlayerWeaponViewCtrl : MonoBehaviour
                 ? pose.ThirdPersonGripScale
                 : Vector3.one;
             SetLayerRecursively(instanceTransform, usesProceduralPose ? 9 : 8);
+            InitializeWeaponIdle(GetWeaponAnimator(instance));
         }
 
         return instance;
@@ -607,32 +634,7 @@ public sealed class PlayerWeaponViewCtrl : MonoBehaviour
 
     private static void InitializeWeaponIdle(Animator animator)
     {
-        if (animator)
-        {
-            animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
-        }
-        if (!animator || !animator.isActiveAndEnabled || !animator.runtimeAnimatorController)
-        {
-            return;
-        }
-
-        animator.Rebind();
-        int idleHash = Animator.StringToHash("Idle");
-        for (int layer = 0; layer < animator.layerCount; layer++)
-        {
-            int fullPathHash = Animator.StringToHash(animator.GetLayerName(layer) + ".Idle");
-            if (animator.HasState(layer, fullPathHash))
-            {
-                animator.Play(fullPathHash, layer, 0f);
-                break;
-            }
-            if (animator.HasState(layer, idleHash))
-            {
-                animator.Play(idleHash, layer, 0f);
-                break;
-            }
-        }
-        animator.Update(0f);
+        WeaponView.InitializeIdlePose(animator);
     }
 
     private bool IsLoadCurrent(int loadVersion)
@@ -867,6 +869,7 @@ public sealed class PlayerWeaponViewCtrl : MonoBehaviour
         _firstPersonScope = null;
         _muzzlePoint = null;
         _thirdPersonMuzzlePoint = null;
+        _currentWeaponData = null;
         if (releaseCharacterController)
         {
             ReleaseFirstPersonCharacterController();

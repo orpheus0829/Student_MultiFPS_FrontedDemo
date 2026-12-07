@@ -63,6 +63,9 @@ public sealed class MatchPostGameStage : MonoBehaviour
     private bool _stopping;
     private MatchInputReplayRunner _replayRunner;
     private Task _replayPreparation;
+    private MatchReplayClip _preparedClip;
+    private MatchHighlightPeak _preparedPeak;
+    private MatchConfig _preparedMatchConfig;
     private float _replayPreparationStartedAt;
     private ResourceScope _replayCardResources;
     private float _replayRevealStartedAt = -1f;
@@ -188,6 +191,7 @@ public sealed class MatchPostGameStage : MonoBehaviour
         }
         if (_match && _sequence == null)
         {
+            PrepareReplayPreview();
             string signature = BuildPrewarmSignature();
             if (!string.Equals(signature, _prewarmSignature, StringComparison.Ordinal))
             {
@@ -307,12 +311,26 @@ public sealed class MatchPostGameStage : MonoBehaviour
 
     private IEnumerator RunSequence(int winningTeam)
     {
-        CleanupVisuals();
         MatchReplayClip clip = _match ? _match.BestReplayClip : null;
+        CleanupStageActors();
+        if (clip == null || !clip.IsValid)
+        {
+            ReleaseReplayPreparation();
+        }
         if (clip != null && clip.IsValid)
         {
+            if (!CanReusePreparedReplay(clip))
+            {
+                BeginReplayPreparation(clip, false);
+            }
+            if (_replayRunner != null)
+            {
+                _replayRunner.PreparationFrameBudgetMilliseconds = 16f;
+            }
             _replayPreparationStartedAt = Time.realtimeSinceStartup;
-            _replayPreparation = PrepareReplayAsync(clip);
+            _replayCardResources?.Dispose();
+            _replayCardResources = new ResourceScope(ResourceMgr.instance);
+            _ = PrepareReplayPlayerCardAsync(clip, _replayCardResources);
         }
         if (_ui)
         {
@@ -764,30 +782,83 @@ public sealed class MatchPostGameStage : MonoBehaviour
         _spawnedVisuals.Add(nameplate);
     }
 
-    private async Task PrepareReplayAsync(MatchReplayClip clip)
+    private void PrepareReplayPreview()
     {
-        MatchInputReplayRunner runner = new MatchInputReplayRunner();
-        ResourceScope cards = new ResourceScope(ResourceMgr.instance);
-        _replayRunner = runner;
-        _replayCardResources = cards;
-        await Task.Yield();
-        if (_stopping || _replayRunner != runner)
+        if (_preparedMatchConfig != null && _preparedMatchConfig != _match.Config)
+        {
+            ReleaseReplayPreparation();
+        }
+        MatchHighlightPeak peak = _match.BestHighlight;
+        if (_match.State != MatchState.InRound || peak == null || peak == _preparedPeak ||
+            _match.MatchTimelineTime < peak.PeakTime + _match.HighlightTracker.Config.PostRollDuration)
         {
             return;
         }
-        Task world = runner.PrepareAsync(clip, _match, _replayCamera);
-        Task card = PrepareReplayPlayerCardAsync(clip, cards);
+        MatchReplayClip clip = _match.CreateReplayPreview();
+        if (clip == null || !clip.IsValid)
+        {
+            return;
+        }
+        BeginReplayPreparation(clip, true);
+        _preparedPeak = peak;
+    }
+
+    private bool CanReusePreparedReplay(MatchReplayClip clip)
+    {
+        return clip != null && _preparedClip != null &&
+            _preparedMatchConfig == _match.Config && _replayRunner != null &&
+            _replayPreparation != null && !_replayPreparation.IsFaulted &&
+            !_replayPreparation.IsCanceled &&
+            _preparedClip.HighlightSlot == clip.HighlightSlot &&
+            _preparedClip.HighlightOwnerSlot == clip.HighlightOwnerSlot &&
+            _preparedClip.PeakTime == clip.PeakTime &&
+            _preparedClip.StartTime == clip.StartTime && _preparedClip.EndTime == clip.EndTime;
+    }
+
+    private void BeginReplayPreparation(MatchReplayClip clip, bool background)
+    {
+        if (_preparedMatchConfig != _match.Config)
+        {
+            ReleaseReplayPreparation();
+        }
+        Task previous = _replayPreparation;
+        if (_replayRunner == null)
+        {
+            _replayRunner = new MatchInputReplayRunner();
+            previous = null;
+        }
+        _replayRunner.PreparationFrameBudgetMilliseconds = background ? 2f : 16f;
+        _preparedClip = clip;
+        _preparedMatchConfig = _match.Config;
+        _replayPreparationStartedAt = Time.realtimeSinceStartup;
+        _replayPreparation = PrepareReplayAsync(clip, _replayRunner, previous);
+    }
+
+    private async Task PrepareReplayAsync(MatchReplayClip clip, MatchInputReplayRunner runner, Task previous)
+    {
+        if (previous != null)
+        {
+            await previous;
+        }
+        else
+        {
+            await Task.Yield();
+        }
+        if (_stopping || _replayRunner != runner || _preparedClip != clip)
+        {
+            return;
+        }
         try
         {
-            await Task.WhenAll(world, card);
+            await runner.PrepareAsync(clip, _match, _replayCamera);
         }
-        catch
+        catch (Exception exception)
         {
             runner.Dispose();
-            cards.Dispose();
             if (!_stopping && _replayRunner == runner)
             {
-                throw;
+                Debug.LogWarning("操作回放准备失败：" + exception, this);
+                _replayRunner = null;
             }
         }
     }
@@ -812,8 +883,11 @@ public sealed class MatchPostGameStage : MonoBehaviour
         CleanupStageActors();
         if (_replayPreparation == null)
         {
-            _replayPreparationStartedAt = Time.realtimeSinceStartup;
-            _replayPreparation = PrepareReplayAsync(clip);
+            BeginReplayPreparation(clip, false);
+        }
+        if (_replayRunner != null)
+        {
+            _replayRunner.PreparationFrameBudgetMilliseconds = 40f;
         }
         while (!_replayPreparation.IsCompleted &&
             Time.realtimeSinceStartup - _replayPreparationStartedAt < _replayPreparationTimeout)
@@ -1415,6 +1489,12 @@ public sealed class MatchPostGameStage : MonoBehaviour
         if (_ui) _ui.WhiteAlpha = 0f;
         _replayChat?.EndReplayOverride();
         _replayChat = null;
+        ReleaseReplayPreparation();
+        CleanupStageActors();
+    }
+
+    private void ReleaseReplayPreparation()
+    {
         if (_replayRunner != null)
         {
             _replayRunner.DamageResolved -= HandleReplayDamage;
@@ -1424,9 +1504,11 @@ public sealed class MatchPostGameStage : MonoBehaviour
         _replayRunner?.Dispose();
         _replayRunner = null;
         _replayPreparation = null;
+        _preparedClip = null;
+        _preparedPeak = null;
+        _preparedMatchConfig = null;
         _replayCardResources?.Dispose();
         _replayCardResources = null;
-        CleanupStageActors();
     }
 
     private void CleanupStageActors()

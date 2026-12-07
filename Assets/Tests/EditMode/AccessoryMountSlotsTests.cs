@@ -242,6 +242,108 @@ namespace GunDemo.Tests
             return settings;
         }
 
+        [Test]
+        public void LobbyAndBattleShareSlotIdentityButPersistIndependentPosesAndCordDimensions()
+        {
+            ScriptableObject settings = CreateSettings();
+            object slot = GetSlots(settings)[0];
+            string id = Read<string>(slot, "Id");
+            object battle = Read<object>(slot, "Point");
+            Invoke(battle, "SetCordDimensions", 0.08f, 0.002f);
+            object lobby = Invoke(slot, "GetPoint", Parse("AccessoryCharacterPresentation", "LobbyBody"));
+            Assert.That(lobby, Is.Not.SameAs(battle));
+            Invoke(lobby, "SetPose", new Vector3(0.1f, 0.2f, 0.3f), new Vector3(10f, 20f, 30f));
+            Invoke(lobby, "SetCordDimensions", 0.12f, 0.003f);
+            Assert.That(Read<float>(battle, "CordLength"), Is.EqualTo(0.08f));
+            Assert.That(Read<float>(battle, "CordWidth"), Is.EqualTo(0.002f));
+            ScriptableObject loaded = CreateSettings();
+            JsonUtility.FromJsonOverwrite(JsonUtility.ToJson(settings), loaded);
+            object loadedSlot = Invoke(loaded, "FindSlot", id);
+            object loadedLobby = Invoke(loadedSlot, "GetPoint", Parse("AccessoryCharacterPresentation", "LobbyBody"));
+            AssertVector(Read<Vector3>(loadedLobby, "Position"), new Vector3(0.1f, 0.2f, 0.3f));
+            Assert.That(Read<float>(loadedLobby, "CordLength"), Is.EqualTo(0.12f));
+            Assert.That(Read<float>(loadedLobby, "CordWidth"), Is.EqualTo(0.003f));
+            object resolved = FindType("AccessoryDisplayCtrl").GetMethod("ResolveMount", BindingFlags.Static | BindingFlags.NonPublic)
+                .Invoke(null, new object[] { loaded, id, Parse("AccessoryTargets", "Character"),
+                    Parse("AccessoryKind", "Suspended"), Parse("AccessoryCharacterPresentation", "LobbyBody"), null });
+            AssertVector(Read<Vector3>(resolved, "Position"), Read<Vector3>(loadedLobby, "Position"));
+            Assert.That(resolved, Is.Not.SameAs(loadedLobby));
+        }
+
+        [Test]
+        public void WeaponHosts_InheritFrozenDefaultsAndPersistIndependentListsAndDimensions()
+        {
+            ScriptableObject settings = CreateSettings();
+            object target = Parse("AccessoryTargets", "Weapon");
+            object presentation = Parse("AccessoryCharacterPresentation", "BattleBody");
+            object suspended = GetSlots(settings)[2];
+            object wear = GetSlots(settings)[3];
+            string id = Read<string>(suspended, "Id");
+            object baseline = Read<object>(suspended, "Point");
+            Invoke(baseline, "SetPose", new Vector3(0.12f, -0.04f, 0.07f), Vector3.up * 22f);
+            object ak = Invoke(baseline, "Clone");
+            Invoke(ak, "SetPose", Vector3.one * 0.25f, Vector3.up * 47f);
+            Invoke(ak, "SetCordDimensions", 0.09f, 0.002f);
+            Assert.That(Invoke(settings, "SaveHostPoint", target, "ak", id, presentation, ak), Is.True);
+            object pistolDefault = Invoke(settings, "FindHostSlot", target, "m1911", id);
+            AssertVector(Read<Vector3>(Read<object>(pistolDefault, "Point"), "Position"), Read<Vector3>(baseline, "Position"));
+            object pistol = Invoke(baseline, "Clone");
+            Invoke(pistol, "SetPose", Vector3.one * -0.13f, Vector3.up * -31f);
+            Invoke(pistol, "SetCordDimensions", 0.045f, 0.001f);
+            Assert.That(Invoke(settings, "SaveHostPoint", target, "m1911", id, presentation, pistol), Is.True);
+            object extra = Invoke(settings, "AddHostSlot", target, "m1911", Parse("AccessoryKind", "Wear"), "手枪独立佩戴点");
+            string extraId = Read<string>(extra, "Id");
+            Assert.That(Invoke(settings, "RemoveHostSlot", target, "m1911", Read<string>(wear, "Id")), Is.True);
+            ScriptableObject loaded = CreateSettings();
+            JsonUtility.FromJsonOverwrite(JsonUtility.ToJson(settings), loaded);
+            object loadedAk = Read<object>(Invoke(loaded, "FindHostSlot", target, "ak", id), "Point");
+            object loadedPistol = Read<object>(Invoke(loaded, "FindHostSlot", target, "m1911", id), "Point");
+            AssertVector(Read<Vector3>(loadedAk, "Position"), Vector3.one * 0.25f);
+            AssertVector(Read<Vector3>(loadedPistol, "Position"), Vector3.one * -0.13f);
+            Assert.That(Read<float>(loadedAk, "CordLength"), Is.EqualTo(0.09f));
+            Assert.That(Read<float>(loadedPistol, "CordWidth"), Is.EqualTo(0.001f));
+            Assert.That(Invoke(loaded, "FindHostSlot", target, "ak", extraId), Is.Null);
+            Assert.That(Invoke(loaded, "FindHostSlot", target, "m1911", extraId), Is.Not.Null);
+            Assert.That(Invoke(loaded, "FindHostSlot", target, "m1911", Read<string>(wear, "Id")), Is.Null);
+            Assert.That(Invoke(loaded, "FindHostSlot", target, "ak", Read<string>(wear, "Id")), Is.Not.Null);
+            Assert.That(Invoke(loaded, "HasHostSettings", target, "pdw90"), Is.False);
+            object other = Read<object>(Invoke(loaded, "FindHostSlot", target, "pdw90", id), "Point");
+            AssertVector(Read<Vector3>(other, "Position"), Read<Vector3>(baseline, "Position"));
+            object resolved = FindType("AccessoryDisplayCtrl").GetMethod("ResolveMount", BindingFlags.Static | BindingFlags.NonPublic)
+                .Invoke(null, new object[] { loaded, id, target, Parse("AccessoryKind", "Suspended"), presentation, "m1911" });
+            AssertVector(Read<Vector3>(resolved, "Position"), Read<Vector3>(loadedPistol, "Position"));
+            Assert.That(resolved, Is.Not.SameAs(loadedPistol));
+        }
+
+        [Test]
+        public void CharacterHosts_KeepBattleAndLobbyIndependentWithoutAffectingOtherCharacters()
+        {
+            ScriptableObject settings = CreateSettings();
+            object target = Parse("AccessoryTargets", "Character");
+            string id = Read<string>(GetSlots(settings)[0], "Id");
+            object battle = CreatePoint(Vector3.one * 0.08f);
+            object lobby = CreatePoint(Vector3.one * -0.09f);
+            Assert.That(Invoke(settings, "SaveHostPoint", target, "character.anbi", id,
+                Parse("AccessoryCharacterPresentation", "BattleBody"), battle), Is.True);
+            object anbi = Invoke(settings, "FindHostSlot", target, "character.anbi", id);
+            object inheritedLobby = Invoke(anbi, "GetPoint", Parse("AccessoryCharacterPresentation", "LobbyBody"));
+            AssertVector(Read<Vector3>(inheritedLobby, "Position"), Vector3.zero);
+            Assert.That(Invoke(settings, "SaveHostPoint", target, "character.anbi", id,
+                Parse("AccessoryCharacterPresentation", "LobbyBody"), lobby), Is.True);
+            foreach (string hostId in new[] { "character.anbi", "character.ellen" })
+            {
+                foreach (string view in new[] { "BattleBody", "FirstPersonArms", "LobbyBody" })
+                {
+                    object resolved = FindType("AccessoryDisplayCtrl").GetMethod("ResolveMount", BindingFlags.Static | BindingFlags.NonPublic)
+                        .Invoke(null, new object[] { settings, id, target, Parse("AccessoryKind", "Suspended"),
+                            Parse("AccessoryCharacterPresentation", view), hostId });
+                    Vector3 expected = hostId == "character.ellen" ? Vector3.zero :
+                        view == "LobbyBody" ? Vector3.one * -0.09f : Vector3.one * 0.08f;
+                    AssertVector(Read<Vector3>(resolved, "Position"), expected);
+                }
+            }
+        }
+
         private static object AddSlot(object settings, string target, string kind, string displayName)
         {
             return Invoke(settings, "AddSlot", Parse("AccessoryTargets", target), Parse("AccessoryKind", kind), displayName);
@@ -262,7 +364,7 @@ namespace GunDemo.Tests
         private static object ResolveMount(object settings, string id, object target, object kind)
         {
             return FindType("AccessoryDisplayCtrl").GetMethod("ResolveMount", BindingFlags.Static | BindingFlags.NonPublic)
-                .Invoke(null, new object[] { settings, id, target, kind });
+                .Invoke(null, new object[] { settings, id, target, kind, Parse("AccessoryCharacterPresentation", "BattleBody"), null });
         }
 
         private static IList GetSlots(object settings)

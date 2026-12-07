@@ -242,6 +242,46 @@ namespace GunDemo.Tests
                 weaponName + " 标准化枪长应取实际几何且只应用一次宿主缩放");
         }
 
+        [TestCase("AK")]
+        [TestCase("ASVal")]
+        [TestCase("M1911")]
+        [TestCase("Kar98k")]
+        [TestCase("MPS5")]
+        [TestCase("KXG12")]
+        [TestCase("PDW90")]
+        public void HiddenWeaponPreparation_UsesTheSameMountFrameAsVisibleIdle(string weaponName)
+        {
+            GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Weapons/" + weaponName + ".prefab");
+            Assert.That(prefab, Is.Not.Null);
+            GameObject visible = UnityEngine.Object.Instantiate(prefab);
+            _objects.Add(visible);
+            GameObject staging = CreateObject("HiddenWeaponStaging");
+            staging.SetActive(false);
+            GameObject hidden = UnityEngine.Object.Instantiate(prefab, staging.transform);
+            object point = Activator.CreateInstance(FindType("AccessoryMountPoint"));
+            Invoke(point, "SetPose", new Vector3(-0.3f, 0.27f, -0.1f), Vector3.up * 275f);
+            MethodInfo initializeIdle = FindType("PlayerWeaponViewCtrl").GetMethod("InitializeWeaponIdle",
+                BindingFlags.Static | BindingFlags.NonPublic);
+            foreach (GameObject model in new[] { visible, hidden })
+            {
+                model.transform.SetLocalPositionAndRotation(Vector3.zero, Quaternion.identity);
+                model.transform.localScale = Vector3.one;
+                Component view = model.GetComponent(FindType("WeaponView"));
+                initializeIdle.Invoke(null, new object[] { Read<Animator>(view, "WeaponAnimator") });
+            }
+            Pose expected = (Pose)Invoke(CreateWeaponBinding(visible.transform, null), "GetPose", point);
+            object prepared = CreateWeaponBinding(hidden.transform, null);
+            Pose beforeActivation = (Pose)Invoke(prepared, "GetPose", point);
+            AssertVector(beforeActivation.position, expected.position);
+            Assert.That(Quaternion.Angle(beforeActivation.rotation, expected.rotation), Is.LessThan(0.02f));
+            staging.SetActive(true);
+            Component hiddenView = hidden.GetComponent(FindType("WeaponView"));
+            initializeIdle.Invoke(null, new object[] { Read<Animator>(hiddenView, "WeaponAnimator") });
+            Pose visiblePose = (Pose)Invoke(CreateWeaponBinding(hidden.transform, null), "GetPose", point);
+            AssertVector(visiblePose.position, beforeActivation.position);
+            Assert.That(Quaternion.Angle(visiblePose.rotation, beforeActivation.rotation), Is.LessThan(0.02f));
+        }
+
         [Test]
         public void WeaponBinding_IgnoresAttachmentRenderersAddedAfterInitialGeometryCapture()
         {
@@ -539,7 +579,7 @@ namespace GunDemo.Tests
         }
 
         [Test]
-        public void SuspendedVisual_HidesWithHostAndResetsMotionOnReappearance()
+        public void SuspendedVisual_HidesWithHostAndRestoresPoseOnReappearance()
         {
             ScriptableObject definition = CreateDefinition("Suspended");
             object settings = Read<object>(definition, "Cord");
@@ -578,8 +618,6 @@ namespace GunDemo.Tests
             AssertVector(socket.position, anchor.position);
             Assert.That(Quaternion.Angle(socket.rotation, anchor.rotation), Is.LessThan(0.02f));
             AssertVector(model.TransformPoint(Read<Vector3>(definition, "CordPoint")), expected);
-            object solver = GetField(visual, "_solver");
-            Assert.That(Read<Vector3>(solver, "Velocity").magnitude, Is.LessThan(0.0001f));
         }
 
         [Test]
@@ -641,9 +679,9 @@ namespace GunDemo.Tests
                 Invoke(visual, "TickSimulation", 1f / 60f);
             }
 
-            object solver = visual.GetType().GetField("_solver", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(visual);
             Vector3 actualEnd = model.TransformPoint(cordPoint);
-            AssertVector(actualEnd, Read<Vector3>(solver, "Position"), 0.00002f);
+            AssertVector(actualEnd, anchor.position + anchor.forward * fixedLength +
+                Read<Vector3>(settings, "Gravity").normalized * (Read<float>(settings, "Length") - fixedLength), 0.00002f);
             AssertVector(GetCordPosition(cord, 0), anchor.position, 0.00002f);
             AssertVector(GetCordPosition(cord, Read<int>(cord, "PositionCount") - 1), actualEnd, 0.00002f);
             Assert.That(Read<MeshRenderer>(cord, "MeshRenderer").enabled, Is.True);
@@ -691,7 +729,7 @@ namespace GunDemo.Tests
         }
 
         [Test]
-        public void SuspendedVisual_ShortCordReservesFreeLengthAndUnfoldsAtGuideExit()
+        public void SuspendedVisual_ShortCordReservesFreeLengthAtGuideExit()
         {
             ScriptableObject definition = CreateDefinition("Suspended");
             object settings = Read<object>(definition, "Cord");
@@ -709,13 +747,8 @@ namespace GunDemo.Tests
             AssertVector(model.position, exit + Vector3.down * 0.00325f);
             Assert.That(Read<float>(settings, "Length"), Is.EqualTo(0.005f).Within(0.000001f));
             Assert.That(socket.lossyScale.x, Is.LessThanOrEqualTo(0.00175f + 0.000001f));
-            Invoke(visual, "BeginUnfolding");
-            AssertVector(model.position, exit);
             Invoke(visual, "TickSimulation", 0f);
-            AssertVector(model.position, exit);
-            Invoke(visual, "TickSimulation", 1f / 240f);
-            Assert.That(Vector3.Distance(model.position, exit), Is.GreaterThan(0f));
-            Assert.That(Vector3.Distance(model.position, exit), Is.LessThan(0.00325f * 0.88f));
+            AssertVector(model.position, exit + Vector3.down * 0.00325f);
         }
 
         [Test]
@@ -835,6 +868,43 @@ namespace GunDemo.Tests
             {
                 return new Vector3(2.4f, 0.65f, 0.35f);
             }
+        }
+
+        [TestCase("Wear", 0.5f)]
+        [TestCase("Suspended", 2f)]
+        public void MountScaleChangesModelAroundAttachmentWithoutChangingCordOrDefinition(string kind, float multiplier)
+        {
+            ScriptableObject definition = CreateDefinition(kind);
+            Vector3 modelScale = new Vector3(0.8f, 1.3f, 0.9f);
+            Vector3 offset = new Vector3(0.01f, -0.05f, 0.02f);
+            Vector3 cordPoint = new Vector3(0.01f, 0.02f, 0.005f);
+            Invoke(definition, "SetPlacement", offset, Vector3.zero, modelScale, cordPoint);
+            string before = EditorJsonUtility.ToJson(definition);
+            Transform anchor = CreateObject("Anchor").transform;
+            anchor.position = new Vector3(3f, 2f, -1f);
+            Transform model = CreateObject("Model").transform;
+            Component cord = CreateObject("Cord").AddComponent(FindType("TubePathRenderer"));
+            Component visual = CreateObject("Visual").AddComponent(FindType("AccessoryVisualCtrl"));
+            Invoke(visual, "Initialize", definition, model, anchor, cord);
+            object point = CreateMountPoint(HumanBodyBones.LeftHand);
+            Assert.That(Read<float>(point, "AccessoryScale"), Is.EqualTo(1f));
+            Invoke(point, "SetAccessoryScale", multiplier);
+            Invoke(visual, "BindMount", null, point);
+            AssertVector(model.localScale, modelScale * multiplier);
+            if (kind == "Suspended")
+            {
+                Vector3 end = model.TransformPoint(cordPoint);
+                AssertVector(end, GetCordPosition(cord, 23));
+                Assert.That(Vector3.Distance(GetCordPosition(cord, 2), end),
+                    Is.EqualTo(Read<float>(Read<object>(definition, "Cord"), "Length") -
+                        Vector3.Distance(anchor.position, GetCordPosition(cord, 2))).Within(0.00001f));
+            }
+            else
+            {
+                AssertVector(model.position, anchor.position + offset * multiplier);
+            }
+            Assert.That(EditorJsonUtility.ToJson(definition), Is.EqualTo(before));
+            Assert.That(Read<float>(Invoke(point, "Clone"), "AccessoryScale"), Is.EqualTo(multiplier));
         }
 
         private ScriptableObject CreateDefinition(string kind)

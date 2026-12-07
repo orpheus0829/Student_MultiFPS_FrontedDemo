@@ -16,7 +16,6 @@ public sealed partial class AccessoryAuthoringWindow
     [SerializeField] private int _accountWeaponIndex;
     private readonly List<AccountAccessoryChoice> _accountChoices = new List<AccountAccessoryChoice>();
     private Vector2 _accountScroll;
-    private bool _accountCatalogLoaded;
     private bool _accountHostInitialized;
     private string _editingAccountId;
     private string _accountStatus;
@@ -24,10 +23,6 @@ public sealed partial class AccessoryAuthoringWindow
 
     private void DrawAccountEquipmentUI()
     {
-        if (!_accountCatalogLoaded)
-        {
-            RefreshAccountChoices();
-        }
         AccountDataService account = AccountDataService.Current;
         if (!string.Equals(_editingAccountId, account.AccountId, StringComparison.Ordinal))
         {
@@ -69,7 +64,7 @@ public sealed partial class AccessoryAuthoringWindow
         using (new EditorGUI.DisabledScope(!account.CanSave))
         {
             int count = 0;
-            foreach (AccessoryMountSlot slot in _settings.Slots)
+            foreach (AccessoryMountSlot slot in _settings.GetHostSlots(_accountTarget, host.Id))
             {
                 if (slot == null || slot.Target != _accountTarget)
                 {
@@ -93,7 +88,7 @@ public sealed partial class AccessoryAuthoringWindow
         string nickname = string.IsNullOrWhiteSpace(account.Nickname) ? "未命名" : account.Nickname;
         EditorGUILayout.LabelField("当前账户：" + nickname, _sectionStyle);
         EditorGUILayout.LabelField(account.AccountId, EditorStyles.miniLabel);
-        EditorGUILayout.LabelField("这里只修改账户装备。角色和枪械仍共用游戏的安装点位置。", _hintStyle);
+        EditorGUILayout.LabelField("这里只修改账户装备；安装位置取自各角色、各枪械的游戏配置。", _hintStyle);
         if (!account.CanSave)
         {
             EditorGUILayout.HelpBox("当前账户无法保存，请先解决账户读取或版本问题。", MessageType.Error);
@@ -134,7 +129,7 @@ public sealed partial class AccessoryAuthoringWindow
                 names.Add(choice.Definition.DisplayName);
             }
         }
-        string equipped = AccessoryAccountAuthoring.GetSlotDefinitionResourceId(_settings, slot, bindings);
+        string equipped = AccessoryAccountAuthoring.GetHostSlotDefinitionResourceId(_settings, _accountTarget, host.Id, slot, bindings);
         int selected = 0;
         for (int i = 0; i < choices.Count; i++)
         {
@@ -196,7 +191,6 @@ public sealed partial class AccessoryAuthoringWindow
         if (GUILayout.Button("刷新列表", GUILayout.Width(90f), GUILayout.Height(28f)))
         {
             RefreshCatalog();
-            RefreshAccountChoices();
             GUIUtility.ExitGUI();
         }
         GUILayout.FlexibleSpace();
@@ -279,7 +273,6 @@ public sealed partial class AccessoryAuthoringWindow
             }
         }
         _accountChoices.Sort(CompareAccountChoices);
-        _accountCatalogLoaded = true;
     }
 
     private static int CompareAccountChoices(AccountAccessoryChoice first, AccountAccessoryChoice second)

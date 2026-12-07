@@ -277,7 +277,7 @@ public sealed class WeaponActionCtrl : MonoBehaviour
             ReleaseLoadedActionSet(
                 weaponData ? weaponData.ActionSetResourceId : string.Empty);
             ReleaseLoadedWeapon(weaponResourceId);
-            Debug.LogWarning($"枪械动作数据加载失败：{exception.Message}", this);
+            Debug.LogWarning($"枪械动作数据加载失败：{exception}", this);
             return false;
         }
     }
