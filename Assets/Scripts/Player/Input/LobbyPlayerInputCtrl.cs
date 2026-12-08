@@ -29,6 +29,7 @@ public sealed class LobbyPlayerInputCtrl : MonoBehaviour
         }
         CommandIssued?.Invoke(new PlayerInputCommand(GJInputAction.Move, PlayerInputPhase.Performed, InputMgr.instance.ReadVector2(GJInputAction.Move)));
         CommandIssued?.Invoke(new PlayerInputCommand(GJInputAction.Look, PlayerInputPhase.Performed, InputMgr.instance.ReadVector2(GJInputAction.Look)));
+        CommandIssued?.Invoke(new PlayerInputCommand(GJInputAction.CycleWeapon, PlayerInputPhase.Performed, InputMgr.instance.ReadVector2(GJInputAction.CycleWeapon)));
         EmitButton(GJInputAction.Sprint);
         EmitButton(GJInputAction.Interact);
         EmitButton(GJInputAction.Scoreboard);

@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: Medallion_Charm
   m_EditorClassIdentifier: Assembly-CSharp::AccessoryDefinitionSO
   _accessoryId: medallion
-  _displayName: "\u4F59\u6656\u52CB\u7AE0"
+  _displayName: "\u4F59\u6656\u6620\u753B"
   _description: "\u4F60\u8A93\u6B7B\u594B\u6218\u53EA\u4E3A\u90A3\u5373\u5C06\u6D88\u901D\u7684\u5149\u8292\uFF0C\u7136\u800C\u4F60\u5374\u6CA1\u610F\u8BC6\u5230\u6211\u4EEC\u4E0E\u5B83\u4EEC\u53EA\u9694\u4E86\u51E0\u5206\u949F\u7684\u9ED1\u6697\u800C\u5DF2"
   _prefabResourceId: character.accessory.medallion.prefab
   _silhouetteResourceId: character.accessory.medallion.silhouette
