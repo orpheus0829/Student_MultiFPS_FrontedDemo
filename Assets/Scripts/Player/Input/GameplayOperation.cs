@@ -14,7 +14,8 @@ public enum GameplayOperationKind
     SpawnProtection = 8,
     MovementLock = 9,
     CameraControl = 10,
-    AccessoryEquipment = 11
+    AccessoryEquipment = 11,
+    GloveSkin = 12
 }
 
 [Serializable]

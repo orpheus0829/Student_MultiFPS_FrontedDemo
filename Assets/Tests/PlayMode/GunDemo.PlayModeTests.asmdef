@@ -1,7 +1,7 @@
 {
     "name": "GunDemo.PlayModeTests",
     "rootNamespace": "GunDemo.Tests",
-    "references": [],
+    "references": ["Unity.InputSystem"],
     "includePlatforms": [],
     "excludePlatforms": [],
     "allowUnsafeCode": false,

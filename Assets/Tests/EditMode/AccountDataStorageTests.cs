@@ -43,6 +43,15 @@ namespace GunDemo.Tests
                     new object[] { "test.identity" }, null);
                 MethodInfo setNickname = serviceType.GetMethod("SetNickname");
                 MethodInfo setModel = serviceType.GetMethod("SetLastModelId");
+                MethodInfo setGlove = serviceType.GetMethod("SetGloveSkin");
+                Assert.That(serviceType.GetProperty("GloveSkinResourceId").GetValue(service),
+                    Is.EqualTo("character.glove.default.data"));
+                Assert.That(setGlove.Invoke(service, new object[] { "character.glove.bluewhite.data" }), Is.True);
+                object reloaded = Activator.CreateInstance(serviceType,
+                    BindingFlags.Instance | BindingFlags.NonPublic, null,
+                    new object[] { "test.identity" }, null);
+                Assert.That(serviceType.GetProperty("GloveSkinResourceId").GetValue(reloaded),
+                    Is.EqualTo("character.glove.bluewhite.data"));
                 Assert.That(serviceType.GetProperty("Loadout").GetValue(service), Is.Null);
                 Assert.That(serviceType.GetProperty("MatchHistory").GetValue(service), Is.Null);
                 Assert.That(setNickname.Invoke(service, new object[] { "  测试玩家  " }), Is.True);
@@ -84,6 +93,10 @@ namespace GunDemo.Tests
                 Assert.That(setNickname.Invoke(service, new object[] { "写入失败" }), Is.False);
                 LogAssert.Expect(LogType.Error, new Regex("保存账户数据失败"));
                 Assert.That(setModel.Invoke(service, new object[] { "character.belle" }), Is.False);
+                LogAssert.Expect(LogType.Error, new Regex("保存账户数据失败"));
+                Assert.That(setGlove.Invoke(service, new object[] { "character.glove.default.data" }), Is.False);
+                Assert.That(serviceType.GetProperty("GloveSkinResourceId").GetValue(service),
+                    Is.EqualTo("character.glove.bluewhite.data"));
                 LogAssert.Expect(LogType.Error, new Regex("保存账户数据失败"));
                 Assert.That(setBinding.Invoke(service, new object[] { "test.catalog", "failed-write" }), Is.False);
                 bindingArgs[1] = null;

@@ -77,6 +77,7 @@ public sealed class CliPlayerItem
     public int ConfiguredWeaponCount { get; set; }
     public string PlayerName { get; set; }
     public string WeaponData { get; set; }
+    public string GloveSkinResourceId { get; set; }
 }
 
 [Serializable]

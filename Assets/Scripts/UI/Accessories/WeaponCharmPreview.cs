@@ -12,7 +12,7 @@ public sealed class WeaponCharmPreview : MonoBehaviour, IBeginDragHandler, IDrag
 {
     private const int PreviewLayer = 31;
     private const int TextureSize = 1536;
-    private const float FramePadding = 1.04f;
+    private const float FramePadding = 1.035f;
     private static readonly int ColorId = Shader.PropertyToID("_Color");
     private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
 
@@ -53,6 +53,7 @@ public sealed class WeaponCharmPreview : MonoBehaviour, IBeginDragHandler, IDrag
     private int _equipmentVersion;
     private float _textureResizeAt = -1f;
     private Rect _lastFramingRect;
+    private AccessoryPreviewStage _stage;
 
     public Transform WeaponRoot
     {
@@ -85,6 +86,7 @@ public sealed class WeaponCharmPreview : MonoBehaviour, IBeginDragHandler, IDrag
             return;
         }
         _stageRotation = _turntable.localRotation;
+        _stage = _stageRoot.GetComponent<AccessoryPreviewStage>();
         _initialRotation = Quaternion.Euler(4f, 76f, 0f) * _stageRotation;
         if (_mountSphereTemplate)
         {
@@ -428,10 +430,7 @@ public sealed class WeaponCharmPreview : MonoBehaviour, IBeginDragHandler, IDrag
 
     private void PrepareStage()
     {
-        Transform stage = _stageRoot.transform;
-        stage.SetParent(null, false);
-        stage.SetPositionAndRotation(new Vector3(5000f, 5000f, 5000f), Quaternion.identity);
-        stage.localScale = Vector3.one;
+        _stage.Prepare();
         _turntable.localRotation = Quaternion.identity;
         SetLayer(_stageRoot);
         Light[] lights = _stageRoot.GetComponentsInChildren<Light>(true);

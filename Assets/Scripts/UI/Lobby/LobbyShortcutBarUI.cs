@@ -229,6 +229,7 @@ public sealed class LobbyShortcutBarUI : MonoBehaviour
             return;
         }
         int version = ++_accessoriesRequestVersion;
+        AccountDataService account = AccountDataService.Current;
         GameplayModalSession pending = new GameplayModalSession(this, interactor);
         _openingAccessoriesModal = pending;
         pending.Acquire();
@@ -236,7 +237,8 @@ public sealed class LobbyShortcutBarUI : MonoBehaviour
         try
         {
             instance = await ResourceMgr.instance.InstantiateAsync(WeaponCharmTabletUI.ResourceId);
-            if (!this || !isActiveAndEnabled || version != _accessoriesRequestVersion || !interactor)
+            if (!this || !isActiveAndEnabled || version != _accessoriesRequestVersion || !interactor ||
+                account.AccountId != AccountDataService.ActiveAccountId)
             {
                 if (instance)
                 {
@@ -246,9 +248,9 @@ public sealed class LobbyShortcutBarUI : MonoBehaviour
             }
             if (!instance || !instance.TryGetComponent(out _accessoriesTablet))
             {
-                throw new System.InvalidOperationException("挂饰平板预制体缺少 WeaponCharmTabletUI。");
+                throw new System.InvalidOperationException("饰品平板预制体缺少 WeaponCharmTabletUI。");
             }
-            _accessoriesTablet.Open(interactor);
+            _accessoriesTablet.OpenForAccount(interactor, account);
         }
         catch (System.Exception exception)
         {
@@ -258,7 +260,7 @@ public sealed class LobbyShortcutBarUI : MonoBehaviour
             }
             if (this)
             {
-                Debug.LogError("打开挂饰平板失败：" + exception.Message, this);
+                Debug.LogError("打开饰品平板失败：" + exception.Message, this);
             }
         }
         finally

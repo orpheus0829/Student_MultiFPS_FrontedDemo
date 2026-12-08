@@ -127,6 +127,7 @@ public sealed class AccountDataDocument
     public AccountPreferencesData Preferences = new AccountPreferencesData();
     public PlayerLoadoutProfile Loadout;
     public AccountAccessoryData Accessories = new AccountAccessoryData();
+    public string GloveSkinResourceId;
     public AccountRangeData ShootingRange = new AccountRangeData();
     public List<MatchHistoryRecord> MatchHistory;
 }
@@ -161,6 +162,10 @@ public sealed class AccountDataService
     public PlayerLoadoutProfile Loadout { get { return Clone(_data.Loadout); } }
     public AccountAccessoryData Accessories { get { return _data.Accessories.Clone(); } }
     public int AccessoryRevision { get; private set; }
+    public string GloveSkinResourceId
+    {
+        get { return GloveSkinDefinitionSO.NormalizeResourceId(_data.GloveSkinResourceId); }
+    }
     public List<MatchHistoryRecord> MatchHistory { get { return Clone(_data).MatchHistory; } }
 
     public static AccountDataService Current
@@ -339,6 +344,19 @@ public sealed class AccountDataService
         AccountAccessoryData accessories = _data.Accessories.Clone();
         RemoveAccessoryHost(accessories, hostId.Trim());
         return CommitAccessories(accessories);
+    }
+
+    public bool SetGloveSkin(string resourceId)
+    {
+        string normalized = GloveSkinDefinitionSO.NormalizeResourceId(resourceId);
+        if (!normalized.StartsWith("character.glove.", StringComparison.Ordinal) ||
+            !normalized.EndsWith(".data", StringComparison.Ordinal))
+        {
+            return false;
+        }
+        AccountDataDocument next = Clone(_data);
+        next.GloveSkinResourceId = normalized;
+        return CommitDocument(next);
     }
 
     public bool ClearAccessories()

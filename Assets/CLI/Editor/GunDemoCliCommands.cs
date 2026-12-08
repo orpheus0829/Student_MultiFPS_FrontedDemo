@@ -190,6 +190,7 @@ public static class GunDemoCliCommands
             CharacterHealth health = gameObject.GetComponent<CharacterHealth>();
             CombatScore score = gameObject.GetComponent<CombatScore>();
             BodyHitbox[] hitboxes = gameObject.GetComponentsInChildren<BodyHitbox>(true);
+            gameObject.TryGetComponent(out PlayerGloveSkinCtrl gloves);
             CliPlayerItem item = new CliPlayerItem
             {
                 Path = GunDemoCliUtility.GetPath(gameObject),
@@ -217,6 +218,7 @@ public static class GunDemoCliCommands
                     ? weaponInventory.ConfiguredWeaponCount
                     : 0,
                 PlayerName = playerInfo ? playerInfo.PlayerName : string.Empty,
+                GloveSkinResourceId = gloves ? gloves.SkinResourceId : string.Empty,
                 WeaponData = GetCurrentWeaponResourceId(weaponActions)
             };
             players.Add(item);

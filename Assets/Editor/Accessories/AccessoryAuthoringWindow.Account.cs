@@ -13,6 +13,7 @@ public sealed partial class AccessoryAuthoringWindow
 
     [SerializeField] private int _accountWeaponIndex;
     private readonly List<AccountAccessoryChoice> _accountChoices = new List<AccountAccessoryChoice>();
+    private readonly List<GloveSkinDefinitionSO> _gloveChoices = new List<GloveSkinDefinitionSO>();
     private Vector2 _accountScroll;
     private string _accountError;
 
@@ -25,6 +26,7 @@ public sealed partial class AccessoryAuthoringWindow
         {
             EditorGUILayout.HelpBox("账户无法保存。", MessageType.Error);
         }
+        DrawAccountGloves(account);
         if (_weapons.Count > 0)
         {
             string[] names = new string[_weapons.Count];
@@ -131,6 +133,15 @@ public sealed partial class AccessoryAuthoringWindow
 
     private void RefreshAccountChoices()
     {
+        _gloveChoices.Clear();
+        foreach (string guid in AssetDatabase.FindAssets("t:GloveSkinDefinitionSO", new[] { "Assets/SO/Gloves" }))
+        {
+            GloveSkinDefinitionSO glove = AssetDatabase.LoadAssetAtPath<GloveSkinDefinitionSO>(AssetDatabase.GUIDToAssetPath(guid));
+            if (glove && !string.IsNullOrWhiteSpace(FindResourceAddress(glove)))
+            {
+                _gloveChoices.Add(glove);
+            }
+        }
         _accountChoices.Clear();
         string[] guids = AssetDatabase.FindAssets("t:AccessoryDefinitionSO", new[] { "Assets/SO/Accessories" });
         for (int i = 0; i < guids.Length; i++)
@@ -143,6 +154,32 @@ public sealed partial class AccessoryAuthoringWindow
             }
         }
         _accountChoices.Sort(CompareAccountChoices);
+    }
+
+    private void DrawAccountGloves(AccountDataService account)
+    {
+        if (_gloveChoices.Count == 0) return;
+        List<string> names = new List<string>();
+        int selected = -1;
+        for (int i = 0; i < _gloveChoices.Count; i++)
+        {
+            names.Add(_gloveChoices[i].DisplayName);
+            if (FindResourceAddress(_gloveChoices[i]) == account.GloveSkinResourceId) selected = i;
+        }
+        if (selected < 0)
+        {
+            selected = names.Count;
+            names.Add("资源不可用");
+        }
+        using (new EditorGUI.DisabledScope(!account.CanSave))
+        {
+            int next = EditorGUILayout.Popup("手套皮肤", selected, names.ToArray());
+            if (next != selected && next < _gloveChoices.Count)
+            {
+                _accountError = account.SetGloveSkin(FindResourceAddress(_gloveChoices[next])) ? null : "手套皮肤保存失败。";
+                GUIUtility.ExitGUI();
+            }
+        }
     }
 
     private static int CompareAccountChoices(AccountAccessoryChoice first, AccountAccessoryChoice second)

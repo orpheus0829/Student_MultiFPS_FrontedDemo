@@ -326,6 +326,7 @@ public sealed class MatchReplayRecorder
         actor.TryGetComponent(out PlayerAnimationCtrl animation);
         actor.TryGetComponent(out PlayerKinemationViewCtrl kinemation);
         actor.TryGetComponent(out WeaponAccessoryCtrl accessories);
+        actor.TryGetComponent(out PlayerGloveSkinCtrl gloves);
         FirstPersonCameraCtrl camera = actor.GetComponentInChildren<FirstPersonCameraCtrl>(true);
         return new MatchReplayActorBootstrap
         {
@@ -337,6 +338,7 @@ public sealed class MatchReplayRecorder
             PlayerName = participant.Info.PlayerName,
             ModelId = model ? model.CurrentModelId : participant.ConfiguredModelId,
             Accessories = accessories ? accessories.CaptureEquipment() : new AccountAccessoryData(),
+            GloveSkinResourceId = gloves ? gloves.SkinResourceId : GloveSkinDefinitionSO.DefaultResourceId,
             Position = actor.transform.position,
             Rotation = actor.transform.rotation,
             CameraRotation = camera ? camera.transform.rotation : actor.transform.rotation,

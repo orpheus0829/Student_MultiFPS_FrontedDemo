@@ -27935,6 +27935,10 @@ PrefabInstance:
       value: 
       objectReference: {fileID: 0}
     - target: {fileID: 918904301008973964, guid: b11d090c2b2d79f40917c97187b23e93, type: 3}
+      propertyPath: _viewEndpoint
+      value: 
+      objectReference: {fileID: 0}
+    - target: {fileID: 918904301008973964, guid: b11d090c2b2d79f40917c97187b23e93, type: 3}
       propertyPath: _audioListener
       value: 
       objectReference: {fileID: 0}
@@ -28077,6 +28081,10 @@ PrefabInstance:
     - target: {fileID: 2094557518542155129, guid: b11d090c2b2d79f40917c97187b23e93, type: 3}
       propertyPath: m_Layer
       value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2154221519277586104, guid: b11d090c2b2d79f40917c97187b23e93, type: 3}
+      propertyPath: _renderer
+      value: 
       objectReference: {fileID: 0}
     - target: {fileID: 2162306815279073692, guid: b11d090c2b2d79f40917c97187b23e93, type: 3}
       propertyPath: m_Layer
@@ -28894,7 +28902,17 @@ PrefabInstance:
       propertyPath: m_Layer
       value: 0
       objectReference: {fileID: 0}
-    m_RemovedComponents: []
+    m_RemovedComponents:
+    - {fileID: 175255409563531526, guid: b11d090c2b2d79f40917c97187b23e93, type: 3}
+    - {fileID: 5414233836111801154, guid: b11d090c2b2d79f40917c97187b23e93, type: 3}
+    - {fileID: 6593994267985410577, guid: b11d090c2b2d79f40917c97187b23e93, type: 3}
+    - {fileID: 2355445471056882520, guid: b11d090c2b2d79f40917c97187b23e93, type: 3}
+    - {fileID: 2154221519277586104, guid: b11d090c2b2d79f40917c97187b23e93, type: 3}
+    - {fileID: 9030342880078688449, guid: b11d090c2b2d79f40917c97187b23e93, type: 3}
+    - {fileID: 918904301008973964, guid: b11d090c2b2d79f40917c97187b23e93, type: 3}
+    - {fileID: 6287677272907879770, guid: b11d090c2b2d79f40917c97187b23e93, type: 3}
+    - {fileID: 3878843100661080491, guid: b11d090c2b2d79f40917c97187b23e93, type: 3}
+    - {fileID: 8923016716553340464, guid: b11d090c2b2d79f40917c97187b23e93, type: 3}
     m_RemovedGameObjects:
     - {fileID: 4173890761300663346, guid: b11d090c2b2d79f40917c97187b23e93, type: 3}
     - {fileID: 3663079529213871219, guid: b11d090c2b2d79f40917c97187b23e93, type: 3}

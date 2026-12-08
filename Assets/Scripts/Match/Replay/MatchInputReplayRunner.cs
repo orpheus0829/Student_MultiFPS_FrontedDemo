@@ -277,6 +277,13 @@ public sealed class MatchInputReplayRunner : IDisposable
                     {
                         ApplyAccessoryEquipment(actor.Root, instruction.Operation.StringValue);
                     }
+                    else if (instruction.Operation.Kind == GameplayOperationKind.GloveSkin)
+                    {
+                        if (actor.Root.TryGetComponent(out PlayerGloveSkinCtrl gloves))
+                        {
+                            gloves.ApplySkinSnapshot(instruction.Operation.StringValue);
+                        }
+                    }
                     else
                     {
                         actor.Router.Execute(instruction.Operation);
@@ -868,6 +875,11 @@ public sealed class MatchInputReplayRunner : IDisposable
         {
             accessories.ApplyEquipmentSnapshot(bootstrap.Accessories ?? new AccountAccessoryData());
         }
+        instance.TryGetComponent(out PlayerGloveSkinCtrl gloveSkin);
+        if (gloveSkin)
+        {
+            gloveSkin.ApplySkinSnapshot(bootstrap.GloveSkinResourceId);
+        }
         instance.transform.SetPositionAndRotation(bootstrap.Position, bootstrap.Rotation);
         CacheReplayRenderers(instance);
         instance.SetActive(true);
@@ -1069,6 +1081,11 @@ public sealed class MatchInputReplayRunner : IDisposable
         if (actor.WeaponView)
         {
             actor.WeaponView.SetObservedPresentation(bootstrap.Slot == _clip.HighlightSlot);
+        }
+        if (gloveSkin)
+        {
+            await gloveSkin.PreparationTask;
+            if (_disposed || generation != _generation) return;
         }
         SetActorControlsEnabled(instance);
         CacheRegisteredObject(instance);

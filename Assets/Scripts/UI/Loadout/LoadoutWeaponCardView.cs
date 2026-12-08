@@ -25,6 +25,7 @@ public sealed class LoadoutWeaponCardView : MonoBehaviour,
     private BombShopColumn _column;
     private bool _isSelected;
     private bool _isHovered;
+    private bool _preserveSpriteColor;
 
     public string ResourceId { get { return _resourceId; } }
     public BombShopColumn Column { get { return _column; } }
@@ -54,6 +55,12 @@ public sealed class LoadoutWeaponCardView : MonoBehaviour,
     public void SetSelected(bool selected)
     {
         _isSelected = selected;
+        RefreshVisual();
+    }
+
+    public void SetPreserveSpriteColor(bool preserve)
+    {
+        _preserveSpriteColor = preserve;
         RefreshVisual();
     }
 
@@ -101,7 +108,7 @@ public sealed class LoadoutWeaponCardView : MonoBehaviour,
         }
         if (_silhouette)
         {
-            _silhouette.color = _isSelected ? Color.black : Color.white;
+            _silhouette.color = _preserveSpriteColor ? Color.white : (_isSelected ? Color.black : Color.white);
         }
         if (_highlightOutline)
         {

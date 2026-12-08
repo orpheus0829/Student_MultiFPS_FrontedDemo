@@ -32,6 +32,14 @@ PrefabInstance:
       propertyPath: m_Name
       value: "AI \u73A9\u5BB6"
       objectReference: {fileID: 0}
+    - target: {fileID: 910000000000000105, guid: ebcd729811b8c3843b52a280533834c4, type: 3}
+      propertyPath: _initialAuthority
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 941321031380937653, guid: ebcd729811b8c3843b52a280533834c4, type: 3}
+      propertyPath: _useLocalAccount
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 1037288004731990447, guid: ebcd729811b8c3843b52a280533834c4, type: 3}
       propertyPath: m_LocalPosition.x
       value: 0
@@ -112,10 +120,6 @@ PrefabInstance:
       propertyPath: m_Enabled
       value: 0
       objectReference: {fileID: 0}
-    - target: {fileID: 910000000000000105, guid: ebcd729811b8c3843b52a280533834c4, type: 3}
-      propertyPath: _initialAuthority
-      value: 1
-      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
@@ -142,6 +146,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::AIPlayerCtrl
   _difficulty: 1
+  _startsInThirdPerson: 1
   _patrolRadius: 18
   _coverSearchRadius: 14
   _coverMask:

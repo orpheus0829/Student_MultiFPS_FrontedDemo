@@ -13,7 +13,7 @@ using UnityEngine.TestTools;
 
 namespace GunDemo.Tests
 {
-    public sealed class WeaponCharmTabletPlayModeTests
+    public sealed partial class WeaponCharmTabletPlayModeTests
     {
         private const BindingFlags Private = BindingFlags.Instance | BindingFlags.NonPublic;
         private const string PrefabPath = "Assets/Prefabs/UI/Accessories/WeaponCharmTablet.prefab";
@@ -1180,7 +1180,9 @@ namespace GunDemo.Tests
             {
                 string id = Property<string>(item.Key, "ResourceId");
                 if (!id.StartsWith("weapon.", StringComparison.Ordinal) &&
-                    !id.StartsWith("character.accessory.", StringComparison.Ordinal) && id != PrefabId)
+                    !id.StartsWith("character.accessory.", StringComparison.Ordinal) &&
+                    !id.StartsWith("effect.weapon.", StringComparison.Ordinal) &&
+                    !id.StartsWith("character.glove.", StringComparison.Ordinal) && id != PrefabId)
                 {
                     continue;
                 }

@@ -109,6 +109,7 @@ public static class GunDemoAddressableConfigurator
         ConfigureSharedEffects(settings, groups[EffectsGroup], configuredGuids, report);
         ConfigureSignals(settings, groups[LocalCommonGroup], configuredGuids, report);
         ConfigureAccessories(settings, groups[CharactersGroup], groups[WeaponUiGroup], configuredGuids, report);
+        ConfigureGloves(settings, groups[CharactersGroup], configuredGuids, report);
         Register(settings, groups[EffectsGroup],
             "Assets/Resource/Effects/Outlines/DeathKillerOutline.mat",
             DeathKillerOutline.MaterialResourceId,
@@ -317,6 +318,36 @@ public static class GunDemoAddressableConfigurator
         report.WeaponCount = weaponGuids.Length;
         report.Passed = report.Problems.Count == 0;
         return report;
+    }
+
+    private static void ConfigureGloves(AddressableAssetSettings settings, AddressableAssetGroup group,
+        Dictionary<string, string> configuredGuids, GunDemoAddressableConfigureReport report)
+    {
+        foreach (string guid in AssetDatabase.FindAssets("t:GloveSkinDefinitionSO", new[] { "Assets/SO/Gloves" }))
+        {
+            string path = AssetDatabase.GUIDToAssetPath(guid);
+            string name = Path.GetFileNameWithoutExtension(path);
+            string prefix = "character.glove." + name.ToLowerInvariant();
+            GloveSkinDefinitionSO definition = AssetDatabase.LoadAssetAtPath<GloveSkinDefinitionSO>(path);
+            Register(settings, group, path, prefix + ".data",
+                new[] { "type.data", "type.glove" }, configuredGuids, report);
+            string materialPath = name == "Default"
+                ? "Assets/Resource/Animations/FirstPerson/Arms/Materials/M_Glove_Anime.mat"
+                : "Assets/Resource/Characters/Gloves/Materials/" + name + ".mat";
+            if (definition.MaterialResourceId != prefix + ".material")
+            {
+                report.Problems.Add("手套材质 ID 与数据盒不一致：" + path);
+            }
+            Register(settings, group, materialPath, prefix + ".material",
+                new[] { "type.material", "type.glove" }, configuredGuids, report);
+            if (definition.ThumbnailResourceId != prefix + ".thumbnail")
+            {
+                report.Problems.Add("手套配色缩略图 ID 与数据盒不一致：" + path);
+            }
+            Register(settings, group, "Assets/Resource/UI/Gloves/Palettes/" + name + ".png",
+                prefix + ".thumbnail", new[] { "type.sprite", "type.glove", "type.ui" },
+                configuredGuids, report);
+        }
     }
 
     private static void ConfigureAccessories(

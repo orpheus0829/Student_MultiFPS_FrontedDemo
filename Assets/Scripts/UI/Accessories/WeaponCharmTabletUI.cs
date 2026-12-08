@@ -7,7 +7,7 @@ using UnityEngine.UI;
 
 [DisallowMultipleComponent]
 [DefaultExecutionOrder(1800)]
-public sealed class WeaponCharmTabletUI : MonoBehaviour
+public sealed partial class WeaponCharmTabletUI : MonoBehaviour
 {
     public const string ResourceId = "ui.weapon_charm.tablet";
 
@@ -67,13 +67,15 @@ public sealed class WeaponCharmTabletUI : MonoBehaviour
     private float _calloutDescriptionHeight;
     private int _selectionVersion;
     private int _openedFrame;
+    private int _lastBackFrame = -1;
     private bool _lastCalloutVisible;
     private string _lastCalloutDescription = string.Empty;
     private float _lastCalloutWidth = -1f;
+    private string _activeAccountIdAtOpen;
 
     public string SelectedResourceId { get { return _selectedResourceId; } }
     public string SelectedMountId { get { return _selectedMountId; } }
-    public bool HasUnsavedChanges { get { return _edit != null && _edit.IsDirty; } }
+    public bool HasUnsavedChanges { get { return _gloveMode ? _gloveEdit != null && _gloveEdit.IsDirty : _edit != null && _edit.IsDirty; } }
     public Task LoadingTask { get; private set; }
     public Task PreviewTask { get; private set; }
 
@@ -91,6 +93,7 @@ public sealed class WeaponCharmTabletUI : MonoBehaviour
         _saveButton.gameObject.SetActive(false);
         _equippedCallout.SetActive(false);
         _accessoryListRoot.gameObject.SetActive(false);
+        InitializeGlovePage();
     }
 
     private void Update()
@@ -99,7 +102,7 @@ public sealed class WeaponCharmTabletUI : MonoBehaviour
         {
             return;
         }
-        if (_account != null && _account.AccountId != AccountDataService.ActiveAccountId)
+        if (_account != null && _activeAccountIdAtOpen != AccountDataService.ActiveAccountId)
         {
             Close();
             return;
@@ -147,30 +150,46 @@ public sealed class WeaponCharmTabletUI : MonoBehaviour
 
     public void Open(GameObject interactor)
     {
-        if (!interactor || _resources != null)
+        OpenForAccount(interactor, AccountDataService.Current);
+    }
+
+    public void OpenForAccount(GameObject interactor, AccountDataService account)
+    {
+        if (!interactor || account == null || _resources != null)
         {
             return;
         }
         GameplayEventSystemUtility.Ensure();
-        _account = AccountDataService.Current;
+        _account = account;
+        _activeAccountIdAtOpen = AccountDataService.ActiveAccountId;
+        _gloveEdit = new GloveSkinEditSession(account);
         _cancelLabel.text = "取消";
         _modal = new GameplayModalSession(this, interactor);
         _modal.Acquire();
         _resources = new ResourceScope(ResourceMgr.instance);
         _closing = false;
         _openedFrame = Time.frameCount;
+        _lastBackFrame = -1;
         _presentation.Open(true, true);
         LoadingTask = LoadCatalogAsync(_resources);
     }
 
     public void Back()
     {
-        if (_closing)
+        if (_closing || _lastBackFrame == Time.frameCount)
         {
             return;
         }
+        _lastBackFrame = Time.frameCount;
         if (_listExpanded)
         {
+            if (_gloveMode)
+            {
+                RevertGloveSelection();
+                SetAccessoryListExpanded(false);
+                RefreshGloveVisuals();
+                return;
+            }
             _edit?.Revert();
             SetAccessoryListExpanded(false);
             RefreshEquipment();
@@ -187,9 +206,11 @@ public sealed class WeaponCharmTabletUI : MonoBehaviour
         }
         _closing = true;
         _edit?.Revert();
+        _gloveEdit?.Revert();
         _selectionVersion++;
         _resources?.Dispose();
         _preview.ClearPreview();
+        _glovePreview.ClearPreview();
         _presentation.Close();
     }
 
@@ -197,12 +218,13 @@ public sealed class WeaponCharmTabletUI : MonoBehaviour
     {
         _closing = true;
         _edit?.Revert();
+        _gloveEdit?.Revert();
         _presentation.Close(true);
     }
 
     public void SelectWeapon(string resourceId)
     {
-        if (_closing || !_weapons.TryGetValue(resourceId, out WeaponDefinitionSO definition))
+        if (_closing || _gloveMode || !_weapons.TryGetValue(resourceId, out WeaponDefinitionSO definition))
         {
             return;
         }
@@ -230,7 +252,7 @@ public sealed class WeaponCharmTabletUI : MonoBehaviour
 
     public void SelectMount(string mountId)
     {
-        if (_closing || _edit == null || !TryGetHost(out string hostId) ||
+        if (_closing || _gloveMode || _edit == null || !TryGetHost(out string hostId) ||
             _mounts.FindHostSlot(hostId, mountId) == null)
         {
             return;
@@ -250,7 +272,7 @@ public sealed class WeaponCharmTabletUI : MonoBehaviour
     public void SelectAccessory(string resourceId)
     {
         resourceId = resourceId ?? string.Empty;
-        if (_closing || !_listExpanded || _edit == null || !TryGetHost(out string hostId) ||
+        if (_closing || _gloveMode || !_listExpanded || _edit == null || !TryGetHost(out string hostId) ||
             (!string.IsNullOrEmpty(resourceId) && !_accessories.ContainsKey(resourceId)))
         {
             return;
@@ -268,11 +290,16 @@ public sealed class WeaponCharmTabletUI : MonoBehaviour
 
     public void SaveChanges()
     {
+        if (_gloveMode)
+        {
+            SaveGloveChanges();
+            return;
+        }
         if (_closing || _edit == null || !_edit.IsDirty)
         {
             return;
         }
-        if (_account.AccountId != AccountDataService.ActiveAccountId || !_edit.TrySave())
+        if (_activeAccountIdAtOpen != AccountDataService.ActiveAccountId || !_edit.TrySave())
         {
             SetStatus("保存失败，账户配置可能已发生变化。请取消后重试。");
             return;
@@ -305,6 +332,7 @@ public sealed class WeaponCharmTabletUI : MonoBehaviour
             }
             _edit = new WeaponCharmEditSession(_account, _mounts);
             List<Task> sprites = new List<Task>();
+            Task glovesTask = LoadGloveCardsAsync(resources);
             BuildAccessoryCards(resources, accessoryLoads, sprites);
             List<string> ids = new List<string>();
             List<Task<WeaponDefinitionSO>> loads = new List<Task<WeaponDefinitionSO>>();
@@ -344,7 +372,11 @@ public sealed class WeaponCharmTabletUI : MonoBehaviour
             string initial = _weapons.ContainsKey(catalog.DefaultWeaponResourceId)
                 ? catalog.DefaultWeaponResourceId : _cards[0].ResourceId;
             SelectWeapon(initial);
-            await Task.WhenAll(Task.WhenAll(sprites), PreviewTask);
+            await Task.WhenAll(Task.WhenAll(sprites), glovesTask, PreviewTask);
+            if (this && !resources.IsDisposed)
+            {
+                await BuildGloveWeaponCardsAsync(resources);
+            }
         }
         catch (Exception exception)
         {
@@ -451,6 +483,11 @@ public sealed class WeaponCharmTabletUI : MonoBehaviour
 
     private void RefreshSelectionVisuals()
     {
+        if (_gloveMode)
+        {
+            RefreshGloveVisuals();
+            return;
+        }
         string equipped = _edit != null && TryGetHost(out string hostId)
             ? _edit.GetEquippedResourceId(hostId, _selectedMountId) : string.Empty;
         string description = string.Empty;
@@ -667,6 +704,11 @@ public sealed class WeaponCharmTabletUI : MonoBehaviour
         _closing = true;
         _selectionVersion++;
         _edit?.Revert();
+        _gloveEdit?.Revert();
+        if (_glovePreview)
+        {
+            _glovePreview.ClearPreview();
+        }
         _resources?.Dispose();
         _resources = null;
         _modal?.Release();

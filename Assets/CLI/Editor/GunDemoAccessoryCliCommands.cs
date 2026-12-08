@@ -13,7 +13,7 @@ public static class GunDemoAccessoryCliCommands
     private const string SocketPrefabPath = "Assets/Prefabs/Characters/Accessories/AccessoryCordSocket.prefab";
     private const string SocketPrefabResourceId = "character.accessory.socket.prefab";
 
-    [CliGroupCommand("gundemo", "查看账户已装备挂件与每条绑定", Name = "inspect_accessory_account",
+    [CliGroupCommand("gundemo", "查看账户手套与已装备挂件绑定", Name = "inspect_accessory_account",
         Tags = new[] { "gundemo/accessories" })]
     public static object InspectAccessoryAccount(string accountId = "")
     {
@@ -23,12 +23,13 @@ public static class GunDemoAccessoryCliCommands
         {
             account.AccountId,
             account.CanSave,
+            account.GloveSkinResourceId,
             Revision = account.AccessoryRevision,
             Equipment = JObject.Parse(JsonUtility.ToJson(account.Accessories))
         };
     }
 
-    [CliGroupCommand("gundemo", "检查挂件数据、共用挂点与资源登记", Name = "inspect_accessories",
+    [CliGroupCommand("gundemo", "检查饰品平板、挂件挂点与手套资源登记", Name = "inspect_accessories",
         Tags = new[] { "gundemo/accessories" })]
     public static GunDemoAccessoryCliReport InspectAccessories()
     {
@@ -165,7 +166,9 @@ public static class GunDemoAccessoryCliCommands
                 "_listContent", "_preview", "_previewPanel", "_weaponName", "_status", "_saveButton",
                 "_cancelLabel", "_mountTemplate", "_mountOverlay", "_accessoryCardTemplate",
                 "_accessoryListContent", "_accessoryListRoot", "_mountName", "_equippedCallout",
-                "_equippedRule", "_equippedName", "_equippedDescription" }, problems);
+                "_equippedRule", "_equippedName", "_equippedDescription", "_title", "_modeSwitchButton",
+                "_modeSwitchBackground", "_modeSwitchText", "_glovePreview", "_actionBar", "_reloadButton",
+                "_emptyReloadButton", "_fireButton" }, problems);
             using (SerializedObject owner = new SerializedObject(view))
             {
                 string catalogId = owner.FindProperty("_catalogResourceId").stringValue;
@@ -197,6 +200,35 @@ public static class GunDemoAccessoryCliCommands
                 if (preview)
                 {
                     InspectRequiredReferences(preview, new[] { "_image", "_framingArea", "_stageRoot", "_previewCamera", "_turntable", "_mountSphereTemplate" }, problems);
+                    using (SerializedObject previewData = new SerializedObject(preview))
+                    {
+                        GameObject stage = previewData.FindProperty("_stageRoot").objectReferenceValue as GameObject;
+                        if (!stage || !stage.GetComponent<AccessoryPreviewStage>())
+                        {
+                            problems.Add("挂件展示台缺少多实例隔离组件。");
+                        }
+                    }
+                }
+                GlovePreview glovePreview = owner.FindProperty("_glovePreview").objectReferenceValue as GlovePreview;
+                if (glovePreview)
+                {
+                    InspectRequiredReferences(glovePreview, new[] { "_image", "_stage", "_camera", "_rig", "_arms", "_weaponRoot", "_gloves" }, problems);
+                }
+                SerializedProperty gloves = owner.FindProperty("_gloveResourceIds");
+                HashSet<string> gloveIds = new HashSet<string>(StringComparer.Ordinal);
+                for (int i = 0; i < gloves.arraySize; i++)
+                {
+                    string id = gloves.GetArrayElementAtIndex(i).stringValue;
+                    InspectResourceId(id, typeof(GloveSkinDefinitionSO), "饰品平板手套选项", settings, problems);
+                    if (!gloveIds.Add(id))
+                    {
+                        problems.Add("饰品平板存在重复手套选项：" + id);
+                    }
+                }
+                string[] gloveGuids = AssetDatabase.FindAssets("t:GloveSkinDefinitionSO", new[] { "Assets/SO/Gloves" });
+                if (gloveIds.Count != gloveGuids.Length)
+                {
+                    problems.Add("饰品平板手套选项未覆盖全部正式手套。");
                 }
             }
         }
@@ -222,7 +254,7 @@ public static class GunDemoAccessoryCliCommands
                     using (SerializedObject entry = new SerializedObject(button))
                     {
                         UnityEngine.UI.Image image = entry.FindProperty("_icon").objectReferenceValue as UnityEngine.UI.Image;
-                        if (!image || image.sprite != icon || entry.FindProperty("_displayName").stringValue != "挂饰")
+                        if (!image || image.sprite != icon || entry.FindProperty("_displayName").stringValue != "饰品")
                         {
                             problems.Add("大厅挂饰按钮缺少正式图标或显示名称：" + hudPath);
                         }

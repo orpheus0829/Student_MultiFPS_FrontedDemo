@@ -79,6 +79,7 @@ public sealed class PlayerCharacterModelCtrl : MonoBehaviour
         get { return _firstPersonView ? _firstPersonView.CharacterAnimator : null; }
     }
     public bool IsSwitching { get { return _isSwitching; } }
+    public event Action ArmsChanged;
     public int ModelCount { get { return _models.Length; } }
     public bool IsBodyReady
     {
@@ -376,6 +377,7 @@ public sealed class PlayerCharacterModelCtrl : MonoBehaviour
             _currentBodyInstance = newBody;
             _currentArmsResourceId = armsId;
             _currentModelId = modelId;
+            ArmsChanged?.Invoke();
             newBody = null;
             newArmsAsset = null;
             PlayerControlAuthorityCtrl authority =

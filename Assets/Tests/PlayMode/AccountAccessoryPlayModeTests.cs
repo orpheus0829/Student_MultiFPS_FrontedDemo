@@ -478,6 +478,71 @@ namespace GunDemo.Tests
             Assert.That(Quaternion.Angle(anchor.rotation, pose.rotation), Is.LessThan(0.01f));
         }
 
+        [UnityTest]
+        public IEnumerator GloveSkinFollowsTheOwningAccountAcrossCharactersAndPossession()
+        {
+            const string skinId = "character.glove.bluewhite.data";
+            Assert.That(Call(_account, "SetGloveSkin", skinId), Is.True);
+            CreateActor("LocalPlayer", false);
+            Component gloves = _actor.GetComponent(RuntimeType("PlayerGloveSkinCtrl"));
+            Assert.That(gloves, Is.Not.Null);
+            ((Behaviour)gloves).enabled = true;
+            yield return WaitForTask(Property<Task>(gloves, "PreparationTask"), "账户手套");
+            Material expected = AssetDatabase.LoadAssetAtPath<Material>("Assets/Resource/Characters/Gloves/Materials/BlueWhite.mat");
+            Material original = AssetDatabase.LoadAssetAtPath<Material>("Assets/Resource/Animations/FirstPerson/Arms/Materials/M_Glove_Anime.mat");
+            int count = Property<int>(_model, "ModelCount");
+            for (int i = 0; i < count; i++)
+            {
+                string modelId = (string)Call(_model, "GetModelId", i);
+                Task<bool> switchTask = (Task<bool>)Call(_model, "SwitchModelAsync", modelId);
+                yield return WaitForTask(switchTask, modelId);
+                Assert.That(switchTask.Result, Is.True);
+                SkinnedMeshRenderer renderer = (SkinnedMeshRenderer)Call(_model, "GetCurrentArmsRenderer");
+                Assert.That(renderer.sharedMaterial, Is.SameAs(expected), modelId);
+                yield return null;
+                Assert.That(original.GetTexture("_BaseMap"), Is.Null, "更换手套不能改写默认材质。");
+            }
+            Component authority = _actor.GetComponent(RuntimeType("PlayerControlAuthorityCtrl"));
+            SetAuthority(authority, "AI");
+            yield return WaitForTask(Property<Task>(gloves, "PreparationTask"), "所有者手套");
+            SkinnedMeshRenderer arms = (SkinnedMeshRenderer)Call(_model, "GetCurrentArmsRenderer");
+            Assert.That(arms.sharedMaterial, Is.SameAs(expected), "控制权改变不能改变身体所属账户。");
+            SetAuthority(authority, "LocalPlayer");
+            yield return WaitForTask(Property<Task>(gloves, "PreparationTask"), "附身手套");
+            Assert.That(arms.sharedMaterial, Is.SameAs(expected));
+            ((Behaviour)gloves).enabled = false;
+            Assert.That(arms.sharedMaterial, Is.SameAs(original));
+            ((Behaviour)gloves).enabled = true;
+            yield return WaitForTask(Property<Task>(gloves, "PreparationTask"), "重新启用手套");
+            Assert.That(arms.sharedMaterial, Is.SameAs(expected));
+            object otherAccount = CreateAccount();
+            Call(gloves, "BindOwnerAccount", Property<string>(otherAccount, "AccountId"));
+            yield return WaitForTask(Property<Task>(gloves, "PreparationTask"), "其他账户手套");
+            Assert.That(arms.sharedMaterial, Is.SameAs(original), "夺舍目标使用目标账户配置。");
+            Assert.That(Call(otherAccount, "SetGloveSkin", skinId), Is.True);
+            yield return null;
+            yield return WaitForTask(Property<Task>(gloves, "PreparationTask"), "目标账户更新手套");
+            Assert.That(arms.sharedMaterial, Is.SameAs(expected));
+            Call(gloves, "BindOwnerAccount", (object)null);
+            SetAuthority(authority, "AI");
+            SetAuthority(authority, "LocalPlayer");
+            yield return WaitForTask(Property<Task>(gloves, "PreparationTask"), "AI 被附身后的手套");
+            Assert.That(arms.sharedMaterial, Is.SameAs(original), "AI 被附身后不能覆盖为操控者的手套。");
+            GameObject aiPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Characters/IdleAIPlayer.prefab");
+            using (SerializedObject settings = new SerializedObject(aiPrefab.GetComponent(RuntimeType("PlayerGloveSkinCtrl"))))
+            {
+                Assert.That(settings.FindProperty("_useLocalAccount").boolValue, Is.False);
+            }
+            Call(gloves, "ApplySkinSnapshot", skinId);
+            yield return WaitForTask(Property<Task>(gloves, "PreparationTask"), "回放手套快照");
+            Assert.That(Call(_account, "SetGloveSkin", "character.glove.default.data"), Is.True);
+            yield return null;
+            Assert.That(arms.sharedMaterial, Is.SameAs(expected), "回放快照不能跟随当前账户变化。");
+            Call(gloves, "ApplySkinSnapshot", (object)null);
+            yield return WaitForTask(Property<Task>(gloves, "PreparationTask"), "旧回放默认手套");
+            Assert.That(arms.sharedMaterial, Is.SameAs(original));
+        }
+
         private void CreateActor(string authorityName, bool enableWeapons, bool automatic = false)
         {
             _root.SetActive(false);

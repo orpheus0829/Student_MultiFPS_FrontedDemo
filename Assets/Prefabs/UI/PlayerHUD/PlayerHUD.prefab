@@ -2081,7 +2081,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::LobbyShortcutButtonUI
   _action: 28
   _visibility: 0
-  _displayName: "\u6302\u9970"
+  _displayName: "\u9970\u54C1"
   _button: {fileID: 6543217770773687234}
   _icon: {fileID: 218981266252683975}
   _caption: {fileID: 534786404361105262}
@@ -10323,7 +10323,7 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 8a8695521f0d02e499659fee002a26c2, type: 3}
-  m_Name:
+  m_Name: 
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.GridLayoutGroup
   m_Padding:
     m_Left: 0
@@ -21631,7 +21631,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "\u6302\u9970 [5]"
+  m_text: "\u9970\u54C1 [5]"
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 5f15e935425b0e946a13861786f11978, type: 2}
   m_sharedMaterial: {fileID: -5730851722919209607, guid: 5f15e935425b0e946a13861786f11978, type: 2}
