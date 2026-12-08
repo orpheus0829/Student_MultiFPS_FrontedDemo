@@ -144,6 +144,13 @@ MonoBehaviour:
     - type.signal
     - type.ui
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 5c81ebb7135a17e41b917e9e4777077c
+    m_Address: ui.weapon_charm.tablet
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - type.prefab
+    - type.ui
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 619b9ed0558cd414093778cd791c0f3e
     m_Address: audio.feedback.hit
     m_ReadOnly: 0
@@ -273,6 +280,13 @@ MonoBehaviour:
     m_ReadOnly: 0
     m_SerializedLabels:
     - type.data
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: bfad4aa9d68ca64429709c166ecb5701
+    m_Address: ui.lobby.shortcut.charm
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - type.sprite
+    - type.ui
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: c3f16089043b6644bada895cba90d40f
     m_Address: audio.feedback.headshot-kill

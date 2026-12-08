@@ -37,6 +37,11 @@ public sealed class WeaponBoneVisibilityCtrl : MonoBehaviour
         _isVisible = value == 1;
     }
 
+    public void ApplyDefaultVisibilityNow()
+    {
+        ApplyDefaultVisibility();
+    }
+
     public void HideConfiguredBonesNow()
     {
         _isVisible = false;

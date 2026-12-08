@@ -29,6 +29,9 @@ public sealed class LobbyShortcutBarUI : MonoBehaviour
     private bool _isLobbyCountLayoutApplied;
     private NameChangeTabletUI _nameTablet;
     private bool _openingNameTablet;
+    private WeaponCharmTabletUI _accessoriesTablet;
+    private GameplayModalSession _openingAccessoriesModal;
+    private int _accessoriesRequestVersion;
 
     private void Awake()
     {
@@ -88,6 +91,13 @@ public sealed class LobbyShortcutBarUI : MonoBehaviour
 
     private void OnDisable()
     {
+        _accessoriesRequestVersion++;
+        _openingAccessoriesModal?.Release();
+        _openingAccessoriesModal = null;
+        if (_accessoriesTablet)
+        {
+            _accessoriesTablet.CloseImmediately();
+        }
         RestoreCountLayout();
         for (int i = 0; i < _buttons.Length; i++)
         {
@@ -206,6 +216,58 @@ public sealed class LobbyShortcutBarUI : MonoBehaviour
             case GJInputAction.LobbyFriends:
                 OpenNameTablet(interactor);
                 break;
+            case GJInputAction.LobbyAccessories:
+                OpenAccessoriesTablet(interactor);
+                break;
+        }
+    }
+
+    private async void OpenAccessoriesTablet(GameObject interactor)
+    {
+        if (_accessoriesTablet || _openingAccessoriesModal != null || !interactor)
+        {
+            return;
+        }
+        int version = ++_accessoriesRequestVersion;
+        GameplayModalSession pending = new GameplayModalSession(this, interactor);
+        _openingAccessoriesModal = pending;
+        pending.Acquire();
+        GameObject instance = null;
+        try
+        {
+            instance = await ResourceMgr.instance.InstantiateAsync(WeaponCharmTabletUI.ResourceId);
+            if (!this || !isActiveAndEnabled || version != _accessoriesRequestVersion || !interactor)
+            {
+                if (instance)
+                {
+                    ResourceMgr.instance.ReleaseInstance(instance);
+                }
+                return;
+            }
+            if (!instance || !instance.TryGetComponent(out _accessoriesTablet))
+            {
+                throw new System.InvalidOperationException("挂饰平板预制体缺少 WeaponCharmTabletUI。");
+            }
+            _accessoriesTablet.Open(interactor);
+        }
+        catch (System.Exception exception)
+        {
+            if (instance)
+            {
+                ResourceMgr.instance.ReleaseInstance(instance);
+            }
+            if (this)
+            {
+                Debug.LogError("打开挂饰平板失败：" + exception.Message, this);
+            }
+        }
+        finally
+        {
+            pending.Release();
+            if (ReferenceEquals(_openingAccessoriesModal, pending))
+            {
+                _openingAccessoriesModal = null;
+            }
         }
     }
 

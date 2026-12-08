@@ -16,6 +16,7 @@ MonoBehaviour:
   _displayName: "\u672A\u5B8C\u7684\u548C\u5F26"
   _description: "\u6765\u81EA\u4E00\u4F4D\u7236\u4EB2\u7684\u624B\u827A\uFF0C\u627F\u8F7D\u7740\u4ED6\u5BF9\u517B\u5973\u7684\u611F\u60C5"
   _prefabResourceId: character.accessory.guitar.prefab
+  _silhouetteResourceId: character.accessory.guitar.silhouette
   _modelPosition: {x: 0, y: -0.07, z: 0}
   _modelEulerAngles: {x: 90, y: 0, z: 0}
   _modelScale: {x: 1, y: 1, z: 1}

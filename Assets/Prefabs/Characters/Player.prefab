@@ -2992,7 +2992,7 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: f1431d1a25b3428d8c4253c9176df208, type: 3}
-  m_Name:
+  m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::WeaponAccessoryCtrl
 --- !u!4 &1037288004731990447 stripped
 Transform:

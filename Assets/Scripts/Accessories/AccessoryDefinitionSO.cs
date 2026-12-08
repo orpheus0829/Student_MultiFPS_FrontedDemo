@@ -9,6 +9,7 @@ public sealed class AccessoryDefinitionSO : ScriptableObject
     [SerializeField, InspectorName("名称")] private string _displayName;
     [SerializeField, TextArea, InspectorName("简介")] private string _description;
     [SerializeField, ResourceId(typeof(GameObject)), InspectorName("模型资源 ID")] private string _prefabResourceId;
+    [SerializeField, ResourceId(typeof(Sprite)), InspectorName("剪影资源 ID")] private string _silhouetteResourceId;
 
     [Header("模型静止位姿")]
     [SerializeField, InspectorName("位置（米）")] private Vector3 _modelPosition = new Vector3(0f, -0.07f, 0f);
@@ -32,6 +33,7 @@ public sealed class AccessoryDefinitionSO : ScriptableObject
     public string DisplayName { get { return _displayName; } }
     public string Description { get { return _description; } }
     public string PrefabResourceId { get { return _prefabResourceId; } }
+    public string SilhouetteResourceId { get { return _silhouetteResourceId; } }
     public Vector3 ModelPosition { get { return _modelPosition; } }
     public Vector3 ModelEulerAngles { get { return _modelEulerAngles; } }
     public Vector3 ModelScale { get { return _modelScale; } }

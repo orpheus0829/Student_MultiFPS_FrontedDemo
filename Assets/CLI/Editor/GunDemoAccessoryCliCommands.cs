@@ -68,6 +68,7 @@ public static class GunDemoAccessoryCliCommands
         prefabIds.UnionWith(socketIds);
         InspectPrefabDefinitions(prefabIds, settings, report.Problems);
         InspectWeaponDisplays(report.Problems);
+        InspectCharmTablet(settings, ids, report.Problems);
         InspectRegistration("Assets/Resource/Characters/Accessories/Materials/AccessoryCord.mat",
             "character.accessory.cord.material", "type.material", settings, report.Problems);
         InspectRegistration(SocketPrefabPath, SocketPrefabResourceId, "type.prefab", settings, report.Problems);
@@ -133,6 +134,119 @@ public static class GunDemoAccessoryCliCommands
             if (!prefab.GetComponent<PlayerWeaponViewCtrl>())
             {
                 problems.Add("玩家 Prefab 缺少武器控制器：" + path);
+            }
+        }
+    }
+
+    private static void InspectCharmTablet(AddressableAssetSettings settings, HashSet<string> accessoryIds,
+        List<string> problems)
+    {
+        const string tabletPath = "Assets/Prefabs/UI/Accessories/WeaponCharmTablet.prefab";
+        const string iconPath = "Assets/Resource/UI/LobbyButtons/Lobby_Charm.png";
+        InspectRegistration(tabletPath, WeaponCharmTabletUI.ResourceId, "type.prefab",
+            settings, problems, "Local_Common", "type.ui");
+        InspectRegistration(iconPath, "ui.lobby.shortcut.charm", "type.sprite",
+            settings, problems, "Local_Common", "type.ui");
+        Sprite icon = AssetDatabase.LoadAssetAtPath<Sprite>(iconPath);
+        if (!icon)
+        {
+            problems.Add("挂饰大厅按钮图标未正确导入为 Sprite：" + iconPath);
+        }
+
+        GameObject tablet = AssetDatabase.LoadAssetAtPath<GameObject>(tabletPath);
+        WeaponCharmTabletUI view = tablet ? tablet.GetComponent<WeaponCharmTabletUI>() : null;
+        if (!view)
+        {
+            problems.Add("挂饰平板缺少 WeaponCharmTabletUI 入口：" + tabletPath);
+        }
+        else
+        {
+            InspectRequiredReferences(view, new[] { "_presentation", "_closeButton", "_cardTemplate",
+                "_listContent", "_preview", "_previewPanel", "_weaponName", "_status", "_saveButton",
+                "_cancelLabel", "_mountTemplate", "_mountOverlay", "_accessoryCardTemplate",
+                "_accessoryListContent", "_accessoryListRoot", "_mountName", "_equippedCallout",
+                "_equippedRule", "_equippedName", "_equippedDescription" }, problems);
+            using (SerializedObject owner = new SerializedObject(view))
+            {
+                string catalogId = owner.FindProperty("_catalogResourceId").stringValue;
+                InspectResourceId(catalogId, typeof(WeaponCatalogSO), "挂饰平板枪械目录", settings, problems);
+                SerializedProperty choices = owner.FindProperty("_accessoryResourceIds");
+                HashSet<string> choiceIds = new HashSet<string>(StringComparer.Ordinal);
+                for (int i = 0; i < choices.arraySize; i++)
+                {
+                    string id = choices.GetArrayElementAtIndex(i).stringValue;
+                    InspectResourceId(id, typeof(AccessoryDefinitionSO), "挂饰平板挂件选项", settings, problems);
+                    if (!choiceIds.Add(id))
+                    {
+                        problems.Add("挂饰平板存在重复挂件选项：" + id);
+                    }
+                }
+                if (choiceIds.Count == 0)
+                {
+                    problems.Add("挂饰平板没有可选择的挂件。");
+                }
+                foreach (string accessoryId in accessoryIds)
+                {
+                    string resourceId = "character.accessory." + accessoryId + ".data";
+                    if (!choiceIds.Contains(resourceId))
+                    {
+                        problems.Add("挂饰平板缺少挂件选项：" + resourceId);
+                    }
+                }
+                WeaponCharmPreview preview = owner.FindProperty("_preview").objectReferenceValue as WeaponCharmPreview;
+                if (preview)
+                {
+                    InspectRequiredReferences(preview, new[] { "_image", "_framingArea", "_stageRoot", "_previewCamera", "_turntable", "_mountSphereTemplate" }, problems);
+                }
+            }
+        }
+
+        const string hudPath = "Assets/Prefabs/UI/PlayerHUD/PlayerHUD.prefab";
+        GameObject hud = AssetDatabase.LoadAssetAtPath<GameObject>(hudPath);
+        LobbyShortcutBarUI bar = hud ? hud.GetComponentInChildren<LobbyShortcutBarUI>(true) : null;
+        int entries = 0;
+        if (bar)
+        {
+            using (SerializedObject owner = new SerializedObject(bar))
+            {
+                SerializedProperty buttons = owner.FindProperty("_buttons");
+                for (int i = 0; i < buttons.arraySize; i++)
+                {
+                    LobbyShortcutButtonUI button = buttons.GetArrayElementAtIndex(i).objectReferenceValue as LobbyShortcutButtonUI;
+                    if (!button || button.Action != GJInputAction.LobbyAccessories)
+                    {
+                        continue;
+                    }
+                    entries++;
+                    InspectRequiredReferences(button, new[] { "_button", "_icon", "_caption" }, problems);
+                    using (SerializedObject entry = new SerializedObject(button))
+                    {
+                        UnityEngine.UI.Image image = entry.FindProperty("_icon").objectReferenceValue as UnityEngine.UI.Image;
+                        if (!image || image.sprite != icon || entry.FindProperty("_displayName").stringValue != "挂饰")
+                        {
+                            problems.Add("大厅挂饰按钮缺少正式图标或显示名称：" + hudPath);
+                        }
+                    }
+                }
+            }
+        }
+        if (entries != 1)
+        {
+            problems.Add("大厅快捷栏必须引用一个挂饰按钮，当前数量：" + entries);
+        }
+    }
+
+    private static void InspectRequiredReferences(UnityEngine.Object target, string[] fields, List<string> problems)
+    {
+        using (SerializedObject owner = new SerializedObject(target))
+        {
+            foreach (string field in fields)
+            {
+                SerializedProperty property = owner.FindProperty(field);
+                if (property == null || !property.objectReferenceValue)
+                {
+                    problems.Add(target.GetType().Name + " 缺少必需引用：" + field);
+                }
             }
         }
     }
@@ -320,6 +434,13 @@ public static class GunDemoAccessoryCliCommands
             "type.data", settings, report.Problems);
         InspectResourceId(definition.PrefabResourceId, typeof(GameObject), path + " 模型",
             settings, report.Problems);
+        AddressableAssetEntry silhouette = InspectResourceId(definition.SilhouetteResourceId, typeof(Sprite),
+            path + " 剪影", settings, report.Problems);
+        if (silhouette != null)
+        {
+            InspectRegistration(silhouette.AssetPath, "character.accessory." + definition.AccessoryId + ".silhouette",
+                "type.sprite", settings, report.Problems, "Weapon_UI");
+        }
         InspectResourceId(definition.CordMaterialResourceId, typeof(Material), path + " 绳子材质",
             settings, report.Problems);
         InspectResourceId(definition.SocketPrefabResourceId, typeof(GameObject), path + " 圆珠绳座",
@@ -339,6 +460,7 @@ public static class GunDemoAccessoryCliCommands
             DisplayName = definition.DisplayName,
             Description = definition.Description,
             PrefabResourceId = definition.PrefabResourceId,
+            SilhouetteResourceId = definition.SilhouetteResourceId,
             ModelPosition = GetCoordinates(definition.ModelPosition),
             ModelEulerAngles = GetCoordinates(definition.ModelEulerAngles),
             ModelScale = GetCoordinates(definition.ModelScale),
@@ -528,7 +650,8 @@ public static class GunDemoAccessoryCliCommands
     }
 
     private static void InspectRegistration(string path, string expectedId, string expectedLabel,
-        AddressableAssetSettings settings, List<string> problems)
+        AddressableAssetSettings settings, List<string> problems,
+        string expectedGroup = "Characters", string categoryLabel = "type.accessory")
     {
         AddressableAssetEntry entry = settings ? settings.FindAssetEntry(AssetDatabase.AssetPathToGUID(path)) : null;
         if (entry == null)
@@ -536,20 +659,20 @@ public static class GunDemoAccessoryCliCommands
             problems.Add("挂件资源未登记：" + path);
             return;
         }
-        if (entry.address != expectedId || !entry.parentGroup || entry.parentGroup.Name != "Characters" ||
-            !entry.labels.Contains("type.accessory") || !entry.labels.Contains(expectedLabel))
+        if (entry.address != expectedId || !entry.parentGroup || entry.parentGroup.Name != expectedGroup ||
+            !entry.labels.Contains(categoryLabel) || !entry.labels.Contains(expectedLabel))
         {
             problems.Add("挂件资源登记分类或 ID 不正确：" + path + " 应为 " + expectedId);
         }
     }
 
-    private static void InspectResourceId(string resourceId, Type resourceType, string context,
+    private static AddressableAssetEntry InspectResourceId(string resourceId, Type resourceType, string context,
         AddressableAssetSettings settings, List<string> problems)
     {
         if (string.IsNullOrWhiteSpace(resourceId))
         {
             problems.Add(context + " 资源 ID 为空");
-            return;
+            return null;
         }
         if (settings)
         {
@@ -569,11 +692,12 @@ public static class GunDemoAccessoryCliCommands
                     {
                         problems.Add(context + " 类型不匹配或资源不存在：" + resourceId);
                     }
-                    return;
+                    return entry;
                 }
             }
         }
         problems.Add(context + " 未登记：" + resourceId);
+        return null;
     }
 
     private static bool IsFinite(float value)
@@ -618,6 +742,7 @@ public sealed class GunDemoAccessorySummary
     public string DisplayName { get; set; }
     public string Description { get; set; }
     public string PrefabResourceId { get; set; }
+    public string SilhouetteResourceId { get; set; }
     public float[] ModelPosition { get; set; }
     public float[] ModelEulerAngles { get; set; }
     public float[] ModelScale { get; set; }

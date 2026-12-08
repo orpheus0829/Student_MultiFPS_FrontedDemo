@@ -18,6 +18,7 @@ namespace GunDemo.Tests
         private FieldInfo _storageField;
         private object _previousStorage;
         private object _storage;
+        private readonly List<ScriptableObject> _temporaryMountSettings = new List<ScriptableObject>();
 
         [SetUp]
         public void SetUp()
@@ -34,6 +35,11 @@ namespace GunDemo.Tests
         [TearDown]
         public void TearDown()
         {
+            foreach (ScriptableObject settings in _temporaryMountSettings)
+            {
+                UnityEngine.Object.DestroyImmediate(settings);
+            }
+            _temporaryMountSettings.Clear();
             if (_storageField != null)
             {
                 _storageField.SetValue(null, _previousStorage);
@@ -144,10 +150,9 @@ namespace GunDemo.Tests
             string weapon = "{\"BindingId\":\"cord\",\"DefinitionResourceId\":\"character.accessory.c4_pocket.data\",\"Target\":2,\"MountId\":\"7bd8d23dfe124da29fc826f4a9b5fa96\"}";
             string character = "{\"BindingId\":\"body\",\"DefinitionResourceId\":\"character.accessory.guitar.data\",\"Target\":1,\"MountId\":\"b9729e531ab94960928f7414184b929d\"}";
             string wear = "{\"BindingId\":\"wear\",\"DefinitionResourceId\":\"character.accessory.medallion.data\",\"Target\":2,\"MountId\":\"1aa0e15ef3454f8e915edb837e4f6470\"}";
-            string defaultWear = "{\"BindingId\":\"default-wear\",\"DefinitionResourceId\":\"character.accessory.bow.data\",\"Target\":2}";
-            string equipment = "{\"Bindings\":[" + character + "," + wear + "," + defaultWear + "," + weapon + "],\"Hosts\":[" +
+            string equipment = "{\"Bindings\":[" + character + "," + wear + "," + weapon + "],\"Hosts\":[" +
                 "{\"Target\":1,\"HostId\":\"character.anbi\",\"Bindings\":[" + character + "]}," +
-                "{\"Target\":2,\"HostId\":\"ak\",\"Bindings\":[" + wear + "," + defaultWear + "," + weapon + "]}," +
+                "{\"Target\":2,\"HostId\":\"ak\",\"Bindings\":[" + wear + "," + weapon + "]}," +
                 "{\"Target\":2,\"HostId\":\"m1911\",\"Bindings\":[]}]}";
             string document = "{\"Version\":1,\"AccountId\":\"accessory.migrate\",\"Identity\":{\"Nickname\":\"旧账户\",\"LastModelId\":\"character.ellen\"},\"Accessories\":" + equipment + "}";
             Assert.That(Invoke(_storage, "TryWrite", "accessory.migrate", document), Is.True);
@@ -454,6 +459,163 @@ namespace GunDemo.Tests
 
             Assert.That(GetBindings(service).Count, Is.Zero);
             Assert.That(Read<int>(service, "AccessoryRevision"), Is.Zero);
+        }
+
+        [Test]
+        public void CharmDraftKeepsAccountUntouchedAndRestoringSelectionsClearsDirtyState()
+        {
+            object service = CreateService("charm.draft-revert");
+            ScriptableObject mounts = CreateCharmMountSettings(out string first, out string second);
+            Assert.That(SetBindings(service, CreateBindings(CreateBinding("first", null),
+                CreateBinding("second", second))), Is.True);
+            Assert.That(SetHostBindings(service, "m1911"), Is.True);
+            object session = CreateCharmSession(service, mounts);
+            Assert.That(Read<string>(session, "AccountId"), Is.EqualTo("charm.draft-revert"));
+            Assert.That(Invoke(session, "GetEquippedResourceId", "ak", first),
+                Is.EqualTo("character.accessory.medallion.data"));
+            Assert.That(Invoke(session, "GetEquippedResourceId", "m1911", first), Is.Empty);
+
+            Assert.That(Invoke(session, "Equip", "ak", null, "character.accessory.c4_pocket.data"), Is.True);
+            Assert.That(Read<bool>(session, "IsDirty"), Is.True);
+            IList draft = (IList)Invoke(session, "GetBindings", "ak");
+            Assert.That(Field(draft[1], "BindingId"), Is.EqualTo("first"));
+            SetField(draft[1], "DefinitionResourceId", "external.mutation");
+            draft.Clear();
+            Assert.That(Invoke(session, "GetEquippedResourceId", "ak", first),
+                Is.EqualTo("character.accessory.c4_pocket.data"));
+            Assert.That(Field(GetEffectiveBindings(service, "ak")[0], "DefinitionResourceId"),
+                Is.EqualTo("character.accessory.medallion.data"));
+            Assert.That(Invoke(session, "Equip", "ak", first, ""), Is.True);
+            Assert.That(Invoke(session, "Equip", "ak", first, "character.accessory.medallion.data"), Is.True);
+            Assert.That(Read<bool>(session, "IsDirty"), Is.False);
+            Assert.That(Invoke(session, "Equip", "ak", "missing-slot", "character.accessory.c4_pocket.data"), Is.False);
+            Assert.That(Invoke(session, "Equip", "character.anbi", first, "character.accessory.c4_pocket.data"), Is.False);
+            int revision = Read<int>(service, "AccessoryRevision");
+            Assert.That(Invoke(session, "TrySave"), Is.True);
+            Assert.That(Read<int>(service, "AccessoryRevision"), Is.EqualTo(revision));
+            Assert.That(GetHosts(service).Count, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void CharmDraftCommitsMultipleHostsOnceAndMergesOtherCurrentAccountChanges()
+        {
+            object service = CreateService("charm.draft-merge");
+            ScriptableObject mounts = CreateCharmMountSettings(out string first, out string second);
+            Assert.That(SetBindings(service, CreateBindings(CreateBinding("legacy", null))), Is.True);
+            Assert.That(SetHostBindings(service, "m1911"), Is.True);
+            object session = CreateCharmSession(service, mounts);
+            Assert.That(Invoke(session, "Equip", "ak", first, ""), Is.True);
+            Assert.That(Invoke(session, "Equip", "m1911", first, "character.accessory.c4_pocket.data"), Is.True);
+            Assert.That(SetHostBindings(service, "mp5", CreateBinding("concurrent", second)), Is.True);
+            Assert.That(Invoke(service, "SetNickname", "保留昵称"), Is.True);
+            int revision = Read<int>(service, "AccessoryRevision");
+
+            Assert.That(Invoke(session, "TrySave"), Is.True);
+
+            Assert.That(Read<int>(service, "AccessoryRevision"), Is.EqualTo(revision + 1));
+            Assert.That(Read<bool>(session, "IsDirty"), Is.False);
+            object loaded = CreateService("charm.draft-merge");
+            Assert.That(GetEffectiveBindings(loaded, "ak"), Is.Empty);
+            Assert.That(Field(GetEffectiveBindings(loaded, "m1911")[0], "DefinitionResourceId"),
+                Is.EqualTo("character.accessory.c4_pocket.data"));
+            Assert.That(Field(GetEffectiveBindings(loaded, "mp5")[0], "BindingId"), Is.EqualTo("concurrent"));
+            Assert.That(GetEffectiveBindings(loaded, "g3").Count, Is.EqualTo(1));
+            Assert.That(GetBindings(loaded).Count, Is.EqualTo(1));
+            Assert.That(Read<string>(loaded, "Nickname"), Is.EqualTo("保留昵称"));
+            Assert.That(Invoke(session, "Equip", "m1911", first, "character.accessory.c4_pocket.data"), Is.True);
+            Assert.That(Read<bool>(session, "IsDirty"), Is.False);
+        }
+
+        [Test]
+        public void CharmDraftRejectsSameHostConflictsWithoutPartiallySavingAndRevertReadsLatest()
+        {
+            object service = CreateService("charm.draft-conflict");
+            ScriptableObject mounts = CreateCharmMountSettings(out string first, out string second);
+            Assert.That(SetBindings(service, CreateBindings(CreateBinding("legacy", null))), Is.True);
+            object session = CreateCharmSession(service, mounts);
+            Assert.That(Invoke(session, "Equip", "ak", first, "character.accessory.guitar.data"), Is.True);
+            Assert.That(Invoke(session, "Equip", "m1911", first, "character.accessory.guitar.data"), Is.True);
+            object concurrent = CreateBinding("concurrent", first);
+            SetField(concurrent, "DefinitionResourceId", "character.accessory.c4_pocket.data");
+            Assert.That(SetHostBindings(service, "ak", concurrent), Is.True);
+            string expected = JsonUtility.ToJson(Read<object>(service, "Accessories"));
+            int revision = Read<int>(service, "AccessoryRevision");
+
+            Assert.That(Invoke(session, "TrySave"), Is.False);
+
+            Assert.That(Read<int>(service, "AccessoryRevision"), Is.EqualTo(revision));
+            Assert.That(JsonUtility.ToJson(Read<object>(service, "Accessories")), Is.EqualTo(expected));
+            Assert.That(Read<bool>(session, "IsDirty"), Is.True);
+            Assert.That(Field(GetEffectiveBindings(service, "m1911")[0], "DefinitionResourceId"),
+                Is.EqualTo("character.accessory.medallion.data"));
+            Invoke(session, "Revert");
+            Assert.That(Read<bool>(session, "IsDirty"), Is.False);
+            Assert.That(Invoke(session, "GetEquippedResourceId", "ak", first),
+                Is.EqualTo("character.accessory.c4_pocket.data"));
+        }
+
+        [Test]
+        public void CharmDraftIgnoresBindingIdsOrderAndFirstMountAliasesDuringConflictChecks()
+        {
+            object service = CreateService("charm.draft-semantic");
+            ScriptableObject mounts = CreateCharmMountSettings(out string first, out string second);
+            Assert.That(SetHostBindings(service, "ak", CreateBinding("old-first", null),
+                CreateBinding("old-second", second)), Is.True);
+            object session = CreateCharmSession(service, mounts);
+            Assert.That(Invoke(session, "Equip", "ak", first, "character.accessory.c4_pocket.data"), Is.True);
+            Assert.That(SetHostBindings(service, "ak", CreateBinding("new-second", second),
+                CreateBinding("new-first", first)), Is.True);
+
+            Assert.That(Invoke(session, "TrySave"), Is.True);
+
+            Assert.That(Read<bool>(session, "IsDirty"), Is.False);
+            Assert.That(Invoke(session, "GetEquippedResourceId", "ak", null),
+                Is.EqualTo("character.accessory.c4_pocket.data"));
+        }
+
+        [Test]
+        public void FailedCharmDraftSavePreservesEveryHostAndKeepsDraftForRetry()
+        {
+            object service = CreateService("charm.draft-failure");
+            ScriptableObject mounts = CreateCharmMountSettings(out string first, out string second);
+            Assert.That(SetBindings(service, CreateBindings(CreateBinding("legacy", null))), Is.True);
+            object session = CreateCharmSession(service, mounts);
+            Assert.That(Invoke(session, "Equip", "ak", first, "character.accessory.c4_pocket.data"), Is.True);
+            Assert.That(Invoke(session, "Equip", "m1911", second, "character.accessory.guitar.data"), Is.True);
+            string expected = JsonUtility.ToJson(Read<object>(service, "Accessories"));
+            int revision = Read<int>(service, "AccessoryRevision");
+            string file = Directory.GetFiles(_storageDirectory, "*.json")[0];
+            string saved = File.ReadAllText(file);
+            string preserved = Path.Combine(_directory, "preserved");
+            Directory.Move(_storageDirectory, preserved);
+            File.WriteAllText(_storageDirectory, "阻止创建目录");
+            LogAssert.Expect(LogType.Error, new Regex("保存账户数据失败"));
+
+            Assert.That(Invoke(session, "TrySave"), Is.False);
+
+            Assert.That(Read<bool>(session, "IsDirty"), Is.True);
+            Assert.That(Read<int>(service, "AccessoryRevision"), Is.EqualTo(revision));
+            Assert.That(JsonUtility.ToJson(Read<object>(service, "Accessories")), Is.EqualTo(expected));
+            Assert.That(File.ReadAllText(Path.Combine(preserved, Path.GetFileName(file))), Is.EqualTo(saved));
+            File.Delete(_storageDirectory);
+            Directory.Move(preserved, _storageDirectory);
+            Assert.That(Invoke(session, "TrySave"), Is.True);
+            Assert.That(Read<bool>(session, "IsDirty"), Is.False);
+            Assert.That(Read<int>(service, "AccessoryRevision"), Is.EqualTo(revision + 1));
+        }
+
+        private ScriptableObject CreateCharmMountSettings(out string first, out string second)
+        {
+            ScriptableObject settings = ScriptableObject.CreateInstance(FindType("AccessoryMountSettingsSO"));
+            _temporaryMountSettings.Add(settings);
+            first = Read<string>(Invoke(settings, "AddSlot", "枪口"), "Id");
+            second = Read<string>(Invoke(settings, "AddSlot", "握柄"), "Id");
+            return settings;
+        }
+
+        private static object CreateCharmSession(object service, ScriptableObject settings)
+        {
+            return Activator.CreateInstance(FindType("WeaponCharmEditSession"), service, settings);
         }
 
         private object CreateService(string accountId)

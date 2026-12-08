@@ -266,7 +266,7 @@ namespace GunDemo.Tests
             string equipment = JsonUtility.ToJson(Read<object>(account, "Accessories"));
             UnityEngine.Object definition = AssetDatabase.LoadMainAssetAtPath("Assets/SO/Accessories/C4_Pocket_Charm.asset");
             string definitionBefore = EditorJsonUtility.ToJson(definition);
-            Assert.That(Invoke(_window, "PreviewAccessory", "character.accessory.bow.data"), Is.True);
+            Assert.That(Invoke(_window, "PreviewAccessory", "character.accessory.headphone.data"), Is.True);
             Assert.That(Invoke(_window, "PreviewAccessory", "character.accessory.c4_pocket.data"), Is.True);
             GameObject sample = Read<GameObject>(_preview, "AccessoryPreviewRoot");
             Assert.That(sample.hideFlags & HideFlags.DontSaveInEditor, Is.Not.Zero);

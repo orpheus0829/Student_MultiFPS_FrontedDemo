@@ -206,8 +206,7 @@ public sealed class AccountAccessoryData
             {
                 return false;
             }
-            bool wear = binding.MountId == "1aa0e15ef3454f8e915edb837e4f6470" ||
-                (string.IsNullOrEmpty(binding.MountId) && binding.DefinitionResourceId == "character.accessory.bow.data");
+            bool wear = binding.MountId == "1aa0e15ef3454f8e915edb837e4f6470";
             if (binding.Target == 2 && !wear)
             {
                 result.Add(new AccessoryEquipmentData

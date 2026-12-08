@@ -27,5 +27,6 @@ public enum GJInputAction
     Chat = 24,
     ChatToggleChannel = 25,
     Signal = 26,
-    QuickSignal = 27
+    QuickSignal = 27,
+    LobbyAccessories = 28
 }

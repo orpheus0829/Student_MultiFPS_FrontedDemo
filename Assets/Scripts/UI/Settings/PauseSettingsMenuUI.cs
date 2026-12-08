@@ -379,6 +379,7 @@ public sealed class PauseSettingsMenuUI : MonoBehaviour
             case GJInputAction.LobbyLoadout: return "战备配置";
             case GJInputAction.LobbySwitchCharacter: return "切换角色";
             case GJInputAction.LobbyToggleArea: return "进入大厅 / 靶场";
+            case GJInputAction.LobbyAccessories: return "挂饰";
             case GJInputAction.LobbyFriends: return "好友";
             case GJInputAction.LobbyReturnWorld: return "回到自己的世界";
             case GJInputAction.Chat: return "聊天 / 发送";

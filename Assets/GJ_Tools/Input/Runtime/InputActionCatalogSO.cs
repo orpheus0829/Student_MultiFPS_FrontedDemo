@@ -207,16 +207,17 @@ public class InputActionCatalogSO : ScriptableObject
             new InputActionData(GJInputAction.OpenShop, InputActionType.Button, "Button", InputActivationMode.Press, new InputBindingData("键盘", "<Keyboard>/b")),
             new InputActionData(GJInputAction.DropWeapon, InputActionType.Button, "Button", InputActivationMode.Press, new InputBindingData("键盘", "<Keyboard>/g")),
             new InputActionData(GJInputAction.PickupWeapon, InputActionType.Button, "Button", InputActivationMode.Press, new InputBindingData("键盘", "<Keyboard>/f")),
-            new InputActionData(GJInputAction.LobbyStartGame, InputActionType.Button, "Button", InputActivationMode.Press, new InputBindingData("键盘", "<Keyboard>/f1")),
-            new InputActionData(GJInputAction.LobbyLoadout, InputActionType.Button, "Button", InputActivationMode.Press, new InputBindingData("键盘", "<Keyboard>/f2")),
-            new InputActionData(GJInputAction.LobbySwitchCharacter, InputActionType.Button, "Button", InputActivationMode.Press, new InputBindingData("键盘", "<Keyboard>/f3")),
-            new InputActionData(GJInputAction.LobbyToggleArea, InputActionType.Button, "Button", InputActivationMode.Press, new InputBindingData("键盘", "<Keyboard>/f4")),
-            new InputActionData(GJInputAction.LobbyFriends, InputActionType.Button, "Button", InputActivationMode.Press, new InputBindingData("键盘", "<Keyboard>/f5")),
-            new InputActionData(GJInputAction.LobbyReturnWorld, InputActionType.Button, "Button", InputActivationMode.Press, new InputBindingData("键盘", "<Keyboard>/f6")),
+            new InputActionData(GJInputAction.LobbyStartGame, InputActionType.Button, "Button", InputActivationMode.Press, new InputBindingData("键盘", "<Keyboard>/1")),
+            new InputActionData(GJInputAction.LobbyLoadout, InputActionType.Button, "Button", InputActivationMode.Press, new InputBindingData("键盘", "<Keyboard>/2")),
+            new InputActionData(GJInputAction.LobbySwitchCharacter, InputActionType.Button, "Button", InputActivationMode.Press, new InputBindingData("键盘", "<Keyboard>/3")),
+            new InputActionData(GJInputAction.LobbyToggleArea, InputActionType.Button, "Button", InputActivationMode.Press, new InputBindingData("键盘", "<Keyboard>/4")),
+            new InputActionData(GJInputAction.LobbyFriends, InputActionType.Button, "Button", InputActivationMode.Press, new InputBindingData("键盘", "<Keyboard>/6")),
+            new InputActionData(GJInputAction.LobbyReturnWorld, InputActionType.Button, "Button", InputActivationMode.Press, new InputBindingData("键盘", "<Keyboard>/7")),
             new InputActionData(GJInputAction.Chat, InputActionType.Button, "Button", InputActivationMode.Press, new InputBindingData("键盘", "<Keyboard>/enter")),
             new InputActionData(GJInputAction.ChatToggleChannel, InputActionType.Button, "Button", InputActivationMode.Press, new InputBindingData("键盘", "<Keyboard>/tab")),
             new InputActionData(GJInputAction.Signal, InputActionType.Button, "Button", InputActivationMode.Hold, new InputBindingData("键盘", "<Keyboard>/z")),
-            new InputActionData(GJInputAction.QuickSignal, InputActionType.Button, "Button", InputActivationMode.Press, new InputBindingData("鼠标中键", "<Mouse>/middleButton"))
+            new InputActionData(GJInputAction.QuickSignal, InputActionType.Button, "Button", InputActivationMode.Press, new InputBindingData("鼠标中键", "<Mouse>/middleButton")),
+            new InputActionData(GJInputAction.LobbyAccessories, InputActionType.Button, "Button", InputActivationMode.Press, new InputBindingData("键盘", "<Keyboard>/5"))
         };
     }
 

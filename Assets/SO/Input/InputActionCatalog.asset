@@ -312,7 +312,7 @@ MonoBehaviour:
     _activationMode: 0
     _bindings:
     - _name: "\u952E\u76D8"
-      _path: <Keyboard>/5
+      _path: <Keyboard>/6
       _interactions: 
       _processors: 
       _groups: 
@@ -324,7 +324,7 @@ MonoBehaviour:
     _activationMode: 0
     _bindings:
     - _name: "\u952E\u76D8"
-      _path: <Keyboard>/6
+      _path: <Keyboard>/7
       _interactions: 
       _processors: 
       _groups: 
@@ -373,6 +373,18 @@ MonoBehaviour:
     _bindings:
     - _name: 鼠标中键
       _path: <Mouse>/middleButton
+      _interactions:
+      _processors:
+      _groups:
+      _isComposite: 0
+      _isPartOfComposite: 0
+  - _id: 28
+    _type: 1
+    _expectedControlType: Button
+    _activationMode: 0
+    _bindings:
+    - _name: "\u952E\u76D8"
+      _path: <Keyboard>/5
       _interactions:
       _processors:
       _groups:

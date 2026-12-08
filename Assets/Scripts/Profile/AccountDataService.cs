@@ -346,6 +346,11 @@ public sealed class AccountDataService
         return CommitAccessories(new AccountAccessoryData());
     }
 
+    public bool SetAccessories(AccountAccessoryData accessories)
+    {
+        return CommitAccessories(accessories);
+    }
+
     public bool SetRangeLayout(List<RangeTargetEditData> targets)
     {
         if (targets == null || !_canSave) return false;

@@ -21,12 +21,26 @@ MonoBehaviour:
     m_SerializedLabels:
     - type.ui
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 129bc74e3607ea740adad7548eb9b582
+    m_Address: character.accessory.headphone.silhouette
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - type.accessory
+    - type.sprite
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 2028f4885343f3b43bf66692f4931607
     m_Address: weapon.svd.silhouette
     m_ReadOnly: 0
     m_SerializedLabels:
     - type.ui
     - weapon.svd
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 249c9ba7e31d2f743b16d89e0345618e
+    m_Address: character.accessory.medallion.silhouette
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - type.accessory
+    - type.sprite
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 47d208a32fd143449ce2292e3585e12a
     m_Address: weapon.melee-fist.silhouette
@@ -36,6 +50,13 @@ MonoBehaviour:
     - type.ui
     - type.weapon_ui
     - weapon.melee-fist
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 51f2387479b2df04399ec2becfcbbdb7
+    m_Address: character.accessory.heart_pixel.silhouette
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - type.accessory
+    - type.sprite
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 5ddab4d074760c64f96b0a711bb47806
     m_Address: weapon.striker-v.silhouette
@@ -50,6 +71,13 @@ MonoBehaviour:
     m_SerializedLabels:
     - type.ui
     - weapon.mk14-ebr
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 60e7494c728efde4face720bd4db8295
+    m_Address: character.accessory.cross.silhouette
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - type.accessory
+    - type.sprite
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 6a104cff8c152614b86946de06261bd8
     m_Address: weapon.ak.silhouette
@@ -114,6 +142,13 @@ MonoBehaviour:
     - type.ui
     - weapon.mx16a4
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: a4855da92f26e404da643fb3539951a3
+    m_Address: character.accessory.guitar.silhouette
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - type.accessory
+    - type.sprite
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: a938c6fdf69086c4aaeb63c9f4d8eb39
     m_Address: weapon.kar98k.silhouette
     m_ReadOnly: 0
@@ -135,6 +170,13 @@ MonoBehaviour:
     - type.ui
     - weapon.l96x
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: c4dfc6e64673cde468a1bdb07dbcc5b8
+    m_Address: character.accessory.dice.silhouette
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - type.accessory
+    - type.sprite
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: cb4bc99834a39fb46938d400899fdc3a
     m_Address: weapon.pdw90.silhouette
     m_ReadOnly: 0
@@ -148,6 +190,13 @@ MonoBehaviour:
     m_SerializedLabels:
     - type.ui
     - weapon.x18
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: d02e69e2432c0a94eb847665a3e4a4b7
+    m_Address: character.accessory.sigma_orbs.silhouette
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - type.accessory
+    - type.sprite
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: deaaf4f83591a6f4bb201602cc5af614
     m_Address: weapon.mps5.silhouette
@@ -176,6 +225,13 @@ MonoBehaviour:
     m_SerializedLabels:
     - type.ui
     - weapon.viper-357
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: fdcc46a9c7cda0e409f0d3520ae3d542
+    m_Address: character.accessory.c4_pocket.silhouette
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - type.accessory
+    - type.sprite
     FlaggedDuringContentUpdateRestriction: 0
   m_ReadOnly: 0
   m_Settings: {fileID: 11400000, guid: 06debe68969ca7c418c169a0a1ed168b, type: 2}

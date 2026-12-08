@@ -105,8 +105,7 @@ namespace GunDemo.Tests
             string cord = "{\"BindingId\":\"cord\",\"DefinitionResourceId\":\"character.accessory.c4_pocket.data\",\"Target\":2,\"MountId\":\"7bd8d23dfe124da29fc826f4a9b5fa96\"}";
             string body = "{\"BindingId\":\"body\",\"DefinitionResourceId\":\"character.accessory.guitar.data\",\"Target\":1}";
             string wear = "{\"BindingId\":\"wear\",\"DefinitionResourceId\":\"character.accessory.medallion.data\",\"Target\":2,\"MountId\":\"1aa0e15ef3454f8e915edb837e4f6470\"}";
-            string defaultWear = "{\"BindingId\":\"default-wear\",\"DefinitionResourceId\":\"character.accessory.bow.data\",\"Target\":2}";
-            string json = "{\"Bindings\":[" + body + "," + wear + "," + defaultWear + "," + cord + "],\"Hosts\":[{\"Target\":1,\"HostId\":\"character.anbi\",\"Bindings\":[" + body + "]},{\"Target\":2,\"HostId\":\"m1911\",\"Bindings\":[]}]}";
+            string json = "{\"Bindings\":[" + body + "," + wear + "," + cord + "],\"Hosts\":[{\"Target\":1,\"HostId\":\"character.anbi\",\"Bindings\":[" + body + "]},{\"Target\":2,\"HostId\":\"m1911\",\"Bindings\":[]}]}";
 
             ApplyReplayOperation(actor, json);
 

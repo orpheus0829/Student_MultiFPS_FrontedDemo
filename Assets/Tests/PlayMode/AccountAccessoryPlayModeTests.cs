@@ -18,7 +18,7 @@ namespace GunDemo.Tests
         private const BindingFlags Private = BindingFlags.Instance | BindingFlags.NonPublic;
         private const BindingFlags StaticPrivate = BindingFlags.Static | BindingFlags.NonPublic;
         private const string MedallionId = "character.accessory.medallion.data";
-        private const string BowId = "character.accessory.bow.data";
+        private const string HeadphoneId = "character.accessory.headphone.data";
         private readonly List<string> _accountIds = new List<string>();
         private readonly List<Task> _pending = new List<Task>();
         private Scene _scene;
@@ -120,23 +120,23 @@ namespace GunDemo.Tests
         public IEnumerator WeaponBindingsFollowModelAndWeaponChangesAndRefreshWithoutRestart()
         {
             int baseline = AccessoryReferenceCount();
-            SetBindings(_account, CreateBinding("weapon", BowId));
+            SetBindings(_account, CreateBinding("weapon", HeadphoneId));
             CreateActor("LocalPlayer", true, true);
             yield return LoadWeapon("weapon.ak.data");
             yield return WaitForSettled();
             Assert.That(Property<string>(_controller, "AccountId"), Is.EqualTo(Property<string>(_account, "AccountId")));
-            AssertEquipment(BowId);
+            AssertEquipment(HeadphoneId);
             AssertBindingsMatchCurrentModels();
             GameObject firstGun = Property<GameObject>(_weapons, "FirstPersonWeapon");
             Task<bool> switchModel = (Task<bool>)Call(_model, "SwitchModelAsync", "character.belle");
             yield return WaitForTask(switchModel, "切换角色后保持武器挂件");
             Assert.That(switchModel.Result, Is.True);
             yield return WaitForSettled();
-            AssertEquipment(BowId);
+            AssertEquipment(HeadphoneId);
             yield return LoadWeapon("weapon.pdw90.data");
             yield return WaitForSettled();
             Assert.That(Property<GameObject>(_weapons, "FirstPersonWeapon"), Is.Not.SameAs(firstGun));
-            AssertEquipment(BowId);
+            AssertEquipment(HeadphoneId);
             AssertBindingsMatchCurrentModels();
             SetBindings(_account, CreateBinding("weapon", MedallionId));
             yield return WaitForSettled();
@@ -195,13 +195,13 @@ namespace GunDemo.Tests
         [UnityTest]
         public IEnumerator PickupsPublishWeaponViewsWithTheCurrentAccountsAccessoriesAlreadyAttached()
         {
-            SetHostBindings(_account, "ak", CreateBinding("weapon", BowId));
+            SetHostBindings(_account, "ak", CreateBinding("weapon", HeadphoneId));
             SetHostBindings(_account, "m1911", CreateBinding("weapon", MedallionId));
             CreateActor("LocalPlayer", true, true);
             yield return null;
             Component interaction = _actor.GetComponent(RuntimeType("PlayerWeaponWorldInteractionCtrl"));
             string[] weapons = { "ak", "m1911", "ak" };
-            string[] definitions = { BowId, MedallionId, BowId };
+            string[] definitions = { HeadphoneId, MedallionId, HeadphoneId };
             for (int i = 0; i < weapons.Length; i++)
             {
                 Task<bool> pickup = (Task<bool>)Call(interaction, "TryAcquireWeaponAsync", "weapon." + weapons[i] + ".data", -1, -1);
@@ -240,7 +240,7 @@ namespace GunDemo.Tests
                 Call(point, "SetPose", Vector3.one * (index == 0 ? 0.03f : -0.04f), Vector3.up * index * 17f);
                 Assert.That(Call(_testMountSettings, "SaveHostPoint", hosts[index], slotId, point), Is.True);
             }
-            object equipment = CreateBinding("weapon", BowId);
+            object equipment = CreateBinding("weapon", HeadphoneId);
             SetField(equipment, "MountId", slotId);
             SetBindings(_account, equipment);
             string savedAccount = JsonUtility.ToJson(Property<object>(_account, "Accessories"));
@@ -264,16 +264,16 @@ namespace GunDemo.Tests
         [UnityTest]
         public IEnumerator HostEquipmentFollowsWeaponsAndExplicitEmptyOverridesStayEmpty()
         {
-            SetHostBindings(_account, "ak", CreateBinding("weapon", BowId));
+            SetHostBindings(_account, "ak", CreateBinding("weapon", HeadphoneId));
             SetHostBindings(_account, "pdw90", CreateBinding("weapon", MedallionId));
             CreateActor("LocalPlayer", true, true);
             yield return LoadWeapon("weapon.ak.data");
             yield return WaitForSettled();
-            AssertEquipment(BowId);
+            AssertEquipment(HeadphoneId);
             yield return LoadWeapon("weapon.pdw90.data");
             yield return WaitForSettled();
             AssertEquipment(MedallionId);
-            SetBindings(_account, CreateBinding("legacy", BowId));
+            SetBindings(_account, CreateBinding("legacy", HeadphoneId));
             SetHostBindings(_account, "pdw90");
             yield return WaitForSettled();
             Assert.That(((IList)Field(_controller, "_visuals")), Is.Empty);
@@ -286,7 +286,7 @@ namespace GunDemo.Tests
             Assert.That(((IList)Field(_controller, "_visuals")), Is.Empty);
             yield return LoadWeapon("weapon.ak.data");
             yield return WaitForSettled();
-            AssertEquipment(BowId);
+            AssertEquipment(HeadphoneId);
             Assert.That(Call(_account, "ClearAccessories"), Is.True);
             yield return WaitForSettled();
             AssertNoAccessories();
@@ -297,7 +297,7 @@ namespace GunDemo.Tests
         {
             SetBindings(_account, CreateBinding("weapon", MedallionId));
             object secondAccount = CreateAccount();
-            SetHostBindings(secondAccount, "ak", CreateBinding("weapon", BowId));
+            SetHostBindings(secondAccount, "ak", CreateBinding("weapon", HeadphoneId));
             CreateActor("AI", true);
             yield return LoadWeapon("weapon.ak.data");
             yield return WaitForSettled();
@@ -310,7 +310,7 @@ namespace GunDemo.Tests
             SetActiveAccount(Property<string>(secondAccount, "AccountId"));
             yield return WaitForSettled();
             Assert.That(Property<string>(_controller, "AccountId"), Is.EqualTo(Property<string>(secondAccount, "AccountId")));
-            AssertEquipment(BowId);
+            AssertEquipment(HeadphoneId);
             SetAuthority(authority, "AI");
             yield return WaitForSettled();
             Assert.That(Property<string>(_controller, "AccountId"), Is.Empty);
@@ -347,7 +347,7 @@ namespace GunDemo.Tests
             Assert.That(AccessoryReferenceCount(), Is.EqualTo(baseline));
 
             HoldInitialization();
-            SetBindings(_account, CreateBinding("weapon", BowId));
+            SetBindings(_account, CreateBinding("weapon", HeadphoneId));
             yield return null;
             yield return null;
             Task cleared = Property<Task>(_controller, "PreparationTask");
@@ -366,7 +366,7 @@ namespace GunDemo.Tests
         {
             object leftSlot = AddTestSlot("左侧挂点", new Vector3(0.08f, 0.02f, -0.03f));
             object rightSlot = AddTestSlot("右侧挂点", new Vector3(-0.07f, 0.04f, 0.05f));
-            object left = CreateBinding("left", BowId);
+            object left = CreateBinding("left", HeadphoneId);
             object right = CreateBinding("right", MedallionId);
             SetField(left, "MountId", Property<string>(leftSlot, "Id"));
             SetField(right, "MountId", Property<string>(rightSlot, "Id"));
@@ -395,7 +395,7 @@ namespace GunDemo.Tests
             object removed = AddTestSlot("将删除的点", Vector3.one * 0.05f);
             AddTestSlot("备用点", Vector3.one * -0.04f);
             object foreign = Call(_testMountSettings, "AddHostSlot", "m1911", "其他武器专属点");
-            object equipment = CreateBinding("weapon", BowId);
+            object equipment = CreateBinding("weapon", HeadphoneId);
             SetField(equipment, "MountId", Property<string>(removed, "Id"));
             CreateActor("LocalPlayer", true, true);
             yield return LoadWeapon("weapon.ak.data");

@@ -29,6 +29,20 @@ MonoBehaviour:
     - type.animator
     - weapon.drake-12
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 0d4a61cfe562d984ebe1f8b0a6ad1aaa
+    m_Address: character.accessory.heart_pixel.prefab
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - type.accessory
+    - type.prefab
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 10e7ee5967bce464da7f94cda211e8f4
+    m_Address: character.accessory.sigma_orbs.data
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - type.accessory
+    - type.data
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 20fb4fc03e5d78846ac9549039634f65
     m_Address: character.ai_player.prefab
     m_ReadOnly: 0
@@ -42,13 +56,6 @@ MonoBehaviour:
     m_SerializedLabels:
     - type.animation
     - type.recoil
-    FlaggedDuringContentUpdateRestriction: 0
-  - m_GUID: 2414b5edfb55a584faf5a2ab7bd7c92c
-    m_Address: character.accessory.bow.prefab
-    m_ReadOnly: 0
-    m_SerializedLabels:
-    - type.accessory
-    - type.prefab
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 244564eab3852b9498c7180b88d95cb5
     m_Address: weapon.as_val.animator.first_person_character
@@ -169,6 +176,13 @@ MonoBehaviour:
     - type.animator
     - weapon.mgx5
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 78e722a4b38f9d041b010b798801255e
+    m_Address: character.accessory.dice.data
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - type.accessory
+    - type.data
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 7afbf1e70ac54904a957479194f046f1
     m_Address: weapon.kinemation.recoil.l96x
     m_ReadOnly: 0
@@ -239,6 +253,13 @@ MonoBehaviour:
     - type.animation
     - type.recoil
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 93d2a74a2f0effc4da9ca952c444ab19
+    m_Address: character.accessory.cross.data
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - type.accessory
+    - type.data
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 95be6c22eb55fc04e9bca8fd7ad198f7
     m_Address: weapon.kinemation.recoil.svd
     m_ReadOnly: 0
@@ -252,13 +273,6 @@ MonoBehaviour:
     m_SerializedLabels:
     - type.animator
     - weapon.kxg-12
-    FlaggedDuringContentUpdateRestriction: 0
-  - m_GUID: 9d5c146d6783acc4aa6d131c64d0f1fa
-    m_Address: character.accessory.bow.data
-    m_ReadOnly: 0
-    m_SerializedLabels:
-    - type.accessory
-    - type.data
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: a2f6d9f27ea0484d9c1718b7e752ce62
     m_Address: character.anbi.voice
@@ -353,12 +367,26 @@ MonoBehaviour:
     - type.character
     - type.voice
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: bdc66fe62ef904f4383f1d279a3da7aa
+    m_Address: character.accessory.dice.prefab
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - type.accessory
+    - type.prefab
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: be5a30b85a508f144997d7ebd68220b4
     m_Address: character.zhuyuan.prefab
     m_ReadOnly: 0
     m_SerializedLabels:
     - type.character
     - type.prefab
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: bea2e68b69fa48e48a8ca7dd75972e47
+    m_Address: character.accessory.heart_pixel.data
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - type.accessory
+    - type.data
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: c44f170eee4bf0e40b8f2132421314c8
     m_Address: character.zhuyuan.arms
@@ -395,6 +423,13 @@ MonoBehaviour:
     m_SerializedLabels:
     - type.accessory
     - type.data
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: de216bf04a7b34f46a30ec9807dcebf7
+    m_Address: character.accessory.cross.prefab
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - type.accessory
+    - type.prefab
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: de70d9def269c144e94d3eca9fe020f9
     m_Address: weapon.kolibri.animator.first_person_character
@@ -441,6 +476,13 @@ MonoBehaviour:
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: ecc706c64491c96439e59636fbb63095
     m_Address: character.accessory.guitar.prefab
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - type.accessory
+    - type.prefab
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: ed2f7b861025383489d4039809a6c725
+    m_Address: character.accessory.sigma_orbs.prefab
     m_ReadOnly: 0
     m_SerializedLabels:
     - type.accessory

@@ -16,7 +16,7 @@ namespace GunDemo.Tests
     public sealed class AccessoryAccountAuthoringTests
     {
         private const string MedallionId = "character.accessory.medallion.data";
-        private const string BowId = "character.accessory.bow.data";
+        private const string HeadphoneId = "character.accessory.headphone.data";
         private const string C4Id = "character.accessory.c4_pocket.data";
         private string _directory;
         private string _storageDirectory;
@@ -65,7 +65,7 @@ namespace GunDemo.Tests
             object other = AddSlot("Account other mount");
             string selectedId = Read<string>(selected, "Id");
             Assert.That(Invoke(account, "SetAccessoryBindings", CreateBindings(
-                CreateBinding("other", Read<string>(other, "Id"), BowId))), Is.True);
+                CreateBinding("other", Read<string>(other, "Id"), HeadphoneId))), Is.True);
             string sourceBefore = JsonUtility.ToJson(Read<object>(account, "Accessories"));
             string settingsBefore = EditorJsonUtility.ToJson(_settings);
             ScriptableObject definition = AssetDatabase.LoadAssetAtPath<ScriptableObject>("Assets/SO/Accessories/Medallion_Charm.asset");
@@ -75,7 +75,7 @@ namespace GunDemo.Tests
             IList equipped = GetEffectiveBindings(account, "ak");
             Assert.That(equipped.Count, Is.EqualTo(2));
             Assert.That(GetSlotResource(selected, equipped), Is.EqualTo(MedallionId));
-            Assert.That(GetSlotResource(other, equipped), Is.EqualTo(BowId));
+            Assert.That(GetSlotResource(other, equipped), Is.EqualTo(HeadphoneId));
             string bindingId = (string)Field(equipped[1], "BindingId");
 
             Assert.That(TrySetSlot(account, "ak", selectedId, C4Id, out error), Is.True, error);
@@ -83,7 +83,7 @@ namespace GunDemo.Tests
             IList reloaded = GetEffectiveBindings(CreateService("authoring.replace"), "ak");
             Assert.That(reloaded.Count, Is.EqualTo(2));
             Assert.That(GetSlotResource(selected, reloaded), Is.EqualTo(C4Id));
-            Assert.That(GetSlotResource(other, reloaded), Is.EqualTo(BowId));
+            Assert.That(GetSlotResource(other, reloaded), Is.EqualTo(HeadphoneId));
             Assert.That(Field(reloaded[1], "BindingId"), Is.EqualTo(bindingId));
             Assert.That(GetEffectiveBindings(account, "pdw90").Count, Is.EqualTo(1));
             Assert.That(GetEffectiveBindings(account, "m1911").Count, Is.EqualTo(1));
@@ -201,7 +201,7 @@ namespace GunDemo.Tests
         }
 
         [TestCase("character.accessory.missing.data")]
-        [TestCase(BowId)]
+        [TestCase(HeadphoneId)]
         public void SlotLookup_PreservesInvalidExplicitChoicesAndMapsLegacyOnlyToTheDefault(string explicitId)
         {
             object selected = AddSlot("Additional point");

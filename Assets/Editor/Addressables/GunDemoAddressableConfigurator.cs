@@ -108,7 +108,7 @@ public static class GunDemoAddressableConfigurator
         RemoveEntriesByAddressPrefix(settings, "ui.kill.skull.", null);
         ConfigureSharedEffects(settings, groups[EffectsGroup], configuredGuids, report);
         ConfigureSignals(settings, groups[LocalCommonGroup], configuredGuids, report);
-        ConfigureAccessories(settings, groups[CharactersGroup], configuredGuids, report);
+        ConfigureAccessories(settings, groups[CharactersGroup], groups[WeaponUiGroup], configuredGuids, report);
         Register(settings, groups[EffectsGroup],
             "Assets/Resource/Effects/Outlines/DeathKillerOutline.mat",
             DeathKillerOutline.MaterialResourceId,
@@ -185,6 +185,14 @@ public static class GunDemoAddressableConfigurator
             "Assets/Prefabs/UI/NameStart/NameChangeTablet.prefab",
             "ui.name_change.tablet",
             new[] { "type.prefab", "type.ui" }, configuredGuids, report);
+        Register(settings, groups[LocalCommonGroup],
+            "Assets/Prefabs/UI/Accessories/WeaponCharmTablet.prefab",
+            WeaponCharmTabletUI.ResourceId,
+            new[] { "type.prefab", "type.ui" }, configuredGuids, report);
+        Register(settings, groups[LocalCommonGroup],
+            "Assets/Resource/UI/LobbyButtons/Lobby_Charm.png",
+            "ui.lobby.shortcut.charm",
+            new[] { "type.sprite", "type.ui" }, configuredGuids, report);
         Register(settings, groups[LocalCommonGroup],
             "Assets/Prefabs/UI/Settings/PauseSettingsMenu.prefab",
             "ui.settings.pause_menu",
@@ -314,11 +322,16 @@ public static class GunDemoAddressableConfigurator
     private static void ConfigureAccessories(
         AddressableAssetSettings settings,
         AddressableAssetGroup group,
+        AddressableAssetGroup uiGroup,
         Dictionary<string, string> configuredGuids,
         GunDemoAddressableConfigureReport report)
     {
-        string[] names = { "Bow", "C4_Pocket", "Guitar", "Headphone", "Medallion" };
-        string[] ids = { "bow", "c4_pocket", "guitar", "headphone", "medallion" };
+        string[] names = { "C4_Pocket", "Guitar", "Headphone", "Medallion",
+            "Heart_Pixel", "Dice", "Cross", "Sigma_Orbs" };
+        string[] ids = { "c4_pocket", "guitar", "headphone", "medallion",
+            "heart_pixel", "dice", "cross", "sigma_orbs" };
+        string[] silhouettes = { "C4Pocket", "Guitar", "Headphone", "Medallion",
+            "HeartPixel", "Dice", "Cross", "SigmaOrbs" };
         for (int i = 0; i < names.Length; i++)
         {
             Register(settings, group,
@@ -329,6 +342,10 @@ public static class GunDemoAddressableConfigurator
                 "Assets/SO/Accessories/" + names[i] + "_Charm.asset",
                 "character.accessory." + ids[i] + ".data",
                 new[] { "type.data", "type.accessory" }, configuredGuids, report);
+            Register(settings, uiGroup,
+                "Assets/Resource/UI/Accessories/Silhouettes/LobbyCharm_" + silhouettes[i] + ".png",
+                "character.accessory." + ids[i] + ".silhouette",
+                new[] { "type.sprite", "type.accessory" }, configuredGuids, report);
         }
 
         Register(settings, group,

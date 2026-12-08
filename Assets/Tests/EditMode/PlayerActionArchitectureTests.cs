@@ -322,6 +322,26 @@ public sealed class PlayerActionArchitectureTests
     }
 
     [Test]
+    public void LobbyShortcutsUseSequentialNumberKeysWithAccessoriesBeforeFriends()
+    {
+        Object catalog = AssetDatabase.LoadMainAssetAtPath(
+            "Assets/SO/Input/InputActionCatalog.asset");
+        Assert.That(catalog, Is.Not.Null);
+        AssertLobbyShortcutBindings(catalog);
+
+        ScriptableObject defaults = ScriptableObject.CreateInstance(catalog.GetType());
+        try
+        {
+            defaults.GetType().GetMethod("ResetToDefaults").Invoke(defaults, null);
+            AssertLobbyShortcutBindings(defaults);
+        }
+        finally
+        {
+            Object.DestroyImmediate(defaults);
+        }
+    }
+
+    [Test]
     public void PlayerHudSeparatesBaseCrosshairAndHitFeedback()
     {
         GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(PlayerHudPrefabPath);
@@ -350,6 +370,36 @@ public sealed class PlayerActionArchitectureTests
             feedbackGroup.objectReferenceValue,
             Is.Not.EqualTo(baseGroup.objectReferenceValue),
             "ADS 淡出组不应与命中叉反馈共用");
+    }
+
+    private static void AssertLobbyShortcutBindings(Object catalog)
+    {
+        int[] orderedActionIds = { 18, 19, 20, 21, 28, 22, 23 };
+        SerializedProperty actions = new SerializedObject(catalog).FindProperty("_actions");
+        for (int order = 0; order < orderedActionIds.Length; order++)
+        {
+            int matches = 0;
+            for (int index = 0; index < actions.arraySize; index++)
+            {
+                SerializedProperty action = actions.GetArrayElementAtIndex(index);
+                if (action.FindPropertyRelative("_id").intValue != orderedActionIds[order])
+                {
+                    continue;
+                }
+
+                matches++;
+                SerializedProperty bindings = action.FindPropertyRelative("_bindings");
+                Assert.That(bindings.arraySize, Is.EqualTo(1));
+                Assert.That(bindings.GetArrayElementAtIndex(0)
+                    .FindPropertyRelative("_path").stringValue,
+                    Is.EqualTo("<Keyboard>/" + (order + 1)));
+                Assert.That(action.FindPropertyRelative("_activationMode").intValue,
+                    Is.EqualTo(0));
+            }
+
+            Assert.That(matches, Is.EqualTo(1),
+                "大厅动作缺失或重复：" + orderedActionIds[order]);
+        }
     }
 
     private static bool HasComponent(GameObject gameObject, string typeName)

@@ -195,6 +195,63 @@ namespace GunDemo.Tests
                 weaponName + " 标准化枪长应取实际几何且只应用一次宿主缩放");
         }
 
+        [TestCase("A_W_Drake-12_Reload_Tac", false)]
+        [TestCase("A_W_Drake-12_Reload_Tac", true)]
+        [TestCase("A_W_Drake-12_Reload_Empty", false)]
+        [TestCase("A_W_Drake-12_Reload_Empty", true)]
+        public void DrakeReload_MountsFollowTheirAnimatedGunParts(string clipName, bool scaled)
+        {
+            GameObject weapon = CreateAssetInstance("Assets/Prefabs/Weapons/Drake-12.prefab");
+            Animator animator = weapon.GetComponentInChildren<Animator>();
+            FindType("PlayerWeaponViewCtrl").GetMethod("InitializeWeaponIdle", BindingFlags.Static | BindingFlags.NonPublic)
+                .Invoke(null, new object[] { animator });
+            Transform root = weapon.transform;
+            root.SetPositionAndRotation(new Vector3(-3f, 1.5f, 7f), Quaternion.Euler(23f, 81f, -17f));
+            root.localScale = scaled ? Vector3.one * 1.7f : Vector3.one;
+            Transform barrel = root.Find("Model/Root/Barrel");
+            Transform receiver = barrel.parent;
+            Assert.That(barrel, Is.Not.Null);
+            object binding = CreateWeaponBinding(root, root.Find("枪口"));
+            ScriptableObject settings = AssetDatabase.LoadAssetAtPath<ScriptableObject>(
+                "Assets/SO/Accessories/SharedMountSettings.asset");
+            var slots = (System.Collections.IEnumerable)Invoke(settings, "GetHostSlots", "drake-12");
+            object muzzleMount = null;
+            foreach (object slot in slots)
+            {
+                muzzleMount = Invoke(Read<object>(slot, "Point"), "Clone");
+                break;
+            }
+            Assert.That(muzzleMount, Is.Not.Null);
+            object stockMount = CreateMountPoint();
+            Invoke(stockMount, "SetPose", new Vector3(0f, 0f, -0.45f), Vector3.zero);
+            Pose muzzlePose = (Pose)Invoke(binding, "GetPose", muzzleMount);
+            Pose stockPose = (Pose)Invoke(binding, "GetPose", stockMount);
+            Vector3 muzzleLocal = barrel.InverseTransformPoint(muzzlePose.position);
+            Quaternion muzzleRotation = Quaternion.Inverse(barrel.rotation) * muzzlePose.rotation;
+            Vector3 stockLocal = receiver.InverseTransformPoint(stockPose.position);
+            Quaternion stockRotation = Quaternion.Inverse(receiver.rotation) * stockPose.rotation;
+            Quaternion initialBarrel = barrel.localRotation;
+            AnimationClip clip = Array.Find(animator.runtimeAnimatorController.animationClips,
+                candidate => candidate.name == clipName);
+            Assert.That(clip, Is.Not.Null);
+            float maximumAngle = 0f;
+            for (int sample = 0; sample <= 40; sample++)
+            {
+                clip.SampleAnimation(animator.gameObject, clip.length * sample / 40f);
+                maximumAngle = Mathf.Max(maximumAngle, Quaternion.Angle(initialBarrel, barrel.localRotation));
+                Pose actualMuzzle = (Pose)Invoke(binding, "GetPose", muzzleMount);
+                Pose actualStock = (Pose)Invoke(binding, "GetPose", stockMount);
+                AssertVector(actualMuzzle.position, barrel.TransformPoint(muzzleLocal), 0.00005f);
+                Assert.That(Quaternion.Angle(actualMuzzle.rotation, barrel.rotation * muzzleRotation), Is.LessThan(0.05f));
+                AssertVector(actualStock.position, receiver.TransformPoint(stockLocal), 0.00005f);
+                Assert.That(Quaternion.Angle(actualStock.rotation, receiver.rotation * stockRotation), Is.LessThan(0.05f));
+            }
+            Assert.That(maximumAngle, Is.GreaterThan(15f), "测试必须实际采到枪管折下的换弹动作");
+            Invoke(muzzleMount, "SetPose", Read<Vector3>(stockMount, "Position"), Vector3.zero);
+            AssertVector(((Pose)Invoke(binding, "GetPose", muzzleMount)).position,
+                ((Pose)Invoke(binding, "GetPose", stockMount)).position, 0.00005f);
+        }
+
         [TestCase("AK")]
         [TestCase("ASVal")]
         [TestCase("M1911")]

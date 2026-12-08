@@ -125,7 +125,7 @@ MonoBehaviour:
     - _id: 7bd8d23dfe124da29fc826f4a9b5fa96
       _displayName: "\u6B66\u5668\u7A7F\u7EF3\u70B9"
       _point:
-        _position: {x: -0.3860812, y: 0.11216181, z: 0.13436523}
+        _position: {x: -0.3860812, y: 0.11216179, z: 0.13436523}
         _eulerAngles: {x: -0, y: 275.17603, z: 0}
         _socketScale: {x: 1, y: 1, z: 1}
         _cordExitEulerAngles: {x: -0, y: 0, z: 0}
@@ -161,7 +161,7 @@ MonoBehaviour:
     - _id: 7bd8d23dfe124da29fc826f4a9b5fa96
       _displayName: "\u6B66\u5668\u7A7F\u7EF3\u70B9"
       _point:
-        _position: {x: -0.002674039, y: 0.2806445, z: 0.39550692}
+        _position: {x: -0.0026740378, y: 0.2806445, z: 0.3955069}
         _eulerAngles: {x: 89.97202, y: 275.17603, z: 0}
         _socketScale: {x: 1, y: 1, z: 1}
         _cordExitEulerAngles: {x: -0, y: 0, z: 0}
@@ -173,13 +173,13 @@ MonoBehaviour:
     - _id: 7bd8d23dfe124da29fc826f4a9b5fa96
       _displayName: "\u6B66\u5668\u7A7F\u7EF3\u70B9"
       _point:
-        _position: {x: -0.14138295, y: 0.35202914, z: 0.35503587}
+        _position: {x: -0.3114425, y: 0.28887472, z: -0.0019561888}
         _eulerAngles: {x: -0, y: 275.17603, z: 0}
         _socketScale: {x: 1, y: 1, z: 1}
         _cordExitEulerAngles: {x: -0, y: 0, z: 0}
-        _cordLength: 0.08
+        _cordLength: 0.049999997
         _cordWidth: 0.0015
-        _accessoryScale: 0.8
+        _accessoryScale: 0.6
   - HostId: mx16a4
     Slots:
     - _id: 7bd8d23dfe124da29fc826f4a9b5fa96
