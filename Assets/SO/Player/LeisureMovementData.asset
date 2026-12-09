@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 7a6af0f17d554f0ca7b56de6d0ef1f31, type: 3}
   m_Name: LeisureMovementData
   m_EditorClassIdentifier: 
-  _walkSpeed: 2.4
+  _walkSpeed: 2
   _runSpeed: 4
   _acceleration: 22
   _deceleration: 14

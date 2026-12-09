@@ -6,13 +6,12 @@ public sealed class AINoiseEmitter : MonoBehaviour
     private const float SprintNoiseRadius = 14f;
     private const float SlideNoiseRadius = 20f;
     private const float WalkNoiseRadius = 6f;
-    private const float SprintStepInterval = 0.34f;
     private const float SlideNoiseInterval = 0.55f;
-    private const float WalkStepInterval = 0.48f;
 
     private WeaponCombatCtrl _combat;
     private PlayerWeaponViewCtrl _weaponView;
     private PlayerMoveCtrl _move;
+    private LobbyPlayerMoveCtrl _lobbyMove;
     private float _nextMovementNoiseTime;
 
     private void Awake()
@@ -20,6 +19,7 @@ public sealed class AINoiseEmitter : MonoBehaviour
         TryGetComponent(out _combat);
         TryGetComponent(out _weaponView);
         TryGetComponent(out _move);
+        TryGetComponent(out _lobbyMove);
     }
 
     private void OnEnable()
@@ -36,24 +36,30 @@ public sealed class AINoiseEmitter : MonoBehaviour
         {
             return;
         }
-        if (!_move || GameplaySimulation.Time(this) < _nextMovementNoiseTime)
+        if ((!_move && !_lobbyMove) || GameplaySimulation.Time(this) < _nextMovementNoiseTime)
         {
             return;
         }
-        if (_move.IsSliding)
+        if (_move && _move.IsSliding)
         {
             AINoiseBus.Emit(transform.position, SlideNoiseRadius, 1.8f, transform);
             _nextMovementNoiseTime = GameplaySimulation.Time(this) + SlideNoiseInterval;
         }
-        else if (_move.IsSprinting && _move.IsGrounded)
+        else if (_move && _move.IsSprinting && _move.IsGrounded ||
+            _lobbyMove && _lobbyMove.IsSprinting && _lobbyMove.IsGrounded)
         {
-            AINoiseBus.Emit(transform.position, SprintNoiseRadius, 1.25f, transform);
-            _nextMovementNoiseTime = GameplaySimulation.Time(this) + SprintStepInterval;
+            bool lobby = _lobbyMove && !_move;
+            EmitStep(SprintNoiseRadius, 1.25f, true, lobby);
+            _nextMovementNoiseTime = GameplaySimulation.Time(this) +
+                FootstepAudioService.GetStepInterval(true, lobby);
         }
-        else if (_move.IsMoving && _move.IsGrounded)
+        else if (_move && _move.IsMoving && _move.IsGrounded ||
+            _lobbyMove && _lobbyMove.Speed > 0.1f && _lobbyMove.IsGrounded)
         {
-            AINoiseBus.Emit(transform.position, WalkNoiseRadius, 0.8f, transform);
-            _nextMovementNoiseTime = GameplaySimulation.Time(this) + WalkStepInterval;
+            bool lobby = _lobbyMove && !_move;
+            EmitStep(WalkNoiseRadius, 0.8f, false, lobby);
+            _nextMovementNoiseTime = GameplaySimulation.Time(this) +
+                FootstepAudioService.GetStepInterval(false, lobby);
         }
     }
 
@@ -63,6 +69,18 @@ public sealed class AINoiseEmitter : MonoBehaviour
         {
             _combat.ShotFired -= HandleShotFired;
         }
+    }
+
+    private void EmitStep(float radius, float uncertainty, bool running, bool lobby)
+    {
+        AINoiseBus.Emit(transform.position, radius, uncertainty, transform);
+        GameplaySimulationContext simulation = GameplaySimulation.GetContext(this);
+        if (simulation != null && (simulation.IsReplay || simulation.PresentationSuppressed))
+        {
+            return;
+        }
+        FootstepAudioService.Play(transform.position, radius, running,
+            gameObject.scene.name, lobby);
     }
 
     private void HandleShotFired(WeaponDefinitionSO weapon)

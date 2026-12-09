@@ -18,6 +18,7 @@ public sealed class LobbyPlayerMoveCtrl : MonoBehaviour
     public Vector3 LocalVelocity => transform.InverseTransformDirection(_velocity);
     public float Speed => new Vector2(_velocity.x, _velocity.z).magnitude;
     public bool IsSprinting => _sprintHeld && _moveInput.sqrMagnitude > 0.01f;
+    public bool IsGrounded => _characterController && _characterController.isGrounded;
     public Vector3 CameraForward => _cameraForward;
 
     private void Awake()
