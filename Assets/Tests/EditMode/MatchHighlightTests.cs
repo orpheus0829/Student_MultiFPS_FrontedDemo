@@ -156,7 +156,7 @@ namespace GunDemo.Tests
                         Is.EqualTo(clip.GetType().GetField(field).GetValue(clip)), field);
                 }
                 Assert.That(recording.GetValue(recorder), Is.False);
-                Assert.That(((IList)final.GetType().GetField("Instructions").GetValue(final)).Count, Is.EqualTo(3));
+                Assert.That(((IList)final.GetType().GetField("Instructions").GetValue(final)).Count, Is.EqualTo(2));
             }
             finally
             {
@@ -1207,6 +1207,8 @@ namespace GunDemo.Tests
         {
             object bootstrap = Activator.CreateInstance(GetRuntimeType("MatchReplayBootstrap"));
             ((IList)recorder.GetType().GetField("_bootstraps", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(recorder)).Add(bootstrap);
+            ((IList)recorder.GetType().GetField("_bootstrapInstructionIndices", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(recorder)).Add(0);
+            ((IList)recorder.GetType().GetField("_roundStartBootstraps", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(recorder)).Add(true);
             IList instructions = (IList)recorder.GetType().GetField("_instructions", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(recorder);
             instructions.Add(CreateOperationInstruction(actorSlot, 0d, 0L, "Input"));
             instructions.Add(CreateOperationInstruction(actorSlot, end, 1L, "Input"));

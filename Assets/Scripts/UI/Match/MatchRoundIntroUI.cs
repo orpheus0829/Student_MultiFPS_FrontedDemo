@@ -97,7 +97,11 @@ public sealed class MatchRoundIntroUI : MonoBehaviour
 
         if (state == MatchState.InRound)
         {
-            PlayStartSignal(_sequenceVersion, _manager.RoundIndex == 1, "开始对战");
+            bool sideSwap = _manager.Config != null && _manager.Config.Mode &&
+                _manager.Config.Mode.Kind == ModeKind.Bomb &&
+                _manager.LastBombSideSwapRoundCount == _manager.CompletedRoundCount;
+            PlayStartSignal(_sequenceVersion, sideSwap || _manager.RoundIndex == 1,
+                sideSwap ? "换边" : "开始对战", !sideSwap);
         }
     }
 
@@ -170,7 +174,8 @@ public sealed class MatchRoundIntroUI : MonoBehaviour
         }
     }
 
-    private async void PlayStartSignal(int version, bool showModeLogo, string message)
+    private async void PlayStartSignal(int version, bool showModeLogo, string message,
+        bool showModeName = true)
     {
         try
         {
@@ -187,7 +192,7 @@ public sealed class MatchRoundIntroUI : MonoBehaviour
 
             _startText.text = message;
             _modeLogo.gameObject.SetActive(showModeLogo && _modeLogo.texture);
-            _modeNameText.gameObject.SetActive(showModeLogo);
+            _modeNameText.gameObject.SetActive(showModeLogo && showModeName);
             _modeNameText.text = showModeLogo && _manager &&
                 _manager.Config != null && _manager.Config.Mode
                 ? _manager.Config.Mode.DisplayName

@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.Reflection;
 using NUnit.Framework;
 using UnityEngine;
@@ -8,6 +9,38 @@ namespace GunDemo.Tests
 {
     public sealed class MatchReplayInstructionStreamTests
     {
+        [Test]
+        public void Window_ExcludesLongMatchHistoryAndRemapsBootstraps()
+        {
+            IList stream = CreateStream();
+            for (int i = 0; i < 10; i++)
+            {
+                stream.Add(CreateInstruction("Step", i, i));
+            }
+            stream.Add(CreateInstruction("Bootstrap", 10, 10));
+            stream.Add(CreateInstruction("Step", 11, 11));
+            stream.Add(CreateInstruction("Step", 12, 12));
+            object secondBootstrap = CreateInstruction("Bootstrap", 13, 13);
+            Set(secondBootstrap, "BootstrapIndex", 8);
+            stream.Add(secondBootstrap);
+            stream.Add(CreateInstruction("Step", 14, 14));
+            stream.Add(CreateInstruction("Step", 15, 15));
+
+            object window = stream.GetType().GetMethod("CreateWindow").Invoke(stream,
+                new object[]
+                {
+                    10,
+                    987654.123456789d + 14d / 60d,
+                    new Dictionary<int, int> { { 2, 0 }, { 8, 1 } }
+                });
+            IList values = (IList)window;
+            Assert.That(values.Count, Is.EqualTo(5));
+            Assert.That((long)Field(Field(values[0], "Stamp"), "Sequence"), Is.EqualTo(10));
+            Assert.That((int)Field(values[0], "BootstrapIndex"), Is.Zero);
+            Assert.That((int)Field(values[3], "BootstrapIndex"), Is.EqualTo(1));
+            Assert.That((long)Field(Field(values[4], "Stamp"), "Sequence"), Is.EqualTo(14));
+        }
+
         [Test]
         public void CompactStream_RoundTripsEveryInstructionKindWithoutClockOrSequenceLoss()
         {

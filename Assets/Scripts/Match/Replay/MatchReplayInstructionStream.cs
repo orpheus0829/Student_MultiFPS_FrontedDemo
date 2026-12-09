@@ -232,6 +232,32 @@ public sealed class MatchReplayInstructionStream : IList<MatchReplayInstruction>
         return result;
     }
 
+    public MatchReplayInstructionStream CreateWindow(int firstIndex, double endTime,
+        IReadOnlyDictionary<int, int> bootstrapIndices)
+    {
+        MatchReplayInstructionStream result = new MatchReplayInstructionStream();
+        for (int i = Mathf.Clamp(firstIndex, 0, Count); i < Count; i++)
+        {
+            MatchReplayInstruction instruction = this[i];
+            if (instruction.Stamp.MatchTime > endTime)
+            {
+                break;
+            }
+            if (instruction.Kind == MatchReplayInstructionKind.Bootstrap)
+            {
+                if (bootstrapIndices == null ||
+                    !bootstrapIndices.TryGetValue(instruction.BootstrapIndex,
+                        out int mappedIndex))
+                {
+                    continue;
+                }
+                instruction.BootstrapIndex = mappedIndex;
+            }
+            result.Add(instruction);
+        }
+        return result;
+    }
+
     public void Add(MatchReplayInstruction item)
     {
         if (item == null) throw new ArgumentNullException(nameof(item));

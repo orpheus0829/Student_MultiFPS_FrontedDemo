@@ -5,13 +5,17 @@ using UnityEngine.SceneManagement;
 
 public sealed class MatchReplayRecorder
 {
+    private const double BootstrapIntervalSeconds = 20d;
     private readonly MatchHighlightConfig _config;
     private readonly MatchReplayInstructionStream _instructions = new MatchReplayInstructionStream();
     private readonly List<MatchReplayBootstrap> _bootstraps = new List<MatchReplayBootstrap>();
+    private readonly List<int> _bootstrapInstructionIndices = new List<int>();
+    private readonly List<bool> _roundStartBootstraps = new List<bool>();
     private GameplaySimulationContext _simulation;
     private MatchManager _manager;
     private MatchHighlightPeak _candidatePeak;
     private double _roundStartedAt;
+    private double _lastBootstrapTime;
     private double _lastTime;
     private long _sequence;
     private int _firstFrame;
@@ -27,6 +31,12 @@ public sealed class MatchReplayRecorder
     {
         _lastTime = matchTime;
         _manager = manager;
+        if (_recording && _simulation != null && manager &&
+            manager.State == MatchState.InRound &&
+            matchTime - _lastBootstrapTime >= BootstrapIntervalSeconds)
+        {
+            CaptureBootstrap(manager, _simulation.Scene, false);
+        }
     }
 
     public void BeginRound(MatchManager manager)
@@ -41,6 +51,7 @@ public sealed class MatchReplayRecorder
         _manager = manager;
         _lastTime = manager.MatchTimelineTime;
         _roundStartedAt = _lastTime;
+        PruneUnusedBootstraps();
         if (_bootstraps.Count == 0)
         {
             _firstFrame = Time.frameCount;
@@ -76,13 +87,23 @@ public sealed class MatchReplayRecorder
         _simulation.RegisterObject("service.physics", _physicsDriver.gameObject);
         GameplayMatchLifecycleState lifecycle = manager.CaptureLifecycleState();
         manager.SimulationLifecycle.RestoreState(lifecycle);
+        CaptureBootstrap(manager, scene, true);
+        _simulation.StepRecorded += HandleStep;
+        _simulation.OperationRecorded += HandleOperation;
+        _simulation.AsyncContinuationRecorded += HandleAsyncContinuation;
+        _recording = true;
+    }
+
+    private void CaptureBootstrap(MatchManager manager, Scene scene, bool registerActors)
+    {
+        GameplayMatchLifecycleState lifecycle = manager.CaptureLifecycleState();
         MatchReplayBootstrap bootstrap = new MatchReplayBootstrap
         {
             Stamp = CreateTimestamp(),
             Clock = CaptureClock(),
             SceneName = scene.name,
             Mode = manager.Config.Mode.Kind,
-            RandomState = seed,
+            RandomState = _simulation.RandomState,
             PresentationRandomState = _simulation.PresentationRandomState,
             MatchState = manager.State,
             FriendlyScore = lifecycle.FriendlyScore,
@@ -101,7 +122,11 @@ public sealed class MatchReplayRecorder
             {
                 continue;
             }
-            _simulation.RegisterActor(participant.Slot, participant.Info.gameObject, participant.Team);
+            if (registerActors)
+            {
+                _simulation.RegisterActor(participant.Slot, participant.Info.gameObject,
+                    participant.Team);
+            }
             bootstrap.Actors.Add(CaptureActor(participant));
         }
         GameObject[] roots = scene.GetRootGameObjects();
@@ -112,11 +137,10 @@ public sealed class MatchReplayRecorder
         bootstrap.Bomb = MatchReplayBombBootstrap.Capture(manager.BombRuntime, _simulation);
         bootstrap.SpawnSequences = _simulation.CaptureSpawnSequences();
         _bootstraps.Add(bootstrap);
+        _bootstrapInstructionIndices.Add(_instructions.Count);
+        _roundStartBootstraps.Add(registerActors);
         _instructions.AddBootstrap(bootstrap.Stamp, _bootstraps.Count - 1, CaptureClock());
-        _simulation.StepRecorded += HandleStep;
-        _simulation.OperationRecorded += HandleOperation;
-        _simulation.AsyncContinuationRecorded += HandleAsyncContinuation;
-        _recording = true;
+        _lastBootstrapTime = _lastTime;
     }
 
     public void SelectPeak(MatchHighlightPeak peak)
@@ -124,6 +148,24 @@ public sealed class MatchReplayRecorder
         if (_config.Enabled && peak != null)
         {
             _candidatePeak = peak;
+            PruneUnusedBootstraps();
+        }
+    }
+
+    private void PruneUnusedBootstraps()
+    {
+        int selectedRound = _candidatePeak != null ? _candidatePeak.RoundIndex : -1;
+        int currentRound = _manager ? _manager.RoundIndex : -1;
+        for (int i = 0; i < _bootstraps.Count; i++)
+        {
+            MatchReplayBootstrap bootstrap = _bootstraps[i];
+            if (bootstrap == null || _roundStartBootstraps[i] ||
+                bootstrap.Stamp.RoundIndex == selectedRound ||
+                bootstrap.Stamp.RoundIndex == currentRound)
+            {
+                continue;
+            }
+            _bootstraps[i] = null;
         }
     }
 
@@ -179,18 +221,37 @@ public sealed class MatchReplayRecorder
             _candidatePeak.FirstEventTime));
         double end = Math.Min(_lastTime, _candidatePeak.PeakTime + _config.PostRollDuration);
         start = Math.Max(start, end - _config.MaximumClipDuration);
-        MatchReplayBootstrap origin = _bootstraps[0];
+        int originIndex = 0;
         for (int i = 0; i < _bootstraps.Count; i++)
         {
-            if (_bootstraps[i].Stamp.MatchTime <= _candidatePeak.PeakTime)
+            MatchReplayBootstrap candidate = _bootstraps[i];
+            if (candidate != null &&
+                candidate.Stamp.MatchTime <= _candidatePeak.PeakTime)
             {
-                origin = _bootstraps[i];
+                originIndex = i;
             }
         }
+        MatchReplayBootstrap origin = _bootstraps[originIndex];
         start = Math.Max(start, origin.Stamp.MatchTime);
         if (end <= start)
         {
             return null;
+        }
+        List<MatchReplayBootstrap> clipBootstraps = new List<MatchReplayBootstrap>();
+        Dictionary<int, int> bootstrapIndices = new Dictionary<int, int>();
+        for (int i = originIndex; i < _bootstraps.Count; i++)
+        {
+            MatchReplayBootstrap candidate = _bootstraps[i];
+            if (candidate == null)
+            {
+                continue;
+            }
+            if (candidate.Stamp.MatchTime > end)
+            {
+                break;
+            }
+            bootstrapIndices.Add(i, clipBootstraps.Count);
+            clipBootstraps.Add(candidate);
         }
         MatchReplayClip clip = new MatchReplayClip
         {
@@ -202,8 +263,9 @@ public sealed class MatchReplayRecorder
             StartTime = start,
             PeakTime = _candidatePeak.PeakTime,
             EndTime = end,
-            Bootstraps = new List<MatchReplayBootstrap>(_bootstraps),
-            Instructions = _instructions.CreateSnapshot()
+            Bootstraps = clipBootstraps,
+            Instructions = _instructions.CreateWindow(
+                _bootstrapInstructionIndices[originIndex], end, bootstrapIndices)
         };
         if (roster != null)
         {
@@ -233,6 +295,8 @@ public sealed class MatchReplayRecorder
         }
         _instructions.Clear();
         _bootstraps.Clear();
+        _bootstrapInstructionIndices.Clear();
+        _roundStartBootstraps.Clear();
         _candidatePeak = null;
         _manager = null;
         _sequence = 0;

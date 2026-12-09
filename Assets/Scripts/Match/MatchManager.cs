@@ -78,7 +78,9 @@ public sealed class MatchManager : BaseMgr<MatchManager>
     private int _bombAttackerTeam = BombRules.DefaultAttackerTeam;
     private int _bombDefenderTeam = BombRules.DefaultDefenderTeam;
     private int _totalRoundCount = 1;
-    private bool _bombSidesSwapped;
+    private int _bombRegulationRoundCount = BombSeriesFormat.DefaultRegulationRounds;
+    private int _bombOvertimeHalfRounds = BombSeriesFormat.DefaultOvertimeHalfRounds;
+    private int _lastBombSideSwapRoundCount = -1;
     private MatchHighlightTracker _highlightTracker;
     private MatchReplayRecorder _replayRecorder;
     private IMatchReplayTransport _replayTransport;
@@ -112,6 +114,7 @@ public sealed class MatchManager : BaseMgr<MatchManager>
         }
     }
     public int TotalRoundCount { get { return Mathf.Max(1, _totalRoundCount); } }
+    public int LastBombSideSwapRoundCount { get { return _lastBombSideSwapRoundCount; } }
     public int BombAttackerTeam { get { return _bombAttackerTeam; } }
     public int BombDefenderTeam { get { return _bombDefenderTeam; } }
     public BombRules BombRuntime { get { return _bombRuntime; } }
@@ -450,14 +453,27 @@ public sealed class MatchManager : BaseMgr<MatchManager>
             "match.usesRounds",
             _config.Mode.WinCondition == WinConditionType.RoundWins);
         bool fixedBombSeries = _config.Mode.Kind == ModeKind.Bomb;
-        if (!usesRounds || fixedBombSeries && CompletedRoundCount >= TotalRoundCount)
+        if (!usesRounds)
         {
-            FinishMatch(fixedBombSeries ? GetLeadingRoundTeam() : winningTeam);
+            FinishMatch(winningTeam);
         }
         else
         {
             if (fixedBombSeries)
             {
+                if (BombSeriesFormat.IsMatchWon(GetTeamRoundWins(winningTeam),
+                        CompletedRoundCount, _bombRegulationRoundCount,
+                        _bombOvertimeHalfRounds))
+                {
+                    FinishMatch(winningTeam);
+                    _isEndingRound = false;
+                    return true;
+                }
+                if (CompletedRoundCount == _bombRegulationRoundCount)
+                {
+                    _totalRoundCount = _bombRegulationRoundCount +
+                        _bombOvertimeHalfRounds * 2;
+                }
                 TrySwapBombSides();
             }
             else
@@ -1461,7 +1477,9 @@ public sealed class MatchManager : BaseMgr<MatchManager>
         _bombAttackerTeam = BombRules.DefaultAttackerTeam;
         _bombDefenderTeam = BombRules.DefaultDefenderTeam;
         _totalRoundCount = 1;
-        _bombSidesSwapped = false;
+        _bombRegulationRoundCount = BombSeriesFormat.DefaultRegulationRounds;
+        _bombOvertimeHalfRounds = BombSeriesFormat.DefaultOvertimeHalfRounds;
+        _lastBombSideSwapRoundCount = -1;
     }
 
     private void InitializeRoundStructure()
@@ -1472,55 +1490,61 @@ public sealed class MatchManager : BaseMgr<MatchManager>
             "bomb.defenderTeam", BombRules.DefaultDefenderTeam);
         _bombAttackerTeam = _initialBombAttackerTeam;
         _bombDefenderTeam = _initialBombDefenderTeam;
-        _bombSidesSwapped = false;
+        _lastBombSideSwapRoundCount = -1;
 
         if (_config.Mode.Kind == ModeKind.Bomb)
         {
-            int legacyWins = Mathf.Max(1, _config.Registry.GetInt(
-                "match.roundsToWin",
-                _config.Registry.GetInt("bomb.roundsToWin", _config.Mode.ScoreToWin)));
-            int configured = _config.Registry.GetInt("match.totalRounds", legacyWins * 2 - 1);
-            _totalRoundCount = NormalizeOddRoundCount(configured);
+            int configuredHalf = _config.Registry.GetInt(
+                "bomb.regulationHalfRounds",
+                (_config.Registry.GetInt("match.totalRounds",
+                    BombSeriesFormat.DefaultRegulationRounds) + 1) / 2);
+            configuredHalf = Mathf.Max(1, configuredHalf);
+            _bombRegulationRoundCount =
+                Mathf.Max(1, configuredHalf) * 2;
+            _bombOvertimeHalfRounds =
+                BombSeriesFormat.NormalizeOvertimeHalfRounds(
+                    _config.Registry.GetInt("bomb.overtimeHalfRounds",
+                        BombSeriesFormat.DefaultOvertimeHalfRounds));
+            _totalRoundCount = _bombRegulationRoundCount;
+            _config.Registry.Set("bomb.regulationHalfRounds", configuredHalf);
+            _config.Registry.Set("bomb.overtimeHalfRounds", _bombOvertimeHalfRounds);
+            _config.Registry.Set("bomb.overtimeRoundsToWin",
+                BombSeriesFormat.OvertimeWinsToWin(
+                    _bombRegulationRoundCount, _bombOvertimeHalfRounds));
+            _config.Registry.Set("match.totalRounds", _bombRegulationRoundCount);
+            _config.Registry.Set("match.roundsToWin",
+                BombSeriesFormat.RegulationWinsToWin(_bombRegulationRoundCount));
+            _config.Registry.Set("bomb.roundsToWin",
+                BombSeriesFormat.RegulationWinsToWin(_bombRegulationRoundCount));
             return;
         }
 
         _totalRoundCount = 1;
     }
 
-    public static int NormalizeOddRoundCount(int roundCount)
-    {
-        int normalized = Mathf.Max(1, roundCount);
-        return normalized % 2 == 0 ? normalized + 1 : normalized;
-    }
-
-    private int GetLeadingRoundTeam()
-    {
-        int winner = -1;
-        int bestWins = -1;
-        foreach (KeyValuePair<int, int> entry in _teamRoundWins)
-        {
-            if (entry.Value <= bestWins)
-            {
-                continue;
-            }
-            winner = entry.Key;
-            bestWins = entry.Value;
-        }
-        return winner;
-    }
-
     private void TrySwapBombSides()
     {
-        int swapAfter = (TotalRoundCount - 1) / 2;
-        if (_bombSidesSwapped || swapAfter <= 0 || CompletedRoundCount != swapAfter)
+        int completed = CompletedRoundCount;
+        if (!BombSeriesFormat.ShouldSwapSides(completed,
+                _bombRegulationRoundCount, _bombOvertimeHalfRounds) ||
+            _lastBombSideSwapRoundCount == completed)
         {
             return;
         }
 
         (_bombAttackerTeam, _bombDefenderTeam) =
             (_bombDefenderTeam, _bombAttackerTeam);
-        _bombSidesSwapped = true;
+        _lastBombSideSwapRoundCount = completed;
         _bombEconomy?.ResetAllAccountsToStartingMoney();
+        for (int i = 0; i < _roster.Count; i++)
+        {
+            MatchParticipant participant = _roster[i];
+            if (participant != null && participant.Info &&
+                participant.Info.TryGetComponent(out BombEconomyPlayerCtrl economy))
+            {
+                economy.ResetForSideSwap();
+            }
+        }
         _bombRuntime?.SetSides(
             _bombAttackerTeam,
             _bombDefenderTeam,

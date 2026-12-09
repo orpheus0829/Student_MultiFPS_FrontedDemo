@@ -817,33 +817,18 @@ public sealed class MatchPostGameStage : MonoBehaviour
 
     private void BeginReplayPreparation(MatchReplayClip clip, bool background)
     {
-        if (_preparedMatchConfig != _match.Config)
-        {
-            ReleaseReplayPreparation();
-        }
-        Task previous = _replayPreparation;
-        if (_replayRunner == null)
-        {
-            _replayRunner = new MatchInputReplayRunner();
-            previous = null;
-        }
+        _replayRunner?.Dispose();
+        _replayRunner = new MatchInputReplayRunner();
         _replayRunner.PreparationFrameBudgetMilliseconds = background ? 2f : 16f;
         _preparedClip = clip;
         _preparedMatchConfig = _match.Config;
         _replayPreparationStartedAt = Time.realtimeSinceStartup;
-        _replayPreparation = PrepareReplayAsync(clip, _replayRunner, previous);
+        _replayPreparation = PrepareReplayAsync(clip, _replayRunner);
     }
 
-    private async Task PrepareReplayAsync(MatchReplayClip clip, MatchInputReplayRunner runner, Task previous)
+    private async Task PrepareReplayAsync(MatchReplayClip clip, MatchInputReplayRunner runner)
     {
-        if (previous != null)
-        {
-            await previous;
-        }
-        else
-        {
-            await Task.Yield();
-        }
+        await Task.Yield();
         if (_stopping || _replayRunner != runner || _preparedClip != clip)
         {
             return;
@@ -896,7 +881,12 @@ public sealed class MatchPostGameStage : MonoBehaviour
         }
         if (!_replayPreparation.IsCompleted)
         {
-            Debug.LogWarning("操作回放准备超时，跳过回放并进入结算。", this);
+            Debug.LogWarning(
+                $"操作回放准备超时，已等待 {Time.realtimeSinceStartup - _replayPreparationStartedAt:F1} 秒；" +
+                $"世界重建 {_replayRunner?.WorldPreparationMilliseconds:F0} 毫秒，" +
+                $"预滚 {_replayRunner?.HiddenPreRollMilliseconds:F0} 毫秒，" +
+                $"已执行 {_replayRunner?.ExecutedInstructionCount ?? 0} 条指令。跳过回放并进入结算。",
+                this);
             CleanupVisuals();
             yield break;
         }
@@ -956,9 +946,19 @@ public sealed class MatchPostGameStage : MonoBehaviour
             elapsed += Mathf.Min(Time.unscaledDeltaTime, 0.1f);
             Task advance = _replayRunner.AdvanceToAsync(
                 Math.Min(clip.StartTime + elapsed, clip.EndTime));
-            while (!advance.IsCompleted)
+            float advanceDeadline = Time.realtimeSinceStartup + _replayPreparationTimeout;
+            while (!advance.IsCompleted && Time.realtimeSinceStartup < advanceDeadline)
             {
                 yield return null;
+            }
+            if (!advance.IsCompleted)
+            {
+                Debug.LogWarning(
+                    $"操作回放播放超时：进度 {elapsed:F2}/{duration:F2} 秒，" +
+                    $"已执行 {_replayRunner.ExecutedInstructionCount} 条指令。进入结算。",
+                    this);
+                _replayRunner.Dispose();
+                break;
             }
             if (advance.IsFaulted || advance.IsCanceled)
             {

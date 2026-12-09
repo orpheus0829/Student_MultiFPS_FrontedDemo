@@ -34,6 +34,7 @@ public sealed class PlayerWeaponInventoryCtrl : MonoBehaviour
     private int _switchVersion;
     private bool _isSwitching;
     private int _pendingLoadoutConfigurations;
+    private int _loadoutConfigurationVersion;
     private string _configuredPrimaryResourceId;
     private string _configuredSidearmResourceId;
     private bool _restoreConfiguredLoadoutOnRespawn;
@@ -165,11 +166,13 @@ public sealed class PlayerWeaponInventoryCtrl : MonoBehaviour
 
         ResourceMgr resources = ResourceMgr.instance;
         WeaponDefinitionSO pistol = null;
+        int configurationVersion = ++_loadoutConfigurationVersion;
         _pendingLoadoutConfigurations++;
         try
         {
             pistol = await GameplaySimulation.AwaitAsync(this, resources.LoadAsync<WeaponDefinitionSO>(pistolResourceId), "PlayerWeaponInventoryCtrl.await.1", abandonedAsset => { if (abandonedAsset && resources) resources.Release<WeaponDefinitionSO>(pistolResourceId); });
-            if (!this || !pistol || !IsSidearmCategory(pistol.Basic.Category))
+            if (!this || configurationVersion != _loadoutConfigurationVersion ||
+                !pistol || !IsSidearmCategory(pistol.Basic.Category))
             {
                 return false;
             }
@@ -180,7 +183,7 @@ public sealed class PlayerWeaponInventoryCtrl : MonoBehaviour
             _slotCount = FirearmSlotCount;
             _weaponResourceIds = new List<string> { string.Empty, pistolResourceId };
             bool loaded = await GameplaySimulation.AwaitAsync(this, _weaponActionCtrl.LoadWeaponAsync(pistolResourceId), "PlayerWeaponInventoryCtrl.await.2");
-            if (!this || !loaded)
+            if (!this || configurationVersion != _loadoutConfigurationVersion || !loaded)
             {
                 return false;
             }

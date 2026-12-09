@@ -1,4 +1,5 @@
 using System.Linq;
+using System.Reflection;
 using NUnit.Framework;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -9,7 +10,60 @@ using UnityEngine.UI;
 public sealed class MatchSetupContentTests
 {
     [Test]
-    public void BombSeries_UsesOddTotalRoundsAndAuthoredThreeLineTopScore()
+    public void CustomBombDefinition_DerivesTargetsFromSideLengths()
+    {
+        Object source = AssetDatabase.LoadMainAssetAtPath("Assets/SO/Modes/Bomb.asset");
+        Object custom = Object.Instantiate(source);
+        try
+        {
+            SerializedObject serialized = new SerializedObject(custom);
+            serialized.FindProperty("_isBuiltIn").boolValue = false;
+            SerializedProperty items = serialized.FindProperty("_items");
+            for (int i = 0; i < items.arraySize; i++)
+            {
+                SerializedProperty item = items.GetArrayElementAtIndex(i);
+                string key = item.FindPropertyRelative("_key").stringValue;
+                if (key == "bomb.regulationHalfRounds")
+                    item.FindPropertyRelative("_number").floatValue = 4f;
+                if (key == "bomb.overtimeHalfRounds")
+                    item.FindPropertyRelative("_number").floatValue = 7f;
+            }
+            serialized.ApplyModifiedPropertiesWithoutUndo();
+            custom.GetType().GetMethod("OnValidate",
+                BindingFlags.Instance | BindingFlags.NonPublic).Invoke(custom, null);
+            serialized.Update();
+            Assert.That(serialized.FindProperty("_scoreToWin").intValue, Is.EqualTo(5));
+            foreach (var expected in new[]
+            {
+                (Key: "match.totalRounds", Value: 8),
+                (Key: "match.roundsToWin", Value: 5),
+                (Key: "bomb.roundsToWin", Value: 5),
+                (Key: "bomb.overtimeRoundsToWin", Value: 11)
+            })
+            {
+                SerializedProperty item = null;
+                for (int i = 0; i < items.arraySize; i++)
+                {
+                    SerializedProperty candidate = items.GetArrayElementAtIndex(i);
+                    if (candidate.FindPropertyRelative("_key").stringValue == expected.Key)
+                    {
+                        item = candidate;
+                        break;
+                    }
+                }
+                Assert.That(item, Is.Not.Null, expected.Key);
+                Assert.That(Mathf.RoundToInt(item.FindPropertyRelative("_number").floatValue),
+                    Is.EqualTo(expected.Value), expected.Key);
+            }
+        }
+        finally
+        {
+            Object.DestroyImmediate(custom);
+        }
+    }
+
+    [Test]
+    public void BombSeries_UsesConfigurableHalfRoundsAndAuthoredThreeLineTopScore()
     {
         Object bomb = AssetDatabase.LoadMainAssetAtPath(
             "Assets/SO/Modes/Bomb.asset");
@@ -27,8 +81,8 @@ public sealed class MatchSetupContentTests
         }
         Assert.That(totalRounds, Is.Not.Null);
         int total = Mathf.RoundToInt(totalRounds.FindPropertyRelative("_number").floatValue);
-        Assert.That(total, Is.EqualTo(11));
-        Assert.That(total % 2, Is.EqualTo(1));
+        Assert.That(total, Is.EqualTo(12));
+        Assert.That(total % 2, Is.EqualTo(0));
 
         GameObject hud = AssetDatabase.LoadAssetAtPath<GameObject>(
             "Assets/Prefabs/UI/PlayerHUD/PlayerHUD.prefab");

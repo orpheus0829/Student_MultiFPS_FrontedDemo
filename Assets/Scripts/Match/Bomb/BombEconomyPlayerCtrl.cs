@@ -642,6 +642,39 @@ public sealed class BombEconomyPlayerCtrl : MonoBehaviour
         }
     }
 
+    public void ResetForSideSwap()
+    {
+        if (!_initialized || !_inventory)
+        {
+            return;
+        }
+        CloseShop();
+        _armor?.ClearEquipment();
+        _loadoutReady = false;
+        _autoBuyRequested = false;
+        _ = ResetForSideSwapAsync();
+    }
+
+    private async Task ResetForSideSwapAsync()
+    {
+        while (this && _initialized && (_transactionBusy || _autoBuyBusy ||
+            _worldInteraction && _worldInteraction.IsBusy ||
+            _inventory.IsConfiguringLoadout || _inventory.IsSwitching))
+        {
+            await Task.Yield();
+        }
+        if (!this || !_initialized)
+        {
+            return;
+        }
+        bool ready = await _inventory.ConfigureBombLoadoutAsync(_pistolResourceId);
+        if (!this || !_initialized)
+        {
+            return;
+        }
+        _loadoutReady = ready;
+    }
+
     private void RecordPurchase(BombEconomyService.ShopItem item)
     {
         GameplaySimulation.RecordOperation(this, new GameplayOperation

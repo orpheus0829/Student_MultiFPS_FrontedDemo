@@ -296,7 +296,7 @@ public static class MatchContentConfigurator
                 ModeConfigItem.CreateNumber("ai.teamwork", 1f, ModeValueType.Float, false)));
         ConfigureMode(
             BombModePath, ModeKind.Bomb, "mode.bomb", "赏金爆破",
-            2, 5, false, 0f, WinConditionType.RoundWins, 6, 120f,
+            2, 5, false, 0f, WinConditionType.RoundWins, 7, 120f,
             "ui.match.mode.bomb.logo",
             "bomb.team_strategy",
             Combine(score,
@@ -317,8 +317,10 @@ public static class MatchContentConfigurator
                 ModeConfigItem.CreateNumber(
                     "spawnProtection.exitGraceDuration", 0f,
                     ModeValueType.Float, false),
-                ModeConfigItem.CreateNumber("match.roundsToWin", 6, ModeValueType.Int, false),
-                ModeConfigItem.CreateNumber("match.totalRounds", 11, ModeValueType.Int, false),
+                ModeConfigItem.CreateNumber("match.roundsToWin", 7, ModeValueType.Int, false),
+                ModeConfigItem.CreateNumber("match.totalRounds", 12, ModeValueType.Int, false),
+                ModeConfigItem.CreateNumber("bomb.regulationHalfRounds", 6, ModeValueType.Int, false),
+                ModeConfigItem.CreateNumber("bomb.overtimeHalfRounds", 3, ModeValueType.Int, false),
                 ModeConfigItem.CreateNumber("match.roundRestartDelay", 4f, ModeValueType.Float, false),
                 ModeConfigItem.CreateString("bomb.resourceId", BombRules.DefaultBombResourceId, false),
                 ModeConfigItem.CreateNumber("bomb.plantDuration", 3f, ModeValueType.Float, false),
@@ -330,7 +332,8 @@ public static class MatchContentConfigurator
                 ModeConfigItem.CreateNumber("bomb.siteRadius", 3f, ModeValueType.Float, false),
                 ModeConfigItem.CreateNumber("bomb.roundTimeLimit", 120f, ModeValueType.Float, false),
                 ModeConfigItem.CreateNumber("bomb.roundRestartDelay", 4f, ModeValueType.Float, false),
-                ModeConfigItem.CreateNumber("bomb.roundsToWin", 6, ModeValueType.Int, false),
+                ModeConfigItem.CreateNumber("bomb.roundsToWin", 7, ModeValueType.Int, false),
+                ModeConfigItem.CreateNumber("bomb.overtimeRoundsToWin", 9, ModeValueType.Int, false),
                 ModeConfigItem.CreateNumber("bomb.attackerTeam", 0, ModeValueType.Int, false),
                 ModeConfigItem.CreateNumber("bomb.defenderTeam", 1, ModeValueType.Int, false),
                 ModeConfigItem.CreateNumber("bomb.carrierSpeedScale", 0.92f, ModeValueType.Float, false),

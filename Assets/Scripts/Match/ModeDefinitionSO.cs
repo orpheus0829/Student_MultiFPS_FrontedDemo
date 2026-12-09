@@ -95,6 +95,52 @@ public sealed class ModeDefinitionSO : ScriptableObject
             _items = new List<ModeConfigItem>();
         }
 
+        if (_kind == ModeKind.Bomb)
+        {
+            ModeConfigItem halfRounds = null;
+            ModeConfigItem overtimeHalfRounds = null;
+            ModeConfigItem rounds = null;
+            ModeConfigItem wins = null;
+            ModeConfigItem bombWins = null;
+            ModeConfigItem overtimeWins = null;
+            for (int i = 0; i < _items.Count; i++)
+            {
+                ModeConfigItem item = _items[i];
+                if (item == null)
+                {
+                    continue;
+                }
+                if (item.Key == "bomb.regulationHalfRounds") halfRounds = item;
+                if (item.Key == "bomb.overtimeHalfRounds") overtimeHalfRounds = item;
+                if (item.Key == "match.totalRounds") rounds = item;
+                if (item.Key == "match.roundsToWin") wins = item;
+                if (item.Key == "bomb.roundsToWin") bombWins = item;
+                if (item.Key == "bomb.overtimeRoundsToWin") overtimeWins = item;
+            }
+            int half = halfRounds != null && halfRounds.Type == ModeValueType.Int
+                ? Mathf.RoundToInt(halfRounds.Number)
+                : rounds != null && rounds.Type == ModeValueType.Int
+                    ? (Mathf.RoundToInt(rounds.Number) + 1) / 2
+                    : BombSeriesFormat.DefaultRegulationHalfRounds;
+            half = Mathf.Max(1, half);
+            int overtimeHalf = overtimeHalfRounds != null &&
+                overtimeHalfRounds.Type == ModeValueType.Int
+                ? Mathf.RoundToInt(overtimeHalfRounds.Number)
+                : BombSeriesFormat.DefaultOvertimeHalfRounds;
+            overtimeHalf = BombSeriesFormat.NormalizeOvertimeHalfRounds(overtimeHalf);
+            int regulation = half * 2;
+            int target = BombSeriesFormat.RegulationWinsToWin(regulation);
+            _scoreToWin = target;
+            if (halfRounds != null) halfRounds.Set(half, ModeValueType.Int);
+            if (overtimeHalfRounds != null)
+                overtimeHalfRounds.Set(overtimeHalf, ModeValueType.Int);
+            if (rounds != null) rounds.Set(regulation, ModeValueType.Int);
+            if (wins != null) wins.Set(target, ModeValueType.Int);
+            if (bombWins != null) bombWins.Set(target, ModeValueType.Int);
+            if (overtimeWins != null)
+                overtimeWins.Set(half + overtimeHalf, ModeValueType.Int);
+        }
+
         if (!_isBuiltIn)
         {
             return;

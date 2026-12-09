@@ -28,18 +28,26 @@ namespace GunDemo.Tests
             Assert.That((bool)Field(_tablet, "_listExpanded"), Is.True);
 
             Keyboard keyboard = InputSystem.AddDevice<Keyboard>();
+            InputAction action = null;
+            string previousOverride = null;
+            bool wasEnabled = false;
             try
             {
                 object input = RuntimeType("InputMgr").GetProperty("instance",
                     BindingFlags.Public | BindingFlags.Static | BindingFlags.FlattenHierarchy).GetValue(null);
                 Type actionType = RuntimeType("GJInputAction");
                 object settings = Enum.Parse(actionType, "Settings");
-                InputAction action = (InputAction)input.GetType().GetMethod("GetAction").Invoke(input, new[] { settings });
+                action = (InputAction)input.GetType().GetMethod("GetAction").Invoke(input, new[] { settings });
+                previousOverride = action.bindings[0].overridePath;
+                wasEnabled = action.enabled;
+                action.ApplyBindingOverride(0, "<Keyboard>/escape");
+                action.Enable();
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState());
+                InputSystem.Update();
                 InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.Escape));
                 InputSystem.Update();
                 Assert.That(action.WasPressedThisFrame(), Is.True);
                 _tablet.GetType().GetMethod("Update", Private).Invoke(_tablet, null);
-                Call(_tablet, "Back");
 
                 Assert.That((bool)Field(_tablet, "_listExpanded"), Is.False);
                 Assert.That(Property<bool>(Field(_tablet, "_presentation"), "IsOpen"), Is.True);
@@ -50,6 +58,12 @@ namespace GunDemo.Tests
             }
             finally
             {
+                if (action != null)
+                {
+                    if (previousOverride == null) action.RemoveBindingOverride(0);
+                    else action.ApplyBindingOverride(0, previousOverride);
+                    if (!wasEnabled) action.Disable();
+                }
                 InputSystem.RemoveDevice(keyboard);
             }
         }
@@ -167,6 +181,10 @@ namespace GunDemo.Tests
                 }
                 Assert.That(emitted, Is.True, "开火预览的枪口粒子必须实际产生可渲染粒子。");
                 Assert.That(recoiled, Is.True, "开火预览相机必须随武器后坐力运动。");
+                Transform rig = (Transform)Field(preview, "_rig");
+                Assert.That(Vector3.Distance(rig.localPosition, Vector3.zero) +
+                    Quaternion.Angle(rig.localRotation, Quaternion.identity),
+                    Is.GreaterThan(0.005f), "开火预览枪身必须独立于相机后坐。");
                 Call(_tablet, "PreviewReload");
                 Assert.That(Property<bool>(preview, "IsFiring"), Is.False);
             }

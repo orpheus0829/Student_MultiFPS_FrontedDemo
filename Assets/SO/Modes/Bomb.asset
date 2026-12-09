@@ -21,7 +21,7 @@ MonoBehaviour:
   _respawnEnabled: 0
   _respawnDelay: 0
   _winCondition: 2
-  _scoreToWin: 6
+  _scoreToWin: 7
   _roundTimeLimit: 120
   _logoResourceId: ui.match.mode.bomb.logo
   _aiPatchId: bomb.team_strategy
@@ -292,15 +292,27 @@ MonoBehaviour:
     _isRemovable: 0
   - _key: match.roundsToWin
     _type: 1
-    _number: 6
+    _number: 7
     _flag: 0
     _text: 
     _isRemovable: 0
   - _key: match.totalRounds
     _type: 1
-    _number: 11
+    _number: 12
     _flag: 0
     _text: 
+    _isRemovable: 0
+  - _key: bomb.regulationHalfRounds
+    _type: 1
+    _number: 6
+    _flag: 0
+    _text:
+    _isRemovable: 0
+  - _key: bomb.overtimeHalfRounds
+    _type: 1
+    _number: 3
+    _flag: 0
+    _text:
     _isRemovable: 0
   - _key: match.roundRestartDelay
     _type: 2
@@ -370,9 +382,15 @@ MonoBehaviour:
     _isRemovable: 0
   - _key: bomb.roundsToWin
     _type: 1
-    _number: 6
+    _number: 7
     _flag: 0
     _text: 
+    _isRemovable: 0
+  - _key: bomb.overtimeRoundsToWin
+    _type: 1
+    _number: 9
+    _flag: 0
+    _text:
     _isRemovable: 0
   - _key: bomb.attackerTeam
     _type: 1

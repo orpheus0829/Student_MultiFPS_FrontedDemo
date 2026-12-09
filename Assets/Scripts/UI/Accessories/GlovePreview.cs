@@ -44,6 +44,10 @@ public sealed class GlovePreview : MonoBehaviour
     private float _cameraReturnDuration;
     private bool _cameraRecoilActive;
     private bool _cameraReturning;
+    private Vector3 _weaponRecoilPosition;
+    private Vector3 _weaponRecoilRotation;
+    private Vector3 _weaponRecoilPositionVelocity;
+    private Vector3 _weaponRecoilRotationVelocity;
     private float _elapsed;
     private int _remainingRounds;
     private int _reloadRounds;
@@ -112,9 +116,14 @@ public sealed class GlovePreview : MonoBehaviour
         {
             _weaponAnimator.Update(delta);
         }
-        float kick = _firing ? Mathf.Exp(-_elapsed * 24f) : 0f;
-        _rig.localPosition = _restPosition + new Vector3(0f, 0.002f, -0.018f) * kick;
-        _rig.localRotation = _restRotation * Quaternion.Euler(-1.6f * kick, 0f, 0f);
+        _weaponRecoilPosition = Vector3.SmoothDamp(
+            _weaponRecoilPosition, Vector3.zero, ref _weaponRecoilPositionVelocity,
+            0.11f, Mathf.Infinity, delta);
+        _weaponRecoilRotation = Vector3.SmoothDamp(
+            _weaponRecoilRotation, Vector3.zero, ref _weaponRecoilRotationVelocity,
+            0.14f, Mathf.Infinity, delta);
+        _rig.localPosition = _restPosition + _weaponRecoilPosition;
+        _rig.localRotation = _restRotation * Quaternion.Euler(_weaponRecoilRotation);
         EvaluateCameraRecoil(delta);
         RefreshTexture();
     }
@@ -285,6 +294,10 @@ public sealed class GlovePreview : MonoBehaviour
         {
             _rig.SetLocalPositionAndRotation(_restPosition, _restRotation);
         }
+        _weaponRecoilPosition = Vector3.zero;
+        _weaponRecoilRotation = Vector3.zero;
+        _weaponRecoilPositionVelocity = Vector3.zero;
+        _weaponRecoilRotationVelocity = Vector3.zero;
         ResetAnimator(_arms);
         ResetAnimator(_weaponAnimator);
         ApplyWeaponPose();
@@ -446,6 +459,16 @@ public sealed class GlovePreview : MonoBehaviour
                 _muzzleParticles[i].Play(false);
             }
         }
+        WeaponOriginalRecoilData weaponRecoil = _definition.OriginalRecoil;
+        float variation = Mathf.Repeat(ShotsFired * 0.6180339f, 1f);
+        float kickback = Mathf.Lerp(weaponRecoil.Kickback.x, weaponRecoil.Kickback.y, variation);
+        float kickUp = Mathf.Lerp(weaponRecoil.KickUp.x, weaponRecoil.KickUp.y, variation);
+        float kickRight = Mathf.Lerp(weaponRecoil.KickRight.x, weaponRecoil.KickRight.y, variation);
+        float pitch = Mathf.Lerp(weaponRecoil.Pitch.x, weaponRecoil.Pitch.y, variation);
+        _weaponRecoilPosition += new Vector3(kickRight, kickUp, kickback);
+        _weaponRecoilRotation += new Vector3(pitch, 0f, 0f);
+        _weaponRecoilPosition = Vector3.ClampMagnitude(_weaponRecoilPosition, 0.12f);
+        _weaponRecoilRotation = Vector3.ClampMagnitude(_weaponRecoilRotation, 8f);
         StartCameraRecoil();
     }
 
@@ -456,7 +479,7 @@ public sealed class GlovePreview : MonoBehaviour
         float variation = Mathf.Repeat(ShotsFired * 0.6180339f, 1f);
         float pitch = Mathf.Lerp(recoil.VerticalRecoil.x, recoil.VerticalRecoil.y, variation);
         float yaw = Mathf.Lerp(recoil.HorizontalRecoil.x, recoil.HorizontalRecoil.y, variation);
-        Vector3 rotation = feedback.CameraKickRotation + new Vector3(-pitch * 0.7f, yaw * 0.5f, -yaw * 0.2f);
+        Vector3 rotation = feedback.CameraKickRotation + new Vector3(-pitch * 0.35f, yaw * 0.3f, -yaw * 0.12f);
         Vector3 position = feedback.CameraKickPosition;
         _cameraRecoilStartPosition = _cameraRecoilPosition;
         _cameraRecoilStartRotation = _cameraRecoilRotation;
