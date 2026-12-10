@@ -45,6 +45,8 @@ public sealed class PauseSettingsMenuUI : MonoBehaviour
     private int _tab;
     private int _openedFrame;
     private bool _bindingsBuilt;
+    private bool _externalSettings;
+    private Action _onClosed;
 
     public bool IsOpen { get { return _open; } }
 
@@ -52,7 +54,7 @@ public sealed class PauseSettingsMenuUI : MonoBehaviour
     {
         SetRootVisible(false);
         _resumeButton.onClick.AddListener(Close);
-        _settingsButton.onClick.AddListener(OpenSettings);
+        _settingsButton.onClick.AddListener(ShowSettings);
         _quitButton.onClick.AddListener(QuitGame);
         _lobbyButton.onClick.AddListener(ReturnLobby);
         _closeButton.onClick.AddListener(BackToPause);
@@ -136,11 +138,32 @@ public sealed class PauseSettingsMenuUI : MonoBehaviour
     private void Open()
     {
         if (!TryGetMenuPlayer(out GameObject player)) return;
+        OpenForPlayer(player, false, null);
+    }
+
+    public bool OpenSettings(GameObject interactor, Action onClosed = null)
+    {
+        if (_open || !interactor || SceneTransitionService.IsLoading || IsFinalResultVisible())
+            return false;
+        OpenForPlayer(interactor, true, onClosed);
+        ShowSettings();
+        return true;
+    }
+
+    public void CloseExternalSettings()
+    {
+        if (_open && _externalSettings) Close();
+    }
+
+    private void OpenForPlayer(GameObject player, bool externalSettings, Action onClosed)
+    {
         GameplayEventSystemUtility.Ensure();
         _modal = new GameplayModalSession(this, player);
         _modal.Acquire();
         _open = true;
         _showSettings = false;
+        _externalSettings = externalSettings;
+        _onClosed = onClosed;
         _openedFrame = Time.frameCount;
         SetRootVisible(true);
         _pausePage.SetActive(true);
@@ -157,9 +180,13 @@ public sealed class PauseSettingsMenuUI : MonoBehaviour
         SetRootVisible(false);
         _modal?.Release();
         _modal = null;
+        _externalSettings = false;
+        Action onClosed = _onClosed;
+        _onClosed = null;
+        onClosed?.Invoke();
     }
 
-    private void OpenSettings()
+    private void ShowSettings()
     {
         _showSettings = true;
         _pausePage.SetActive(false);
@@ -173,6 +200,11 @@ public sealed class PauseSettingsMenuUI : MonoBehaviour
 
     private void BackToPause()
     {
+        if (_externalSettings)
+        {
+            Close();
+            return;
+        }
         _bindings?.CancelRebind();
         _showSettings = false;
         _settingsPage.SetActive(false);

@@ -7,7 +7,6 @@ public static class SceneTransitionService
 {
     public const string ViewResourceId = "ui.scene_loading.prefab";
     public const string LobbyResourceId = "scene.lobby";
-    public const string NameStartResourceId = "scene.name_start";
 
     private static bool _isLoading;
     private static ResourceScope _resources;

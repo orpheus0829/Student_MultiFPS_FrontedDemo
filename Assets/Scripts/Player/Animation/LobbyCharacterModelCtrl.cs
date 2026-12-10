@@ -17,6 +17,7 @@ public sealed class LobbyCharacterModelCtrl : MonoBehaviour
     private LobbyPlayerAnimationCtrl _animationCtrl;
     private int _switchRequestVersion;
     private ResourceScope _modelResources;
+    public Task InitialModelLoad { get; private set; } = Task.CompletedTask;
     public string CurrentModelId { get; private set; }
     public Animator CurrentBodyAnimator
     {
@@ -49,7 +50,7 @@ public sealed class LobbyCharacterModelCtrl : MonoBehaviour
         }
         if (_loadInitialAddressableModel)
         {
-            _ = LoadModelAsync(_initialModelId, ++_switchRequestVersion);
+            InitialModelLoad = LoadModelAsync(_initialModelId, ++_switchRequestVersion);
         }
     }
 
@@ -59,7 +60,7 @@ public sealed class LobbyCharacterModelCtrl : MonoBehaviour
             return;
         string savedModelId = AccountDataService.Current.LastModelId;
         if (!string.IsNullOrWhiteSpace(savedModelId))
-            _ = SwitchModelAsync(savedModelId);
+            InitialModelLoad = SwitchModelAsync(savedModelId);
     }
 
     private void OnDestroy()

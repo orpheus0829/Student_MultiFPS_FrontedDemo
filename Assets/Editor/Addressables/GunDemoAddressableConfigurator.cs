@@ -168,9 +168,6 @@ public static class GunDemoAddressableConfigurator
             new[] { "type.scene", "type.lobby" },
             configuredGuids,
             report);
-        Register(settings, groups[LocalCommonGroup],
-            "Assets/A_Scenes/NameStart.unity", SceneTransitionService.NameStartResourceId,
-            new[] { "type.scene", "type.ui" }, configuredGuids, report);
         for (int mapNumber = 1; mapNumber <= 5; mapNumber++)
         {
             Register(settings, groups[LocalCommonGroup],
@@ -183,7 +180,7 @@ public static class GunDemoAddressableConfigurator
             SceneTransitionService.ViewResourceId,
             new[] { "type.prefab", "type.ui" }, configuredGuids, report);
         Register(settings, groups[LocalCommonGroup],
-            "Assets/Prefabs/UI/NameStart/NameChangeTablet.prefab",
+            "Assets/Prefabs/UI/Profile/NameChangeTablet.prefab",
             "ui.name_change.tablet",
             new[] { "type.prefab", "type.ui" }, configuredGuids, report);
         Register(settings, groups[LocalCommonGroup],

@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.IO;
 using NUnit.Framework;
 using UnityEditor;
+using UnityEngine;
 
 namespace GunDemo.Tests
 {
@@ -30,6 +31,43 @@ namespace GunDemo.Tests
 
                 Assert.That(File.Exists(scene.path), Is.True, "构建场景不存在: " + scene.path);
             }
+        }
+
+        [Test]
+        public void FirstEnabledBuildSceneIsLobby()
+        {
+            EditorBuildSettingsScene firstEnabledScene = null;
+            foreach (EditorBuildSettingsScene scene in EditorBuildSettings.scenes)
+            {
+                if (!scene.enabled)
+                {
+                    continue;
+                }
+
+                firstEnabledScene = scene;
+                break;
+            }
+
+            Assert.That(firstEnabledScene, Is.Not.Null);
+            Assert.That(firstEnabledScene.path, Is.EqualTo("Assets/A_Scenes/Lobby.unity"));
+        }
+
+        [Test]
+        public void ProfileRenameTabletKeepsItsSharedForm()
+        {
+            GameObject tablet = AssetDatabase.LoadAssetAtPath<GameObject>(
+                "Assets/Prefabs/UI/Profile/NameChangeTablet.prefab");
+            Assert.That(tablet, Is.Not.Null);
+            Component controller = tablet.GetComponent("NameChangeTabletUI");
+            Assert.That(controller, Is.Not.Null);
+
+            SerializedObject serializedController = new SerializedObject(controller);
+            UnityEngine.Object form = serializedController.FindProperty("_form").objectReferenceValue;
+            Assert.That(form, Is.Not.Null);
+            Assert.That(form.GetType().Name, Is.EqualTo("NameEntryForm"));
+            Assert.That(AssetDatabase.AssetPathToGUID(
+                "Assets/Prefabs/UI/Profile/NameChangeTablet.prefab"),
+                Is.EqualTo("2b84cad80a5c671489d054fbc860c42a"));
         }
 
         [Test]

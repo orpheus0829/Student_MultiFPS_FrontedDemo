@@ -98,6 +98,11 @@ public sealed class LobbyPlayerCameraCtrl : MonoBehaviour
 
     private void LateUpdate()
     {
+        RefreshView(false);
+    }
+
+    public void RefreshView(bool immediate)
+    {
         RefreshBodyBindings();
         if (!CameraControlAuthority.IsControlled)
         {
@@ -131,7 +136,7 @@ public sealed class LobbyPlayerCameraCtrl : MonoBehaviour
         float desiredDistance = Mathf.Max(0.01f, _zoomDistance);
         float allowedDistance = ResolveCameraDistance(pivot, offsetDirection, desiredDistance);
         float speed = allowedDistance < _currentCameraDistance ? _compressionSpeed : _restoreSpeed;
-        _currentCameraDistance = Mathf.MoveTowards(
+        _currentCameraDistance = immediate ? allowedDistance : Mathf.MoveTowards(
             _currentCameraDistance,
             allowedDistance,
             speed * Time.unscaledDeltaTime);

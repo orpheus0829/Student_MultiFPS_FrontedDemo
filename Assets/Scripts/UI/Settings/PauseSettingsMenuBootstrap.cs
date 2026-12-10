@@ -8,7 +8,13 @@ public sealed class PauseSettingsMenuBootstrap : MonoBehaviour
     private const string MenuResourceId = "ui.settings.pause_menu";
     private static PauseSettingsMenuBootstrap _instance;
     private GameObject _menu;
-    private bool _loading;
+    private Task<PauseSettingsMenuUI> _loadingTask;
+
+    public static Task<PauseSettingsMenuUI> GetOrCreateMenuAsync()
+    {
+        Initialize();
+        return _instance.GetMenuAsync();
+    }
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     private static void Initialize()
@@ -37,32 +43,42 @@ public sealed class PauseSettingsMenuBootstrap : MonoBehaviour
 
     private void TryLoad(Scene scene)
     {
-        if (_menu || _loading ||
+        if (_menu ||
             (scene.name != "Lobby" && !scene.name.StartsWith("BattleField", StringComparison.Ordinal)))
             return;
-        _ = LoadMenuAsync();
+        _ = GetMenuAsync();
     }
 
-    private async Task LoadMenuAsync()
+    private Task<PauseSettingsMenuUI> GetMenuAsync()
     {
-        _loading = true;
+        if (_menu) return Task.FromResult(_menu.GetComponent<PauseSettingsMenuUI>());
+        if (_loadingTask == null || _loadingTask.IsCompleted)
+            _loadingTask = LoadMenuAsync();
+        return _loadingTask;
+    }
+
+    private async Task<PauseSettingsMenuUI> LoadMenuAsync()
+    {
         try
         {
             _menu = await ResourceMgr.instance.InstantiateAsync(MenuResourceId);
             if (_menu)
             {
                 DontDestroyOnLoad(_menu);
-                if (!_menu.TryGetComponent(out PauseSettingsMenuUI _))
+                if (!_menu.TryGetComponent(out PauseSettingsMenuUI menu))
+                {
                     Debug.LogError("设置界面 Prefab 缺少 PauseSettingsMenuUI。", _menu);
+                    ResourceMgr.instance.ReleaseInstance(_menu);
+                    _menu = null;
+                    return null;
+                }
+                return menu;
             }
         }
         catch (Exception exception)
         {
             Debug.LogException(exception);
         }
-        finally
-        {
-            _loading = false;
-        }
+        return null;
     }
 }

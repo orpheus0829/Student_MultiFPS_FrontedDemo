@@ -1,15 +1,113 @@
 using System;
 using System.Collections;
 using System.Reflection;
+using System.Threading.Tasks;
 using NUnit.Framework;
 using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
+using UnityEngine.UI;
 
 namespace GunDemo.Tests
 {
     public sealed class PauseSettingsMenuPlayModeTests
     {
+        [UnityTest]
+        public IEnumerator ExternalSettingsReturnsToOwningModalWithoutOpeningPausePage()
+        {
+            Type menuType = GetRuntimeType("PauseSettingsMenuUI");
+            Type bootstrapType = GetRuntimeType("PauseSettingsMenuBootstrap");
+            Type modalType = GetRuntimeType("GameplayModalSession");
+            Type cameraType = GetRuntimeType("CameraControlAuthority");
+            const BindingFlags fields = BindingFlags.Instance | BindingFlags.NonPublic;
+            GameObject player = new GameObject("开始界面设置测试玩家");
+            object ownerModal = Activator.CreateInstance(modalType, new object[] { this, player });
+            Component menu = null;
+            Keyboard keyboard = null;
+            InputAction settingsAction = null;
+            string previousOverride = null;
+            bool wasEnabled = false;
+            int closedCount = 0;
+            CursorLockMode previousLock = Cursor.lockState;
+            bool previousVisible = Cursor.visible;
+            try
+            {
+                Task firstLoad = (Task)bootstrapType.GetMethod("GetOrCreateMenuAsync").Invoke(null, null);
+                Task secondLoad = (Task)bootstrapType.GetMethod("GetOrCreateMenuAsync").Invoke(null, null);
+                while (!firstLoad.IsCompleted || !secondLoad.IsCompleted) yield return null;
+                Assert.That(firstLoad.IsFaulted, Is.False);
+                Assert.That(secondLoad.IsFaulted, Is.False);
+                menu = firstLoad.GetType().GetProperty("Result").GetValue(firstLoad) as Component;
+                Assert.That(menu, Is.Not.Null);
+                Assert.That(secondLoad.GetType().GetProperty("Result").GetValue(secondLoad), Is.SameAs(menu));
+                Assert.That((bool)menuType.GetProperty("IsOpen").GetValue(menu), Is.False);
+
+                object input = GetRuntimeType("InputMgr").GetProperty("instance",
+                    BindingFlags.Public | BindingFlags.Static | BindingFlags.FlattenHierarchy).GetValue(null);
+                object action = Enum.Parse(GetRuntimeType("GJInputAction"), "Settings");
+                settingsAction = (InputAction)input.GetType().GetMethod("GetAction").Invoke(input, new[] { action });
+                previousOverride = settingsAction.bindings[0].overridePath;
+                wasEnabled = settingsAction.enabled;
+                modalType.GetMethod("Acquire").Invoke(ownerModal, null);
+                bool opened = (bool)menuType.GetMethod("OpenSettings").Invoke(menu,
+                    new object[] { player, (Action)(() => closedCount++) });
+                Assert.That(opened, Is.True);
+                Assert.That((bool)menuType.GetProperty("IsOpen").GetValue(menu), Is.True);
+                Assert.That(((GameObject)menuType.GetField("_settingsPage", fields).GetValue(menu)).activeSelf,
+                    Is.True);
+                Assert.That(((GameObject)menuType.GetField("_pausePage", fields).GetValue(menu)).activeSelf,
+                    Is.False);
+
+                Assert.That(menuType.GetField("_bindings", fields).GetValue(menu),
+                    Is.SameAs(input.GetType().GetProperty("BindingService").GetValue(input)));
+                object audio = GetRuntimeType("AudioMgr").GetProperty("instance",
+                    BindingFlags.Public | BindingFlags.Static | BindingFlags.FlattenHierarchy).GetValue(null);
+                object channel = Enum.Parse(GetRuntimeType("GJAudioVolumeChannel"), "Master");
+                float volume = (float)audio.GetType().GetMethod("GetVolume").Invoke(audio, new[] { channel });
+                Assert.That(((Slider)menuType.GetField("_masterSlider", fields).GetValue(menu)).value,
+                    Is.EqualTo(volume).Within(0.0001f));
+                yield return null;
+
+                settingsAction.ApplyBindingOverride(0, "<Keyboard>/escape");
+                settingsAction.Enable();
+                keyboard = InputSystem.AddDevice<Keyboard>();
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState());
+                InputSystem.Update();
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.Escape));
+                InputSystem.Update();
+                Assert.That(settingsAction.WasPressedThisFrame(), Is.True);
+                menuType.GetMethod("Update", fields).Invoke(menu, null);
+
+                Assert.That((bool)menuType.GetProperty("IsOpen").GetValue(menu), Is.False);
+                Assert.That(closedCount, Is.EqualTo(1));
+                Assert.That((bool)modalType.GetProperty("IsAnyActive").GetValue(null), Is.True);
+                Assert.That((bool)cameraType.GetProperty("IsControlled").GetValue(null), Is.True);
+                Assert.That(Cursor.lockState, Is.EqualTo(CursorLockMode.None));
+                Assert.That(Cursor.visible, Is.True);
+                Assert.That((bool)menuType.GetMethod("CanOpen", fields).Invoke(menu, null), Is.False);
+                menuType.GetMethod("Update", fields).Invoke(menu, null);
+                Assert.That((bool)menuType.GetProperty("IsOpen").GetValue(menu), Is.False);
+            }
+            finally
+            {
+                if (settingsAction != null)
+                {
+                    if (previousOverride == null) settingsAction.RemoveBindingOverride(0);
+                    else settingsAction.ApplyBindingOverride(0, previousOverride);
+                    if (!wasEnabled) settingsAction.Disable();
+                }
+                if (keyboard != null) InputSystem.RemoveDevice(keyboard);
+                if (menu) menuType.GetMethod("Close", fields).Invoke(menu, null);
+                modalType.GetMethod("Release").Invoke(ownerModal, null);
+                UnityEngine.Object.Destroy(player);
+                Cursor.lockState = previousLock;
+                Cursor.visible = previousVisible;
+            }
+            yield return null;
+        }
+
         [Test]
         public void SpectatorSwitchInput_IgnoresOpenModalMenu()
         {

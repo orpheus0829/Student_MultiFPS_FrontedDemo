@@ -218,13 +218,6 @@ MonoBehaviour:
     - type.signal
     - type.ui
     FlaggedDuringContentUpdateRestriction: 0
-  - m_GUID: 806f811d1d6537845894cc99db354546
-    m_Address: scene.name_start
-    m_ReadOnly: 0
-    m_SerializedLabels:
-    - type.scene
-    - type.ui
-    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 82648d1e5c2cda144a9e35143a284dc7
     m_Address: audio.settings
     m_ReadOnly: 0
