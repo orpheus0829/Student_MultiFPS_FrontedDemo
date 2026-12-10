@@ -17,6 +17,47 @@ public sealed class SceneTransitionView : MonoBehaviour
     [SerializeField, Min(0.01f)] private float _leaveDuration = 1.2f;
     [SerializeField, Min(3f)] private float _minimumLoadingSeconds = 3f;
 
+    public void ShowEntryLoading()
+    {
+        gameObject.SetActive(true);
+        transform.localScale = Vector3.one;
+        if (_loadingText) _loadingText.text = "正在加载中...";
+        if (_blackCover) _blackCover.SetActive(true);
+        if (_movingMask)
+        {
+            _movingMask.gameObject.SetActive(true);
+            _movingMask.localScale = Vector3.one;
+            _movingMask.anchoredPosition = Vector2.zero;
+        }
+    }
+
+    public Task FinishEntryLoadingAsync()
+    {
+        TaskCompletionSource<bool> completion = new TaskCompletionSource<bool>();
+        StartCoroutine(FinishEntryLoading(completion));
+        return completion.Task;
+    }
+
+    public void HideEntryLoading()
+    {
+        gameObject.SetActive(false);
+    }
+
+    private IEnumerator FinishEntryLoading(TaskCompletionSource<bool> completion)
+    {
+        if (_movingMask && _blackCover)
+        {
+            Canvas.ForceUpdateCanvases();
+            float maskHeight = (_movingMask.rect.height +
+                ((RectTransform)_movingMask.parent).rect.height) * 0.5f + 16f;
+            _blackCover.SetActive(false);
+            _movingMask.localScale = new Vector3(1f, -1f, 1f);
+            yield return MoveMask(0f, -maskHeight, _leaveDuration);
+        }
+        completion.TrySetResult(true);
+        HideEntryLoading();
+    }
+
     public Task PlayAsync(string sceneResourceId, Action<Scene> onLoaded,
         Action beforeActivation)
     {
@@ -80,10 +121,40 @@ public sealed class SceneTransitionView : MonoBehaviour
             yield return null;
         }
         onLoaded?.Invoke(destination.Scene);
+        if (string.Equals(sceneResourceId, SceneTransitionService.LobbyResourceId, StringComparison.Ordinal) ||
+            string.Equals(destination.Scene.name, "Lobby", StringComparison.Ordinal))
+        {
+            yield return WaitForLobbyEntry(destination.Scene);
+        }
         _blackCover.SetActive(false);
         _movingMask.localScale = new Vector3(1f, -1f, 1f);
         yield return MoveMask(0f, -maskHeight, _leaveDuration);
         completion.TrySetResult(true);
+    }
+
+    private static IEnumerator WaitForLobbyEntry(Scene scene)
+    {
+        while (true)
+        {
+            if (!scene.IsValid() || !scene.isLoaded)
+            {
+                yield return null;
+                continue;
+            }
+            bool foundScreen = false;
+            bool ready = true;
+            foreach (GameObject root in scene.GetRootGameObjects())
+            {
+                foreach (LobbyStartScreen screen in root.GetComponentsInChildren<LobbyStartScreen>(true))
+                {
+                    if (!screen.isActiveAndEnabled) continue;
+                    foundScreen = true;
+                    if (!screen.IsEntryReady) ready = false;
+                }
+            }
+            if (foundScreen && ready) yield break;
+            yield return null;
+        }
     }
 
     private IEnumerator MoveMask(float from, float to, float duration)

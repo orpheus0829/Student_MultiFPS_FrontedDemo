@@ -37,8 +37,8 @@ namespace GunDemo.Tests
                 Assert.That(data.FindPropertyRelative("angleLimitConstraint.useAngleLimit").boolValue, Is.True);
                 Assert.That(data.FindPropertyRelative("motionConstraint.useMaxDistance").boolValue, Is.True);
                 Assert.That(data.FindPropertyRelative("motionConstraint.maxDistance.value").floatValue,
-                    Is.InRange(0.02f, 0.101f));
-                Assert.That(data.FindPropertyRelative("wind.influence").floatValue, Is.Zero);
+                    Is.EqualTo(0.78f).Within(0.0001f));
+                Assert.That(data.FindPropertyRelative("wind.influence").floatValue, Is.EqualTo(2f));
                 Assert.That(data.FindPropertyRelative("inertiaConstraint.teleportMode").intValue, Is.EqualTo(1));
                 SerializedProperty roots = data.FindPropertyRelative("rootBones");
                 Assert.That(roots.arraySize, Is.GreaterThan(0));

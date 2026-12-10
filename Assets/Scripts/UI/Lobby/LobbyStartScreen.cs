@@ -30,6 +30,7 @@ public sealed class LobbyStartScreen : MonoBehaviour
     [Header("随机待机")]
     [SerializeField, InspectorName("候选待机动作")] private AnimationClip[] _idleClips = Array.Empty<AnimationClip>();
     [Header("进入大厅")]
+    [SerializeField, InspectorName("大厅加载遮罩")] private SceneTransitionView _entryLoadingView;
     [SerializeField, Min(0f), InspectorName("标题按钮渐隐时间")] private float _fadeDuration = 0.8f;
 
     private static bool _shownThisSession;
@@ -49,6 +50,7 @@ public sealed class LobbyStartScreen : MonoBehaviour
     private Vector3 _modelLocalPosition;
     private Quaternion _modelLocalRotation;
     private bool _ownsSession;
+    private bool _showStartScreen;
     private bool _ready;
     private bool _transitioning;
     private bool _openingSettings;
@@ -69,6 +71,8 @@ public sealed class LobbyStartScreen : MonoBehaviour
 
     public bool IsOpen => _ownsSession;
     public bool IsReady => _ready;
+    public bool IsEntryReady { get; private set; }
+    public bool IsEntryLoading { get; private set; }
     public bool IsTransitioning => _transitioning;
     public Animator BoundAnimator => _animator;
     public AnimationClip CurrentIdleClip => _idleAnimation?.CurrentClip;
@@ -81,31 +85,28 @@ public sealed class LobbyStartScreen : MonoBehaviour
 
     private void Awake()
     {
+        IsEntryLoading = true;
+        if (_entryLoadingView) _entryLoadingView.ShowEntryLoading();
         SetMenuVisible(false);
         if (_presentationRoot) _presentationRoot.SetActive(false);
         if (_presentationCamera) _presentationCamera.enabled = false;
         if (_startButton) _startButton.onClick.AddListener(BeginGame);
         if (_settingsButton) _settingsButton.onClick.AddListener(OpenSettings);
         if (_quitButton) _quitButton.onClick.AddListener(QuitGame);
-        if (_shownThisSession) return;
-        _shownThisSession = true;
+        _showStartScreen = !_shownThisSession;
+        if (_showStartScreen) _shownThisSession = true;
         _ownsSession = true;
-        _modal = new GameplayModalSession(this, null);
+        if (!LocalPlayerLocator.TryGet(out _player) || _player.scene != gameObject.scene) _player = null;
+        _modal = new GameplayModalSession(this, _player);
         _modal.Acquire();
     }
 
     private IEnumerator Start()
     {
         if (!_ownsSession) yield break;
-        float deadline = Time.realtimeSinceStartup + 15f;
-        while (!LocalPlayerLocator.TryGet(out _player) || !_player.GetComponent<LobbyCharacterModelCtrl>())
+        while (!LocalPlayerLocator.TryGet(out _player) || _player.scene != gameObject.scene ||
+            !_player.GetComponent<LobbyCharacterModelCtrl>())
         {
-            if (Time.realtimeSinceStartup >= deadline)
-            {
-                Debug.LogError("开始界面未找到本地大厅角色。", this);
-                Finish(false);
-                yield break;
-            }
             yield return null;
         }
         GameplayModalSession playerModal = new GameplayModalSession(this, _player);
@@ -113,17 +114,25 @@ public sealed class LobbyStartScreen : MonoBehaviour
         _modal = playerModal;
         _modal.Acquire();
         LobbyCharacterModelCtrl model = _player.GetComponent<LobbyCharacterModelCtrl>();
+        yield return null;
+        yield return WaitForEntryAssets(model);
+        if (!_showStartScreen || !model || !model.CurrentBodyAnimator ||
+            !model.CurrentBodyAnimator.gameObject.activeInHierarchy)
+        {
+            yield return CompleteEntry();
+            Finish(true);
+            yield break;
+        }
         PauseBehaviour(_player.GetComponent<LobbyPlayerMoveCtrl>());
         PauseBehaviour(_player.GetComponent<LobbyPlayerAnimationCtrl>());
         PauseBehaviour(_player.GetComponent<PlayerInteractionCtrl>());
-        yield return null;
-        while (!model.InitialModelLoad.IsCompleted) yield return null;
-        if (model.InitialModelLoad.IsFaulted || !model.CurrentBodyAnimator || !_presentationCamera ||
+        if (!_presentationCamera ||
             !_startDirector || !_startDirector.playableAsset || !_menuGroup || !_playerAnimationTrack ||
             !_cameraPose || !_idleDirector || !_idleDirector.playableAsset || !_idlePlayerAnimationTrack)
         {
             Debug.LogError("开始界面的角色、相机、UI 或开始 Timeline 配置不可用。", this);
-            Finish(false);
+            yield return CompleteEntry();
+            Finish(true);
             yield break;
         }
         _animator = model.CurrentBodyAnimator;
@@ -139,7 +148,9 @@ public sealed class LobbyStartScreen : MonoBehaviour
         if (!_gameplayCamera)
         {
             Debug.LogError("开始界面未找到正常大厅相机。", this);
-            Finish(false);
+            MovePlayer(_originalPosition, _originalRotation);
+            yield return CompleteEntry();
+            Finish(true);
             yield break;
         }
         _gameplayCameraEnabled = _gameplayCamera.enabled;
@@ -156,14 +167,71 @@ public sealed class LobbyStartScreen : MonoBehaviour
         if (!_idleAnimation.CurrentClip)
         {
             Debug.LogError("开始界面的待机 Timeline 中没有可用的候选动作。", this);
-            Finish(false);
+            _presentationCamera.enabled = false;
+            if (_presentationRoot) _presentationRoot.SetActive(false);
+            _gameplayCamera.enabled = _gameplayCameraEnabled;
+            MovePlayer(_originalPosition, _originalRotation);
+            yield return CompleteEntry();
+            Finish(true);
             yield break;
         }
         GameplayEventSystemUtility.Ensure();
         if (_title) _title.text = _gameTitle;
-        _ready = true;
         SetMenuVisible(true);
         HideGameplayUi();
+        yield return WaitForEntryAssets(model);
+        _ready = true;
+        yield return CompleteEntry();
+    }
+
+    private IEnumerator WaitForEntryAssets(LobbyCharacterModelCtrl model)
+    {
+        while (true)
+        {
+            while (!AreEntryAssetsReady(model)) yield return null;
+            yield return null;
+            if (AreEntryAssetsReady(model)) yield break;
+        }
+    }
+
+    private bool AreEntryAssetsReady(LobbyCharacterModelCtrl model)
+    {
+        if (model && !model.InitialModelLoad.IsCompleted)
+        {
+            return false;
+        }
+        bool foundDisplay = false;
+        foreach (LobbyLoadoutWeaponDisplay display in FindObjectsByType<LobbyLoadoutWeaponDisplay>(FindObjectsSortMode.None))
+        {
+            if (!display.isActiveAndEnabled || display.gameObject.scene != gameObject.scene) continue;
+            foundDisplay = true;
+            if (display.IsLoadingComplete) continue;
+            return false;
+        }
+        if (!foundDisplay)
+        {
+            return false;
+        }
+        return true;
+    }
+
+    private IEnumerator CompleteEntry()
+    {
+        if (_menuGroup) _menuGroup.interactable = false;
+        IsEntryReady = true;
+        if (SceneTransitionService.IsLoading)
+        {
+            if (_entryLoadingView) _entryLoadingView.HideEntryLoading();
+            while (SceneTransitionService.IsLoading) yield return null;
+        }
+        else if (_entryLoadingView)
+        {
+            System.Threading.Tasks.Task leaving = _entryLoadingView.FinishEntryLoadingAsync();
+            while (!leaving.IsCompleted) yield return null;
+            if (leaving.IsFaulted) Debug.LogException(leaving.Exception, this);
+        }
+        IsEntryLoading = false;
+        if (_ready && _menuGroup) _menuGroup.interactable = true;
     }
 
     private void Update()
@@ -218,7 +286,7 @@ public sealed class LobbyStartScreen : MonoBehaviour
 
     public void BeginGame()
     {
-        if (!_ownsSession || !_ready || _transitioning || _openingSettings ||
+        if (!_ownsSession || !_ready || IsEntryLoading || _transitioning || _openingSettings ||
             (_settingsMenu && _settingsMenu.IsOpen)) return;
         _startDuration = _startDirector.duration;
         if (double.IsNaN(_startDuration) || double.IsInfinity(_startDuration) || _startDuration < 0d)
@@ -285,7 +353,7 @@ public sealed class LobbyStartScreen : MonoBehaviour
 
     private async void OpenSettings()
     {
-        if (!_ownsSession || !_ready || _transitioning || _openingSettings) return;
+        if (!_ownsSession || !_ready || IsEntryLoading || _transitioning || _openingSettings) return;
         _openingSettings = true;
         _menuGroup.interactable = false;
         try
@@ -422,7 +490,7 @@ public sealed class LobbyStartScreen : MonoBehaviour
 
     private void QuitGame()
     {
-        if (!_ownsSession || _transitioning || _openingSettings) return;
+        if (!_ownsSession || IsEntryLoading || _transitioning || _openingSettings) return;
 #if UNITY_EDITOR
         UnityEditor.EditorApplication.isPlaying = false;
 #else
@@ -434,6 +502,9 @@ public sealed class LobbyStartScreen : MonoBehaviour
     {
         StopAllCoroutines();
         Finish(false);
+        IsEntryReady = false;
+        IsEntryLoading = false;
+        if (_entryLoadingView) _entryLoadingView.HideEntryLoading();
     }
 
     private void OnValidate()

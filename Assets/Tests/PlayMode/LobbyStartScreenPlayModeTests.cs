@@ -16,7 +16,7 @@ using UnityEngine.UI;
 
 namespace GunDemo.Tests
 {
-    public sealed class LobbyStartScreenPlayModeTests
+    public sealed partial class LobbyStartScreenPlayModeTests
     {
         private const BindingFlags Private = BindingFlags.Instance | BindingFlags.NonPublic;
         private const BindingFlags StaticPrivate = BindingFlags.Static | BindingFlags.NonPublic;
@@ -82,6 +82,7 @@ namespace GunDemo.Tests
         [UnityTearDown]
         public IEnumerator TearDown()
         {
+            ReleaseEntryLoadingGates();
             StopRecordingCameraFrames();
             if (_screen) _screen.gameObject.SetActive(false);
             Component settings = _screen ? Field(_screen, "_settingsMenu") as Component : null;
@@ -120,6 +121,7 @@ namespace GunDemo.Tests
             _screen = null;
             _player = null;
             _gameplayCamera = null;
+            _weaponDisplay = null;
         }
 
         [Test]
@@ -215,7 +217,8 @@ namespace GunDemo.Tests
 
             GameObject second = Own(UnityEngine.Object.Instantiate(LoadPrefab(ScreenPrefabPath)));
             Component duplicate = second.GetComponent(RuntimeType("LobbyStartScreen"));
-            yield return null;
+            yield return WaitUntil(() => !Property<bool>(duplicate, "IsEntryLoading"), 20f,
+                "返回大厅的加载遮罩没有完成退场。");
             Assert.That(Property<bool>(duplicate, "IsOpen"), Is.False);
             Assert.That(Property<bool>(duplicate, "IsReady"), Is.False);
             Assert.That(((CanvasGroup)Field(duplicate, "_menuGroup")).alpha, Is.Zero);
@@ -649,6 +652,13 @@ namespace GunDemo.Tests
 
         private IEnumerator CreateScreen(Action<Component> configureBeforeActivation = null)
         {
+            CreateScreenPlayer();
+            CreateWeaponDisplay();
+            yield return CreateScreenHost(configureBeforeActivation);
+        }
+
+        private void CreateScreenPlayer()
+        {
             _player = Own(UnityEngine.Object.Instantiate(LoadPrefab(PlayerPrefabPath), new Vector3(30f, 0f, 20f),
                 Quaternion.Euler(0f, 25f, 0f)));
             foreach (string type in new[] { "LobbyPlayerMoveCtrl", "LobbyPlayerAnimationCtrl", "PlayerInteractionCtrl" })
@@ -661,10 +671,9 @@ namespace GunDemo.Tests
                 _behaviourStates.Add(listener, listener.enabled);
             Component cameraController = _player.GetComponentInChildren(RuntimeType("LobbyPlayerCameraCtrl"), true);
             _gameplayCamera = Property<Camera>(cameraController, "ViewCamera");
-            yield return CreateScreenHost(configureBeforeActivation);
         }
 
-        private IEnumerator CreateScreenHost(Action<Component> configureBeforeActivation = null)
+        private IEnumerator CreateScreenHost(Action<Component> configureBeforeActivation = null, bool waitForReady = true)
         {
             CreateHud();
             GameObject inactiveParent = Own(new GameObject("开始界面激活前配置"));
@@ -681,7 +690,9 @@ namespace GunDemo.Tests
                 new Vector3(40f, 0.5f, 40f));
             Physics.SyncTransforms();
             host.SetActive(true);
-            yield return WaitUntil(() => Property<bool>(_screen, "IsReady"), 20f,
+            if (!waitForReady) yield break;
+            yield return WaitUntil(() => Property<bool>(_screen, "IsReady") &&
+                !Property<bool>(_screen, "IsEntryLoading"), 20f,
                 "正式开始界面没有完成保存角色绑定及机位初始化。");
         }
 
