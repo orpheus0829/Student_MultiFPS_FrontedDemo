@@ -89,9 +89,14 @@ namespace GunDemo.Tests
             UnityEngine.Object catalog = Resources.Load(
                 "Combat/FootstepPreviewCatalog", catalogType);
             Assert.That(catalog, Is.Not.Null);
-            MethodInfo getIndex = catalogType.GetMethod("GetSoundSetIndex");
+            MethodInfo getIndex = catalogType.GetMethod("GetSoundSetIndex",
+                new[] { typeof(string) });
+            MethodInfo getModeIndex = catalogType.GetMethod("GetSoundSetIndex",
+                new[] { typeof(string), typeof(bool) });
             MethodInfo getClip = catalogType.GetMethod("GetClip",
                 new[] { typeof(string), typeof(bool), typeof(int) });
+            MethodInfo getModeClip = catalogType.GetMethod("GetClip",
+                new[] { typeof(string), typeof(bool), typeof(int), typeof(bool) });
             string[] scenes =
             {
                 "Lobby", "example", "BattleField1", "BattleField2",
@@ -107,11 +112,44 @@ namespace GunDemo.Tests
                 Assert.That(getClip.Invoke(catalog,
                     new object[] { scenes[i], true, 0 }), Is.Not.Null, scenes[i]);
             }
+            Assert.That(getModeIndex.Invoke(catalog, new object[] { "Lobby", true }),
+                Is.EqualTo(4), "大厅场景内的靶场模式必须使用沙地音效组。");
+            Assert.That(getModeClip.Invoke(catalog,
+                new object[] { "Lobby", false, 0, true }), Is.Not.Null);
+            Assert.That(getModeClip.Invoke(catalog,
+                new object[] { "Lobby", true, 0, true }), Is.Not.Null);
             AudioClip walk = (AudioClip)getClip.Invoke(catalog,
                 new object[] { "BattleField2", false, 0 });
             AudioClip run = (AudioClip)getClip.Invoke(catalog,
                 new object[] { "BattleField2", true, 0 });
             Assert.That(walk, Is.Not.SameAs(run));
+        }
+
+        [Test]
+        public void ShootingRangeModeInLobbyScene_PlaysSandFootsteps()
+        {
+            Type modeType = GetRuntimeType("LobbyCombatModeInteraction");
+            FieldInfo activeMode = modeType.GetField("_activeMode",
+                BindingFlags.NonPublic | BindingFlags.Static);
+            object previousMode = activeMode.GetValue(null);
+            GameObject actor = new GameObject("靶场沙地脚步测试");
+            actor.transform.position = new Vector3(411f, 3f, -63f);
+            Component emitter = actor.AddComponent(GetRuntimeType("AINoiseEmitter"));
+            MethodInfo emitStep = GetRuntimeType("AINoiseEmitter").GetMethod("EmitStep",
+                BindingFlags.NonPublic | BindingFlags.Instance);
+            try
+            {
+                activeMode.SetValue(null, Enum.Parse(activeMode.FieldType, "ShootingRange"));
+                emitStep.Invoke(emitter, new object[] { 6f, 0.8f, false, false });
+                AudioSource source = FindFootstepSource(actor.transform.position);
+                Assert.That(source, Is.Not.Null);
+                StringAssert.Contains("Sand", source.clip.name);
+            }
+            finally
+            {
+                activeMode.SetValue(null, previousMode);
+                UnityEngine.Object.Destroy(actor);
+            }
         }
 
         [Test]

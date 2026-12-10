@@ -79,8 +79,9 @@ public sealed class AINoiseEmitter : MonoBehaviour
         {
             return;
         }
+        bool shootingRange = LobbyCombatModeInteraction.ActiveMode == LobbyCombatMode.ShootingRange;
         FootstepAudioService.Play(transform.position, radius, running,
-            gameObject.scene.name, lobby);
+            gameObject.scene.name, lobby, shootingRange);
     }
 
     private void HandleShotFired(WeaponDefinitionSO weapon)

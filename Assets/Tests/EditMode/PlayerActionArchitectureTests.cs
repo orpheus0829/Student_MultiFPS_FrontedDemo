@@ -37,7 +37,7 @@ public sealed class PlayerActionArchitectureTests
 
         string[] weaponStates =
         {
-            "Fire", "Reload_Tac", "Reload_Empty", "Equip_Override", "Holster", "Inspect"
+            "Fire", "Reload_Tac", "Reload_Empty", "Equip_Override", "Holster", "Inspect", "SlideHold"
         };
         AnimatorStateMachine weaponLayer = controller.layers[1].stateMachine;
         for (int i = 0; i < weaponStates.Length; i++)
@@ -45,6 +45,12 @@ public sealed class PlayerActionArchitectureTests
             Assert.That(HasState(weaponLayer, weaponStates[i]), Is.True,
                 "上半身层缺少武器动作 " + weaponStates[i]);
         }
+
+        AnimatorState slideHold = FindState(weaponLayer, "SlideHold");
+        Assert.That(slideHold.motion, Is.TypeOf<AnimationClip>());
+        Assert.That(slideHold.motion.name, Is.EqualTo("Rifle_Idle"));
+        Assert.That(AssetDatabase.GetAssetPath(slideHold.motion),
+            Is.EqualTo("Assets/Resource/Animations/ThirdPerson/Rifle/Clips/RifleAnimsetPro.fbx"));
 
         AnimatorStateMachine locomotionLayer = controller.layers[0].stateMachine;
         Assert.That(HasState(locomotionLayer, "Jump"), Is.True);
@@ -429,6 +435,20 @@ public sealed class PlayerActionArchitectureTests
         }
 
         return false;
+    }
+
+    private static AnimatorState FindState(AnimatorStateMachine stateMachine, string stateName)
+    {
+        ChildAnimatorState[] states = stateMachine.states;
+        for (int i = 0; i < states.Length; i++)
+        {
+            if (states[i].state && states[i].state.name == stateName)
+            {
+                return states[i].state;
+            }
+        }
+
+        return null;
     }
 
     private static bool HasCondition(

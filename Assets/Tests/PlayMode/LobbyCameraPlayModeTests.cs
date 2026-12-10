@@ -33,6 +33,11 @@ namespace GunDemo.Tests
         [SetUp]
         public void SetUp()
         {
+            _sawLocalRender = false;
+            _sawObserverRender = false;
+            _localBodyHidden = false;
+            _observerBodyVisible = false;
+            _otherBodyVisible = false;
             _previousCursorLock = Cursor.lockState;
             _previousCursorVisible = Cursor.visible;
             _inputManager = RuntimeType("InputMgr").GetProperty("instance",
@@ -152,7 +157,7 @@ namespace GunDemo.Tests
         }
 
         [UnityTest]
-        public IEnumerator WorldCollisionDoesNotHideTheBodyAndBlockedInputsCannotChangeDistance()
+        public IEnumerator WorldCollisionKeepsTheBodyVisibleAndBlockedInputsCannotChangeDistance()
         {
             _wall = GameObject.CreatePrimitive(PrimitiveType.Cube);
             _wall.name = "大厅相机背后的墙";
@@ -163,6 +168,35 @@ namespace GunDemo.Tests
             Assert.That(Read<float>("_currentCameraDistance"), Is.LessThan(Read<float>("_targetZoomDistance")));
             Assert.That(IsFirstPerson(), Is.False);
             Assert.That(_body.forceRenderingOff, Is.False);
+
+            _observer = new GameObject("挤压时的旁观相机", typeof(Camera)).GetComponent<Camera>();
+            _observer.depth = _camera.depth + 1f;
+            RenderPipelineManager.beginCameraRendering += ObserveCameraRendering;
+            float deadline = Time.realtimeSinceStartup + 3f;
+            while ((!_sawLocalRender || !_sawObserverRender) && Time.realtimeSinceStartup < deadline)
+            {
+                yield return null;
+            }
+            Assert.That(_localBodyHidden, Is.False);
+            Assert.That(_observerBodyVisible, Is.True);
+            Assert.That(_otherBodyVisible, Is.True);
+            Assert.That(_alreadyHidden.forceRenderingOff, Is.True);
+
+            UnityEngine.Object.DestroyImmediate(_wall);
+            _wall = null;
+            Physics.SyncTransforms();
+            deadline = Time.realtimeSinceStartup + 3f;
+            while (Read<float>("_currentCameraDistance") < Read<float>("_targetZoomDistance") - 0.01f &&
+                Time.realtimeSinceStartup < deadline)
+            {
+                yield return null;
+            }
+            _sawLocalRender = false;
+            yield return null;
+            Assert.That(_sawLocalRender, Is.True);
+            Assert.That(_localBodyHidden, Is.False);
+            Assert.That(_body.forceRenderingOff, Is.False);
+            Assert.That(_alreadyHidden.forceRenderingOff, Is.True);
 
             float distance = Read<float>("_targetZoomDistance");
             Call(_input, "SetGameplayInputBlocked", this, true);
@@ -178,6 +212,59 @@ namespace GunDemo.Tests
                 Call(_controller, "AdjustDistance", -1f);
             }
             Assert.That(Read<float>("_targetZoomDistance"), Is.EqualTo(distance), "当前默认距离是最远距离。");
+        }
+
+        [UnityTest]
+        public IEnumerator ExtendedHeadVisualTriggersOnZoomButNotWallCompression()
+        {
+            _body.transform.localScale = new Vector3(0.45f, 0.45f, 0.65f);
+            _body.GetComponent<Collider>().enabled = false;
+            _alreadyHidden.GetComponent<Collider>().enabled = false;
+            _alreadyHidden.enabled = false;
+            Physics.SyncTransforms();
+            Vector3 eyes = _owner.transform.position + Vector3.up * 1.3f;
+            Vector3 nearVisual = eyes + Vector3.back * 0.45f;
+            Assert.That(Vector3.Distance(nearVisual, eyes), Is.GreaterThan(Read<float>("_firstPersonDistance")));
+            Assert.That((bool)_controller.GetType().GetMethod("IsTouchingSelf", Private)
+                .Invoke(_controller, new object[] { nearVisual, eyes }), Is.True);
+
+            _wall = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            _wall.transform.position = new Vector3(0f, 1.3f, -0.9f);
+            _wall.transform.localScale = new Vector3(4f, 4f, 0.1f);
+            Physics.SyncTransforms();
+            _observer = new GameObject("挤压时的旁观相机", typeof(Camera)).GetComponent<Camera>();
+            _observer.depth = _camera.depth + 1f;
+            RenderPipelineManager.beginCameraRendering += ObserveCameraRendering;
+
+            float deadline = Time.realtimeSinceStartup + 3f;
+            while ((!_sawLocalRender || !_sawObserverRender) && Time.realtimeSinceStartup < deadline)
+            {
+                yield return null;
+            }
+            Assert.That(IsFirstPerson(), Is.False);
+            Assert.That(Read<float>("_currentCameraDistance"), Is.LessThan(Read<float>("_targetZoomDistance")));
+            Assert.That(_localBodyHidden, Is.False);
+            Assert.That(_observerBodyVisible, Is.True);
+            Assert.That(Vector3.Distance(_camera.transform.position,
+                _owner.transform.position + new Vector3(0f, 1.3f, 0f)), Is.GreaterThan(0.18f));
+
+            UnityEngine.Object.DestroyImmediate(_wall);
+            _wall = null;
+            Physics.SyncTransforms();
+            deadline = Time.realtimeSinceStartup + 3f;
+            while (Read<float>("_currentCameraDistance") < Read<float>("_targetZoomDistance") - 0.01f &&
+                Time.realtimeSinceStartup < deadline)
+            {
+                yield return null;
+            }
+            _sawLocalRender = false;
+            yield return null;
+            Assert.That(_sawLocalRender, Is.True);
+            Assert.That(_localBodyHidden, Is.False);
+
+            ZoomIn();
+            yield return WaitForFirstPerson();
+            Assert.That(Read<float>("_firstPersonBoundaryDistance"), Is.GreaterThan(0.18f));
         }
 
         private void ZoomIn()

@@ -38,6 +38,15 @@ public sealed class FootstepSoundCatalog : ScriptableObject
 
     public int GetSoundSetIndex(string sceneName)
     {
+        return GetSoundSetIndex(sceneName, false);
+    }
+
+    public int GetSoundSetIndex(string sceneName, bool shootingRange)
+    {
+        if (shootingRange)
+        {
+            return SandIndex;
+        }
         if (string.Equals(sceneName, "example", StringComparison.OrdinalIgnoreCase))
         {
             return GrassIndex;
@@ -60,11 +69,16 @@ public sealed class FootstepSoundCatalog : ScriptableObject
 
     public AudioClip GetClip(string sceneName, bool running, int stepIndex)
     {
+        return GetClip(sceneName, running, stepIndex, false);
+    }
+
+    public AudioClip GetClip(string sceneName, bool running, int stepIndex, bool shootingRange)
+    {
         if (SoundSetCount == 0)
         {
             return null;
         }
-        int index = GetSoundSetIndex(sceneName);
+        int index = GetSoundSetIndex(sceneName, shootingRange);
         FootstepSoundSet set = index < SoundSetCount ? _soundSets[index] : null;
         if (set == null)
         {

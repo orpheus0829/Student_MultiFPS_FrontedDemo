@@ -43,13 +43,22 @@ public static class FootstepAudioService
     public static void Play(Vector3 position, float radius, bool running,
         string sceneName, bool lobby)
     {
-        AudioClip clip = Catalog ? Catalog.GetClip(sceneName, running, _stepIndex++) : null;
+        Play(position, radius, running, sceneName, lobby, false);
+    }
+
+    public static void Play(Vector3 position, float radius, bool running,
+        string sceneName, bool lobby, bool shootingRange)
+    {
+        AudioClip clip = Catalog
+            ? Catalog.GetClip(sceneName, running, _stepIndex++, shootingRange)
+            : null;
         if (!clip)
         {
             return;
         }
         AudioSource source = GetAvailableSource();
         source.transform.position = position;
+        source.clip = clip;
         source.maxDistance = radius;
         source.pitch = Catalog.GetPitch(running, lobby);
         AudioMgr.instance.PlayOneShot(source, clip, GJAudioBus.CombatSfx);

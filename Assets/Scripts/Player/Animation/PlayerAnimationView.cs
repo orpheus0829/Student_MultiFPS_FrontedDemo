@@ -14,6 +14,7 @@ public sealed class PlayerAnimationView : MonoBehaviour
     private const float MeleeStartNormalizedTime = 0f;
     private const float FirstPersonForwardThreshold = 0.1f;
     private const string UpperBodyWeaponLayerName = "UpperBodyWeapon";
+    private const string SlideHoldStateName = "SlideHold";
 
     [Header("视角")]
     [SerializeField, InspectorName("表现视角")] private PlayerViewType _viewType;
@@ -527,6 +528,14 @@ public sealed class PlayerAnimationView : MonoBehaviour
             _characterParameters,
             PlayerAnimatorContract.Slide);
         PlayState(_characterAnimator, _slideStateName);
+        if (_upperBodyWeaponLayerIndex >= 0)
+        {
+            _isUpperBodyWeaponActionActive = PlayStateOnLayer(
+                _characterAnimator,
+                _upperBodyWeaponLayerIndex,
+                SlideHoldStateName);
+            _upperBodyActionType = WeaponActionType.None;
+        }
     }
 
     public void FinishSlide()
@@ -542,6 +551,8 @@ public sealed class PlayerAnimationView : MonoBehaviour
             _characterParameters,
             PlayerAnimatorContract.Slide);
         PlayState(_characterAnimator, _slideEndStateName);
+        _isUpperBodyWeaponActionActive = false;
+        SuppressUpperBodyWeaponLayer();
     }
 
     public void StartWeaponAction(

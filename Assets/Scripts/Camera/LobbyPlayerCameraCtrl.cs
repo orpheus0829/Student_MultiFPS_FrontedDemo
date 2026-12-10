@@ -195,9 +195,23 @@ public sealed class LobbyPlayerCameraCtrl : MonoBehaviour
 
     private bool IsTouchingSelf(Vector3 position, Vector3 eyes)
     {
-        if (Vector3.Distance(position, eyes) <= _firstPersonDistance)
+        float visualClearance = (_viewCamera ? _viewCamera.nearClipPlane : _thirdPersonNearClip) + _collisionRadius;
+        if (Vector3.Distance(position, eyes) <= _firstPersonDistance + visualClearance)
         {
             return true;
+        }
+        float visualClearanceSquared = visualClearance * visualClearance;
+        if (_bodyRenderers != null)
+        {
+            foreach (Renderer body in _bodyRenderers)
+            {
+                if (body && body.enabled && body.gameObject.activeInHierarchy && !body.forceRenderingOff &&
+                    body.bounds.size.sqrMagnitude <= 1f &&
+                    body.bounds.SqrDistance(position) <= visualClearanceSquared)
+                {
+                    return true;
+                }
+            }
         }
         foreach (Collider own in _selfColliders)
         {
