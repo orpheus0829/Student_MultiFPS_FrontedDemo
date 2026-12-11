@@ -23,6 +23,7 @@ public sealed class AccessoryDisplayCtrl : MonoBehaviour
     private Animator _collisionAnimator;
     private SkinnedMeshRenderer _collisionSkin;
     private AccessoryVisualCtrl _collisionVisual;
+    private BoxCollider _supportSurface;
 
     private void Awake()
     {
@@ -78,6 +79,12 @@ public sealed class AccessoryDisplayCtrl : MonoBehaviour
     public void SetHostIdentity(string hostId)
     {
         _hostId = hostId;
+    }
+
+    public void SetSupportSurface(BoxCollider surface)
+    {
+        _supportSurface = surface;
+        if (_collisionVisual) _collisionVisual.ConfigureSupportSurface(surface);
     }
 
     public void SetVisible(bool visible)
@@ -174,6 +181,7 @@ public sealed class AccessoryDisplayCtrl : MonoBehaviour
             visual.Initialize(definition, wrapper.transform, root.transform, cord);
             visual.BindSocket(socket);
             visual.BindMount(binding, mount);
+            visual.ConfigureSupportSurface(_supportSurface);
             _collisionVisual = visual;
             RefreshBodyCollision(true);
             _visualRoot = root;

@@ -17,6 +17,7 @@ public sealed class AccessoryVisualCtrl : MonoBehaviour
     private PhysicsTether _physics;
     private Animator _collisionAnimator;
     private SkinnedMeshRenderer _collisionSkin;
+    private BoxCollider _supportSurface;
     private float _physicsLength;
     private float _physicsWidth;
     private float _physicsScale;
@@ -57,6 +58,13 @@ public sealed class AccessoryVisualCtrl : MonoBehaviour
     {
         _collisionAnimator = animator;
         _collisionSkin = firstPersonSkin;
+        ReleasePhysics();
+    }
+
+    public void ConfigureSupportSurface(BoxCollider surface)
+    {
+        if (_supportSurface == surface) return;
+        _supportSurface = surface;
         ReleasePhysics();
     }
 
@@ -271,6 +279,11 @@ public sealed class AccessoryVisualCtrl : MonoBehaviour
             _physicsScale = GetAccessoryScale();
             _binding?.AddCollisionShapes(_physics);
             AddBodyCollisionShapes(_physics);
+            if (_supportSurface)
+            {
+                _physics.AddBox(_supportSurface.transform,
+                    new Bounds(_supportSurface.center, _supportSurface.size));
+            }
         }
         _physics.Gravity = _definition.Cord.Gravity;
         _physics.Step(new Pose(GetFreeAnchor(), _anchor.rotation), deltaTime, _definition.Cord.TeleportDistance);

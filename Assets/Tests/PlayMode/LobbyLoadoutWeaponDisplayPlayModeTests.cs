@@ -13,7 +13,7 @@ using UnityEngine.TestTools;
 
 namespace GunDemo.Tests
 {
-    public sealed class LobbyLoadoutWeaponDisplayPlayModeTests
+    public sealed partial class LobbyLoadoutWeaponDisplayPlayModeTests
     {
         private const BindingFlags InstanceMembers = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
         private const BindingFlags StaticMembers = BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic;
@@ -229,7 +229,15 @@ namespace GunDemo.Tests
             Assert.That(weapon.GetComponentsInChildren<Renderer>().Length, Is.GreaterThan(0), id);
             foreach (MonoBehaviour script in weapon.GetComponentsInChildren<MonoBehaviour>(true))
             {
-                Assert.That(script.enabled, Is.False, script.GetType().Name);
+                string type = script.GetType().Name;
+                if (type == "AccessoryDisplayCtrl" || type == "AccessoryVisualCtrl" || type == "TubePathRenderer")
+                {
+                    Assert.That(script.enabled, Is.True, type);
+                }
+                else
+                {
+                    Assert.That(script.enabled, Is.False, type);
+                }
             }
             foreach (Collider collider in weapon.GetComponentsInChildren<Collider>(true))
             {
@@ -277,7 +285,8 @@ namespace GunDemo.Tests
             foreach (DictionaryEntry entry in (IDictionary)Field(_manager, "_resources"))
             {
                 string resourceId = Property<string>(entry.Key, "ResourceId");
-                if (!resourceId.StartsWith("weapon.", StringComparison.Ordinal)) continue;
+                if (!resourceId.StartsWith("weapon.", StringComparison.Ordinal) &&
+                    !resourceId.StartsWith("character.accessory.", StringComparison.Ordinal)) continue;
                 string key = resourceId + "|" + Property<Type>(entry.Key, "ResourceType").FullName;
                 result.Add(key, (int)Field(entry.Value, "ReferenceCount"));
             }

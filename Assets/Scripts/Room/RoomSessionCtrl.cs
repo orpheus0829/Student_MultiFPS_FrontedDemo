@@ -83,7 +83,8 @@ public sealed class RoomSessionCtrl : MonoBehaviour
                 ResolveModelId(identity),
                 identity == localIdentity
                     ? PlayerLoadoutProfileService.Instance.CreateSnapshot()
-                    : PlayerLoadoutProfile.CreateDefault().CreateSnapshot()));
+                    : PlayerLoadoutProfile.CreateDefault().CreateSnapshot(),
+                ResolveAccessories(identity, identity == localIdentity)));
         }
 
         string previousHost = _hostParticipantId;
@@ -188,6 +189,7 @@ public sealed class RoomSessionCtrl : MonoBehaviour
             if (!string.Equals(left.ParticipantId, right.ParticipantId, StringComparison.Ordinal) ||
                 !string.Equals(left.DisplayName, right.DisplayName, StringComparison.Ordinal) ||
                 !string.Equals(left.ModelId, right.ModelId, StringComparison.Ordinal) ||
+                !string.Equals(JsonUtility.ToJson(left.Accessories), JsonUtility.ToJson(right.Accessories), StringComparison.Ordinal) ||
                 left.IsLocalPlayer != right.IsLocalPlayer)
             {
                 return false;
@@ -214,5 +216,18 @@ public sealed class RoomSessionCtrl : MonoBehaviour
             return combat.CurrentModelId;
         }
         return string.Empty;
+    }
+
+    private static AccountAccessoryData ResolveAccessories(RoomPlayerIdentity identity, bool isLocalPlayer)
+    {
+        if (isLocalPlayer)
+        {
+            return AccountDataService.Current.Accessories;
+        }
+        if (identity && identity.TryGetComponent(out WeaponAccessoryCtrl accessories))
+        {
+            return accessories.CaptureEquipment();
+        }
+        return new AccountAccessoryData();
     }
 }

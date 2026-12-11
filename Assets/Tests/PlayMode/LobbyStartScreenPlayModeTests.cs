@@ -275,7 +275,7 @@ namespace GunDemo.Tests
                 yield return null;
             }
             List<object> startSegments = TimelineClips(Field(_screen, "_playerAnimationTrack"));
-            Assert.That(startSegments, Has.Count.EqualTo(1));
+            Assert.That(startSegments, Has.Count.EqualTo(2));
             object standSegment = startSegments[0];
             AnimationClip standSource = Property<AnimationClip>(Property<UnityEngine.Object>(standSegment, "asset"), "clip");
             Assert.That(standSource.name, Does.Contain("WallLean_Trans_Stand"));
@@ -473,6 +473,70 @@ namespace GunDemo.Tests
             Assert.That(lastPresentation.ModelPosition.z, Is.EqualTo(modelEndpoint.z).Within(0.02f),
                 "起身末段的模型位移必须转移到角色根节点，不能恢复局部原点时丢失。");
             Assert.That(Quaternion.Angle(lastPresentation.ModelRotation, modelEndpointRotation), Is.LessThan(0.1f));
+            AssertRestored();
+        }
+
+        [UnityTest]
+        public IEnumerator OfficialStandTimelineBlendsIntoLobbyIdleWithoutAHandoffPoseJump()
+        {
+            yield return CreateScreen();
+            ((Behaviour)_player.GetComponent(RuntimeType("LobbyPlayerInputCtrl"))).enabled = false;
+            Animator animator = Property<Animator>(_screen, "BoundAnimator");
+            PlayableDirector director = (PlayableDirector)Field(_screen, "_startDirector");
+            List<object> segments = TimelineClips(Field(_screen, "_playerAnimationTrack"));
+            segments.Sort((left, right) => Property<double>(left, "start").CompareTo(Property<double>(right, "start")));
+            Assert.That(segments, Has.Count.EqualTo(2));
+            object stand = segments[0];
+            object idle = segments[1];
+            AnimationClip source = Property<AnimationClip>(Property<UnityEngine.Object>(idle, "asset"), "clip");
+            AnimationClip controllerIdle = Array.Find(animator.runtimeAnimatorController.animationClips,
+                clip => clip.name == "Idle");
+            Assert.That(source, Is.SameAs(controllerIdle), "末尾必须使用实际大厅 Animator 的站立动作。");
+            Assert.That(Property<double>(stand, "end") - Property<double>(idle, "start"),
+                Is.EqualTo(0.4d).Within(0.001d));
+            Assert.That(Property<double>(idle, "end"), Is.EqualTo(director.duration).Within(0.02d));
+            Camera presentation = (Camera)Field(_screen, "_presentationCamera");
+            Quaternion[] lastTimelinePose = null;
+            Quaternion[] lastPresentationPose = null;
+            var gameplayPoses = new List<Quaternion[]>();
+            int sampledFrame = -1;
+            StopRecordingCameraFrames();
+            _cameraFrameRecorder = (context, camera) =>
+            {
+                if (!camera || !camera.enabled || sampledFrame == Time.frameCount) return;
+                if (camera == presentation)
+                {
+                    sampledFrame = Time.frameCount;
+                    lastPresentationPose = ReadSkeletonPose(animator);
+                    if (!(bool)Field(_screen, "_gameplayRestored") &&
+                        director.time > Property<double>(stand, "end"))
+                        lastTimelinePose = lastPresentationPose;
+                }
+                else if (camera == _gameplayCamera && gameplayPoses.Count < 3)
+                {
+                    sampledFrame = Time.frameCount;
+                    gameplayPoses.Add(ReadSkeletonPose(animator));
+                }
+            };
+            RenderPipelineManager.beginCameraRendering += _cameraFrameRecorder;
+            try
+            {
+                ((Button)Field(_screen, "_startButton")).onClick.Invoke();
+                yield return WaitUntil(() => gameplayPoses.Count == 3, 15f, "站立融合后未恢复正常大厅相机。");
+            }
+            finally
+            {
+                StopRecordingCameraFrames();
+            }
+            Assert.That(lastTimelinePose, Is.Not.Null, "必须实际渲染起身结束后的站立片段。");
+            Assert.That(lastPresentationPose, Is.Not.Null);
+            float timelineToGameplay = PoseAngle(lastTimelinePose, gameplayPoses[0]);
+            float cameraHandoff = PoseAngle(lastPresentationPose, gameplayPoses[0]);
+            TestContext.WriteLine("Timeline 末尾到大厅最大骨骼角差：" + timelineToGameplay +
+                "；相机交接帧骨骼角差：" + cameraHandoff);
+            Assert.That(timelineToGameplay, Is.LessThan(4f), "站立片段交回大厅 Animator 时不能突然换姿势。");
+            Assert.That(cameraHandoff, Is.LessThan(4f));
+            Assert.That(PoseAngle(gameplayPoses[0], gameplayPoses[2]), Is.LessThan(2f));
             AssertRestored();
         }
 

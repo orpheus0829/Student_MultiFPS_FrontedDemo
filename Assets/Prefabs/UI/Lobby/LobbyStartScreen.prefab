@@ -1288,7 +1288,6 @@ MonoBehaviour:
   - {fileID: 8993902097722301239, guid: eec7e3bda12b3c2448a63f43394788e6, type: 3}
   - {fileID: 8993902097722301239, guid: 23556602d3f782749851a56f5f6d1740, type: 3}
   _entryLoadingView: {fileID: 1118410148847057904}
-  _loadingText: {fileID: 8714280405885032711}
   _fadeDuration: 0.8
 --- !u!1 &8429131035524116337
 GameObject:

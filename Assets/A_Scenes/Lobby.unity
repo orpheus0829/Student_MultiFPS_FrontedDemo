@@ -4551,13 +4551,13 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 465011847}
   serializedVersion: 2
-  m_LocalRotation: {x: -0.31953543, y: -0.31953523, z: 0.630791, w: 0.6307909}
-  m_LocalPosition: {x: -0.205, y: 0.24, z: 0.072}
+  m_LocalRotation: {x: 0.63079137, y: -0.63079137, z: 0.31953442, w: -0.31953442}
+  m_LocalPosition: {x: -0.284, y: 0.24, z: 0.168}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 854954866}
-  m_LocalEulerAnglesHint: {x: 0, y: -53.73, z: 90}
+  m_LocalEulerAnglesHint: {x: 180, y: -53.73, z: 90}
 --- !u!1001 &467587222
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -8769,6 +8769,10 @@ PrefabInstance:
     - target: {fileID: 8031042419329299630, guid: 91f8efab4ad7b0646949cc38a8bdd6f4, type: 3}
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8084033584855197156, guid: 91f8efab4ad7b0646949cc38a8bdd6f4, type: 3}
+      propertyPath: m_AdditionalShaderChannelsFlag
+      value: 25
       objectReference: {fileID: 0}
     - target: {fileID: 8997218722614851843, guid: 91f8efab4ad7b0646949cc38a8bdd6f4, type: 3}
       propertyPath: m_fontColor32.rgba

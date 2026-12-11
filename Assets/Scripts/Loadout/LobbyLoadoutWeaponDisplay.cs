@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Threading.Tasks;
 using UnityEngine;
 
@@ -90,19 +91,23 @@ public sealed class LobbyLoadoutWeaponDisplay : MonoBehaviour
             }
         }
         BindRoom(room);
-        PlayerLoadoutSnapshot snapshot = GetHostLoadout(out PlayerLoadoutProfileService profile);
+        PlayerLoadoutSnapshot snapshot = GetHostLoadout(out PlayerLoadoutProfileService profile,
+            out AccountAccessoryData accessories);
         BindProfile(profile);
         LoadingTask = Task.WhenAll(
-            RefreshSlot(_primary, _primaryWeaponPoint, snapshot?.RegularPrimaryResourceId),
-            RefreshSlot(_sidearm, _sidearmWeaponPoint, snapshot?.RegularSidearmResourceId));
+            RefreshSlot(_primary, _primaryWeaponPoint, snapshot?.RegularPrimaryResourceId, accessories),
+            RefreshSlot(_sidearm, _sidearmWeaponPoint, snapshot?.RegularSidearmResourceId, accessories));
     }
 
-    private PlayerLoadoutSnapshot GetHostLoadout(out PlayerLoadoutProfileService profile)
+    private PlayerLoadoutSnapshot GetHostLoadout(out PlayerLoadoutProfileService profile,
+        out AccountAccessoryData accessories)
     {
         profile = null;
+        accessories = new AccountAccessoryData();
         if (!_room || string.IsNullOrWhiteSpace(_room.HostParticipantId) || _room.IsLocalHost)
         {
             profile = PlayerLoadoutProfileService.Instance;
+            accessories = AccountDataService.Current.Accessories;
             return profile.CreateSnapshot();
         }
         foreach (RoomParticipantState participant in _room.Participants)
@@ -115,8 +120,10 @@ public sealed class LobbyLoadoutWeaponDisplay : MonoBehaviour
             if (participant.IsLocalPlayer)
             {
                 profile = PlayerLoadoutProfileService.Instance;
+                accessories = AccountDataService.Current.Accessories;
                 return profile.CreateSnapshot();
             }
+            accessories = participant.Accessories;
             return participant.Loadout;
         }
         return null;
@@ -158,17 +165,21 @@ public sealed class LobbyLoadoutWeaponDisplay : MonoBehaviour
         }
     }
 
-    private Task RefreshSlot(DisplaySlot slot, Transform target, string resourceId)
+    private Task RefreshSlot(DisplaySlot slot, Transform target, string resourceId, AccountAccessoryData accessories)
     {
         resourceId = resourceId ?? string.Empty;
+        string equipmentJson = GetEquipmentJson(accessories,
+            string.Equals(slot.ResourceId, resourceId, StringComparison.Ordinal) ? slot.WeaponId : null);
         if (slot.Target == target && string.Equals(slot.ResourceId, resourceId, StringComparison.Ordinal) &&
-            (slot.Instance || !slot.Loading.IsCompleted))
+            string.Equals(slot.EquipmentJson, equipmentJson, StringComparison.Ordinal) &&
+            slot.LoadStarted)
         {
             return slot.Loading;
         }
         ClearSlot(slot);
         slot.Target = target;
         slot.ResourceId = resourceId;
+        slot.EquipmentJson = equipmentJson;
         if (!target || string.IsNullOrWhiteSpace(resourceId) || !ResourceMgr.instance)
         {
             return Task.CompletedTask;
@@ -176,12 +187,12 @@ public sealed class LobbyLoadoutWeaponDisplay : MonoBehaviour
         ResourceScope resources = new ResourceScope(ResourceMgr.instance);
         slot.Resources = resources;
         slot.LoadStarted = true;
-        slot.Loading = LoadSlotAsync(slot, resources, slot.Version, target, resourceId);
+        slot.Loading = LoadSlotAsync(slot, resources, slot.Version, target, resourceId, accessories);
         return slot.Loading;
     }
 
     private async Task LoadSlotAsync(DisplaySlot slot, ResourceScope resources,
-        int version, Transform target, string resourceId)
+        int version, Transform target, string resourceId, AccountAccessoryData accessories)
     {
         try
         {
@@ -191,6 +202,8 @@ public sealed class LobbyLoadoutWeaponDisplay : MonoBehaviour
             {
                 throw new InvalidOperationException("枪械数据缺少世界模型。");
             }
+            slot.WeaponId = definition.Basic.WeaponId;
+            slot.EquipmentJson = GetEquipmentJson(accessories, slot.WeaponId);
             GameObject instance = await resources.InstantiateAsync(
                 definition.Resources.WorldModelPrefabResourceId, _loadingRoot);
             if (!CanComplete(slot, version, target, resources)) return;
@@ -203,6 +216,20 @@ public sealed class LobbyLoadoutWeaponDisplay : MonoBehaviour
             instance.transform.localScale = authoredScale;
             instance.name = "展示_" + definition.Basic.WeaponId;
             slot.Instance = instance;
+            List<Task<bool>> tasks = new List<Task<bool>>();
+            Transform muzzle = FindMuzzle(instance.transform, definition.Ik.MuzzlePointPath);
+            foreach (AccessoryEquipmentData equipment in accessories.GetEffectiveBindings(definition.Basic.WeaponId))
+            {
+                GameObject root = new GameObject("展示挂件_" + equipment.BindingId);
+                root.transform.SetParent(instance.transform, false);
+                root.layer = target.gameObject.layer;
+                AccessoryDisplayCtrl display = root.AddComponent<AccessoryDisplayCtrl>();
+                slot.Accessories.Add(display);
+                display.SetHostIdentity(definition.Basic.WeaponId);
+                display.SetSupportSurface(target.GetComponentInParent<BoxCollider>());
+                tasks.Add(display.ShowEquipmentOnWeaponAsync(equipment, instance.transform, muzzle, null));
+            }
+            await Task.WhenAll(tasks);
         }
         catch (Exception exception)
         {
@@ -235,6 +262,27 @@ public sealed class LobbyLoadoutWeaponDisplay : MonoBehaviour
             return Quaternion.Euler(-90f, 90f, -90f);
         }
         return Quaternion.identity;
+    }
+
+    private static Transform FindMuzzle(Transform root, string path)
+    {
+        if (!string.IsNullOrWhiteSpace(path))
+        {
+            Transform configured = root.Find(path);
+            if (configured) return configured;
+        }
+        foreach (Transform child in root.GetComponentsInChildren<Transform>(true))
+        {
+            if (string.Equals(child.name, "Muzzle", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(child.name, "MuzzlePoint", StringComparison.OrdinalIgnoreCase)) return child;
+        }
+        return null;
+    }
+
+    private static string GetEquipmentJson(AccountAccessoryData accessories, string weaponId)
+    {
+        return JsonUtility.ToJson(string.IsNullOrEmpty(weaponId) ? accessories :
+            new AccountAccessoryData { Bindings = accessories.GetEffectiveBindings(weaponId) });
     }
 
     private static void PrepareDisplay(GameObject instance, string weaponId, int layer)
@@ -294,12 +342,19 @@ public sealed class LobbyLoadoutWeaponDisplay : MonoBehaviour
     private static void ClearSlot(DisplaySlot slot)
     {
         slot.Version++;
+        foreach (AccessoryDisplayCtrl accessory in slot.Accessories)
+        {
+            if (accessory) accessory.Clear();
+        }
+        slot.Accessories.Clear();
         if (slot.Instance) slot.Instance.SetActive(false);
         slot.Resources?.Dispose();
         slot.Resources = null;
         slot.Instance = null;
         slot.Target = null;
         slot.ResourceId = null;
+        slot.WeaponId = null;
+        slot.EquipmentJson = null;
         slot.Loading = Task.CompletedTask;
         slot.LoadStarted = false;
     }
@@ -319,6 +374,9 @@ public sealed class LobbyLoadoutWeaponDisplay : MonoBehaviour
     {
         public Transform Target;
         public string ResourceId;
+        public string WeaponId;
+        public string EquipmentJson;
+        public readonly List<AccessoryDisplayCtrl> Accessories = new List<AccessoryDisplayCtrl>();
         public GameObject Instance;
         public ResourceScope Resources;
         public int Version;
