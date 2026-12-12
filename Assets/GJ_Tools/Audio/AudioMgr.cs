@@ -226,6 +226,14 @@ public sealed class AudioMgr : BaseMgr<AudioMgr>
         ReleaseMusic();
     }
 
+    public void StopMusicIfPlaying(string resourceId)
+    {
+        if (string.Equals(_musicResourceId, resourceId, StringComparison.Ordinal))
+        {
+            StopMusic();
+        }
+    }
+
     public void Stop(AudioSource source, bool clearClip = true)
     {
         if (!source)

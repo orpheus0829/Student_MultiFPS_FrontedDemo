@@ -59,15 +59,16 @@ public sealed class SceneTransitionView : MonoBehaviour
     }
 
     public Task PlayAsync(string sceneResourceId, Action<Scene> onLoaded,
-        Action beforeActivation)
+        Action beforeActivation, Func<Scene, Task> prepare = null)
     {
         TaskCompletionSource<bool> completion = new TaskCompletionSource<bool>();
-        StartCoroutine(Play(sceneResourceId, onLoaded, beforeActivation, completion));
+        StartCoroutine(Play(sceneResourceId, onLoaded, beforeActivation, prepare, completion));
         return completion.Task;
     }
 
     private IEnumerator Play(string sceneResourceId, Action<Scene> onLoaded,
-        Action beforeActivation, TaskCompletionSource<bool> completion)
+        Action beforeActivation, Func<Scene, Task> prepare,
+        TaskCompletionSource<bool> completion)
     {
         if (!_movingMask || !_blackCover || !_loadingText)
         {
@@ -120,7 +121,24 @@ public sealed class SceneTransitionView : MonoBehaviour
         {
             yield return null;
         }
-        onLoaded?.Invoke(destination.Scene);
+        Task preparation;
+        try
+        {
+            onLoaded?.Invoke(destination.Scene);
+            preparation = prepare?.Invoke(destination.Scene);
+        }
+        catch (Exception exception)
+        {
+            completion.TrySetException(exception);
+            yield break;
+        }
+        while (preparation != null && !preparation.IsCompleted) yield return null;
+        if (preparation != null && (preparation.IsFaulted || preparation.IsCanceled))
+        {
+            completion.TrySetException(preparation.Exception?.GetBaseException() ??
+                new InvalidOperationException("目标场景准备已取消。"));
+            yield break;
+        }
         if (string.Equals(sceneResourceId, SceneTransitionService.LobbyResourceId, StringComparison.Ordinal) ||
             string.Equals(destination.Scene.name, "Lobby", StringComparison.Ordinal))
         {

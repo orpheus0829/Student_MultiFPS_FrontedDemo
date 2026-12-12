@@ -1,4 +1,6 @@
+using System;
 using System.Collections.Generic;
+using System.Threading.Tasks;
 using TMPro;
 using UnityEngine;
 
@@ -40,6 +42,12 @@ public sealed class ScoreboardUI : MonoBehaviour
     private bool _replayOverride;
     private Transform _panelHome;
     private int _panelHomeSibling;
+    private readonly Dictionary<string, Sprite> _identitySprites =
+        new Dictionary<string, Sprite>(StringComparer.Ordinal);
+    private readonly HashSet<string> _identityLoads = new HashSet<string>(StringComparer.Ordinal);
+    private ResourceScope _identityScope;
+    private PlayerAvatarCatalogSO _avatarCatalog;
+    private int _identityVersion;
 
     public bool IsVisible { get { return _visible; } }
 
@@ -62,12 +70,7 @@ public sealed class ScoreboardUI : MonoBehaviour
         if (_scoreCaptionText) _scoreCaptionText.text = caption;
         if (_roundProgressText)
         {
-            bool team = GetScoreStyle() == "team";
-            _roundProgressText.text = team ? GetTeamTargetScore().ToString() :
-                string.Format("{0}/{1}",
-                    Mathf.Max(0, frame.CompletedRoundCount),
-                    Mathf.Max(0, frame.TotalRoundCount));
-            _roundProgressText.color = team ? new Color(1f, 0.2f, 0.18f) : Color.white;
+            SetRoundProgress(frame.CompletedRoundCount, frame.TotalRoundCount);
         }
         if (_roundTimerText)
         {
@@ -102,6 +105,8 @@ public sealed class ScoreboardUI : MonoBehaviour
 
     private void OnEnable()
     {
+        _identityScope = new ResourceScope(ResourceMgr.instance);
+        _ = LoadAvatarCatalogAsync(++_identityVersion);
         _manager = MatchManager.Instance;
         _manager.RosterChanged += Refresh;
         _manager.ParticipantStatChanged += HandleParticipantChanged;
@@ -134,6 +139,13 @@ public sealed class ScoreboardUI : MonoBehaviour
         _lobbyInput = null;
         _boundPlayer = null;
         SetPostMatchVisible(false);
+        _identityVersion++;
+        _identityScope?.Dispose();
+        _identityScope = null;
+        _avatarCatalog = null;
+        _identitySprites.Clear();
+        _identityLoads.Clear();
+        ClearRows();
     }
 
     private void TryBindLocalPlayer()
@@ -259,6 +271,7 @@ public sealed class ScoreboardUI : MonoBehaviour
             _rows[i].Bind(i + 1, displayName, participant.Kills, participant.Deaths,
                 participant.Assists, participant.Score, friendly,
                 participant.IsLocalPlayer, alive, false, _manager.State != MatchState.MatchOver);
+            BindParticipantIdentity(_rows[i], participant);
         }
         if (_teamDivider && !solo)
         {
@@ -298,7 +311,111 @@ public sealed class ScoreboardUI : MonoBehaviour
             string playerName = player.PlayerInfo ? player.PlayerInfo.PlayerName : "玩家";
             _rows[row].Bind(row + 1, playerName, 0, 0, 0, 0,
                 true, isLocal, true, true);
+            PlayerCharacterModelCtrl models = player.GetComponent<PlayerCharacterModelCtrl>();
+            string modelId = models ? models.CurrentModelId : string.Empty;
+            AccountDataService account = isLocal ? AccountDataService.Current : null;
+            string avatarId = account != null ? account.AvatarId : string.Empty;
+            _rows[row].SetIdentityVisuals(
+                ResolveParticipantPortrait(avatarId, modelId, isLocal, false), null, false);
             row++;
+        }
+    }
+
+    private void BindParticipantIdentity(ScoreboardPlayerRowUI row, MatchParticipant participant)
+    {
+        string modelId = participant.ConfiguredModelId;
+        if (participant.Info && participant.Info.TryGetComponent(out PlayerCharacterModelCtrl models) &&
+            !string.IsNullOrWhiteSpace(models.CurrentModelId))
+        {
+            modelId = models.CurrentModelId;
+        }
+        Sprite portrait = ResolveParticipantPortrait(participant.AvatarId, modelId,
+            participant.IsLocalPlayer, participant.IsAI);
+        row.SetIdentityVisuals(portrait, null, false);
+    }
+
+    private Sprite ResolveParticipantPortrait(string avatarId, string modelId, bool isLocal, bool isAI)
+    {
+        if (isLocal && !isAI && PlayerAvatarLocalImage.IsImportedAvatar(avatarId))
+        {
+            AccountDataService account = AccountDataService.Current;
+            Sprite imported = account != null
+                ? PlayerAvatarLocalImage.LoadImportedAvatar(account.AccountId) : null;
+            if (imported)
+            {
+                return imported;
+            }
+        }
+        string portraitId = _avatarCatalog
+            ? _avatarCatalog.FindResourceId(avatarId, modelId, isAI) : string.Empty;
+        return GetIdentitySprite(portraitId);
+    }
+
+    private Sprite GetIdentitySprite(string resourceId)
+    {
+        if (string.IsNullOrWhiteSpace(resourceId) || _identityScope == null)
+        {
+            return null;
+        }
+        if (_identitySprites.TryGetValue(resourceId, out Sprite sprite))
+        {
+            return sprite;
+        }
+        if (_identityLoads.Add(resourceId))
+        {
+            _ = LoadIdentitySpriteAsync(resourceId, _identityVersion);
+        }
+        return null;
+    }
+
+    private async Task LoadAvatarCatalogAsync(int version)
+    {
+        try
+        {
+            PlayerAvatarCatalogSO catalog = await _identityScope.LoadAsync<PlayerAvatarCatalogSO>(
+                PlayerAvatarCatalogSO.ResourceId);
+            if (!this || version != _identityVersion || !isActiveAndEnabled)
+            {
+                return;
+            }
+            _avatarCatalog = catalog;
+            if (_visible)
+            {
+                Refresh();
+            }
+        }
+        catch (Exception exception)
+        {
+            ReportIdentityLoadFailure(version, exception);
+        }
+    }
+
+    private async Task LoadIdentitySpriteAsync(string resourceId, int version)
+    {
+        try
+        {
+            Sprite sprite = await _identityScope.LoadAsync<Sprite>(resourceId);
+            if (!this || version != _identityVersion || !isActiveAndEnabled)
+            {
+                return;
+            }
+            _identitySprites[resourceId] = sprite;
+            if (_visible)
+            {
+                Refresh();
+            }
+        }
+        catch (Exception exception)
+        {
+            ReportIdentityLoadFailure(version, exception);
+        }
+    }
+
+    private void ReportIdentityLoadFailure(int version, Exception exception)
+    {
+        if (this && version == _identityVersion && isActiveAndEnabled)
+        {
+            Debug.LogWarning("战绩板身份图片读取失败：" + exception.Message, this);
         }
     }
 
@@ -344,13 +461,34 @@ public sealed class ScoreboardUI : MonoBehaviour
         _friendlyScoreText.text = friendly.ToString("00");
         _hostileScoreText.text = hostile.ToString("00");
         _scoreCaptionText.text = caption;
+        SetRoundProgress(_manager.CompletedRoundCount, _manager.TotalRoundCount);
+    }
+
+    private void SetRoundProgress(int completed, int total)
+    {
         bool team = GetScoreStyle() == "team";
         _roundProgressText.text = team ? GetTeamTargetScore().ToString() :
             string.Format(
                 "{0}/{1}",
-                Mathf.Clamp(_manager.CompletedRoundCount, 0, _manager.TotalRoundCount),
-                _manager.TotalRoundCount);
+                Mathf.Clamp(completed, 0, Mathf.Max(0, total)),
+                Mathf.Max(0, total));
         _roundProgressText.color = team ? new Color(1f, 0.2f, 0.18f) : Color.white;
+        if (!team && _manager && _manager.Config != null &&
+            _manager.Config.Mode && _manager.Config.Mode.Kind == ModeKind.Bomb)
+        {
+            int regulationHalf = Mathf.Max(1, _manager.Config.Registry.GetInt(
+                "bomb.regulationHalfRounds",
+                (_manager.Config.Registry.GetInt("match.totalRounds",
+                    BombSeriesFormat.DefaultRegulationRounds) + 1) / 2));
+            int regulationRounds = regulationHalf * 2;
+            int target = total > regulationRounds
+                ? BombSeriesFormat.OvertimeWinsToWin(regulationRounds,
+                    _manager.Config.Registry.GetInt("bomb.overtimeHalfRounds",
+                        BombSeriesFormat.DefaultOvertimeHalfRounds))
+                : BombSeriesFormat.RegulationWinsToWin(regulationRounds);
+            _roundProgressText.text += string.Format(
+                "  <size=80%>目标</size> <color=#FF3330>{0}</color>", target);
+        }
     }
 
     private int GetTeamTargetScore()

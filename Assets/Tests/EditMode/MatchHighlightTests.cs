@@ -47,6 +47,241 @@ namespace GunDemo.Tests
         }
 
         [Test]
+        public void Tracker_KeepsEveryPersonalPeakAndOnlyPromotesTheHighestGlobally()
+        {
+            object tracker = CreateTracker();
+            object winner = CreateParticipant(0, "全场最佳");
+            object other = CreateParticipant(1, "亮眼玩家");
+            object victim = CreateParticipant(2, "目标");
+            int globalChanges = 0;
+            int personalChanges = 0;
+            EventInfo globalEvent = tracker.GetType().GetEvent("PeakChanged");
+            EventInfo personalEvent = tracker.GetType().GetEvent("PersonalPeakChanged");
+            globalEvent.AddEventHandler(tracker, CreateEventListener(globalEvent.EventHandlerType,
+                () => globalChanges++));
+            personalEvent.AddEventHandler(tracker, CreateEventListener(personalEvent.EventHandlerType,
+                () => personalChanges++));
+
+            RecordKill(tracker, winner, victim, 1d);
+            RecordKill(tracker, winner, victim, 2d);
+            RecordKill(tracker, other, victim, 10d);
+
+            IDictionary peaks = (IDictionary)GetProperty(tracker, "PersonalBestPeaks");
+            Assert.That(peaks.Count, Is.EqualTo(2));
+            Assert.That(GetProperty<float>(peaks[0], "Score"), Is.GreaterThan(
+                GetProperty<float>(peaks[1], "Score")));
+            Assert.That(GetProperty<int>(GetProperty(tracker, "BestPeak"), "ParticipantSlot"),
+                Is.EqualTo(0));
+            Assert.That(globalChanges, Is.EqualTo(2));
+            Assert.That(personalChanges, Is.EqualTo(3));
+
+            tracker.GetType().GetMethod("Reset").Invoke(tracker, null);
+            Assert.That(peaks.Count, Is.Zero);
+            Assert.That(GetProperty(tracker, "BestPeak"), Is.Null);
+        }
+
+        [Test]
+        public void PersonalReplays_KeepDistinctOwnersKindsAndFallbackWithoutReplacingTheWinner()
+        {
+            object tracker = CreateTracker();
+            object winner = CreateParticipant(0, "全场最佳");
+            object other = CreateParticipant(1, "亮眼玩家");
+            object quiet = CreateParticipant(2, "无击杀玩家");
+            RecordKill(tracker, winner, quiet, 7d);
+            RecordKill(tracker, winner, quiet, 8d);
+            RecordKill(tracker, other, quiet, 12d);
+            object config = Activator.CreateInstance(GetRuntimeType("MatchHighlightConfig"),
+                new object[] { null });
+            object recorder = Activator.CreateInstance(GetRuntimeType("MatchReplayRecorder"),
+                new[] { config });
+            Type recorderType = recorder.GetType();
+            BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
+            try
+            {
+                IDictionary peaks = (IDictionary)GetProperty(tracker, "PersonalBestPeaks");
+                foreach (object peak in peaks.Values)
+                {
+                    recorderType.GetMethod("SelectPersonalPeak").Invoke(recorder, new[] { peak });
+                }
+                SeedInputRecorder(recorder, 0, 20d);
+                IList bootstraps = (IList)recorderType.GetField("_bootstraps", flags).GetValue(recorder);
+                IList actors = (IList)bootstraps[0].GetType().GetField("Actors").GetValue(bootstraps[0]);
+                object quietActor = Activator.CreateInstance(GetRuntimeType("MatchReplayActorBootstrap"));
+                quietActor.GetType().GetField("Slot").SetValue(quietActor, 2);
+                actors.Add(quietActor);
+                IList instructions = (IList)recorderType.GetField("_instructions", flags).GetValue(recorder);
+                instructions.Clear();
+                instructions.Add(CreateOperationInstruction(0, 0d, 0L, "Input"));
+                instructions.Add(CreateOperationInstruction(0, 8d, 1L, "Input"));
+                instructions.Add(CreateOperationInstruction(1, 12d, 2L, "Input"));
+                instructions.Add(CreateOperationInstruction(2, 20d, 3L, "Input"));
+                IList roster = (IList)Activator.CreateInstance(typeof(List<>).MakeGenericType(
+                    GetRuntimeType("MatchParticipant")));
+                roster.Add(winner);
+                roster.Add(other);
+                roster.Add(quiet);
+
+                IDictionary clips = (IDictionary)recorderType.GetMethod("BuildPersonalClips")
+                    .Invoke(recorder, new object[] { null, roster });
+                Assert.That(clips.Count, Is.EqualTo(3));
+                Assert.That(GetProperty<string>(clips[0], "Title"), Is.EqualTo("全场最佳"));
+                Assert.That(GetProperty<string>(clips[1], "Title"), Is.EqualTo("亮眼表现"));
+                Assert.That(GetProperty<string>(clips[2], "Title"), Is.EqualTo("亮眼表现"));
+                for (int slot = 0; slot < 3; slot++)
+                {
+                    Assert.That(clips[slot].GetType().GetField("HighlightOwnerSlot")
+                        .GetValue(clips[slot]), Is.EqualTo(slot));
+                    Assert.That(GetProperty<bool>(clips[slot], "IsValid"), Is.True);
+                }
+                Assert.That(clips[0].GetType().GetField("StartTime").GetValue(clips[0]),
+                    Is.EqualTo(2d));
+                Assert.That(clips[1].GetType().GetField("StartTime").GetValue(clips[1]),
+                    Is.EqualTo(6d));
+                Assert.That(recorderType.GetField("_recording", flags).GetValue(recorder), Is.False);
+                object best = recorderType.GetMethod("BuildClip").Invoke(recorder,
+                    new object[] { null, roster });
+                Assert.That(best.GetType().GetField("HighlightOwnerSlot").GetValue(best), Is.EqualTo(0));
+            }
+            finally
+            {
+                recorderType.GetMethod("Reset").Invoke(recorder, null);
+            }
+        }
+
+        [Test]
+        public void PersonalReplayBootstrapPruning_PreservesEverySelectedRound()
+        {
+            object config = Activator.CreateInstance(GetRuntimeType("MatchHighlightConfig"),
+                new object[] { null });
+            object recorder = Activator.CreateInstance(GetRuntimeType("MatchReplayRecorder"),
+                new[] { config });
+            Type type = recorder.GetType();
+            BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
+            try
+            {
+                Type peakType = GetRuntimeType("MatchHighlightPeak");
+                object first = Activator.CreateInstance(peakType,
+                    CreateParticipant(0, "第一人"), 300f, 25d, 24d, 2, 0, "weapon.test", false, null);
+                object second = Activator.CreateInstance(peakType,
+                    CreateParticipant(1, "第二人"), 100f, 55d, 54d, 1, 1, "weapon.test", false, null);
+                type.GetMethod("SelectPersonalPeak").Invoke(recorder, new[] { first });
+                type.GetMethod("SelectPersonalPeak").Invoke(recorder, new[] { second });
+                IList bootstraps = (IList)type.GetField("_bootstraps", flags).GetValue(recorder);
+                IList roundStarts = (IList)type.GetField("_roundStartBootstraps", flags).GetValue(recorder);
+                for (int round = 0; round < 3; round++)
+                {
+                    object bootstrap = Activator.CreateInstance(GetRuntimeType("MatchReplayBootstrap"));
+                    FieldInfo stampField = bootstrap.GetType().GetField("Stamp");
+                    object stamp = stampField.GetValue(bootstrap);
+                    stamp.GetType().GetField("RoundIndex").SetValue(stamp, round);
+                    stampField.SetValue(bootstrap, stamp);
+                    bootstraps.Add(bootstrap);
+                    roundStarts.Add(false);
+                }
+                type.GetMethod("PruneUnusedBootstraps", flags).Invoke(recorder, null);
+                Assert.That(bootstraps[0], Is.Not.Null);
+                Assert.That(bootstraps[1], Is.Not.Null);
+                Assert.That(bootstraps[2], Is.Null);
+            }
+            finally
+            {
+                type.GetMethod("Reset").Invoke(recorder, null);
+            }
+        }
+
+        [Test]
+        public void ReplayWindow_UsesABootstrapBeforeTheWholePreRoll()
+        {
+            object tracker = CreateTracker();
+            object owner = CreateParticipant(0, "玩家");
+            RecordKill(tracker, owner, CreateParticipant(1, "目标"), 22d);
+            object config = Activator.CreateInstance(GetRuntimeType("MatchHighlightConfig"),
+                new object[] { null });
+            object recorder = Activator.CreateInstance(GetRuntimeType("MatchReplayRecorder"),
+                new[] { config });
+            Type type = recorder.GetType();
+            BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
+            try
+            {
+                type.GetMethod("SelectPeak").Invoke(recorder, new[] { GetProperty(tracker, "BestPeak") });
+                SeedInputRecorder(recorder, 0, 30d);
+                IList bootstraps = (IList)type.GetField("_bootstraps", flags).GetValue(recorder);
+                object checkpoint = Activator.CreateInstance(GetRuntimeType("MatchReplayBootstrap"));
+                FieldInfo stampField = checkpoint.GetType().GetField("Stamp");
+                object stamp = stampField.GetValue(checkpoint);
+                stamp.GetType().GetField("MatchTime").SetValue(stamp, 20d);
+                stampField.SetValue(checkpoint, stamp);
+                bootstraps.Add(checkpoint);
+                ((IList)type.GetField("_bootstrapInstructionIndices", flags).GetValue(recorder)).Add(1);
+                ((IList)type.GetField("_roundStartBootstraps", flags).GetValue(recorder)).Add(false);
+                IList instructions = (IList)type.GetField("_instructions", flags).GetValue(recorder);
+                instructions.Clear();
+                instructions.Add(CreateOperationInstruction(0, 0d, 0L, "Input"));
+                instructions.Add(CreateOperationInstruction(0, 22d, 1L, "Input"));
+                instructions.Add(CreateOperationInstruction(0, 30d, 2L, "Input"));
+
+                object clip = type.GetMethod("BuildClip").Invoke(recorder, new object[] { null, null });
+                Assert.That(clip.GetType().GetField("StartTime").GetValue(clip), Is.EqualTo(16d));
+                IList clipBootstraps = (IList)clip.GetType().GetField("Bootstraps").GetValue(clip);
+                Assert.That(clipBootstraps[0], Is.SameAs(bootstraps[0]));
+            }
+            finally
+            {
+                type.GetMethod("Reset").Invoke(recorder, null);
+            }
+        }
+
+        [Test]
+        public void ReplayRuleSettings_AreSerializableIndependentSnapshotsWithoutSceneAssetReferences()
+        {
+            UnityEngine.Object mode = AssetDatabase.LoadMainAssetAtPath("Assets/SO/Modes/TeamDeathmatch.asset");
+            ScriptableObject map = ScriptableObject.CreateInstance(GetRuntimeType("MapDefinitionSO"));
+            object config = Activator.CreateInstance(GetRuntimeType("MatchConfig"),
+                new object[] { mode, null, map });
+            object registry = GetProperty(config, "Registry");
+            MethodInfo set = registry.GetType().GetMethod("Set", new[] { typeof(string), typeof(bool) });
+            set.Invoke(registry, new object[] { "camera.allowThirdPerson", false });
+            map.GetType().GetField("_sceneName", BindingFlags.Instance | BindingFlags.NonPublic)
+                .SetValue(map, "ReplayTestScene");
+            object tracker = CreateTracker();
+            RecordKill(tracker, CreateParticipant(0, "玩家"), CreateParticipant(1, "目标"), 10d);
+            object highlightConfig = Activator.CreateInstance(GetRuntimeType("MatchHighlightConfig"),
+                new object[] { registry });
+            object recorder = Activator.CreateInstance(GetRuntimeType("MatchReplayRecorder"),
+                new[] { highlightConfig });
+            try
+            {
+                recorder.GetType().GetMethod("SelectPeak").Invoke(recorder,
+                    new[] { GetProperty(tracker, "BestPeak") });
+                SeedInputRecorder(recorder, 0, 16d);
+                object clip = recorder.GetType().GetMethod("BuildClip").Invoke(recorder,
+                    new[] { config, null });
+                set.Invoke(registry, new object[] { "camera.allowThirdPerson", true });
+                string json = JsonUtility.ToJson(clip);
+                Assert.That(json, Does.Not.Contain("instanceID"));
+                object restored = JsonUtility.FromJson(json, clip.GetType());
+                Assert.That(restored.GetType().GetField("SceneResourceId").GetValue(restored),
+                    Is.EqualTo("scene.replaytestscene"));
+                Assert.That(restored.GetType().GetField("ModeKind").GetValue(restored).ToString(),
+                    Is.EqualTo("TeamDeathmatch"));
+                IList settings = (IList)restored.GetType().GetField("RuleSettings").GetValue(restored);
+                bool found = false;
+                foreach (object item in settings)
+                {
+                    if (GetProperty<string>(item, "Key") != "camera.allowThirdPerson") continue;
+                    Assert.That(GetProperty<bool>(item, "Flag"), Is.False);
+                    found = true;
+                }
+                Assert.That(found, Is.True);
+            }
+            finally
+            {
+                recorder.GetType().GetMethod("Reset").Invoke(recorder, null);
+                UnityEngine.Object.DestroyImmediate(map);
+            }
+        }
+
+        [Test]
         public void PossessionRegistry_KeepsStatOwnerSeparateFromActor()
         {
             object owner = CreateParticipant(0, "本地玩家");

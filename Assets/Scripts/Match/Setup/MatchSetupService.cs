@@ -33,6 +33,8 @@ public sealed class MatchSetupService
         }
 
         Draft = new MatchSetupDraft { Mode = mode };
+        Draft.AllowThirdPerson = new ModeConfigRegistry(mode)
+            .GetBool("camera.allowThirdPerson", true);
         List<RoomParticipantState> humans = new List<RoomParticipantState>();
         IReadOnlyList<RoomParticipantState> participants = _session.Participants;
         for (int i = 0; i < participants.Count; i++)
@@ -213,7 +215,7 @@ public sealed class MatchSetupService
         for (int i = 0; i < Draft.MutableSlots.Count; i++)
         {
             MatchSetupDraft.Slot source = Draft.MutableSlots[i];
-            slots.Add(new MatchSlotConfig(
+            MatchSlotConfig slot = new MatchSlotConfig(
                 i,
                 Draft.Mode.Kind == ModeKind.Solo ? i : source.Team,
                 source.IsLocalPlayer && LocalPlayerNameService.HasName
@@ -223,9 +225,24 @@ public sealed class MatchSetupService
                 source.ModelId,
                 source.Difficulty,
                 source.ParticipantId,
-                source.Loadout));
+                source.Loadout);
+            if (source.IsLocalPlayer && !source.IsAI)
+                slot.SetAvatarId(AccountDataService.Current.AvatarId);
+            slots.Add(slot);
         }
-        return new MatchConfig(Draft.Mode, slots, Draft.Map);
+        MatchConfig config = new MatchConfig(Draft.Mode, slots, Draft.Map);
+        config.Registry.Set("camera.allowThirdPerson", Draft.AllowThirdPerson);
+        return config;
+    }
+
+    public void SetAllowThirdPerson(bool allowed)
+    {
+        if (!CanMutate() || Draft == null || Draft.AllowThirdPerson == allowed)
+        {
+            return;
+        }
+        Draft.AllowThirdPerson = allowed;
+        Changed?.Invoke();
     }
 
     public bool MatchesCurrentHumanRoster()

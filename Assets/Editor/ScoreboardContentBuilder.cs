@@ -161,6 +161,12 @@ public static class ScoreboardContentBuilder
         playerLayout.childControlHeight = true;
         playerLayout.childForceExpandWidth = false;
         playerLayout.childForceExpandHeight = false;
+        Image portrait = Image("头像", playerInfo.transform, null, Color.white,
+            Vector2.zero, Vector2.one, new Vector2(34f, 34f), new Vector2(.5f, .5f));
+        portrait.preserveAspect = true;
+        LayoutElement portraitLayout = portrait.gameObject.AddComponent<LayoutElement>();
+        portraitLayout.preferredWidth = 34f;
+        portraitLayout.preferredHeight = 34f;
         TMP_Text name = Text("玩家名", playerInfo.transform, "玩家", 20, Color.white,
             TextAlignmentOptions.MidlineLeft, Vector2.zero, Vector2.one);
         name.enableAutoSizing = true;
@@ -170,6 +176,13 @@ public static class ScoreboardContentBuilder
         LayoutElement nameLayout = name.gameObject.AddComponent<LayoutElement>();
         nameLayout.preferredWidth = 80f;
         nameLayout.preferredHeight = 30f;
+        nameLayout.flexibleWidth = 1f;
+        Image weapon = Image("战备主枪剪影", playerInfo.transform, null, Color.white,
+            Vector2.zero, Vector2.one, new Vector2(96f, 30f), new Vector2(.5f, .5f));
+        weapon.preserveAspect = true;
+        LayoutElement weaponLayout = weapon.gameObject.AddComponent<LayoutElement>();
+        weaponLayout.preferredWidth = 96f;
+        weaponLayout.preferredHeight = 30f;
         Image deadIcon = Image("阵亡骷髅", playerInfo.transform,
             AssetDatabase.LoadAssetAtPath<Sprite>(DeadIconPath), Color.white,
             Vector2.zero, Vector2.one, new Vector2(26f, 26f), new Vector2(.5f, .5f));
@@ -188,6 +201,8 @@ public static class ScoreboardContentBuilder
         SetObject(so, "_rankText", rank);
         SetObject(so, "_nameText", name);
         SetObject(so, "_nameLayout", nameLayout);
+        SetObject(so, "_portrait", portrait);
+        SetObject(so, "_primaryWeaponSilhouette", weapon);
         SetObject(so, "_deadIcon", deadIcon);
         SetObject(so, "_killsText", kills);
         SetObject(so, "_deathsText", deaths);

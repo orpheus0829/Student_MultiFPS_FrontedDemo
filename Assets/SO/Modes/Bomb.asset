@@ -26,6 +26,12 @@ MonoBehaviour:
   _logoResourceId: ui.match.mode.bomb.logo
   _aiPatchId: bomb.team_strategy
   _items:
+  - _key: camera.allowThirdPerson
+    _type: 0
+    _number: 0
+    _flag: 1
+    _text: 
+    _isRemovable: 0
   - _key: match.startCountdown
     _type: 2
     _number: 5

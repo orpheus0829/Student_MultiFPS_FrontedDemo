@@ -1278,16 +1278,19 @@ MonoBehaviour:
   _presentationCamera: {fileID: 8915228986860601026}
   _cameraPose: {fileID: 4748725756321458303}
   _idleDirector: {fileID: 407537641160706332}
-  _idlePlayerAnimationTrack: {fileID: 7331411619451393328, guid: 4b1386ab3a405d543a51b47d0c81e03b, type: 2}
+  _idleTimelineResourceId: animation.lobby.timeline.idle
+  _idlePlayerAnimationTrackName: "\u73A9\u5BB6 \xB7 \u968F\u673A\u9760\u5899\u5F85\u673A"
   _startDirector: {fileID: 4702076232181532437}
-  _playerAnimationTrack: {fileID: 4930612210822305007, guid: 94f5e21a5c77fec48bba2e090e1742ca, type: 2}
-  _idleClips:
-  - {fileID: 8993902097722301239, guid: d09bd0a18b902bd4dbfd979673b35c9a, type: 3}
-  - {fileID: 8993902097722301239, guid: 46a92afac7e30f346a3a15bc4e42e5ee, type: 3}
-  - {fileID: 8993902097722301239, guid: b49b5ab65feafcf40a3117e9738c9f85, type: 3}
-  - {fileID: 8993902097722301239, guid: eec7e3bda12b3c2448a63f43394788e6, type: 3}
-  - {fileID: 8993902097722301239, guid: 23556602d3f782749851a56f5f6d1740, type: 3}
+  _startTimelineResourceId: animation.lobby.timeline.enter
+  _playerAnimationTrackName: "\u73A9\u5BB6 \xB7 \u8D77\u8EAB"
+  _idleClipResourceIds:
+  - animation.lobby_idle.mcu_am_walllean_idle_loop_01
+  - animation.lobby_idle.mcu_am_walllean_idle_loop_02_lookaround
+  - animation.lobby_idle.mcu_am_walllean_idle_loop_03_lookleft
+  - animation.lobby_idle.mcu_am_walllean_idle_loop_04_tapleg
+  - animation.lobby_idle.mcu_am_walllean_idle_loop_06_lookdown
   _entryLoadingView: {fileID: 1118410148847057904}
+  _lobbyMusicResourceId: audio.music.bgm_ambient_loop_01
   _fadeDuration: 0.8
 --- !u!1 &8429131035524116337
 GameObject:
@@ -1330,14 +1333,12 @@ PlayableDirector:
   m_GameObject: {fileID: 8429131035524116337}
   m_Enabled: 1
   serializedVersion: 3
-  m_PlayableAsset: {fileID: 11400000, guid: 94f5e21a5c77fec48bba2e090e1742ca, type: 2}
+  m_PlayableAsset: {fileID: 0}
   m_InitialState: 0
   m_WrapMode: 0
   m_DirectorUpdateMode: 3
   m_InitialTime: 0
-  m_SceneBindings:
-  - key: {fileID: -7877256423446825722, guid: 94f5e21a5c77fec48bba2e090e1742ca, type: 2}
-    value: {fileID: 3303331124625943029}
+  m_SceneBindings: []
   m_ExposedReferences:
     m_References: []
 --- !u!1 &8430404296114239869
@@ -1456,14 +1457,12 @@ PlayableDirector:
   m_GameObject: {fileID: 8585468874406373180}
   m_Enabled: 1
   serializedVersion: 3
-  m_PlayableAsset: {fileID: 11400000, guid: 4b1386ab3a405d543a51b47d0c81e03b, type: 2}
+  m_PlayableAsset: {fileID: 0}
   m_InitialState: 0
   m_WrapMode: 0
   m_DirectorUpdateMode: 3
   m_InitialTime: 0
-  m_SceneBindings:
-  - key: {fileID: -8587041687611811881, guid: 4b1386ab3a405d543a51b47d0c81e03b, type: 2}
-    value: {fileID: 3303331124625943029}
+  m_SceneBindings: []
   m_ExposedReferences:
     m_References: []
 --- !u!1 &8680288665571204180
@@ -1642,14 +1641,3 @@ RectTransform:
   m_CorrespondingSourceObject: {fileID: 5438495606374552642, guid: 28eb68de453f3854495f5cda47b55def, type: 3}
   m_PrefabInstance: {fileID: 4507470466048989719}
   m_PrefabAsset: {fileID: 0}
---- !u!114 &8714280405885032711 stripped
-MonoBehaviour:
-  m_CorrespondingSourceObject: {fileID: 5071782544207676176, guid: 28eb68de453f3854495f5cda47b55def, type: 3}
-  m_PrefabInstance: {fileID: 4507470466048989719}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 0}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: f4688fdb7df04437aeb418b961361dc5, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Unity.TextMeshPro::TMPro.TextMeshProUGUI

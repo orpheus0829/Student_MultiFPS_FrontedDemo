@@ -477,9 +477,9 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 030f85c3f73729f4f976f66ffb23b875, type: 3}
-  m_Name: MCU_am_WallLean_Idle_Loop_03_LookLeft
+  m_Name: AnimationPlayableAsset of MCU_am_WallLean_Idle_Loop_03_LookLeft
   m_EditorClassIdentifier: Unity.Timeline::UnityEngine.Timeline.AnimationPlayableAsset
-  m_Clip: {fileID: 8993902097722301239, guid: b49b5ab65feafcf40a3117e9738c9f85, type: 3}
+  m_Clip: {fileID: 7400000, guid: 33f68a0b0505a5843997271f2a93ed05, type: 2}
   m_Position: {x: 0, y: 0, z: 0}
   m_EulerAngles: {x: 0, y: 0, z: 0}
   m_UseTrackMatchFields: 1
@@ -499,9 +499,9 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 030f85c3f73729f4f976f66ffb23b875, type: 3}
-  m_Name: MCU_am_WallLean_Idle_Loop_06_LookDown
+  m_Name: AnimationPlayableAsset of MCU_am_WallLean_Idle_Loop_06_LookDown
   m_EditorClassIdentifier: Unity.Timeline::UnityEngine.Timeline.AnimationPlayableAsset
-  m_Clip: {fileID: 8993902097722301239, guid: 23556602d3f782749851a56f5f6d1740, type: 3}
+  m_Clip: {fileID: 7400000, guid: 241a7aff60d49104184210174f7bfa9b, type: 2}
   m_Position: {x: 0, y: 0, z: 0}
   m_EulerAngles: {x: 0, y: 0, z: 0}
   m_UseTrackMatchFields: 1
@@ -521,9 +521,9 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 030f85c3f73729f4f976f66ffb23b875, type: 3}
-  m_Name: MCU_am_WallLean_Idle_Loop_02_LookAround
+  m_Name: AnimationPlayableAsset of MCU_am_WallLean_Idle_Loop_02_LookAround
   m_EditorClassIdentifier: Unity.Timeline::UnityEngine.Timeline.AnimationPlayableAsset
-  m_Clip: {fileID: 8993902097722301239, guid: 46a92afac7e30f346a3a15bc4e42e5ee, type: 3}
+  m_Clip: {fileID: 7400000, guid: 9952fe079fca9d741872944eca357418, type: 2}
   m_Position: {x: 0, y: 0, z: 0}
   m_EulerAngles: {x: 0, y: 0, z: 0}
   m_UseTrackMatchFields: 1
@@ -951,9 +951,9 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 030f85c3f73729f4f976f66ffb23b875, type: 3}
-  m_Name: MCU_am_WallLean_Idle_Loop_01
+  m_Name: AnimationPlayableAsset of MCU_am_WallLean_Idle_Loop_01
   m_EditorClassIdentifier: Unity.Timeline::UnityEngine.Timeline.AnimationPlayableAsset
-  m_Clip: {fileID: 8993902097722301239, guid: d09bd0a18b902bd4dbfd979673b35c9a, type: 3}
+  m_Clip: {fileID: 7400000, guid: b665d4676b37c624aaf50782bcfdf10c, type: 2}
   m_Position: {x: 0, y: 0, z: 0}
   m_EulerAngles: {x: 0, y: 0, z: 0}
   m_UseTrackMatchFields: 1
@@ -973,9 +973,9 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 030f85c3f73729f4f976f66ffb23b875, type: 3}
-  m_Name: MCU_am_WallLean_Idle_Loop_04_TapLeg
+  m_Name: AnimationPlayableAsset of MCU_am_WallLean_Idle_Loop_04_TapLeg
   m_EditorClassIdentifier: Unity.Timeline::UnityEngine.Timeline.AnimationPlayableAsset
-  m_Clip: {fileID: 8993902097722301239, guid: eec7e3bda12b3c2448a63f43394788e6, type: 3}
+  m_Clip: {fileID: 7400000, guid: 59c0f70beec3b564197e9fa24c18514b, type: 2}
   m_Position: {x: 0, y: 0, z: 0}
   m_EulerAngles: {x: 0, y: 0, z: 0}
   m_UseTrackMatchFields: 1

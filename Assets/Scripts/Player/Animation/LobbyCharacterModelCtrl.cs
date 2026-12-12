@@ -54,13 +54,37 @@ public sealed class LobbyCharacterModelCtrl : MonoBehaviour
         }
     }
 
-    private void Start()
+    private async void Start()
     {
         if (!TryGetComponent(out LobbyPlayerInputCtrl input) || !input.enabled)
             return;
-        string savedModelId = AccountDataService.Current.LastModelId;
+        AccountDataService account = AccountDataService.Current;
+        string savedModelId = account.LastModelId;
         if (!string.IsNullOrWhiteSpace(savedModelId))
+        {
             InitialModelLoad = SwitchModelAsync(savedModelId);
+            return;
+        }
+
+        Task initialLoad = InitialModelLoad;
+        try
+        {
+            await initialLoad;
+        }
+        catch (Exception exception)
+        {
+            if (this) Debug.LogWarning("大厅初始角色加载未能完成：" + exception.Message, this);
+            return;
+        }
+        if (!this || !input || !input.enabled ||
+            !string.Equals(account.AccountId, AccountDataService.ActiveAccountId, StringComparison.Ordinal) ||
+            !string.IsNullOrWhiteSpace(account.LastModelId))
+            return;
+
+        Animator appliedBody = CurrentBodyAnimator;
+        if (appliedBody && appliedBody.gameObject.activeInHierarchy &&
+            !string.IsNullOrWhiteSpace(CurrentModelId))
+            account.SetLastModelId(CurrentModelId);
     }
 
     private void OnDestroy()

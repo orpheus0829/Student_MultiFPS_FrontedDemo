@@ -36,6 +36,13 @@ MonoBehaviour:
     - type.signal
     - type.ui
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 09a31621f89daf440b99d6316706429d
+    m_Address: audio.footstep.gravel.sprint.footstep_gravel_running_1_01
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - audio.footstep
+    - type.audio
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 0a420480777676e4d92ff6fec64067fd
     m_Address: ui.match.map.battlefield2.preview
     m_ReadOnly: 0
@@ -94,6 +101,20 @@ MonoBehaviour:
     - type.post_game
     - type.ui
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 3075a122bbacd0940b53e75704be5987
+    m_Address: audio.footstep.grass.sprint.footstep_grass_running_1_01
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - audio.footstep
+    - type.audio
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 30b7fb7b1f948bb42ba2163d058ee8c0
+    m_Address: ui.profile.menu
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - type.prefab
+    - type.ui
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 31fac8aa8dc397241bfda584381a3e6e
     m_Address: gameplay.bomb_shop.stage
     m_ReadOnly: 0
@@ -129,6 +150,20 @@ MonoBehaviour:
     - mode.bomb
     - type.prefab
     - type.ui
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 4b1386ab3a405d543a51b47d0c81e03b
+    m_Address: animation.lobby.timeline.idle
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - type.animation
+    - type.lobby
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 4bc0a247a65d16a41adecb521ee34064
+    m_Address: audio.music.bgm_atmosphere_fmin_02_loop
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - audio.music
+    - type.audio
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 50cbcb7f626e1d34184ec2713ca317aa
     m_Address: prop.equipment.helmet_crate
@@ -218,6 +253,13 @@ MonoBehaviour:
     - type.signal
     - type.ui
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 76af746091cbce044ac95d541ee5c6df
+    m_Address: audio.footstep.grass.walk.footstep_grass_walking_1_01
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - audio.footstep
+    - type.audio
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 82648d1e5c2cda144a9e35143a284dc7
     m_Address: audio.settings
     m_ReadOnly: 0
@@ -246,6 +288,27 @@ MonoBehaviour:
     - type.prefab
     - type.ui
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 94f5e21a5c77fec48bba2e090e1742ca
+    m_Address: animation.lobby.timeline.enter
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - type.animation
+    - type.lobby
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 966892890d6cbc2409cefaa660f6aa97
+    m_Address: audio.footstep.sand.sprint.footstep_sand_running_1_01
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - audio.footstep
+    - type.audio
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 983392ce8c1c30a4ba82cbbc6087f607
+    m_Address: audio.footstep.concrete.walk.footstep_concrete_walking_1_01
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - audio.footstep
+    - type.audio
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 985aeaf86ec0f6345b69442e5734e707
     m_Address: ui.signal.icon.unknown
     m_ReadOnly: 0
@@ -260,6 +323,13 @@ MonoBehaviour:
     - type.interaction
     - type.ui
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: a43571f34d9e4574eb6ae9b496f8bf28
+    m_Address: audio.music.bgm_atmosphere_emin_02_loop
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - audio.music
+    - type.audio
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: ad73125d08c23e648a6cb374d00dc71c
     m_Address: ui.bomb_shop.decor.host_note
     m_ReadOnly: 0
@@ -267,6 +337,13 @@ MonoBehaviour:
     - mode.bomb
     - type.shop
     - type.ui
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: add54be21975dc94894024621030aa51
+    m_Address: audio.footstep.sand.walk.footstep_sand_walking_1_01
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - audio.footstep
+    - type.audio
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: b8888888888888888888888888888888
     m_Address: weapon.catalog
@@ -286,6 +363,13 @@ MonoBehaviour:
     m_ReadOnly: 0
     m_SerializedLabels:
     - audio.feedback
+    - type.audio
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: c84f79d1f2ef1a647b7b1834dabe4537
+    m_Address: audio.footstep.gravel.walk.footstep_gravel_walking_1_01
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - audio.footstep
     - type.audio
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: ce761e57cab39f44590ad28b2abbeffa
@@ -361,12 +445,33 @@ MonoBehaviour:
     - type.prefab
     - type.ui
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: f66dccf6e7e577542ae760a792e6dca6
+    m_Address: audio.music.bgm_ambient_loop_01
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - audio.music
+    - type.audio
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: f8a1a003b0f704a4ea806059488925ba
+    m_Address: audio.footstep.concrete.sprint.footstep_concrete_running_1_01
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - audio.footstep
+    - type.audio
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: fd3f5604fe65e7d4cb18dd36f31ca1ad
     m_Address: scene.battlefield4
     m_ReadOnly: 0
     m_SerializedLabels:
     - type.match
     - type.scene
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: fec7dc79197a7f24985cb1ba6b21d7b8
+    m_Address: profile.avatar.catalog
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - type.data
+    - type.ui
     FlaggedDuringContentUpdateRestriction: 0
   m_ReadOnly: 0
   m_Settings: {fileID: 11400000, guid: 06debe68969ca7c418c169a0a1ed168b, type: 2}

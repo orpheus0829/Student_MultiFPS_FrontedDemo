@@ -46,6 +46,7 @@ public sealed class MatchSetupTabletView : MonoBehaviour
     [SerializeField] private Button _startButton;
     [SerializeField] private Button _fillAiButton;
     [SerializeField] private Button _removeAllAiButton;
+    [SerializeField] private Toggle _thirdPersonToggle;
 
     [Header("上下文菜单")]
     [SerializeField] private RectTransform _contextMenu;
@@ -88,6 +89,7 @@ public sealed class MatchSetupTabletView : MonoBehaviour
         _startButton?.onClick.AddListener(StartPreparation);
         _fillAiButton?.onClick.AddListener(OpenFillAiModal);
         _removeAllAiButton?.onClick.AddListener(RemoveAllAI);
+        _thirdPersonToggle?.onValueChanged.AddListener(SetAllowThirdPerson);
         _joinButton?.onClick.AddListener(JoinContextTeam);
         _addAiButton?.onClick.AddListener(OpenContextAiModal);
         _deleteButton?.onClick.AddListener(DeleteContextAI);
@@ -129,6 +131,7 @@ public sealed class MatchSetupTabletView : MonoBehaviour
         {
             _service.Changed -= RefreshTeamPage;
         }
+        _thirdPersonToggle?.onValueChanged.RemoveListener(SetAllowThirdPerson);
     }
 
     public void Configure(
@@ -270,6 +273,10 @@ public sealed class MatchSetupTabletView : MonoBehaviour
         if (_redColumnTitle)
         {
             _redColumnTitle.text = solo ? "参与列表" : "红队 · 匪徒";
+        }
+        if (_thirdPersonToggle)
+        {
+            _thirdPersonToggle.SetIsOnWithoutNotify(_service.Draft.AllowThirdPerson);
         }
         RectTransform soloContent = _redContent;
         IReadOnlyList<MatchSetupDraft.Slot> slots = _service.Draft.Slots;
@@ -504,6 +511,11 @@ public sealed class MatchSetupTabletView : MonoBehaviour
     private void RemoveAllAI()
     {
         _service?.RemoveAllAI();
+    }
+
+    private void SetAllowThirdPerson(bool allowed)
+    {
+        _service?.SetAllowThirdPerson(allowed);
     }
 
     private void StartPreparation()

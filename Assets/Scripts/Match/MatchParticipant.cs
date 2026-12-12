@@ -8,10 +8,15 @@ public sealed class MatchParticipant
     private readonly bool _isLocalPlayer;
     private readonly string _configuredName;
     private readonly string _configuredModelId;
+    private readonly string _avatarId;
     private readonly PlayerLoadoutSnapshot _loadout;
+    private string _selectedPrimaryWeaponResourceId;
     private PlayerInfo _info;
     private CharacterHealth _health;
     private int _kills;
+    private int _headshotKills;
+    private int _currentKillStreak;
+    private int _bestKillStreak;
     private int _deaths;
     private int _assists;
     private int _score;
@@ -24,10 +29,17 @@ public sealed class MatchParticipant
     public bool IsLocalPlayer { get { return _isLocalPlayer; } }
     public string ConfiguredName { get { return _configuredName; } }
     public string ConfiguredModelId { get { return _configuredModelId; } }
+    public string AvatarId { get { return _avatarId; } }
+    public string SelectedPrimaryWeaponResourceId
+    {
+        get { return _selectedPrimaryWeaponResourceId ?? string.Empty; }
+    }
     public PlayerLoadoutSnapshot Loadout { get { return _loadout; } }
     public PlayerInfo Info { get { return _info; } }
     public CharacterHealth Health { get { return _health; } }
     public int Kills { get { return _kills; } }
+    public int HeadshotKills { get { return _headshotKills; } }
+    public int BestKillStreak { get { return _bestKillStreak; } }
     public int Deaths { get { return _deaths; } }
     public int Assists { get { return _assists; } }
     public int Score { get { return _score; } }
@@ -43,7 +55,16 @@ public sealed class MatchParticipant
         _isLocalPlayer = slot.IsLocalPlayer;
         _configuredName = slot.DisplayName;
         _configuredModelId = slot.ModelId;
+        _avatarId = slot.AvatarId;
         _loadout = slot.Loadout;
+        _selectedPrimaryWeaponResourceId = !_isAI && _loadout != null
+            ? _loadout.RegularPrimaryResourceId : string.Empty;
+    }
+
+    internal void CaptureSelectedPrimaryWeapon(string resourceId)
+    {
+        if (string.IsNullOrWhiteSpace(_selectedPrimaryWeaponResourceId))
+            _selectedPrimaryWeaponResourceId = resourceId ?? string.Empty;
     }
 
     internal void Bind(PlayerInfo info, CharacterHealth health)
@@ -62,7 +83,15 @@ public sealed class MatchParticipant
 
     internal void AddKill(int score)
     {
+        RecordKill(score, false);
+    }
+
+    internal void RecordKill(int score, bool headshot)
+    {
         _kills++;
+        if (headshot) _headshotKills++;
+        _currentKillStreak++;
+        _bestKillStreak = Mathf.Max(_bestKillStreak, _currentKillStreak);
         _score += Mathf.Max(0, score);
     }
 
@@ -74,6 +103,7 @@ public sealed class MatchParticipant
     internal void AddDeath()
     {
         _deaths++;
+        _currentKillStreak = 0;
     }
 
     internal void MarkDead()

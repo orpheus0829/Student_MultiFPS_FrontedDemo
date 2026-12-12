@@ -190,6 +190,20 @@ namespace GunDemo.Tests
             Call(camera, "SetThirdPerson", true);
             yield return WaitForSettled();
             AssertCameraVisibility(true);
+
+            Call(camera, "SetThirdPersonAllowed", false);
+            Assert.That(Property<bool>(camera, "IsThirdPerson"), Is.False,
+                "场次关闭第三人称后应立即切回第一人称");
+            Call(camera, "SetThirdPerson", true);
+            yield return WaitForSettled();
+            Assert.That(Property<bool>(camera, "IsThirdPerson"), Is.False,
+                "场次关闭第三人称时，相机切换请求不应生效");
+            AssertCameraVisibility(false);
+
+            Call(camera, "SetThirdPersonAllowed", true);
+            Call(camera, "SetThirdPerson", true);
+            yield return WaitForSettled();
+            AssertCameraVisibility(true);
         }
 
         [UnityTest]

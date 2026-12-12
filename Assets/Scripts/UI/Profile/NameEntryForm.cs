@@ -12,6 +12,7 @@ public sealed class NameEntryForm : MonoBehaviour
     [SerializeField] private TMP_Text _message;
 
     private Action _applied;
+    private AccountDataService _account;
 
     private void Awake()
     {
@@ -34,15 +35,25 @@ public sealed class NameEntryForm : MonoBehaviour
 
     public void Configure(Action applied)
     {
+        Configure(AccountDataService.Current, applied);
+    }
+
+    public void Configure(AccountDataService account, Action applied)
+    {
+        _account = account ?? AccountDataService.Current;
         _applied = applied;
-        _nameInput.text = LocalPlayerNameService.CurrentName;
+        _nameInput.text = ReferenceEquals(_account, AccountDataService.Current)
+            ? LocalPlayerNameService.CurrentName : _account.Nickname;
         _message.text = string.Empty;
         _nameInput.ActivateInputField();
     }
 
     private void Apply()
     {
-        if (!LocalPlayerNameService.TrySetName(_nameInput.text))
+        bool applied = _account == null || ReferenceEquals(_account, AccountDataService.Current)
+            ? LocalPlayerNameService.TrySetName(_nameInput.text)
+            : _account.SetNickname(_nameInput.text);
+        if (!applied)
         {
             _message.text = "请输入 1～16 个字符的名字";
             return;

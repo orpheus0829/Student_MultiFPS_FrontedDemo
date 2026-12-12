@@ -103,6 +103,10 @@ public sealed class MatchInputReplayRunner : IDisposable
         }
     }
     public double Time { get { return _time; } }
+    public PlayerInfo GetActorInfo(int slot)
+    {
+        return _actors.TryGetValue(slot, out Actor actor) ? actor.Info : null;
+    }
     public event Action<DamageResult> DamageResolved;
     public event Action<PlayerInfo, string, float> VoicePublished;
     public event Action<SignalMessage> SignalPublished;

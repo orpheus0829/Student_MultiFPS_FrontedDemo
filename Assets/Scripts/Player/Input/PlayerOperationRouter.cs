@@ -42,7 +42,7 @@ public sealed class PlayerOperationRouter : MonoBehaviour
         TryGetComponent(out _worldInteraction);
         TryGetComponent(out _life);
         TryGetComponent(out _armor);
-        _camera = GetComponentInChildren<FirstPersonCameraCtrl>(true);
+        if (!_camera) _camera = GetComponentInChildren<FirstPersonCameraCtrl>(true);
     }
 
     private void OnDestroy()

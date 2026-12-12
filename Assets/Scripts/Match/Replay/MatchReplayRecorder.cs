@@ -11,6 +11,8 @@ public sealed class MatchReplayRecorder
     private readonly List<MatchReplayBootstrap> _bootstraps = new List<MatchReplayBootstrap>();
     private readonly List<int> _bootstrapInstructionIndices = new List<int>();
     private readonly List<bool> _roundStartBootstraps = new List<bool>();
+    private readonly Dictionary<int, MatchHighlightPeak> _personalPeaks =
+        new Dictionary<int, MatchHighlightPeak>();
     private GameplaySimulationContext _simulation;
     private MatchManager _manager;
     private MatchHighlightPeak _candidatePeak;
@@ -148,19 +150,41 @@ public sealed class MatchReplayRecorder
         if (_config.Enabled && peak != null)
         {
             _candidatePeak = peak;
+            _personalPeaks[peak.ParticipantSlot] = peak;
             PruneUnusedBootstraps();
         }
     }
 
+    public void SelectPersonalPeak(MatchHighlightPeak peak)
+    {
+        if (!_config.Enabled || peak == null ||
+            (_personalPeaks.TryGetValue(peak.ParticipantSlot, out MatchHighlightPeak previous) &&
+            peak.Score <= previous.Score))
+        {
+            return;
+        }
+
+        _personalPeaks[peak.ParticipantSlot] = peak;
+        if (_candidatePeak == null || peak.Score > _candidatePeak.Score)
+        {
+            _candidatePeak = peak;
+        }
+        PruneUnusedBootstraps();
+    }
+
     private void PruneUnusedBootstraps()
     {
-        int selectedRound = _candidatePeak != null ? _candidatePeak.RoundIndex : -1;
+        HashSet<int> selectedRounds = new HashSet<int>();
+        foreach (MatchHighlightPeak peak in _personalPeaks.Values)
+        {
+            selectedRounds.Add(peak.RoundIndex);
+        }
         int currentRound = _manager ? _manager.RoundIndex : -1;
         for (int i = 0; i < _bootstraps.Count; i++)
         {
             MatchReplayBootstrap bootstrap = _bootstraps[i];
             if (bootstrap == null || _roundStartBootstraps[i] ||
-                bootstrap.Stamp.RoundIndex == selectedRound ||
+                selectedRounds.Contains(bootstrap.Stamp.RoundIndex) ||
                 bootstrap.Stamp.RoundIndex == currentRound)
             {
                 continue;
@@ -186,18 +210,81 @@ public sealed class MatchReplayRecorder
 
     public MatchReplayClip BuildClip(MatchConfig matchConfig, IReadOnlyList<MatchParticipant> roster)
     {
-        MatchReplayClip clip = CreateClip(matchConfig, roster);
-        if (clip == null)
+        MatchReplayClip clip = CreateClip(matchConfig, roster, _candidatePeak);
+        FinishRecording();
+        return clip;
+    }
+
+    public IReadOnlyDictionary<int, MatchReplayClip> BuildPersonalClips(
+        MatchConfig matchConfig, IReadOnlyList<MatchParticipant> roster)
+    {
+        Dictionary<int, MatchReplayClip> clips = new Dictionary<int, MatchReplayClip>();
+        foreach (KeyValuePair<int, MatchHighlightPeak> entry in _personalPeaks)
         {
-            return null;
+            MatchReplayClip clip = CreateClip(matchConfig, roster, entry.Value);
+            if (clip != null && clip.IsValid)
+            {
+                clips.Add(entry.Key, clip);
+            }
         }
+
+        if (roster != null)
+        {
+            for (int i = 0; i < roster.Count; i++)
+            {
+                MatchParticipant participant = roster[i];
+                if (participant == null || clips.ContainsKey(participant.Slot))
+                {
+                    continue;
+                }
+
+                MatchReplayClip clip = CreateClip(matchConfig, roster, CreateFallbackPeak(participant));
+                if (clip != null && clip.IsValid)
+                {
+                    clips.Add(participant.Slot, clip);
+                }
+            }
+        }
+
+        FinishRecording();
+        return clips;
+    }
+
+    private MatchHighlightPeak CreateFallbackPeak(MatchParticipant participant)
+    {
+        for (int i = 0; i < _bootstraps.Count; i++)
+        {
+            MatchReplayBootstrap bootstrap = _bootstraps[i];
+            if (bootstrap == null || bootstrap.Stamp.MatchTime >= _lastTime)
+            {
+                continue;
+            }
+
+            for (int actorIndex = 0; actorIndex < bootstrap.Actors.Count; actorIndex++)
+            {
+                if (bootstrap.Actors[actorIndex].Slot != participant.Slot)
+                {
+                    continue;
+                }
+
+                double peakTime = Math.Min(_lastTime,
+                    bootstrap.Stamp.MatchTime + _config.PreRollDuration);
+                return new MatchHighlightPeak(participant, 0f, peakTime,
+                    bootstrap.Stamp.MatchTime, 0, bootstrap.Stamp.RoundIndex, string.Empty, false);
+            }
+        }
+        return null;
+    }
+
+    private void FinishRecording()
+    {
         _recording = false;
+        StopSubscriptions();
         if (_physicsDriver)
         {
             UnityEngine.Object.Destroy(_physicsDriver.gameObject);
             _physicsDriver = null;
         }
-        return clip;
     }
 
     public MatchReplayClip CreatePreviewClip(MatchConfig matchConfig, IReadOnlyList<MatchParticipant> roster)
@@ -206,30 +293,39 @@ public sealed class MatchReplayRecorder
         {
             return null;
         }
-        return CreateClip(matchConfig, roster);
+        return CreateClip(matchConfig, roster, _candidatePeak);
     }
 
-    private MatchReplayClip CreateClip(MatchConfig matchConfig, IReadOnlyList<MatchParticipant> roster)
+    private MatchReplayClip CreateClip(MatchConfig matchConfig,
+        IReadOnlyList<MatchParticipant> roster, MatchHighlightPeak peak)
     {
-        if (!_config.Enabled || _candidatePeak == null || _bootstraps.Count == 0 ||
+        if (!_config.Enabled || peak == null || _bootstraps.Count == 0 ||
             _instructions.Count < 2)
         {
             return null;
         }
         double start = Math.Max(0d, Math.Min(
-            _candidatePeak.PeakTime - _config.PreRollDuration,
-            _candidatePeak.FirstEventTime));
-        double end = Math.Min(_lastTime, _candidatePeak.PeakTime + _config.PostRollDuration);
+            peak.PeakTime - _config.PreRollDuration,
+            peak.FirstEventTime));
+        double end = Math.Min(_lastTime, peak.PeakTime + _config.PostRollDuration);
         start = Math.Max(start, end - _config.MaximumClipDuration);
-        int originIndex = 0;
+        int originIndex = -1;
         for (int i = 0; i < _bootstraps.Count; i++)
         {
             MatchReplayBootstrap candidate = _bootstraps[i];
-            if (candidate != null &&
-                candidate.Stamp.MatchTime <= _candidatePeak.PeakTime)
+            if (candidate == null || candidate.Stamp.RoundIndex != peak.RoundIndex ||
+                candidate.Stamp.MatchTime > peak.PeakTime)
+            {
+                continue;
+            }
+            if (originIndex < 0 || candidate.Stamp.MatchTime <= start)
             {
                 originIndex = i;
             }
+        }
+        if (originIndex < 0)
+        {
+            return null;
         }
         MatchReplayBootstrap origin = _bootstraps[originIndex];
         start = Math.Max(start, origin.Stamp.MatchTime);
@@ -257,16 +353,30 @@ public sealed class MatchReplayRecorder
         {
             ModeId = matchConfig != null && matchConfig.Mode ? matchConfig.Mode.ModeId : string.Empty,
             MapId = matchConfig != null && matchConfig.Map ? matchConfig.Map.MapId : string.Empty,
-            HighlightSlot = _candidatePeak.ActorSlot,
-            HighlightOwnerSlot = _candidatePeak.ParticipantSlot,
-            HighlightPlayerName = _candidatePeak.PlayerName,
+            SceneResourceId = "scene." + ((matchConfig != null && matchConfig.Map
+                ? matchConfig.Map.SceneName : origin.SceneName) ?? string.Empty).ToLowerInvariant(),
+            ModeKind = matchConfig != null && matchConfig.Mode ? matchConfig.Mode.Kind : origin.Mode,
+            Kind = _candidatePeak != null && peak.ParticipantSlot == _candidatePeak.ParticipantSlot
+                ? MatchReplayKind.MatchBest : MatchReplayKind.PersonalBest,
+            HighlightSlot = peak.ActorSlot,
+            HighlightOwnerSlot = peak.ParticipantSlot,
+            HighlightPlayerName = peak.PlayerName,
+            HighlightScore = peak.Score,
             StartTime = start,
-            PeakTime = _candidatePeak.PeakTime,
+            PeakTime = peak.PeakTime,
             EndTime = end,
             Bootstraps = clipBootstraps,
             Instructions = _instructions.CreateWindow(
                 _bootstrapInstructionIndices[originIndex], end, bootstrapIndices)
         };
+        if (matchConfig != null)
+        {
+            IReadOnlyList<ModeConfigItem> settings = matchConfig.Registry.Items;
+            for (int i = 0; i < settings.Count; i++)
+            {
+                clip.RuleSettings.Add(new ModeConfigItem(settings[i], false));
+            }
+        }
         if (roster != null)
         {
             for (int i = 0; i < roster.Count; i++)
@@ -297,6 +407,7 @@ public sealed class MatchReplayRecorder
         _bootstraps.Clear();
         _bootstrapInstructionIndices.Clear();
         _roundStartBootstraps.Clear();
+        _personalPeaks.Clear();
         _candidatePeak = null;
         _manager = null;
         _sequence = 0;

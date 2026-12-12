@@ -71,6 +71,71 @@ namespace GunDemo.Tests
             Assert.That(Invoke<int>(_manager, "GetHostileTeamRoundWins"), Is.EqualTo(2));
         }
 
+        [TestCase(6, 3, 7, 9)]
+        [TestCase(4, 7, 5, 11)]
+        public void BombTopScore_ShowsRedCurrentTargetForLiveAndReplayRounds(
+            int regulationHalf, int overtimeHalf, int regulationTarget, int overtimeTarget)
+        {
+            object config = _managerType.GetProperty("Config").GetValue(_manager);
+            object registry = config.GetType().GetProperty("Registry").GetValue(config);
+            MethodInfo setInt = registry.GetType().GetMethod("Set",
+                new[] { typeof(string), typeof(int) });
+            setInt.Invoke(registry, new object[] { "bomb.regulationHalfRounds", regulationHalf });
+            setInt.Invoke(registry, new object[] { "bomb.overtimeHalfRounds", overtimeHalf });
+            _managerType.GetMethod("InitializeRoundStructure",
+                BindingFlags.Instance | BindingFlags.NonPublic).Invoke(_manager, null);
+
+            GameObject host = new GameObject("爆破顶部目标分数测试");
+            host.SetActive(false);
+            try
+            {
+                GameObject top = new GameObject("顶部比分");
+                top.transform.SetParent(host.transform);
+                System.Type labelType = System.Type.GetType(
+                    "TMPro.TextMeshProUGUI, Unity.TextMeshPro", true);
+                Component label = new GameObject("回合进度").AddComponent(labelType);
+                label.transform.SetParent(top.transform);
+                object scoreboard = host.AddComponent(GetRuntimeType("ScoreboardUI"));
+                SetPrivateField(scoreboard, "_manager", _manager);
+                SetPrivateField(scoreboard, "_topScorePanel", top);
+                SetPrivateField(scoreboard, "_friendlyScoreText", label);
+                SetPrivateField(scoreboard, "_hostileScoreText", label);
+                SetPrivateField(scoreboard, "_scoreCaptionText", label);
+                SetPrivateField(scoreboard, "_roundProgressText", label);
+                PropertyInfo text = labelType.GetProperty("text");
+
+                MethodInfo setTop = scoreboard.GetType().GetMethod("SetTopScores",
+                    BindingFlags.Instance | BindingFlags.NonPublic);
+                setTop.Invoke(scoreboard, new object[] { 0, 0, "爆破" });
+                Assert.That(text.GetValue(label), Does.StartWith("0/" + regulationHalf * 2));
+                Assert.That(text.GetValue(label), Does.Contain(
+                    "<color=#FF3330>" + regulationTarget + "</color>"));
+
+                int overtimeTotal = regulationHalf * 2 + overtimeHalf * 2;
+                SetPrivateField(_manager, "_totalRoundCount", overtimeTotal);
+                setTop.Invoke(scoreboard, new object[] { regulationHalf, regulationHalf, "爆破" });
+                Assert.That(text.GetValue(label), Does.Contain(
+                    "<color=#FF3330>" + overtimeTarget + "</color>"));
+
+                SetPrivateField(_manager, "_totalRoundCount", regulationHalf * 2);
+                object frame = System.Activator.CreateInstance(GetRuntimeType("MatchReplayFrame"));
+                frame.GetType().GetField("TotalRoundCount").SetValue(frame, overtimeTotal);
+                frame.GetType().GetField("CompletedRoundCount").SetValue(frame, regulationHalf * 2);
+                scoreboard.GetType().GetMethod("BeginReplayOverride").Invoke(scoreboard, null);
+                scoreboard.GetType().GetMethod("ApplyReplaySnapshot")
+                    .Invoke(scoreboard, new[] { frame });
+                Assert.That(text.GetValue(label), Does.StartWith(
+                    regulationHalf * 2 + "/" + overtimeTotal));
+                Assert.That(text.GetValue(label), Does.Contain(
+                    "<color=#FF3330>" + overtimeTarget + "</color>"),
+                    "历史回放必须按当时的加时状态显示目标，不能读取当前管理器的常规赛阶段。");
+            }
+            finally
+            {
+                Object.DestroyImmediate(host);
+            }
+        }
+
         private Dictionary<int, int> GetTeamValues(string fieldName)
         {
             FieldInfo field = _managerType.GetField(

@@ -52,7 +52,7 @@ public sealed class SoloTopScoreEntryUI
 [DisallowMultipleComponent]
 public sealed class SoloTopScoreUI : MonoBehaviour
 {
-    private const string PortraitCatalogId = "ui.match.replay.portrait_catalog";
+    private const string PortraitCatalogId = PlayerAvatarCatalogSO.ResourceId;
 
     [Header("个人战顶部计分")]
     [SerializeField] private TMP_Text _modeName;
@@ -63,32 +63,22 @@ public sealed class SoloTopScoreUI : MonoBehaviour
     private readonly List<MatchParticipant> _ranking = new List<MatchParticipant>();
     private readonly Dictionary<string, Sprite> _portraits = new Dictionary<string, Sprite>();
     private readonly HashSet<string> _loadingPortraits = new HashSet<string>();
-    private readonly HashSet<string> _loadedResourceIds = new HashSet<string>();
-    private MatchReplayPortraitCatalogSO _catalog;
+    private PlayerAvatarCatalogSO _catalog;
+    private ResourceScope _resourceScope;
     private int _loadVersion;
 
     private void OnEnable()
     {
         _loadVersion++;
+        _resourceScope = new ResourceScope(ResourceMgr.instance);
         _ = LoadCatalogAsync(_loadVersion);
     }
 
     private void OnDisable()
     {
         _loadVersion++;
-        ResourceMgr resources = ResourceMgr.Existing;
-        if (resources)
-        {
-            foreach (string id in _loadedResourceIds)
-            {
-                resources.Release<Sprite>(id);
-            }
-            if (_catalog)
-            {
-                resources.Release<MatchReplayPortraitCatalogSO>(PortraitCatalogId);
-            }
-        }
-        _loadedResourceIds.Clear();
+        _resourceScope?.Dispose();
+        _resourceScope = null;
         _loadingPortraits.Clear();
         _portraits.Clear();
         _catalog = null;
@@ -131,12 +121,24 @@ public sealed class SoloTopScoreUI : MonoBehaviour
             if (participant != null && !unresolved)
             {
                 string modelId = GetModelId(participant);
-                if (!string.IsNullOrWhiteSpace(modelId))
+                if (participant.IsLocalPlayer && !participant.IsAI &&
+                    PlayerAvatarLocalImage.IsImportedAvatar(participant.AvatarId))
                 {
-                    _portraits.TryGetValue(modelId, out portrait);
-                    if (!portrait && _catalog && _loadingPortraits.Add(modelId))
+                    AccountDataService account = AccountDataService.Current;
+                    portrait = account != null
+                        ? PlayerAvatarLocalImage.LoadImportedAvatar(account.AccountId) : null;
+                }
+                if (!portrait)
+                {
+                    string resourceId = _catalog ? _catalog.FindResourceId(
+                        participant.AvatarId, modelId, participant.IsAI) : string.Empty;
+                    if (!string.IsNullOrWhiteSpace(resourceId))
                     {
-                        _ = LoadPortraitAsync(modelId, _loadVersion);
+                        _portraits.TryGetValue(resourceId, out portrait);
+                        if (!portrait && _loadingPortraits.Add(resourceId))
+                        {
+                            _ = LoadPortraitAsync(resourceId, _loadVersion);
+                        }
                     }
                 }
             }
@@ -158,42 +160,44 @@ public sealed class SoloTopScoreUI : MonoBehaviour
     {
         try
         {
-            MatchReplayPortraitCatalogSO catalog = await ResourceMgr.instance
-                .LoadAsync<MatchReplayPortraitCatalogSO>(PortraitCatalogId);
+            PlayerAvatarCatalogSO catalog = await _resourceScope
+                .LoadAsync<PlayerAvatarCatalogSO>(PortraitCatalogId);
             if (!this || !isActiveAndEnabled || version != _loadVersion)
             {
-                if (catalog) ResourceMgr.instance.Release<MatchReplayPortraitCatalogSO>(PortraitCatalogId);
                 return;
             }
             _catalog = catalog;
         }
         catch (Exception exception)
         {
-            Debug.LogWarning("个人战头像目录加载失败：" + exception.Message, this);
+            if (this && isActiveAndEnabled && version == _loadVersion)
+            {
+                Debug.LogWarning("个人战头像目录加载失败：" + exception.Message, this);
+            }
         }
     }
 
-    private async Task LoadPortraitAsync(string modelId, int version)
+    private async Task LoadPortraitAsync(string resourceId, int version)
     {
-        string resourceId = _catalog.FindResourceId(modelId);
         if (string.IsNullOrWhiteSpace(resourceId)) return;
         try
         {
-            Sprite portrait = await ResourceMgr.instance.LoadAsync<Sprite>(resourceId);
+            Sprite portrait = await _resourceScope.LoadAsync<Sprite>(resourceId);
             if (!this || !isActiveAndEnabled || version != _loadVersion)
             {
-                if (portrait) ResourceMgr.instance.Release<Sprite>(resourceId);
                 return;
             }
             if (portrait)
             {
-                _loadedResourceIds.Add(resourceId);
-                _portraits[modelId] = portrait;
+                _portraits[resourceId] = portrait;
             }
         }
         catch (Exception exception)
         {
-            Debug.LogWarning("个人战头像加载失败：" + exception.Message, this);
+            if (this && isActiveAndEnabled && version == _loadVersion)
+            {
+                Debug.LogWarning("个人战头像加载失败：" + exception.Message, this);
+            }
         }
     }
 

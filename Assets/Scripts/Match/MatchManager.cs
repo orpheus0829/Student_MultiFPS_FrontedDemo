@@ -85,10 +85,14 @@ public sealed class MatchManager : BaseMgr<MatchManager>
     private MatchReplayRecorder _replayRecorder;
     private IMatchReplayTransport _replayTransport;
     private MatchReplayClip _bestReplayClip;
+    private readonly Dictionary<int, MatchReplayClip> _personalReplayClips =
+        new Dictionary<int, MatchReplayClip>();
+    private AccountReplayService _accountReplayService;
     private double _matchTimelineTime;
     private int _matchSceneHandle = -1;
     private bool _postMatchGameplaySuspended;
     private bool _postMatchReplayPublished;
+    private bool _localMatchSettled;
 
     public static MatchManager Instance
     {
@@ -164,6 +168,10 @@ public sealed class MatchManager : BaseMgr<MatchManager>
     }
     public double MatchTimelineTime { get { return _matchTimelineTime; } }
     public MatchReplayClip BestReplayClip { get { return _bestReplayClip; } }
+    public IReadOnlyDictionary<int, MatchReplayClip> PersonalReplayClips
+    {
+        get { return _personalReplayClips; }
+    }
     public Task MatchHistorySaveTask { get { return _matchHistorySaveTask; } }
     public MatchParticipant LocalParticipant
     {
@@ -367,11 +375,13 @@ public sealed class MatchManager : BaseMgr<MatchManager>
         LocalChatService.Clear("Match");
         _matchSceneHandle = SceneManager.GetActiveScene().handle;
         _matchHistorySaveTask = null;
+        _localMatchSettled = false;
         _config = config;
         _historyAccountId = AccountDataService.ActiveAccountId;
         _highlightTracker = new MatchHighlightTracker(
             new MatchHighlightConfig(config.Registry));
         _highlightTracker.PeakChanged += HandleHighlightPeakChanged;
+        _highlightTracker.PersonalPeakChanged += HandlePersonalHighlightPeakChanged;
         _replayRecorder = new MatchReplayRecorder(_highlightTracker.Config);
         _replayTransport = new LocalMatchReplayTransport();
         InitializeRoundStructure();
@@ -388,6 +398,21 @@ public sealed class MatchManager : BaseMgr<MatchManager>
         return true;
     }
 
+    public void ConfigureSavedReplay(MatchConfig config)
+    {
+        ResetRuntimeData();
+        _config = config;
+        _rules = null;
+        _state = MatchState.Idle;
+        _localMatchSettled = true;
+        _matchSceneHandle = SceneManager.GetActiveScene().handle;
+        if (config != null)
+        {
+            BuildRoster(config.Slots);
+        }
+        RosterChanged?.Invoke();
+    }
+
     public void StopMatch()
     {
         StopMatch(false);
@@ -397,6 +422,10 @@ public sealed class MatchManager : BaseMgr<MatchManager>
     {
         if (leavingScene)
         {
+            if (_state != MatchState.Idle && _state != MatchState.MatchOver)
+            {
+                SettleLocalMatch(GetForfeitWinningTeam());
+            }
             SuspendLiveGameplay();
             SuspendSceneExitInput();
         }
@@ -521,11 +550,32 @@ public sealed class MatchManager : BaseMgr<MatchManager>
         }
 
         SetMovementLocked(true);
-        SetState(MatchState.MatchOver, winningTeam,
-            () => _bestReplayClip = _replayRecorder?.BuildClip(_config, _roster));
+        SetState(MatchState.MatchOver, winningTeam, BuildFinishedReplayClips);
         _nextRoundStartTime = -1f;
-        SaveLocalMatchHistory(winningTeam);
+        SettleLocalMatch(winningTeam);
         MatchFinished?.Invoke(winningTeam);
+    }
+
+    private void BuildFinishedReplayClips()
+    {
+        _personalReplayClips.Clear();
+        if (_replayRecorder == null)
+        {
+            _bestReplayClip = null;
+            return;
+        }
+
+        IReadOnlyDictionary<int, MatchReplayClip> clips =
+            _replayRecorder.BuildPersonalClips(_config, _roster);
+        foreach (KeyValuePair<int, MatchReplayClip> entry in clips)
+        {
+            _personalReplayClips.Add(entry.Key, entry.Value);
+        }
+
+        MatchHighlightPeak best = BestHighlight;
+        _bestReplayClip = best != null &&
+            _personalReplayClips.TryGetValue(best.ParticipantSlot, out MatchReplayClip winner)
+            ? winner : null;
     }
 
     public MatchReplayClip CreateReplayPreview()
@@ -643,25 +693,110 @@ public sealed class MatchManager : BaseMgr<MatchManager>
         _postMatchGameplaySuspended = false;
     }
 
-    private void SaveLocalMatchHistory(int winningTeam)
+    private void SettleLocalMatch(int winningTeam)
     {
         MatchParticipant local = LocalParticipant;
-        if (local == null || _config == null)
+        if (_localMatchSettled || local == null || _config == null)
         {
             return;
         }
+        _localMatchSettled = true;
+        GameplayMatchLifecycleState result = CreateLifecycleState(_state, winningTeam);
+        string rulesType = _config.Registry.GetString("rules.type",
+            _config.Mode && _config.Mode.Kind == ModeKind.Solo ? "solo" : string.Empty);
+        int hostileScore = result.HostileScore;
+        if (string.Equals(rulesType, "solo", StringComparison.OrdinalIgnoreCase))
+        {
+            hostileScore = 0;
+            for (int i = 0; i < _roster.Count; i++)
+                if (_roster[i] != local) hostileScore = Mathf.Max(hostileScore, _roster[i].Kills);
+        }
         MatchHistoryRecord record = new MatchHistoryRecord(
-            _config, _roster, local, winningTeam);
-        _matchHistorySaveTask = SaveLocalMatchHistoryAsync(_historyAccountId, record);
+            _config, _roster, local, winningTeam, result.FriendlyScore, hostileScore);
+        record.SetHighlightSlot(_highlightTracker != null && _highlightTracker.BestPeak != null
+            ? _highlightTracker.BestPeak.ParticipantSlot : -1);
+        Task historySave = SettleLocalMatchAsync(_historyAccountId, record);
+        Task replaySave = _state == MatchState.MatchOver && !local.IsAI &&
+            _personalReplayClips.TryGetValue(local.Slot, out MatchReplayClip clip)
+            ? SaveLocalReplayAsync(_historyAccountId, record, local, clip)
+            : Task.CompletedTask;
+        _matchHistorySaveTask = Task.WhenAll(historySave, replaySave);
     }
 
-    private static async System.Threading.Tasks.Task SaveLocalMatchHistoryAsync(
+    private async Task SaveLocalReplayAsync(string accountId, MatchHistoryRecord matchRecord,
+        MatchParticipant participant, MatchReplayClip clip)
+    {
+        try
+        {
+            if (_accountReplayService == null)
+            {
+                _accountReplayService = AccountReplayService.CreateLocalService();
+            }
+
+            string modelId = participant.ConfiguredModelId;
+            if (string.IsNullOrWhiteSpace(modelId) && clip.Bootstraps.Count > 0)
+            {
+                List<MatchReplayActorBootstrap> actors = clip.Bootstraps[0].Actors;
+                for (int i = 0; i < actors.Count; i++)
+                {
+                    if (actors[i].Slot == participant.Slot)
+                    {
+                        modelId = actors[i].ModelId;
+                        break;
+                    }
+                }
+            }
+
+            AccountReplayRecord replayRecord = new AccountReplayRecord
+            {
+                ReplayId = Guid.NewGuid().ToString("N"),
+                MatchId = matchRecord.MatchId,
+                CreatedAtUtc = matchRecord.FinishedAtUtc,
+                ModeId = matchRecord.ModeId,
+                ModeName = matchRecord.ModeName,
+                MapId = matchRecord.MapId,
+                MapName = matchRecord.MapName,
+                MapPreviewResourceId = matchRecord.MapPreviewResourceId,
+                ModelId = modelId,
+                Kind = clip.Kind,
+                Duration = clip.Duration
+            };
+            if (!await _accountReplayService.SaveReplayAsync(accountId, replayRecord, clip))
+            {
+                Debug.LogWarning("记录本人最佳回放失败：回放文件未成功写入。");
+            }
+        }
+        catch (Exception exception)
+        {
+            Debug.LogWarning("记录本人最佳回放失败：" + exception.Message);
+        }
+    }
+
+    private int GetForfeitWinningTeam()
+    {
+        MatchParticipant local = LocalParticipant;
+        if (local == null)
+        {
+            return -1;
+        }
+        for (int i = 0; i < _roster.Count; i++)
+        {
+            MatchParticipant participant = _roster[i];
+            if (participant != null && participant.Team != local.Team)
+            {
+                return participant.Team;
+            }
+        }
+        return local.Team == int.MaxValue ? local.Team - 1 : local.Team + 1;
+    }
+
+    private static async System.Threading.Tasks.Task SettleLocalMatchAsync(
         string accountId,
         MatchHistoryRecord record)
     {
         try
         {
-            if (!await MatchHistoryService.RecordCompletedMatchAsync(accountId, record))
+            if (!await MatchHistoryService.SettleMatchAsync(accountId, record))
             {
                 Debug.LogError("记录本场战绩失败：本地账户数据未成功写入。");
             }
@@ -1123,7 +1258,7 @@ public sealed class MatchManager : BaseMgr<MatchManager>
             int headshotScore = result.WasHeadshot
                 ? _config.Registry.GetInt("score.headshotBonus", 25)
                 : 0;
-            attackerOwner.AddKill(killScore + headshotScore);
+            attackerOwner.RecordKill(killScore + headshotScore, result.WasHeadshot);
             attackerOwner.RecordScoreReached(++_nextKillSequence);
             AddTeamScore(attackerActor.Team, 1);
             ParticipantStatChanged?.Invoke(attackerOwner);
@@ -1183,6 +1318,11 @@ public sealed class MatchManager : BaseMgr<MatchManager>
     {
         _replayRecorder?.SelectPeak(peak);
         HighlightPeakChanged?.Invoke(peak);
+    }
+
+    private void HandlePersonalHighlightPeakChanged(MatchHighlightPeak peak)
+    {
+        _replayRecorder?.SelectPersonalPeak(peak);
     }
 
     private void HandleParticipantRespawned()
@@ -1421,6 +1561,7 @@ public sealed class MatchManager : BaseMgr<MatchManager>
         if (_highlightTracker != null)
         {
             _highlightTracker.PeakChanged -= HandleHighlightPeakChanged;
+            _highlightTracker.PersonalPeakChanged -= HandlePersonalHighlightPeakChanged;
             _highlightTracker.Reset();
             _highlightTracker = null;
         }
@@ -1428,6 +1569,7 @@ public sealed class MatchManager : BaseMgr<MatchManager>
         _replayRecorder = null;
         _replayTransport = null;
         _bestReplayClip = null;
+        _personalReplayClips.Clear();
         _matchTimelineTime = 0d;
         if (restoreExistingActors)
         {
@@ -2074,6 +2216,12 @@ public sealed class MatchManager : BaseMgr<MatchManager>
         {
             return;
         }
+        FirstPersonCameraCtrl camera = participant.Info.GetComponentInChildren<FirstPersonCameraCtrl>(true);
+        if (camera)
+        {
+            camera.SetThirdPersonAllowed(_config == null ||
+                _config.Registry.GetBool("camera.allowThirdPerson", true));
+        }
         if (participant.Health)
         {
             bool recoveryEnabled = _config.Mode.Kind != ModeKind.Bomb &&
@@ -2201,6 +2349,8 @@ public sealed class MatchManager : BaseMgr<MatchManager>
                 boundInfo);
             return;
         }
+
+        participant.CaptureSelectedPrimaryWeapon(inventory.PrimaryWeaponResourceId);
 
         if (_roundStartRequested)
         {

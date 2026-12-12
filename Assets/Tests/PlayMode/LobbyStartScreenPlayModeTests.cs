@@ -229,6 +229,53 @@ namespace GunDemo.Tests
         }
 
         [UnityTest]
+        public IEnumerator FirstEntrySavesAppliedCharacterWhenAccountHasNoSavedModel()
+        {
+            object account = RuntimeType("AccountDataService").GetProperty("Current",
+                BindingFlags.Public | BindingFlags.Static).GetValue(null);
+            object data = Field(account, "_data");
+            FieldInfo identityField = data.GetType().GetField("Identity", BindingFlags.Public | BindingFlags.Instance);
+            object identity = identityField.GetValue(data);
+            FieldInfo modelIdField = identity.GetType().GetField("LastModelId",
+                BindingFlags.Public | BindingFlags.Instance);
+            modelIdField.SetValue(identity, string.Empty);
+            Assert.That((bool)Call(account, "SaveChanged"), Is.True);
+            Assert.That(Property<string>(account, "LastModelId"), Is.Empty);
+
+            CreateScreenPlayer();
+            Component model = _player.GetComponent(RuntimeType("LobbyCharacterModelCtrl"));
+            yield return WaitUntil(() => Property<System.Threading.Tasks.Task>(model, "InitialModelLoad").IsCompleted &&
+                Property<Animator>(model, "CurrentBodyAnimator") &&
+                Property<string>(account, "LastModelId") == Property<string>(model, "CurrentModelId"),
+                20f, "首次进入大厅后没有保存成功应用的默认角色。");
+
+            Assert.That(Property<string>(account, "LastModelId"), Is.EqualTo(Property<string>(model, "CurrentModelId")));
+        }
+
+        [UnityTest]
+        public IEnumerator FirstEntryKeepsGameplayInputLockedUntilStartScreenIsReady()
+        {
+            CreateScreenPlayer();
+            CreateWeaponDisplay();
+            yield return CreateScreenHost(waitForReady: false);
+            Component input = _player.GetComponent(RuntimeType("LobbyPlayerInputCtrl"));
+            bool observedLoading = false;
+            while (Property<bool>(_screen, "IsEntryLoading"))
+            {
+                observedLoading = true;
+                Assert.That(Property<bool>(_screen, "IsOpen"), Is.True);
+                Assert.That(StaticProperty<bool>("GameplayModalSession", "IsAnyActive"), Is.True);
+                Assert.That(Property<bool>(input, "IsGameplayInputBlocked"), Is.True,
+                    "大厅加载遮罩退场前不能释放角色操作权。");
+                yield return null;
+            }
+            Assert.That(observedLoading, Is.True);
+            Assert.That(Property<bool>(_screen, "IsReady"), Is.True,
+                "首次进入必须完成开始界面资源加载和角色绑定，不能失败后直接交还角色控制。");
+            AssertPresentationLocked();
+        }
+
+        [UnityTest]
         public IEnumerator SavedVisibleCharacterPlaysWallLeanAndStandUpOnItsSkeleton()
         {
             yield return CreateScreen();
@@ -499,6 +546,10 @@ namespace GunDemo.Tests
             Quaternion[] lastTimelinePose = null;
             Quaternion[] lastPresentationPose = null;
             var gameplayPoses = new List<Quaternion[]>();
+            Vector3[] lastTimelinePositions = null;
+            Vector3[] lastPresentationPositions = null;
+            var gameplayPositions = new List<Vector3[]>();
+            Vector3 modelScale = animator.transform.lossyScale;
             int sampledFrame = -1;
             StopRecordingCameraFrames();
             _cameraFrameRecorder = (context, camera) =>
@@ -508,14 +559,19 @@ namespace GunDemo.Tests
                 {
                     sampledFrame = Time.frameCount;
                     lastPresentationPose = ReadSkeletonPose(animator);
+                    lastPresentationPositions = ReadHandoffBonePositions(animator);
                     if (!(bool)Field(_screen, "_gameplayRestored") &&
                         director.time > Property<double>(stand, "end"))
+                    {
                         lastTimelinePose = lastPresentationPose;
+                        lastTimelinePositions = lastPresentationPositions;
+                    }
                 }
                 else if (camera == _gameplayCamera && gameplayPoses.Count < 3)
                 {
                     sampledFrame = Time.frameCount;
                     gameplayPoses.Add(ReadSkeletonPose(animator));
+                    gameplayPositions.Add(ReadHandoffBonePositions(animator));
                 }
             };
             RenderPipelineManager.beginCameraRendering += _cameraFrameRecorder;
@@ -537,6 +593,19 @@ namespace GunDemo.Tests
             Assert.That(timelineToGameplay, Is.LessThan(4f), "站立片段交回大厅 Animator 时不能突然换姿势。");
             Assert.That(cameraHandoff, Is.LessThan(4f));
             Assert.That(PoseAngle(gameplayPoses[0], gameplayPoses[2]), Is.LessThan(2f));
+            Assert.That(animator.transform.lossyScale, Is.EqualTo(modelScale));
+            foreach (Vector3[] positions in new[] { lastPresentationPositions, gameplayPositions[0], gameplayPositions[2] })
+            {
+                for (int i = 0; i < lastTimelinePositions.Length; i++)
+                {
+                    float displacement = Vector3.Distance(lastTimelinePositions[i], positions[i]);
+                    TestContext.WriteLine("交接骨骼 " + i + " 位移：" + displacement +
+                        "；Timeline：" + lastTimelinePositions[i].ToString("F6") +
+                        "；交接后：" + positions[i].ToString("F6"));
+                    Assert.That(displacement, Is.LessThan(0.005f),
+                        "骨盆、头和双脚在交接时不能突然抬高或平移。");
+                }
+            }
             AssertRestored();
         }
 
@@ -1070,6 +1139,18 @@ namespace GunDemo.Tests
                 pose[i] = bone.localRotation;
             }
             return pose;
+        }
+
+        private static Vector3[] ReadHandoffBonePositions(Animator animator)
+        {
+            HumanBodyBones[] bones =
+            {
+                HumanBodyBones.Hips, HumanBodyBones.Head,
+                HumanBodyBones.LeftFoot, HumanBodyBones.RightFoot
+            };
+            var positions = new Vector3[bones.Length];
+            for (int i = 0; i < bones.Length; i++) positions[i] = animator.GetBoneTransform(bones[i]).position;
+            return positions;
         }
 
         private static float LargestPoseChange(IReadOnlyList<Quaternion[]> poses)

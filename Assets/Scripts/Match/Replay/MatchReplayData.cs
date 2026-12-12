@@ -56,6 +56,12 @@ public sealed class MatchReplayFrame
     public List<MatchReplayActorFrame> Actors = new List<MatchReplayActorFrame>();
 }
 
+public enum MatchReplayKind
+{
+    MatchBest,
+    PersonalBest
+}
+
 [Serializable]
 public sealed class MatchReplayClip
 {
@@ -64,17 +70,32 @@ public sealed class MatchReplayClip
     public int Version = CurrentVersion;
     public string ModeId;
     public string MapId;
+    public string SceneResourceId;
+    public ModeKind ModeKind;
+    public List<ModeConfigItem> RuleSettings = new List<ModeConfigItem>();
+    public MatchReplayKind Kind;
     public int HighlightSlot = -1;
     public int HighlightOwnerSlot = -1;
     public string HighlightPlayerName;
     public int FinalKills;
     public int FinalDeaths;
     public int FinalAssists;
+    public float HighlightScore;
     public double StartTime;
     public double PeakTime;
     public double EndTime;
     public List<MatchReplayBootstrap> Bootstraps = new List<MatchReplayBootstrap>();
     public MatchReplayInstructionStream Instructions = new MatchReplayInstructionStream();
+
+    public string Title
+    {
+        get { return GetTitle(Kind); }
+    }
+
+    public static string GetTitle(MatchReplayKind kind)
+    {
+        return kind == MatchReplayKind.PersonalBest ? "亮眼表现" : "全场最佳";
+    }
 
     public float Duration
     {

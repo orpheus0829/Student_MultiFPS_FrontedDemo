@@ -43,6 +43,9 @@ namespace GunDemo.Tests
                     new object[] { "test.identity" }, null);
                 MethodInfo setNickname = serviceType.GetMethod("SetNickname");
                 MethodInfo setModel = serviceType.GetMethod("SetLastModelId");
+                MethodInfo setAvatar = serviceType.GetMethod("SetAvatarId");
+                Assert.That(serviceType.GetProperty("AvatarId").GetValue(service), Is.Empty);
+                Assert.That(setAvatar.Invoke(service, new object[] { " avatar.ellen " }), Is.True);
                 MethodInfo setGlove = serviceType.GetMethod("SetGloveSkin");
                 Assert.That(serviceType.GetProperty("GloveSkinResourceId").GetValue(service),
                     Is.EqualTo("character.glove.default.data"));
@@ -50,6 +53,8 @@ namespace GunDemo.Tests
                 object reloaded = Activator.CreateInstance(serviceType,
                     BindingFlags.Instance | BindingFlags.NonPublic, null,
                     new object[] { "test.identity" }, null);
+                Assert.That(serviceType.GetProperty("AvatarId").GetValue(reloaded),
+                    Is.EqualTo("avatar.ellen"));
                 Assert.That(serviceType.GetProperty("GloveSkinResourceId").GetValue(reloaded),
                     Is.EqualTo("character.glove.bluewhite.data"));
                 Assert.That(serviceType.GetProperty("Loadout").GetValue(service), Is.Null);
@@ -84,6 +89,9 @@ namespace GunDemo.Tests
                 Assert.That(((IList)serviceType.GetProperty("MatchHistory").GetValue(service)).Count, Is.EqualTo(1));
                 object snapshot = serviceType.GetProperty("Identity").GetValue(service);
                 SetField(snapshot, "Nickname", "外部修改");
+                SetField(snapshot, "AvatarId", "avatar.changed");
+                Assert.That(serviceType.GetProperty("AvatarId").GetValue(service),
+                    Is.EqualTo("avatar.ellen"));
                 Assert.That(serviceType.GetProperty("Nickname").GetValue(service), Is.EqualTo("测试玩家"));
                 Assert.That(setNickname.Invoke(service, new object[] { " " }), Is.False);
 
@@ -93,6 +101,10 @@ namespace GunDemo.Tests
                 Assert.That(setNickname.Invoke(service, new object[] { "写入失败" }), Is.False);
                 LogAssert.Expect(LogType.Error, new Regex("保存账户数据失败"));
                 Assert.That(setModel.Invoke(service, new object[] { "character.belle" }), Is.False);
+                LogAssert.Expect(LogType.Error, new Regex("保存账户数据失败"));
+                Assert.That(setAvatar.Invoke(service, new object[] { "avatar.other" }), Is.False);
+                Assert.That(serviceType.GetProperty("AvatarId").GetValue(service),
+                    Is.EqualTo("avatar.ellen"));
                 LogAssert.Expect(LogType.Error, new Regex("保存账户数据失败"));
                 Assert.That(setGlove.Invoke(service, new object[] { "character.glove.default.data" }), Is.False);
                 Assert.That(serviceType.GetProperty("GloveSkinResourceId").GetValue(service),
@@ -157,6 +169,7 @@ namespace GunDemo.Tests
             object identity = GetField(source, "Identity");
             SetField(identity, "Nickname", "测试玩家");
             SetField(identity, "LastModelId", "character.ellen");
+            SetField(identity, "AvatarId", "avatar.ellen");
             object preferences = GetField(source, "Preferences");
             SetField(preferences, "Volumes", new[] { 0.5f, 0.3f });
             object range = GetField(source, "ShootingRange");
@@ -167,6 +180,7 @@ namespace GunDemo.Tests
             Assert.That(GetField(loadedIdentity, "Nickname"), Is.EqualTo("测试玩家"));
             Assert.That(GetField(loadedIdentity, "LastModelId"),
                 Is.EqualTo("character.ellen"));
+            Assert.That(GetField(loadedIdentity, "AvatarId"), Is.EqualTo("avatar.ellen"));
             object loadedPreferences = GetField(loaded, "Preferences");
             Assert.That(((float[])GetField(loadedPreferences, "Volumes"))[0],
                 Is.EqualTo(0.5f));

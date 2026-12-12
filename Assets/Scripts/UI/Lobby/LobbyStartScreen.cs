@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Threading.Tasks;
 using TMPro;
 using UnityEngine;
 using UnityEngine.Playables;
@@ -24,13 +25,25 @@ public sealed class LobbyStartScreen : MonoBehaviour
     [SerializeField, InspectorName("展示相机")] private Camera _presentationCamera;
     [SerializeField, InspectorName("Timeline 机位")] private Transform _cameraPose;
     [SerializeField, InspectorName("待机 Timeline")] private PlayableDirector _idleDirector;
-    [SerializeField, InspectorName("玩家待机动画轨道")] private AnimationTrack _idlePlayerAnimationTrack;
+    [SerializeField, ResourceId(typeof(TimelineAsset)), InspectorName("待机 Timeline 资源 ID")]
+    private string _idleTimelineResourceId = "animation.lobby.timeline.idle";
+    [SerializeField, InspectorName("玩家待机动画轨道名")]
+    private string _idlePlayerAnimationTrackName = "玩家 · 随机靠墙待机";
+    [NonSerialized] private AnimationTrack _idlePlayerAnimationTrack;
     [SerializeField, InspectorName("开始 Timeline")] private PlayableDirector _startDirector;
-    [SerializeField, InspectorName("玩家起身动画轨道")] private AnimationTrack _playerAnimationTrack;
+    [SerializeField, ResourceId(typeof(TimelineAsset)), InspectorName("开始 Timeline 资源 ID")]
+    private string _startTimelineResourceId = "animation.lobby.timeline.enter";
+    [SerializeField, InspectorName("玩家起身动画轨道名")]
+    private string _playerAnimationTrackName = "玩家 · 起身";
+    [NonSerialized] private AnimationTrack _playerAnimationTrack;
     [Header("随机待机")]
-    [SerializeField, InspectorName("候选待机动作")] private AnimationClip[] _idleClips = Array.Empty<AnimationClip>();
+    [SerializeField, ResourceId(typeof(AnimationClip)), InspectorName("候选待机动作资源 ID")]
+    private string[] _idleClipResourceIds = Array.Empty<string>();
+    [NonSerialized] private AnimationClip[] _idleClips = Array.Empty<AnimationClip>();
     [Header("进入大厅")]
     [SerializeField, InspectorName("大厅加载遮罩")] private SceneTransitionView _entryLoadingView;
+    [SerializeField, ResourceId(typeof(AudioClip)), InspectorName("大厅音乐资源 ID")]
+    private string _lobbyMusicResourceId = "audio.music.bgm_ambient_loop_01";
     [SerializeField, Min(0f), InspectorName("标题按钮渐隐时间")] private float _fadeDuration = 0.8f;
 
     private static bool _shownThisSession;
@@ -55,6 +68,7 @@ public sealed class LobbyStartScreen : MonoBehaviour
     private bool _transitioning;
     private bool _openingSettings;
     private PauseSettingsMenuUI _settingsMenu;
+    private ResourceScope _presentationResourceScope;
     private double _startTime;
     private double _startDuration;
     private float _transitionTime;
@@ -123,9 +137,22 @@ public sealed class LobbyStartScreen : MonoBehaviour
             Finish(true);
             yield break;
         }
+        Task loadTask = LoadPresentationAssetsAsync();
+        while (!loadTask.IsCompleted) yield return null;
+        if (loadTask.IsFaulted)
+        {
+            Debug.LogException(loadTask.Exception, this);
+            yield return CompleteEntry();
+            Finish(true);
+            yield break;
+        }
         PauseBehaviour(_player.GetComponent<LobbyPlayerMoveCtrl>());
         PauseBehaviour(_player.GetComponent<LobbyPlayerAnimationCtrl>());
         PauseBehaviour(_player.GetComponent<PlayerInteractionCtrl>());
+        ConfigureDirector(_idleDirector);
+        ConfigureDirector(_startDirector);
+        BindPresentationTimeline(_idleDirector, _idlePlayerAnimationTrackName, true);
+        BindPresentationTimeline(_startDirector, _playerAnimationTrackName, false);
         if (!_presentationCamera ||
             !_startDirector || !_startDirector.playableAsset || !_menuGroup || !_playerAnimationTrack ||
             !_cameraPose || !_idleDirector || !_idleDirector.playableAsset || !_idlePlayerAnimationTrack)
@@ -143,6 +170,7 @@ public sealed class LobbyStartScreen : MonoBehaviour
         _originalPosition = _player.transform.position;
         _originalRotation = _player.transform.rotation;
         if (_playerAnchor) MovePlayer(_playerAnchor.position, _playerAnchor.rotation);
+        SettlePlayerOnGround();
         _cameraController = _player.GetComponentInChildren<LobbyPlayerCameraCtrl>(true);
         _gameplayCamera = _cameraController ? _cameraController.ViewCamera : null;
         if (!_gameplayCamera)
@@ -159,8 +187,6 @@ public sealed class LobbyStartScreen : MonoBehaviour
             PauseBehaviour(listener);
         if (_presentationRoot) _presentationRoot.SetActive(true);
         _presentationCamera.enabled = true;
-        ConfigureDirector(_idleDirector);
-        ConfigureDirector(_startDirector);
         _idleDirector.SetGenericBinding(_idlePlayerAnimationTrack, _animator);
         if (_playerAnimationTrack) _startDirector.SetGenericBinding(_playerAnimationTrack, _animator);
         _idleAnimation = new LobbyStartIdleAnimation(_idleDirector, _idlePlayerAnimationTrack, _idleClips);
@@ -182,6 +208,55 @@ public sealed class LobbyStartScreen : MonoBehaviour
         yield return WaitForEntryAssets(model);
         _ready = true;
         yield return CompleteEntry();
+    }
+
+    private async Task LoadPresentationAssetsAsync()
+    {
+        _presentationResourceScope = new ResourceScope(ResourceMgr.instance);
+        if (!string.IsNullOrWhiteSpace(_idleTimelineResourceId))
+        {
+            TimelineAsset idleTimeline = await _presentationResourceScope
+                .LoadAsync<TimelineAsset>(_idleTimelineResourceId);
+            if (!idleTimeline) throw new InvalidOperationException("大厅待机 Timeline 地址无效。");
+            _idleDirector.playableAsset = idleTimeline;
+        }
+        if (!string.IsNullOrWhiteSpace(_startTimelineResourceId))
+        {
+            TimelineAsset startTimeline = await _presentationResourceScope
+                .LoadAsync<TimelineAsset>(_startTimelineResourceId);
+            if (!startTimeline) throw new InvalidOperationException("大厅起身 Timeline 地址无效。");
+            _startDirector.playableAsset = startTimeline;
+        }
+        List<AnimationClip> clips = new List<AnimationClip>();
+        for (int i = 0; i < _idleClipResourceIds.Length; i++)
+        {
+            string resourceId = _idleClipResourceIds[i];
+            if (string.IsNullOrWhiteSpace(resourceId)) continue;
+            AnimationClip clip = await _presentationResourceScope.LoadAsync<AnimationClip>(resourceId);
+            if (clip) clips.Add(clip);
+        }
+        if (clips.Count > 0) _idleClips = clips.ToArray();
+    }
+
+    private void BindPresentationTimeline(PlayableDirector director, string playerTrackName, bool idle)
+    {
+        if (!director || !(director.playableAsset is TimelineAsset timeline)) return;
+        AnimationTrack playerTrack = null;
+        foreach (TrackAsset track in timeline.GetOutputTracks())
+        {
+            if (!(track is AnimationTrack animationTrack)) continue;
+            if (string.Equals(track.name, playerTrackName, StringComparison.Ordinal))
+            {
+                playerTrack = animationTrack;
+            }
+            else if (track.name.IndexOf("CameraPose", StringComparison.OrdinalIgnoreCase) >= 0 &&
+                _cameraPose && _cameraPose.TryGetComponent(out Animator cameraAnimator))
+            {
+                director.SetGenericBinding(track, cameraAnimator);
+            }
+        }
+        if (idle) _idlePlayerAnimationTrack = playerTrack;
+        else _playerAnimationTrack = playerTrack;
     }
 
     private IEnumerator WaitForEntryAssets(LobbyCharacterModelCtrl model)
@@ -231,7 +306,14 @@ public sealed class LobbyStartScreen : MonoBehaviour
             if (leaving.IsFaulted) Debug.LogException(leaving.Exception, this);
         }
         IsEntryLoading = false;
+        StartLobbyMusic();
         if (_ready && _menuGroup) _menuGroup.interactable = true;
+    }
+
+    private void StartLobbyMusic()
+    {
+        if (string.IsNullOrWhiteSpace(_lobbyMusicResourceId) || !AudioMgr.instance) return;
+        _ = AudioMgr.instance.PlayMusicAsync(_lobbyMusicResourceId, true);
     }
 
     private void Update()
@@ -273,8 +355,10 @@ public sealed class LobbyStartScreen : MonoBehaviour
     private void RestoreGameplayPose()
     {
         _startDirector.Stop();
-        _animator.applyRootMotion = _applyRootMotion;
+        _animator.applyRootMotion = false;
         _animator.transform.SetLocalPositionAndRotation(_modelLocalPosition, _modelLocalRotation);
+        RestoreIdleAnimationPose();
+        _animator.applyRootMotion = _applyRootMotion;
         MovePlayer(_gameplayPosition, _gameplayRotation);
         Physics.SyncTransforms();
         _cameraController.RefreshView(true);
@@ -282,6 +366,34 @@ public sealed class LobbyStartScreen : MonoBehaviour
         RestoreBehaviour(_player.GetComponent<LobbyPlayerAnimationCtrl>());
         _gameplayRestored = true;
         _gameplayRestoredFrame = Time.frameCount;
+    }
+
+    private void RestoreIdleAnimationPose()
+    {
+        if (!_animator || !_animator.runtimeAnimatorController) return;
+        int idleState = Animator.StringToHash("Idle");
+        if (!_animator.HasState(0, idleState)) return;
+        _animator.SetFloat(Animator.StringToHash("MoveX"), 0f);
+        _animator.SetFloat(Animator.StringToHash("MoveY"), 0f);
+        _animator.SetFloat(Animator.StringToHash("Speed"), 0f);
+        _animator.SetBool(Animator.StringToHash("Sprinting"), false);
+        float normalizedTime = 0f;
+        if (_playerAnimationTrack)
+        {
+            TimelineClip finalClip = null;
+            foreach (TimelineClip clip in _playerAnimationTrack.GetClips())
+                if (clip.end >= _startDuration - 0.001d && (finalClip == null || clip.end > finalClip.end))
+                    finalClip = clip;
+            AnimationPlayableAsset animation = finalClip?.asset as AnimationPlayableAsset;
+            AnimationClip source = animation ? animation.clip : null;
+            if (source && source.length > 0f && source.name == "Idle")
+            {
+                double sampledTime = finalClip.clipIn + finalClip.duration * finalClip.timeScale;
+                normalizedTime = Mathf.Repeat((float)(sampledTime / source.length), 1f);
+            }
+        }
+        _animator.Play(idleState, 0, normalizedTime);
+        _animator.Update(0f);
     }
 
     public void BeginGame()
@@ -328,18 +440,7 @@ public sealed class LobbyStartScreen : MonoBehaviour
         Quaternion rotationDelta = modelRotation * Quaternion.Inverse(_animator.transform.rotation);
         Vector3 modelOffset = _animator.transform.position - _player.transform.position;
         MovePlayer(modelPosition - rotationDelta * modelOffset, rotationDelta * playerRotation);
-        Physics.SyncTransforms();
-        CharacterController controller = _player.GetComponent<CharacterController>();
-        if (controller && controller.enabled)
-        {
-            float groundProbeDistance = Mathf.Max(controller.skinWidth, 0.001f);
-            for (int i = 0; i < 8; i++)
-            {
-                Vector3 previous = _player.transform.position;
-                controller.Move(Vector3.down * groundProbeDistance);
-                if (controller.isGrounded && Vector3.Distance(previous, _player.transform.position) < 0.0001f) break;
-            }
-        }
+        SettlePlayerOnGround();
         _gameplayPosition = _player.transform.position;
         _gameplayRotation = _player.transform.rotation;
         _cameraController.RefreshView(true);
@@ -349,6 +450,20 @@ public sealed class LobbyStartScreen : MonoBehaviour
         MovePlayer(playerPosition, playerRotation);
         _animator.transform.SetLocalPositionAndRotation(_modelLocalPosition, _modelLocalRotation);
         Physics.SyncTransforms();
+    }
+
+    private void SettlePlayerOnGround()
+    {
+        Physics.SyncTransforms();
+        CharacterController controller = _player.GetComponent<CharacterController>();
+        if (!controller || !controller.enabled) return;
+        float groundProbeDistance = Mathf.Max(controller.skinWidth, 0.001f);
+        for (int i = 0; i < 8; i++)
+        {
+            Vector3 previous = _player.transform.position;
+            controller.Move(Vector3.down * groundProbeDistance);
+            if (controller.isGrounded && Vector3.Distance(previous, _player.transform.position) < 0.0001f) break;
+        }
     }
 
     private async void OpenSettings()
@@ -411,6 +526,11 @@ public sealed class LobbyStartScreen : MonoBehaviour
         _hiddenRaycasters.Clear();
         _modal?.Release();
         _modal = null;
+        _presentationResourceScope?.Dispose();
+        _presentationResourceScope = null;
+        _idleClips = Array.Empty<AnimationClip>();
+        _idlePlayerAnimationTrack = null;
+        _playerAnimationTrack = null;
         if (completed && !GameplayModalSession.IsAnyActive)
         {
             Cursor.lockState = CursorLockMode.Locked;
@@ -484,6 +604,14 @@ public sealed class LobbyStartScreen : MonoBehaviour
         if (!director || !director.playableAsset) return;
         director.time = time;
         director.Evaluate();
+    }
+
+    private void OnDestroy()
+    {
+        if (AudioMgr.instance)
+        {
+            AudioMgr.instance.StopMusicIfPlaying(_lobbyMusicResourceId);
+        }
     }
 
     private static float Progress(float time, float duration) => duration <= 0f ? 1f : Mathf.Clamp01(time / duration);

@@ -9,6 +9,8 @@ public sealed class ScoreboardPlayerRowUI : MonoBehaviour
     [SerializeField] private Image _teamStripe;
     [SerializeField] private TMP_Text _rankText;
     [SerializeField] private TMP_Text _nameText;
+    [SerializeField] private Image _portrait;
+    [SerializeField] private Image _primaryWeaponSilhouette;
     [SerializeField] private LayoutElement _nameLayout;
     [SerializeField] private Image _deadIcon;
     [SerializeField] private Image _deadOverlay;
@@ -60,7 +62,22 @@ public sealed class ScoreboardPlayerRowUI : MonoBehaviour
 
     public void Clear()
     {
+        SetIdentityVisuals(null, null, false);
         gameObject.SetActive(false);
+    }
+
+    public void SetIdentityVisuals(Sprite portrait, Sprite primaryWeapon, bool showWeapon)
+    {
+        if (_portrait)
+        {
+            _portrait.sprite = portrait;
+            _portrait.gameObject.SetActive(portrait);
+        }
+        if (_primaryWeaponSilhouette)
+        {
+            _primaryWeaponSilhouette.sprite = primaryWeapon;
+            _primaryWeaponSilhouette.gameObject.SetActive(showWeapon && primaryWeapon);
+        }
     }
 
     private static void SetStat(TMP_Text text, string value)

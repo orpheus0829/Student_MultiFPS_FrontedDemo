@@ -187,6 +187,53 @@ public sealed class MatchSetupContentTests
     }
 
     [Test]
+    public void MatchSetupTablet_ThirdPersonToggleIsVisibleConnectedAndEnabledByDefault()
+    {
+        GameObject tablet = AssetDatabase.LoadAssetAtPath<GameObject>(
+            "Assets/Prefabs/UI/MatchSetup/MatchSetupTablet.prefab");
+        Assert.That(tablet, Is.Not.Null);
+        Component view = tablet.GetComponentsInChildren<Component>(true)
+            .FirstOrDefault(item => item && item.GetType().Name == "MatchSetupTabletView");
+        Assert.That(view, Is.Not.Null);
+
+        SerializedObject serialized = new SerializedObject(view);
+        Component toggle = serialized.FindProperty("_thirdPersonToggle")
+            .objectReferenceValue as Component;
+        Assert.That(toggle, Is.Not.Null);
+        Assert.That(toggle.GetType().Name, Is.EqualTo("Toggle"));
+        Assert.That(toggle.name, Is.EqualTo("ThirdPersonToggle"));
+        Component label = toggle.GetComponentsInChildren<Component>(true)
+            .FirstOrDefault(item => item && item.GetType().Name == "TextMeshProUGUI");
+        Assert.That(label, Is.Not.Null);
+        Assert.That(label.GetType().GetProperty("text").GetValue(label),
+            Is.EqualTo("允许第三人称"));
+        Assert.That(toggle.GetType().GetProperty("isOn").GetValue(toggle), Is.EqualTo(true));
+
+        RectTransform teamPage = tablet.transform.Find(
+            "TabletMotionRoot/ScreenMask/ScreenContentRoot/Pages/TeamPage") as RectTransform;
+        RectTransform toggleRect = toggle.transform as RectTransform;
+        RectTransform startButton = teamPage.Find("StartButton") as RectTransform;
+        Assert.That(teamPage, Is.Not.Null);
+        Assert.That(toggleRect.parent, Is.EqualTo(teamPage));
+        Assert.That(startButton, Is.Not.Null);
+        Rect toggleBounds = GetBoundsInParent(toggleRect, teamPage);
+        Rect pageBounds = teamPage.rect;
+        Rect startBounds = GetBoundsInParent(startButton, teamPage);
+        Assert.That(pageBounds.Contains(toggleBounds.min), Is.True);
+        Assert.That(pageBounds.Contains(toggleBounds.max), Is.True);
+        Assert.That(toggleBounds.Overlaps(startBounds), Is.False);
+    }
+
+    private static Rect GetBoundsInParent(RectTransform child, RectTransform parent)
+    {
+        Vector3[] corners = new Vector3[4];
+        child.GetWorldCorners(corners);
+        Vector3 first = parent.InverseTransformPoint(corners[0]);
+        Vector3 second = parent.InverseTransformPoint(corners[2]);
+        return Rect.MinMaxRect(first.x, first.y, second.x, second.y);
+    }
+
+    [Test]
     public void TestHall_IsNotAFormalBuildScene()
     {
         Assert.That(

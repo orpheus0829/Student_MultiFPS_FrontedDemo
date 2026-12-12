@@ -1,12 +1,31 @@
+using System;
 using System.Collections.Generic;
+using System.Threading.Tasks;
 using UnityEngine;
 
 public static class FootstepAudioService
 {
     private const string CatalogPath = "Combat/FootstepPreviewCatalog";
     private static readonly List<AudioSource> Sources = new List<AudioSource>();
+    private static readonly HashSet<AudioSource> PendingSources = new HashSet<AudioSource>();
+    private static readonly Dictionary<string, AudioClip> Clips =
+        new Dictionary<string, AudioClip>(StringComparer.Ordinal);
+    private static readonly Dictionary<string, List<PendingPlay>> PendingPlays =
+        new Dictionary<string, List<PendingPlay>>(StringComparer.Ordinal);
     private static FootstepSoundCatalog _catalog;
     private static int _stepIndex;
+
+    private readonly struct PendingPlay
+    {
+        public AudioSource Source { get; }
+        public string ResourceId { get; }
+
+        public PendingPlay(AudioSource source, string resourceId)
+        {
+            Source = source;
+            ResourceId = resourceId;
+        }
+    }
 
     public static FootstepSoundCatalog Catalog
     {
@@ -49,19 +68,35 @@ public static class FootstepAudioService
     public static void Play(Vector3 position, float radius, bool running,
         string sceneName, bool lobby, bool shootingRange)
     {
-        AudioClip clip = Catalog
-            ? Catalog.GetClip(sceneName, running, _stepIndex++, shootingRange)
-            : null;
-        if (!clip)
+        FootstepSoundCatalog catalog = Catalog;
+        string resourceId = catalog
+            ? catalog.GetResourceId(sceneName, running, _stepIndex++, shootingRange)
+            : string.Empty;
+        if (string.IsNullOrWhiteSpace(resourceId))
         {
             return;
         }
         AudioSource source = GetAvailableSource();
         source.transform.position = position;
-        source.clip = clip;
+        source.clip = null;
         source.maxDistance = radius;
-        source.pitch = Catalog.GetPitch(running, lobby);
-        AudioMgr.instance.PlayOneShot(source, clip, GJAudioBus.CombatSfx);
+        source.pitch = catalog.GetPitch(running, lobby);
+        PendingSources.Add(source);
+        if (Clips.TryGetValue(resourceId, out AudioClip clip) && clip)
+        {
+            Play(source, resourceId, clip);
+            return;
+        }
+        if (!PendingPlays.TryGetValue(resourceId, out List<PendingPlay> requests))
+        {
+            requests = new List<PendingPlay>();
+            PendingPlays.Add(resourceId, requests);
+        }
+        requests.Add(new PendingPlay(source, resourceId));
+        if (requests.Count == 1)
+        {
+            _ = LoadAndPlayAsync(resourceId);
+        }
     }
 
     private static AudioSource GetAvailableSource()
@@ -73,7 +108,7 @@ public static class FootstepAudioService
                 Sources.RemoveAt(i--);
                 continue;
             }
-            if (!Sources[i].isPlaying)
+            if (!Sources[i].isPlaying && !PendingSources.Contains(Sources[i]))
             {
                 return Sources[i];
             }
@@ -89,11 +124,59 @@ public static class FootstepAudioService
         return source;
     }
 
+    private static async Task LoadAndPlayAsync(string resourceId)
+    {
+        AudioClip clip = null;
+        try
+        {
+            clip = await ResourceMgr.instance.LoadAsync<AudioClip>(resourceId);
+        }
+        catch (Exception exception)
+        {
+            Debug.LogWarning("读取脚步音效失败 [" + resourceId + "]: " + exception.Message);
+        }
+        if (clip)
+        {
+            Clips[resourceId] = clip;
+        }
+        if (!PendingPlays.TryGetValue(resourceId, out List<PendingPlay> requests))
+        {
+            if (!clip && ResourceMgr.instance)
+            {
+                ResourceMgr.instance.Release<AudioClip>(resourceId);
+            }
+            return;
+        }
+        PendingPlays.Remove(resourceId);
+        for (int i = 0; i < requests.Count; i++)
+        {
+            PendingPlay request = requests[i];
+            PendingSources.Remove(request.Source);
+            if (clip && request.Source)
+            {
+                Play(request.Source, request.ResourceId, clip);
+            }
+        }
+    }
+
+    private static void Play(AudioSource source, string resourceId, AudioClip clip)
+    {
+        PendingSources.Remove(source);
+        source.clip = clip;
+        if (AudioMgr.instance)
+        {
+            AudioMgr.instance.PlayOneShot(source, clip, GJAudioBus.CombatSfx);
+        }
+    }
+
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     private static void ResetState()
     {
         _catalog = null;
         _stepIndex = 0;
         Sources.Clear();
+        PendingSources.Clear();
+        Clips.Clear();
+        PendingPlays.Clear();
     }
 }

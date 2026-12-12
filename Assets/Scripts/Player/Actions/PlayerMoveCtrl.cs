@@ -257,9 +257,43 @@ public sealed class PlayerMoveCtrl : MonoBehaviour
     {
         get
         {
-            return _hasRestoredGroundedState
-                ? _isGrounded
-                : _characterController && _characterController.isGrounded;
+            if (_hasRestoredGroundedState)
+            {
+                return _isGrounded;
+            }
+
+            if (!_characterController)
+            {
+                return false;
+            }
+
+            if (_characterController.isGrounded)
+            {
+                return true;
+            }
+
+            if (!_isGrounded || _verticalSpeed > 0f)
+            {
+                return false;
+            }
+
+            Vector3 origin = _characterController.bounds.center;
+            origin.y = _characterController.bounds.min.y + _characterController.skinWidth + 0.02f;
+            float probeDistance = _characterController.stepOffset + _characterController.skinWidth + 0.02f;
+            if (!GameplaySimulationPhysics.Raycast(
+                this,
+                origin,
+                Vector3.down,
+                out RaycastHit hit,
+                probeDistance,
+                Physics.DefaultRaycastLayers,
+                QueryTriggerInteraction.Ignore))
+            {
+                return false;
+            }
+
+            return hit.collider && !IsOwnCollider(hit.collider) &&
+                hit.normal.y >= Mathf.Cos(_characterController.slopeLimit * Mathf.Deg2Rad);
         }
     }
 

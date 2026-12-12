@@ -16,6 +16,7 @@ public sealed class MatchPostGameUI : MonoBehaviour
     [SerializeField, InspectorName("全场最佳玩家名")] private TMP_Text _highlightPlayerName;
     [SerializeField, InspectorName("回放 HUD 根节点")] private CanvasGroup _replayHud;
     [SerializeField, InspectorName("回放顶部遮罩")] private GameObject _replayHeaderRoot;
+    [SerializeField, InspectorName("回放顶部类型标题")] private TMP_Text _replayCaption;
     [SerializeField, InspectorName("回放顶部玩家名")] private TMP_Text _replayHeaderPlayerName;
     [SerializeField, InspectorName("回放顶部比分")] private TMP_Text _replayHeaderScore;
     [SerializeField, InspectorName("回放顶部时间")] private TMP_Text _replayHeaderTime;
@@ -58,6 +59,7 @@ public sealed class MatchPostGameUI : MonoBehaviour
         SetMatchEndVisible(false);
         ConfigureSingleLine(_highlightCaption);
         ConfigureSingleLine(_highlightPlayerName);
+        ConfigureSingleLine(_replayCaption);
         ConfigureSingleLine(_replayHeaderPlayerName);
         ConfigureSingleLine(_replayCardPlayerName);
         ConfigureSingleLine(_replayCardKda);
@@ -154,9 +156,18 @@ public sealed class MatchPostGameUI : MonoBehaviour
 
     public void SetHighlightTitle(string playerName, bool visible)
     {
+        SetHighlightTitle(playerName, visible, MatchReplayKind.MatchBest);
+    }
+
+    public void SetHighlightTitle(string playerName, bool visible, MatchReplayKind kind)
+    {
         if (_highlightCaption)
         {
-            _highlightCaption.text = "全场最佳：";
+            _highlightCaption.text = MatchReplayClip.GetTitle(kind) + "：";
+        }
+        if (_replayCaption)
+        {
+            _replayCaption.text = MatchReplayClip.GetTitle(kind) + "：";
         }
         if (_highlightPlayerName)
         {

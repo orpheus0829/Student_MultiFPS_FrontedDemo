@@ -5,7 +5,6 @@ using UnityEngine.SceneManagement;
 public sealed class LobbyShortcutBarUI : MonoBehaviour
 {
     private const string LobbySceneName = "Lobby";
-    private const string NameTabletResourceId = "ui.name_change.tablet";
 
     [Header("大厅快捷入口")]
     [SerializeField] private LobbyShortcutButtonUI[] _buttons;
@@ -27,8 +26,9 @@ public sealed class LobbyShortcutBarUI : MonoBehaviour
     private Vector2 _aliveCountContentDefaultPosition;
     private Vector2 _aliveCountContentDefaultPivot;
     private bool _isLobbyCountLayoutApplied;
-    private NameChangeTabletUI _nameTablet;
-    private bool _openingNameTablet;
+    private MyProfileMenuUI _profileMenu;
+    private GameplayModalSession _openingProfileModal;
+    private int _profileRequestVersion;
     private WeaponCharmTabletUI _accessoriesTablet;
     private GameplayModalSession _openingAccessoriesModal;
     private int _accessoriesRequestVersion;
@@ -91,6 +91,13 @@ public sealed class LobbyShortcutBarUI : MonoBehaviour
 
     private void OnDisable()
     {
+        _profileRequestVersion++;
+        _openingProfileModal?.Release();
+        _openingProfileModal = null;
+        if (_profileMenu)
+        {
+            _profileMenu.CloseImmediately();
+        }
         _accessoriesRequestVersion++;
         _openingAccessoriesModal?.Release();
         _openingAccessoriesModal = null;
@@ -214,7 +221,7 @@ public sealed class LobbyShortcutBarUI : MonoBehaviour
                     ? LobbyCombatMode.ShootingRange : LobbyCombatMode.Lobby, interactor);
                 break;
             case GJInputAction.LobbyFriends:
-                OpenNameTablet(interactor);
+                OpenProfileMenu(interactor);
                 break;
             case GJInputAction.LobbyAccessories:
                 OpenAccessoriesTablet(interactor);
@@ -273,35 +280,76 @@ public sealed class LobbyShortcutBarUI : MonoBehaviour
         }
     }
 
-    private async void OpenNameTablet(GameObject interactor)
+    private async void OpenProfileMenu(GameObject interactor)
     {
-        if (_nameTablet || _openingNameTablet || !interactor)
+        if (_profileMenu || _openingProfileModal != null || !interactor)
         {
             return;
         }
-
-        _openingNameTablet = true;
-        GameObject instance;
+        int version = ++_profileRequestVersion;
+        AccountDataService account = AccountDataService.Current;
+        GameplayModalSession pending = new GameplayModalSession(this, interactor);
+        _openingProfileModal = pending;
+        pending.Acquire();
+        GameObject instance = null;
         try
         {
-            instance = await ResourceMgr.instance.InstantiateAsync(NameTabletResourceId);
+            instance = await ResourceMgr.instance.InstantiateAsync(MyProfileMenuUI.ResourceId);
+            if (!this || !isActiveAndEnabled || version != _profileRequestVersion || !interactor ||
+                account.AccountId != AccountDataService.ActiveAccountId)
+            {
+                if (instance)
+                {
+                    ResourceMgr.instance.ReleaseInstance(instance);
+                }
+                return;
+            }
+            if (!instance || !instance.TryGetComponent(out _profileMenu))
+            {
+                throw new System.InvalidOperationException("我的界面预制体缺少 MyProfileMenuUI。");
+            }
+            _profileMenu.Closed += ReleaseProfileMenu;
+            if (!_profileMenu.OpenForAccount(interactor, account))
+            {
+                ReleaseProfileMenu();
+            }
+        }
+        catch (System.Exception exception)
+        {
+            if (_profileMenu)
+            {
+                _profileMenu.Closed -= ReleaseProfileMenu;
+                _profileMenu = null;
+            }
+            if (instance)
+            {
+                ResourceMgr.instance.ReleaseInstance(instance);
+            }
+            if (this)
+            {
+                Debug.LogError("打开我的界面失败：" + exception.Message, this);
+            }
         }
         finally
         {
-            _openingNameTablet = false;
+            pending.Release();
+            if (ReferenceEquals(_openingProfileModal, pending))
+            {
+                _openingProfileModal = null;
+            }
         }
-        if (!instance || !interactor)
+    }
+
+    private void ReleaseProfileMenu()
+    {
+        if (!_profileMenu)
         {
-            if (instance) ResourceMgr.instance.ReleaseInstance(instance);
             return;
         }
-        if (!instance.TryGetComponent(out _nameTablet))
-        {
-            Debug.LogError("更名平板预制体缺少 NameChangeTabletUI。", instance);
-            ResourceMgr.instance.ReleaseInstance(instance);
-            return;
-        }
-        _nameTablet.Open(interactor);
+        MyProfileMenuUI menu = _profileMenu;
+        _profileMenu = null;
+        menu.Closed -= ReleaseProfileMenu;
+        ResourceMgr.instance.ReleaseInstance(menu.gameObject);
     }
 
     private static void SwitchMode(LobbyCombatMode target, GameObject interactor)

@@ -84,11 +84,13 @@ public static class GunDemoAddressableConfigurator
         report.Problems.AddRange(BombCarryAnimationConfigurator.Configure());
         Dictionary<string, string> configuredGuids = new Dictionary<string, string>();
         RemoveEntriesByAddressPrefix(settings, "animation.lobby_idle.", null);
+        RemoveEntriesByAddressPrefix(settings, "animation.lobby.timeline.", null);
         RemoveEntriesByAddressPrefix(settings, "animation.leisure.", null);
         RemoveEntriesByAddressPrefix(settings, "animation.post_game.", null);
         RemoveEntriesByAddressPrefix(settings, "animation.bomb.carry", null);
         RemoveEntriesByAddressPrefix(settings, "ui.lobby.shortcut.", null);
         RemoveEntriesByAddressPrefix(settings, "ui.player-status.avatar.", null);
+        RemoveEntriesByAddressPrefix(settings, "ui.profile.avatar.", null);
         RemoveEntriesByAddressPrefix(settings, "ui.settings.close_icon", null);
         RemoveEntriesByAddressPrefix(settings, "ui.interaction.tablet.civilian", null);
         RemoveEntriesByAddressPrefix(settings, "ui.interaction.key.wide", null);
@@ -184,6 +186,19 @@ public static class GunDemoAddressableConfigurator
             "ui.name_change.tablet",
             new[] { "type.prefab", "type.ui" }, configuredGuids, report);
         Register(settings, groups[LocalCommonGroup],
+            "Assets/Prefabs/UI/Profile/MyProfileMenu.prefab",
+            MyProfileMenuUI.ResourceId,
+            new[] { "type.prefab", "type.ui" }, configuredGuids, report);
+        Register(settings, groups[LocalCommonGroup],
+            "Assets/SO/Profile/PlayerAvatarCatalog.asset",
+            PlayerAvatarCatalogSO.ResourceId,
+            new[] { "type.data", "type.ui" }, configuredGuids, report);
+        ConfigureProfileAvatars(
+            settings,
+            groups[LocalCommonGroup],
+            configuredGuids,
+            report);
+        Register(settings, groups[LocalCommonGroup],
             "Assets/Prefabs/UI/Accessories/WeaponCharmTablet.prefab",
             WeaponCharmTabletUI.ResourceId,
             new[] { "type.prefab", "type.ui" }, configuredGuids, report);
@@ -240,6 +255,12 @@ public static class GunDemoAddressableConfigurator
             report);
         ConfigureSharedAudio(
             settings,
+            groups[LocalCommonGroup],
+            configuredGuids,
+            report);
+        RegisterLobbyPresentationResources(
+            settings,
+            groups[CharactersGroup],
             groups[LocalCommonGroup],
             configuredGuids,
             report);
@@ -780,6 +801,153 @@ public static class GunDemoAddressableConfigurator
             new[] { "type.audio", "audio.feedback" },
             configuredGuids,
             report);
+        RegisterFootstepAudio(settings, group, configuredGuids, report);
+        RegisterLobbyMusic(settings, group, configuredGuids, report);
+    }
+
+    private static void ConfigureProfileAvatars(
+        AddressableAssetSettings settings,
+        AddressableAssetGroup group,
+        Dictionary<string, string> configuredGuids,
+        GunDemoAddressableConfigureReport report)
+    {
+        const string folder = "Assets/Resource/UI/Profile/Avatars";
+        const string catalogPath = "Assets/SO/Profile/PlayerAvatarCatalog.asset";
+        if (!AssetDatabase.IsValidFolder(folder))
+        {
+            report.Problems.Add(folder + " 不存在，无法登记头像");
+            return;
+        }
+        PlayerAvatarCatalogSO catalog = AssetDatabase.LoadAssetAtPath<PlayerAvatarCatalogSO>(catalogPath);
+        if (!catalog)
+        {
+            report.Problems.Add(catalogPath + " 不存在，无法读取头像登记清单");
+            return;
+        }
+
+        HashSet<string> requestedResources = new HashSet<string>(StringComparer.Ordinal);
+        for (int i = 0; i < catalog.Entries.Count; i++)
+        {
+            PlayerAvatarEntry entry = catalog.Entries[i];
+            if (entry != null && entry.SpriteResourceId.StartsWith(
+                "ui.profile.avatar.", StringComparison.Ordinal))
+            {
+                requestedResources.Add(entry.SpriteResourceId);
+            }
+        }
+
+        string[] guids = AssetDatabase.FindAssets("t:Texture2D", new[] { folder });
+        Array.Sort(guids, CompareAssetGuidsByPath);
+        for (int i = 0; i < guids.Length; i++)
+        {
+            string path = AssetDatabase.GUIDToAssetPath(guids[i]);
+            string fileName = Path.GetFileNameWithoutExtension(path).ToLowerInvariant();
+            string address = "ui.profile.avatar." + fileName;
+            if (!requestedResources.Remove(address))
+            {
+                continue;
+            }
+            Register(
+                settings,
+                group,
+                path,
+                address,
+                new[] { "type.ui", "type.profile", "profile.avatar" },
+                configuredGuids,
+                report);
+        }
+        foreach (string missing in requestedResources)
+        {
+            report.Problems.Add(missing + " 在头像目录中没有对应资源");
+        }
+    }
+
+    private static void RegisterFootstepAudio(
+        AddressableAssetSettings settings,
+        AddressableAssetGroup group,
+        Dictionary<string, string> configuredGuids,
+        GunDemoAddressableConfigureReport report)
+    {
+        const string folder = "Assets/Resource/Audio/Footsteps";
+        string[] guids = AssetDatabase.FindAssets("t:AudioClip", new[] { folder });
+        Array.Sort(guids, CompareAssetGuidsByPath);
+        for (int i = 0; i < guids.Length; i++)
+        {
+            string path = AssetDatabase.GUIDToAssetPath(guids[i]).Replace('\\', '/');
+            string relative = path.Substring((folder + "/").Length);
+            string[] parts = relative.Split('/');
+            if (parts.Length < 2) continue;
+            string surface = Normalize(parts[0]);
+            string fileName = Normalize(Path.GetFileNameWithoutExtension(path));
+            string gait = fileName.Contains("walking", StringComparison.Ordinal)
+                ? "walk" : "sprint";
+            Register(
+                settings,
+                group,
+                path,
+                "audio.footstep." + surface + "." + gait + "." + fileName,
+                new[] { "type.audio", "audio.footstep" },
+                configuredGuids,
+                report);
+        }
+    }
+
+    private static void RegisterLobbyMusic(
+        AddressableAssetSettings settings,
+        AddressableAssetGroup group,
+        Dictionary<string, string> configuredGuids,
+        GunDemoAddressableConfigureReport report)
+    {
+        const string folder = "Assets/Resource/Audio/Music";
+        string[] guids = AssetDatabase.FindAssets("t:AudioClip", new[] { folder });
+        Array.Sort(guids, CompareAssetGuidsByPath);
+        for (int i = 0; i < guids.Length; i++)
+        {
+            string path = AssetDatabase.GUIDToAssetPath(guids[i]);
+            string fileName = Normalize(Path.GetFileNameWithoutExtension(path));
+            Register(
+                settings,
+                group,
+                path,
+                "audio.music." + fileName,
+                new[] { "type.audio", "audio.music" },
+                configuredGuids,
+                report);
+        }
+    }
+
+    private static void RegisterLobbyPresentationResources(
+        AddressableAssetSettings settings,
+        AddressableAssetGroup characterGroup,
+        AddressableAssetGroup commonGroup,
+        Dictionary<string, string> configuredGuids,
+        GunDemoAddressableConfigureReport report)
+    {
+        const string animationFolder = "Assets/Resource/Animations/LobbyIdle";
+        string[] clips =
+        {
+            "MCU_am_WallLean_Idle_Loop_01.anim",
+            "MCU_am_WallLean_Idle_Loop_02_LookAround.anim",
+            "MCU_am_WallLean_Idle_Loop_03_LookLeft.anim",
+            "MCU_am_WallLean_Idle_Loop_04_TapLeg.anim",
+            "MCU_am_WallLean_Idle_Loop_06_LookDown.anim",
+            "MCU_am_WallLean_Trans_Stand.anim"
+        };
+        for (int i = 0; i < clips.Length; i++)
+        {
+            string path = animationFolder + "/" + clips[i];
+            string slug = Normalize(Path.GetFileNameWithoutExtension(clips[i]));
+            Register(settings, characterGroup, path, "animation.lobby_idle." + slug,
+                new[] { "type.animation", "type.lobby" }, configuredGuids, report);
+        }
+        Register(settings, commonGroup,
+            "Assets/Timelines/LobbyStart/LobbyStartIdle.playable",
+            "animation.lobby.timeline.idle",
+            new[] { "type.animation", "type.lobby" }, configuredGuids, report);
+        Register(settings, commonGroup,
+            "Assets/Timelines/LobbyStart/LobbyStartEnter.playable",
+            "animation.lobby.timeline.enter",
+            new[] { "type.animation", "type.lobby" }, configuredGuids, report);
     }
 
     private static void RegisterBombShopResources(

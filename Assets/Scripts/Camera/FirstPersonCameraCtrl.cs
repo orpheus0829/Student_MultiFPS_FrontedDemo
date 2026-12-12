@@ -60,6 +60,7 @@ public class FirstPersonCameraCtrl : MonoBehaviour
     private bool _forcedHeightActive;
     private bool _localInputActive;
     private bool _externallyControlled;
+    private bool _thirdPersonAllowed = true;
 
     public bool IsThirdPerson => _isThirdPerson;
     public Vector3 ThirdPersonOffset
@@ -401,14 +402,24 @@ public class FirstPersonCameraCtrl : MonoBehaviour
         }
         else if (command.Action == GJInputAction.ToggleView &&
             command.Phase == PlayerInputPhase.Started &&
-            !_forcedPitchActive && !_forcedPitchReturning)
+            _thirdPersonAllowed && !_forcedPitchActive && !_forcedPitchReturning)
         {
             SetThirdPerson(!_isThirdPerson);
         }
     }
 
+    public void SetThirdPersonAllowed(bool allowed)
+    {
+        _thirdPersonAllowed = allowed;
+        if (!_thirdPersonAllowed && _isThirdPerson)
+        {
+            SetThirdPerson(false);
+        }
+    }
+
     public void SetThirdPerson(bool enabledView)
     {
+        enabledView = enabledView && _thirdPersonAllowed;
         if (_isThirdPerson == enabledView)
         {
             return;

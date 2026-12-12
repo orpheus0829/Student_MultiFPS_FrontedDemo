@@ -16,6 +16,77 @@ namespace GunDemo.Tests
         private const string ReplayTracerPath =
             "Assets/Prefabs/Effects/Weapons/HovlBulletTracer.prefab";
 
+        [TestCase("PersonalBest", "亮眼表现：")]
+        [TestCase("MatchBest", "全场最佳：")]
+        public void ReplayKind_UpdatesBothThePoseAndPlaybackCaptions(string kind, string caption)
+        {
+            GameObject contents = PrefabUtility.LoadPrefabContents(StagePath);
+            try
+            {
+                Type uiType = Type.GetType("MatchPostGameUI, Assembly-CSharp", true);
+                Type kindType = Type.GetType("MatchReplayKind, Assembly-CSharp", true);
+                Component ui = contents.GetComponentInChildren(uiType, true);
+                Assert.That(ui, Is.Not.Null);
+                BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
+                Component poseCaption = (Component)uiType.GetField("_highlightCaption", flags)
+                    .GetValue(ui);
+                Component playbackCaption = (Component)uiType.GetField("_replayCaption", flags)
+                    .GetValue(ui);
+                Assert.That(poseCaption, Is.Not.Null);
+                Assert.That(playbackCaption, Is.Not.Null);
+                uiType.GetMethod("SetHighlightTitle", new[]
+                {
+                    typeof(string), typeof(bool), kindType
+                }).Invoke(ui, new[] { "测试玩家", (object)true, Enum.Parse(kindType, kind) });
+                Assert.That(poseCaption.GetType().GetProperty("text").GetValue(poseCaption),
+                    Is.EqualTo(caption));
+                Assert.That(playbackCaption.GetType().GetProperty("text").GetValue(playbackCaption),
+                    Is.EqualTo(caption));
+            }
+            finally
+            {
+                PrefabUtility.UnloadPrefabContents(contents);
+            }
+        }
+
+        [Test]
+        public void SavedReplayVisibility_SuppressesModelsLoadedAfterPreparationAndRestoresThem()
+        {
+            GameObject stageObject = new GameObject("SavedReplayVisibilityStage");
+            GameObject actorObject = new GameObject("SavedReplaySourceActor");
+            stageObject.SetActive(false);
+            actorObject.SetActive(false);
+            try
+            {
+                Type stageType = Type.GetType("MatchPostGameStage, Assembly-CSharp", true);
+                Type playerType = Type.GetType("PlayerInfo, Assembly-CSharp", true);
+                Component stage = stageObject.AddComponent(stageType);
+                Component player = actorObject.AddComponent(playerType);
+                BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
+                stageType.GetField("_savedReplayActive", flags).SetValue(stage, true);
+                stageType.GetField("_savedReplayLocalActor", flags).SetValue(stage, player);
+                MethodInfo suppress = stageType.GetMethod("SuppressLiveParticipantVisuals", flags);
+                MethodInfo restore = stageType.GetMethod("RestoreLiveParticipantVisuals", flags);
+                Renderer original = actorObject.AddComponent<MeshRenderer>();
+                suppress.Invoke(stage, null);
+                Assert.That(original.forceRenderingOff, Is.True);
+                GameObject lateModel = new GameObject("LateLoadedModel", typeof(MeshRenderer));
+                lateModel.transform.SetParent(actorObject.transform);
+                Renderer lateRenderer = lateModel.GetComponent<Renderer>();
+                Assert.That(lateRenderer.forceRenderingOff, Is.False);
+                suppress.Invoke(stage, null);
+                Assert.That(lateRenderer.forceRenderingOff, Is.True);
+                restore.Invoke(stage, null);
+                Assert.That(original.forceRenderingOff, Is.False);
+                Assert.That(lateRenderer.forceRenderingOff, Is.False);
+            }
+            finally
+            {
+                Object.DestroyImmediate(stageObject);
+                Object.DestroyImmediate(actorObject);
+            }
+        }
+
         [Test]
         public void ProjectileReplayStep_MovesTheSharedProjectileAndDrawsItsAuthoredTrail()
         {

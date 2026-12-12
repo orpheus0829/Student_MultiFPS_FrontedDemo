@@ -12,6 +12,75 @@ namespace GunDemo.Tests
     public sealed class CombatFeedbackPlayModeTests
     {
         [UnityTest]
+        public IEnumerator ReplaySnapshotDuringDeathPreservesRespawnLookAndViewInput()
+        {
+            yield return LoadExampleScene();
+
+            Type inputType = GetRuntimeType("PlayerInputCtrl");
+            Type lifeType = GetRuntimeType("PlayerLifeCtrl");
+            Type cameraType = GetRuntimeType("FirstPersonCameraCtrl");
+            Type routerType = GetRuntimeType("PlayerOperationRouter");
+            Component input = UnityEngine.Object.FindFirstObjectByType(inputType) as Component;
+            Assert.That(input, Is.Not.Null);
+            Component life = input.GetComponent(lifeType);
+            Component camera = input.GetComponentInChildren(cameraType, true);
+            Assert.That(life, Is.Not.Null);
+            Assert.That(camera, Is.Not.Null);
+            MethodInfo getRouter = routerType.GetMethod("GetOrAdd");
+            object router = getRouter.Invoke(null, new object[] { input.gameObject });
+            MethodInfo submit = routerType.GetMethod("SubmitInput");
+            MethodInfo respawn = lifeType.GetMethod("TryRespawn");
+            PropertyInfo isDead = lifeType.GetProperty("IsDead");
+            bool previousAutoRespawn = (bool)lifeType.GetProperty("AutoRespawnEnabled").GetValue(life);
+            lifeType.GetMethod("SetAutoRespawn").Invoke(life, new object[] { false });
+            cameraType.GetMethod("SetThirdPerson").Invoke(camera, new object[] { false });
+
+            try
+            {
+                Type healthType = GetRuntimeType("CharacterHealth");
+                Type infoType = GetRuntimeType("PlayerInfo");
+                GetRuntimeType("CombatDamage").GetMethod("Kill", new[] { healthType, infoType })
+                    .Invoke(null, new object[] { input.GetComponent(healthType), null });
+                Assert.That((bool)isDead.GetValue(life), Is.True);
+                Assert.That(camera.transform.IsChildOf(input.transform), Is.False,
+                    "死亡镜头应暂时脱离角色层级，以覆盖回放快照刷新引用的时机。");
+
+                router = getRouter.Invoke(null, new object[] { input.gameObject });
+                routerType.GetMethod("CaptureInitialInputs").Invoke(router, null);
+                Assert.That((bool)respawn.Invoke(life, null), Is.True);
+                Assert.That(((Behaviour)camera).isActiveAndEnabled, Is.True);
+
+                Type commandType = GetRuntimeType("PlayerInputCommand");
+                Type actionType = GetRuntimeType("GJInputAction");
+                Type phaseType = GetRuntimeType("PlayerInputPhase");
+                Quaternion beforeLook = input.transform.rotation;
+                submit.Invoke(router, new[]
+                {
+                    Activator.CreateInstance(commandType, Enum.Parse(actionType, "Look"),
+                        Enum.Parse(phaseType, "Performed"), new Vector2(48f, -16f))
+                });
+                cameraType.GetMethod("LateUpdate", BindingFlags.Instance | BindingFlags.NonPublic)
+                    .Invoke(camera, null);
+                Assert.That(Quaternion.Angle(beforeLook, input.transform.rotation), Is.GreaterThan(0.1f),
+                    "复活后不应等待下一次回放快照才能恢复鼠标转向。");
+
+                submit.Invoke(router, new[]
+                {
+                    Activator.CreateInstance(commandType, Enum.Parse(actionType, "ToggleView"),
+                        Enum.Parse(phaseType, "Started"), Vector2.zero)
+                });
+                Assert.That((bool)cameraType.GetProperty("IsThirdPerson").GetValue(camera), Is.True,
+                    "复活后的第一条人称切换命令必须生效。");
+            }
+            finally
+            {
+                if ((bool)isDead.GetValue(life)) respawn.Invoke(life, null);
+                lifeType.GetMethod("SetAutoRespawn").Invoke(life, new object[] { previousAutoRespawn });
+                cameraType.GetMethod("SetThirdPerson").Invoke(camera, new object[] { false });
+            }
+        }
+
+        [UnityTest]
         public IEnumerator SuspendingDeathPresentation_ReleasesKillerOutlineAndPendingLoad()
         {
             yield return LoadExampleScene();

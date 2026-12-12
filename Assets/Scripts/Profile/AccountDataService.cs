@@ -85,6 +85,7 @@ public sealed class AccountIdentityData
 {
     public string Nickname;
     public string LastModelId;
+    public string AvatarId;
 }
 
 [Serializable]
@@ -130,6 +131,7 @@ public sealed class AccountDataDocument
     public string GloveSkinResourceId;
     public AccountRangeData ShootingRange = new AccountRangeData();
     public List<MatchHistoryRecord> MatchHistory;
+    public AccountCareerStatistics CareerStatistics;
 }
 
 public sealed class AccountDataService
@@ -150,11 +152,17 @@ public sealed class AccountDataService
     public static string ActiveAccountId { get { return _activeAccountId; } }
     public string Nickname { get { return _data.Identity.Nickname ?? string.Empty; } }
     public string LastModelId { get { return _data.Identity.LastModelId ?? string.Empty; } }
+    public string AvatarId { get { return _data.Identity.AvatarId ?? string.Empty; } }
     public AccountIdentityData Identity
     {
         get
         {
-            return new AccountIdentityData { Nickname = Nickname, LastModelId = LastModelId };
+            return new AccountIdentityData
+            {
+                Nickname = Nickname,
+                LastModelId = LastModelId,
+                AvatarId = AvatarId
+            };
         }
     }
     public AccountPreferencesData Preferences { get { return Clone(_data.Preferences); } }
@@ -167,6 +175,14 @@ public sealed class AccountDataService
         get { return GloveSkinDefinitionSO.NormalizeResourceId(_data.GloveSkinResourceId); }
     }
     public List<MatchHistoryRecord> MatchHistory { get { return Clone(_data).MatchHistory; } }
+    public AccountCareerStatistics CareerStatistics
+    {
+        get
+        {
+            return _data.CareerStatistics != null && _data.CareerStatistics.IsInitialized
+                ? Clone(_data.CareerStatistics) : AccountCareerStatistics.FromRecords(_data.MatchHistory);
+        }
+    }
 
     public static AccountDataService Current
     {
@@ -268,6 +284,17 @@ public sealed class AccountDataService
         return CommitDocument(next);
     }
 
+    public bool SetAvatarId(string avatarId)
+    {
+        if (!_canSave) return false;
+        string normalized = avatarId == null ? string.Empty : avatarId.Trim();
+        for (int i = 0; i < normalized.Length; i++)
+            if (char.IsControl(normalized[i])) return false;
+        AccountDataDocument next = Clone(_data);
+        next.Identity.AvatarId = normalized;
+        return CommitDocument(next);
+    }
+
     public static void ConfigureStorage(IAccountDataStorage storage)
     {
         if (storage == null) throw new ArgumentNullException(nameof(storage));
@@ -304,6 +331,26 @@ public sealed class AccountDataService
         if (records == null || !_canSave) return false;
         AccountDataDocument next = Clone(_data);
         next.MatchHistory = records;
+        if (next.CareerStatistics == null || !next.CareerStatistics.IsInitialized)
+        {
+            next.CareerStatistics = AccountCareerStatistics.FromRecords(records);
+        }
+        return CommitDocument(Clone(next));
+    }
+
+    public bool SettleMatch(MatchHistoryRecord record, int maximumCount)
+    {
+        if (!_canSave || record == null || string.IsNullOrWhiteSpace(record.MatchId)) return false;
+        AccountDataDocument next = Clone(_data);
+        next.CareerStatistics = CareerStatistics;
+        if (!next.CareerStatistics.Record(record)) return true;
+        if (next.MatchHistory == null) next.MatchHistory = new List<MatchHistoryRecord>();
+        next.MatchHistory.Insert(0, record);
+        int retained = Math.Max(0, maximumCount);
+        if (next.MatchHistory.Count > retained)
+        {
+            next.MatchHistory.RemoveRange(retained, next.MatchHistory.Count - retained);
+        }
         return CommitDocument(Clone(next));
     }
 

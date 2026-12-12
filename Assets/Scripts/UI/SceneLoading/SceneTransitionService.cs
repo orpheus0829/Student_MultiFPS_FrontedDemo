@@ -25,7 +25,9 @@ public static class SceneTransitionService
         SceneReplacementStarting = null;
     }
 
-    public static bool LoadScene(string sceneResourceId, Action<Scene> onLoaded = null)
+    public static bool LoadScene(string sceneResourceId, Action<Scene> onLoaded = null,
+        Func<Scene, Task> prepare = null, Action onRevealed = null,
+        Action<Exception> onFailed = null)
     {
         if (_isLoading || string.IsNullOrWhiteSpace(sceneResourceId))
         {
@@ -34,14 +36,17 @@ public static class SceneTransitionService
 
         _isLoading = true;
         _resources = new ResourceScope(ResourceMgr.instance);
-        _ = RunTransitionAsync(sceneResourceId, onLoaded, _resources, _generation);
+        _ = RunTransitionAsync(sceneResourceId, onLoaded, prepare, onRevealed, onFailed,
+            _resources, _generation);
         return true;
     }
 
     private static async Task RunTransitionAsync(string sceneResourceId,
-        Action<Scene> onLoaded, ResourceScope resources, int generation)
+        Action<Scene> onLoaded, Func<Scene, Task> prepare, Action onRevealed,
+        Action<Exception> onFailed, ResourceScope resources, int generation)
     {
         GameObject instance = null;
+        Exception failure = null;
         try
         {
             instance = await resources.InstantiateAsync(ViewResourceId);
@@ -52,11 +57,14 @@ public static class SceneTransitionService
             }
 
             UnityEngine.Object.DontDestroyOnLoad(instance);
-            await view.PlayAsync(sceneResourceId, onLoaded, NotifySceneReplacementStarting);
+            await view.PlayAsync(sceneResourceId, onLoaded, NotifySceneReplacementStarting,
+                prepare);
+            onRevealed?.Invoke();
         }
         catch (Exception exception)
         {
-            Debug.LogException(exception);
+            failure = exception;
+            if (onFailed == null) Debug.LogException(exception);
         }
         finally
         {
@@ -65,6 +73,7 @@ public static class SceneTransitionService
             {
                 _resources = null;
                 _isLoading = false;
+                if (failure != null) onFailed?.Invoke(failure);
             }
         }
     }

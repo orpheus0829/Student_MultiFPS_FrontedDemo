@@ -16,6 +16,8 @@ public sealed class MatchHighlightTracker
 
     private readonly Dictionary<MatchParticipant, ParticipantHeat> _heatByParticipant =
         new Dictionary<MatchParticipant, ParticipantHeat>();
+    private readonly Dictionary<int, MatchHighlightPeak> _personalBestPeaks =
+        new Dictionary<int, MatchHighlightPeak>();
     private readonly MatchHighlightConfig _config;
     private MatchHighlightPeak _bestPeak;
 
@@ -29,7 +31,13 @@ public sealed class MatchHighlightTracker
         get { return _bestPeak; }
     }
 
+    public IReadOnlyDictionary<int, MatchHighlightPeak> PersonalBestPeaks
+    {
+        get { return _personalBestPeaks; }
+    }
+
     public event Action<MatchHighlightPeak> PeakChanged;
+    public event Action<MatchHighlightPeak> PersonalPeakChanged;
 
     public MatchHighlightTracker(MatchHighlightConfig config)
     {
@@ -104,6 +112,7 @@ public sealed class MatchHighlightTracker
     public void Reset()
     {
         _heatByParticipant.Clear();
+        _personalBestPeaks.Clear();
         _bestPeak = null;
     }
 
@@ -146,12 +155,13 @@ public sealed class MatchHighlightTracker
 
     private void TryUpdatePeak(KillAwardedEvent data, ParticipantHeat heat)
     {
-        if (_bestPeak != null && heat.Score <= _bestPeak.Score)
+        if (_personalBestPeaks.TryGetValue(data.Killer.Slot, out MatchHighlightPeak previous) &&
+            heat.Score <= previous.Score)
         {
             return;
         }
 
-        _bestPeak = new MatchHighlightPeak(
+        MatchHighlightPeak peak = new MatchHighlightPeak(
             data.Killer,
             heat.Score,
             data.OccurredAt,
@@ -161,6 +171,14 @@ public sealed class MatchHighlightTracker
             data.WeaponId,
             data.WasHeadshot,
             data.KillerActor);
+        _personalBestPeaks[data.Killer.Slot] = peak;
+        PersonalPeakChanged?.Invoke(peak);
+        if (_bestPeak != null && peak.Score <= _bestPeak.Score)
+        {
+            return;
+        }
+
+        _bestPeak = peak;
         PeakChanged?.Invoke(_bestPeak);
     }
 }

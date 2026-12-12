@@ -3072,6 +3072,7 @@ MonoBehaviour:
   _highlightPlayerName: {fileID: 4752811619072385627}
   _replayHud: {fileID: 8390212839322184588}
   _replayHeaderRoot: {fileID: 8686676914129198153}
+  _replayCaption: {fileID: 7870295545077378661}
   _replayHeaderPlayerName: {fileID: 4137472150590570093}
   _replayHeaderScore: {fileID: 2395644975457609106}
   _replayHeaderTime: {fileID: 7248220412481129550}

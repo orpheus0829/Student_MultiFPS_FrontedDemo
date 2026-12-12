@@ -19,6 +19,7 @@ public sealed class MatchSetupDraft
 
     public ModeDefinitionSO Mode { get; internal set; }
     public MapDefinitionSO Map { get; internal set; }
+    public bool AllowThirdPerson { get; internal set; } = true;
     public IReadOnlyList<Slot> Slots { get { return _slots; } }
 
     internal List<Slot> MutableSlots { get { return _slots; } }

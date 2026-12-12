@@ -11,6 +11,7 @@ public sealed class MatchSlotConfig
     [SerializeField, InspectorName("AI 玩家")] private bool _isAI;
     [SerializeField, InspectorName("本地玩家")] private bool _isLocalPlayer;
     [SerializeField, InspectorName("角色模型 ID")] private string _modelId = string.Empty;
+    [SerializeField, InspectorName("玩家头像 ID")] private string _avatarId = string.Empty;
     [SerializeField, InspectorName("AI 难度")] private AIDifficulty _difficulty = AIDifficulty.Normal;
     [SerializeField, InspectorName("房间参与者 ID")] private string _participantId = string.Empty;
     [SerializeField, InspectorName("玩家战备快照")] private PlayerLoadoutSnapshot _loadout;
@@ -21,6 +22,7 @@ public sealed class MatchSlotConfig
     public bool IsAI { get { return _isAI; } }
     public bool IsLocalPlayer { get { return _isLocalPlayer; } }
     public string ModelId { get { return _modelId; } }
+    public string AvatarId { get { return _isAI ? string.Empty : _avatarId ?? string.Empty; } }
     public AIDifficulty Difficulty { get { return _difficulty; } }
     public string ParticipantId { get { return _participantId; } }
     public PlayerLoadoutSnapshot Loadout { get { return _loadout; } }
@@ -49,6 +51,12 @@ public sealed class MatchSlotConfig
         _difficulty = difficulty;
         _participantId = participantId ?? string.Empty;
         _loadout = loadout;
+    }
+
+    public void SetAvatarId(string avatarId)
+    {
+        _avatarId = _isAI || string.IsNullOrWhiteSpace(avatarId)
+            ? string.Empty : avatarId.Trim();
     }
 }
 

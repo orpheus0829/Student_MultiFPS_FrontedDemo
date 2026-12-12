@@ -7,6 +7,7 @@ public sealed class LobbyPlayerInputCtrl : MonoBehaviour
 {
     [SerializeField] private InputActionCatalogSO _inputCatalog;
     private bool _sprintHeld;
+    private bool _aimHeld;
     private readonly HashSet<GJInputAction> _toggledActions = new HashSet<GJInputAction>();
     private readonly HashSet<object> _blockOwners = new HashSet<object>();
     public event Action<PlayerInputCommand> CommandIssued;
@@ -31,6 +32,7 @@ public sealed class LobbyPlayerInputCtrl : MonoBehaviour
         CommandIssued?.Invoke(new PlayerInputCommand(GJInputAction.Look, PlayerInputPhase.Performed, InputMgr.instance.ReadVector2(GJInputAction.Look)));
         CommandIssued?.Invoke(new PlayerInputCommand(GJInputAction.CycleWeapon, PlayerInputPhase.Performed, InputMgr.instance.ReadVector2(GJInputAction.CycleWeapon)));
         EmitButton(GJInputAction.Sprint);
+        EmitButton(GJInputAction.Aim);
         EmitButton(GJInputAction.Interact);
         EmitButton(GJInputAction.Scoreboard);
         EmitButton(GJInputAction.Settings);
@@ -48,6 +50,11 @@ public sealed class LobbyPlayerInputCtrl : MonoBehaviour
         {
             _blockOwners.Add(owner);
             _sprintHeld = false;
+            if (_aimHeld)
+            {
+                _aimHeld = false;
+                CommandIssued?.Invoke(new PlayerInputCommand(GJInputAction.Aim, PlayerInputPhase.Canceled));
+            }
             foreach (GJInputAction action in _toggledActions)
                 CommandIssued?.Invoke(new PlayerInputCommand(action, PlayerInputPhase.Canceled));
             _toggledActions.Clear();
@@ -64,6 +71,11 @@ public sealed class LobbyPlayerInputCtrl : MonoBehaviour
         {
             _sprintHeld = false;
             CommandIssued?.Invoke(new PlayerInputCommand(GJInputAction.Sprint, PlayerInputPhase.Canceled));
+        }
+        if (_aimHeld)
+        {
+            _aimHeld = false;
+            CommandIssued?.Invoke(new PlayerInputCommand(GJInputAction.Aim, PlayerInputPhase.Canceled));
         }
         foreach (GJInputAction action in _toggledActions)
             CommandIssued?.Invoke(new PlayerInputCommand(action, PlayerInputPhase.Canceled));
@@ -90,6 +102,10 @@ public sealed class LobbyPlayerInputCtrl : MonoBehaviour
         if (action == GJInputAction.Sprint)
         {
             _sprintHeld = pressed;
+        }
+        else if (action == GJInputAction.Aim)
+        {
+            _aimHeld = pressed;
         }
         CommandIssued?.Invoke(new PlayerInputCommand(action, pressed ? PlayerInputPhase.Started : PlayerInputPhase.Canceled));
     }

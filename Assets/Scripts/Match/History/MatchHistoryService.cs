@@ -49,7 +49,7 @@ public sealed class MatchHistoryService
         AccountDataService.SetActiveAccountId(accountId);
     }
 
-    public static async Task<bool> RecordCompletedMatchAsync(
+    public static async Task<bool> SettleMatchAsync(
         string accountId,
         MatchHistoryRecord record)
     {
@@ -88,14 +88,7 @@ public sealed class MatchHistoryService
             if (!account.CanSave) return false;
             List<MatchHistoryRecord> records = GetAccountRecords(account);
             if (records == null) return false;
-            for (int i = 0; i < records.Count; i++)
-            {
-                if (string.Equals(records[i].MatchId, record.MatchId,
-                    StringComparison.Ordinal)) return true;
-            }
-            records.Insert(0, record);
-            TrimOldest(records, maximumCount);
-            return account.SetMatchHistory(records);
+            return account.SettleMatch(record, maximumCount);
         }
         if (!TryLoad(normalizedId, out MatchHistoryDocument document))
         {

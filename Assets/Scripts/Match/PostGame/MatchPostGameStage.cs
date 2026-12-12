@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.IO;
 using System.Threading.Tasks;
 using TMPro;
 using UnityEngine;
@@ -123,6 +124,11 @@ public sealed class MatchPostGameStage : MonoBehaviour
 
     private void OnDisable()
     {
+        FinishVideoExport(true);
+        _savedReplayActive = false;
+        _savedReplayClip = null;
+        _savedReplayLocalActor = null;
+        _savedReplayParticipants.Clear();
         _stopping = true;
         StopAllCoroutines();
         _sequence = null;
@@ -189,7 +195,11 @@ public sealed class MatchPostGameStage : MonoBehaviour
         {
             SuppressLiveParticipantVisuals();
         }
-        if (_match && _sequence == null)
+        if (_savedReplayActive)
+        {
+            UpdateSavedReplayInput();
+        }
+        if (!_savedReplayActive && _match && _sequence == null)
         {
             PrepareReplayPreview();
             string signature = BuildPrewarmSignature();
@@ -403,7 +413,8 @@ public sealed class MatchPostGameStage : MonoBehaviour
             ActivateExclusiveCamera(_highlightIntroCamera);
             PlayDirector(_highlightIntroDirector);
             yield return FadeBlack(0f, _fastRevealDuration);
-            yield return ShowHighlightTitle(clip.HighlightPlayerName, _highlightIntroDirector, 6f);
+            yield return ShowHighlightTitle(clip.HighlightPlayerName, _highlightIntroDirector, 6f,
+                clip.Kind);
 
             yield return FadeBlack(1f, _fastFadeDuration);
             SetStageVisible(false, false, true);
@@ -622,6 +633,11 @@ public sealed class MatchPostGameStage : MonoBehaviour
 
     private void SuppressLiveParticipantVisuals()
     {
+        if (_savedReplayActive)
+        {
+            if (_savedReplayLocalActor) _liveVisibility.Suppress(_savedReplayLocalActor);
+            return;
+        }
         if (!_match) return;
         for (int i = 0; i < _match.Roster.Count; i++)
         {
@@ -1061,15 +1077,42 @@ public sealed class MatchPostGameStage : MonoBehaviour
             null,
             fallback);
 
-        MatchReplayPortraitCatalogSO catalog = await resources
-            .LoadAsync<MatchReplayPortraitCatalogSO>(_replayPortraitCatalogResourceId);
-        if (_stopping || resources != _replayCardResources || !catalog)
+        if (owner != null && owner.IsLocalPlayer && !owner.IsAI &&
+            PlayerAvatarLocalImage.IsImportedAvatar(owner.AvatarId))
         {
-            return;
+            AccountDataService account = AccountDataService.Current;
+            Sprite importedPortrait = account != null
+                ? PlayerAvatarLocalImage.LoadImportedAvatar(account.AccountId) : null;
+            if (importedPortrait)
+            {
+                _ui?.SetReplayPlayerCard(
+                    clip.HighlightPlayerName,
+                    clip.FinalKills,
+                    clip.FinalDeaths,
+                    clip.FinalAssists,
+                    importedPortrait,
+                    fallback);
+                return;
+            }
         }
-        string portraitId = catalog.FindResourceId(modelId);
-        resources.Release<MatchReplayPortraitCatalogSO>(
-            _replayPortraitCatalogResourceId);
+
+        string portraitId = string.Empty;
+        if (owner != null && !owner.IsAI && !string.IsNullOrWhiteSpace(owner.AvatarId))
+        {
+            PlayerAvatarCatalogSO avatars = await resources
+                .LoadAsync<PlayerAvatarCatalogSO>(PlayerAvatarCatalogSO.ResourceId);
+            if (_stopping || resources != _replayCardResources) return;
+            if (avatars) portraitId = avatars.FindResourceId(owner.AvatarId, modelId);
+            resources.Release<PlayerAvatarCatalogSO>(PlayerAvatarCatalogSO.ResourceId);
+        }
+        if (string.IsNullOrWhiteSpace(portraitId))
+        {
+            MatchReplayPortraitCatalogSO catalog = await resources
+                .LoadAsync<MatchReplayPortraitCatalogSO>(_replayPortraitCatalogResourceId);
+            if (_stopping || resources != _replayCardResources || !catalog) return;
+            portraitId = catalog.FindResourceId(modelId);
+            resources.Release<MatchReplayPortraitCatalogSO>(_replayPortraitCatalogResourceId);
+        }
         if (string.IsNullOrWhiteSpace(portraitId))
         {
             return;
@@ -1091,7 +1134,8 @@ public sealed class MatchPostGameStage : MonoBehaviour
     private IEnumerator ShowHighlightTitle(
         string playerName,
         PlayableDirector director,
-        float fallbackDuration)
+        float fallbackDuration,
+        MatchReplayKind kind = MatchReplayKind.MatchBest)
     {
         float duration = GetPlayableDuration(director, fallbackDuration);
         float elapsed = director && director.playableAsset
@@ -1106,7 +1150,7 @@ public sealed class MatchPostGameStage : MonoBehaviour
             }
             yield break;
         }
-        _ui.SetHighlightTitle(playerName, true);
+        _ui.SetHighlightTitle(playerName, true, kind);
         float enterDuration = Mathf.Min(0.35f, duration * 0.25f);
         float exitDuration = Mathf.Min(1f, Mathf.Max(0f, duration - enterDuration));
         float exitStartsAt = Mathf.Max(enterDuration, duration - exitDuration);
@@ -1132,7 +1176,7 @@ public sealed class MatchPostGameStage : MonoBehaviour
             elapsed = director && director.playableAsset
                 ? (float)director.time : elapsed + Time.unscaledDeltaTime;
         }
-        _ui.SetHighlightTitle(playerName, false);
+        _ui.SetHighlightTitle(playerName, false, kind);
     }
 
     private IEnumerator FadeBlack(float target, float duration)
@@ -1222,6 +1266,8 @@ public sealed class MatchPostGameStage : MonoBehaviour
 
     private MatchParticipant FindParticipant(int slot)
     {
+        if (_savedReplayActive && _savedReplayParticipants.TryGetValue(slot,
+            out MatchParticipant savedParticipant)) return savedParticipant;
         if (!_match)
         {
             return null;
@@ -1554,4 +1600,178 @@ public sealed class MatchPostGameStage : MonoBehaviour
             Gizmos.DrawRay(_highlightHeroAnchor.position, _highlightHeroAnchor.forward);
         }
     }
+
+    private readonly Dictionary<int, MatchParticipant> _savedReplayParticipants =
+        new Dictionary<int, MatchParticipant>();
+    private bool _savedReplayActive;
+    private bool _savedReplayIntroPrepared;
+    private MatchReplayClip _savedReplayClip;
+    private PlayerInfo _savedReplayLocalActor;
+    private ReplayVideoRecorder _videoRecorder;
+    private Action<string> _videoExportCompleted;
+
+    public bool IsSavedReplayActive { get { return _savedReplayActive; } }
+    public bool IsSavedReplayReady
+    {
+        get { return _savedReplayActive && _replayRunner != null && _replayRunner.IsReady; }
+    }
+
+    public async Task PrepareSavedReplayAsync(MatchReplayClip clip)
+    {
+        if (clip == null || !clip.IsValid)
+            throw new ArgumentException("回放数据不完整。", nameof(clip));
+        _savedReplayActive = true;
+        _savedReplayIntroPrepared = false;
+        _postMatchPresentationActive = true;
+        _savedReplayClip = clip;
+        BindMatch();
+        CleanupStageActors();
+        CaptureGameplayCameras();
+        LocalPlayerLocator.TryGet(out GameObject localPlayer);
+        _resultModal = new GameplayModalSession(this, localPlayer);
+        _resultModal.Acquire();
+        if (localPlayer && localPlayer.TryGetComponent(out PlayerInfo localInfo))
+        {
+            _savedReplayLocalActor = localInfo;
+            _liveVisibility.Suppress(localInfo);
+        }
+        _hudGate = FindFirstObjectByType<MatchHudPresentationGate>(FindObjectsInactive.Include);
+        if (_hudGate) _hudGate.SetPostMatchMode(true);
+        _scoreboard = FindFirstObjectByType<ScoreboardUI>(FindObjectsInactive.Include);
+        if (_scoreboard) _scoreboard.SetPostMatchCinematic(true);
+        _replaySubtitle = FindFirstObjectByType<CombatVoiceSubtitleUI>(FindObjectsInactive.Include);
+        _replaySubtitle?.SetPostMatchSuppressed(true);
+        _ui?.SetMatchEndVisible(false);
+        _ui?.SetResultVisible(false);
+        _ui?.SetReplayHud(false);
+        _ui?.SetReplayHeader(false);
+        if (_ui) { _ui.BlackAlpha = 0f; _ui.WhiteAlpha = 0f; }
+        BeginReplayPreparation(clip, false);
+        Task completed = await Task.WhenAny(_replayPreparation, Task.Delay(120000));
+        if (!this || _stopping) throw new OperationCanceledException();
+        if (completed != _replayPreparation || _replayRunner == null || !_replayRunner.IsReady)
+        {
+            ReleaseReplayPreparation();
+            throw new InvalidOperationException("回放世界未能准备完成。");
+        }
+        await _replayPreparation;
+        _savedReplayParticipants.Clear();
+        foreach (MatchReplayActorBootstrap actor in clip.Bootstraps[0].Actors)
+        {
+            MatchParticipant participant = new MatchParticipant(new MatchSlotConfig(
+                actor.Slot, actor.Team, actor.PlayerName, false,
+                actor.Slot == clip.HighlightOwnerSlot, actor.ModelId));
+            PlayerInfo info = _replayRunner.GetActorInfo(actor.Slot);
+            participant.Bind(info, info ? info.GetComponent<CharacterHealth>() : null);
+            _savedReplayParticipants[actor.Slot] = participant;
+        }
+        _replayCardResources?.Dispose();
+        _replayCardResources = new ResourceScope(ResourceMgr.instance);
+        await PrepareReplayPlayerCardAsync(clip, _replayCardResources);
+        SetStageVisible(false, true, false);
+        SpawnHighlightHero(clip.HighlightOwnerSlot);
+        ActivateExclusiveCamera(_highlightIntroCamera);
+        _savedReplayIntroPrepared = PrepareDirectorAtStart(_highlightIntroDirector);
+        await Task.Yield();
+        if (!this || _stopping) throw new OperationCanceledException();
+        if (_savedReplayIntroPrepared)
+        {
+            _highlightIntroDirector.Evaluate();
+            _highlightIntroDirector.Pause();
+            _savedReplayIntroPrepared = _highlightIntroDirector.playableGraph.IsValid() &&
+                _highlightIntroDirector.state == PlayState.Paused &&
+                Math.Abs(_highlightIntroDirector.time) < 0.0001d;
+        }
+    }
+
+    private static bool PrepareDirectorAtStart(PlayableDirector director)
+    {
+        if (!director || !director.playableAsset) return false;
+        director.Stop();
+        director.time = 0d;
+        director.Evaluate();
+        director.Pause();
+        return director.playableGraph.IsValid() && director.state == PlayState.Paused &&
+            Math.Abs(director.time) < 0.0001d;
+    }
+
+    public void PlayPreparedSavedReplay(string videoPath = null,
+        Action<string> videoExportCompleted = null)
+    {
+        if (!IsSavedReplayReady || _sequence != null || _returning) return;
+        _videoExportCompleted = videoExportCompleted;
+        if (!string.IsNullOrWhiteSpace(videoPath))
+        {
+            try
+            {
+                _videoRecorder = gameObject.AddComponent<ReplayVideoRecorder>();
+                _videoRecorder.Begin(videoPath);
+            }
+            catch (Exception exception)
+            {
+                Debug.LogWarning("无法开始导出视频：" + exception.Message, this);
+                if (_videoRecorder) Destroy(_videoRecorder);
+                _videoRecorder = null;
+            }
+        }
+        _sequence = StartCoroutine(RunSavedReplay());
+    }
+
+    private IEnumerator RunSavedReplay()
+    {
+        if (_savedReplayIntroPrepared && _highlightIntroDirector)
+        {
+            _savedReplayIntroPrepared = false;
+            _highlightIntroDirector.Play();
+        }
+        else
+        {
+            PlayDirector(_highlightIntroDirector);
+        }
+        yield return ShowHighlightTitle(_savedReplayClip.HighlightPlayerName,
+            _highlightIntroDirector, 6f, _savedReplayClip.Kind);
+        yield return FadeBlack(1f, _fastFadeDuration);
+        SetStageVisible(false, false, true);
+        yield return PlayReplay(_savedReplayClip);
+        FinishVideoExport();
+        _sequence = null;
+        ReturnToLobby();
+    }
+
+    private void UpdateSavedReplayInput()
+    {
+        if (_returning || !InputMgr.instance ||
+            InputMgr.instance.BindingService != null && InputMgr.instance.BindingService.IsRebinding)
+            return;
+        if (!InputMgr.instance.WasPressedThisFrame(GJInputAction.Settings)) return;
+        if (_sequence != null) StopCoroutine(_sequence);
+        _sequence = null;
+        FinishVideoExport(true);
+        ReturnToLobby();
+    }
+
+    private void FinishVideoExport(bool cancel = false)
+    {
+        if (!_videoRecorder)
+        {
+            _videoExportCompleted = null;
+            return;
+        }
+        string outputPath = _videoRecorder.OutputPath;
+        if (cancel) _videoRecorder.Cancel();
+        else _videoRecorder.Finish();
+        Action<string> completed = _videoExportCompleted;
+        _videoExportCompleted = null;
+        if (!cancel && !string.IsNullOrWhiteSpace(outputPath) && File.Exists(outputPath))
+        {
+            try { completed?.Invoke(outputPath); }
+            catch (Exception exception)
+            {
+                Debug.LogWarning("无法登记回放视频：" + exception.Message, this);
+            }
+        }
+        Destroy(_videoRecorder);
+        _videoRecorder = null;
+    }
+
 }

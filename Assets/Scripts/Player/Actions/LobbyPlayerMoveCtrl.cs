@@ -47,8 +47,9 @@ public sealed class LobbyPlayerMoveCtrl : MonoBehaviour
         {
             _moveInput = Vector2.zero;
             _sprintHeld = false;
-            _velocity.x = 0f;
-            _velocity.z = 0f;
+            _velocity = Vector3.zero;
+            _turnVelocity = 0f;
+            return;
         }
         Vector3 forward = Vector3.ProjectOnPlane(_cameraForward, Vector3.up).normalized;
         if (forward.sqrMagnitude < 0.01f) forward = Vector3.forward;
@@ -89,6 +90,8 @@ public sealed class LobbyPlayerMoveCtrl : MonoBehaviour
             _lockOwners.Add(owner);
             _moveInput = Vector2.zero;
             _sprintHeld = false;
+            _velocity = Vector3.zero;
+            _turnVelocity = 0f;
         }
         else
         {

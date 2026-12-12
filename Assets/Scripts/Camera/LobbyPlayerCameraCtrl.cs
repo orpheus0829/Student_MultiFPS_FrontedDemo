@@ -16,6 +16,8 @@ public sealed class LobbyPlayerCameraCtrl : MonoBehaviour
     [SerializeField, Min(0.01f)] private float _zoomSmoothTime = 0.1f;
     [SerializeField, Min(0.01f)] private float _firstPersonDistance = 0.18f;
     [SerializeField] private Vector3 _fallbackEyeOffset = new Vector3(0f, 0.06f, 0.07f);
+    [Header("观察放大")]
+    [SerializeField, Min(0.01f)] private float _observationZoomSmoothTime = 0.08f;
     [Header("场景挤压")]
     [SerializeField] private LayerMask _collisionMask = ~0;
     [SerializeField, Min(0.01f)] private float _collisionRadius = 0.12f;
@@ -40,6 +42,11 @@ public sealed class LobbyPlayerCameraCtrl : MonoBehaviour
     private float _zoomVelocity;
     private float _firstPersonBoundaryDistance;
     private float _thirdPersonNearClip;
+    private float _baseFieldOfView;
+    private float _targetFieldOfView;
+    private float _currentObservationFov;
+    private float _fieldOfViewVelocity;
+    private bool _observationZoomRequested;
     private bool _zoomingIn;
     private bool _isFirstPerson;
     private bool _bodyBindingsReady;
@@ -64,6 +71,8 @@ public sealed class LobbyPlayerCameraCtrl : MonoBehaviour
         if (!_viewCamera) _viewCamera = GetComponentInChildren<Camera>(true);
         _modelCtrl = _target.GetComponent<LobbyCharacterModelCtrl>();
         _thirdPersonNearClip = _viewCamera ? _viewCamera.nearClipPlane : 0.1f;
+        _baseFieldOfView = _viewCamera ? _viewCamera.fieldOfView : 60f;
+        _currentObservationFov = _baseFieldOfView;
         RefreshBodyBindings();
         ResetZoom();
     }
@@ -104,6 +113,7 @@ public sealed class LobbyPlayerCameraCtrl : MonoBehaviour
     public void RefreshView(bool immediate)
     {
         RefreshBodyBindings();
+        RefreshObservationZoom();
         if (!CameraControlAuthority.IsControlled)
         {
             _yaw += _lookInput.x * _sensitivity;
@@ -183,6 +193,68 @@ public sealed class LobbyPlayerCameraCtrl : MonoBehaviour
         _zoomVelocity = 0f;
         _zoomingIn = false;
         _lookInput = Vector2.zero;
+        _observationZoomRequested = false;
+        _targetFieldOfView = _baseFieldOfView;
+        _currentObservationFov = _baseFieldOfView;
+        _fieldOfViewVelocity = 0f;
+        if (_viewCamera)
+        {
+            _viewCamera.ResetProjectionMatrix();
+        }
+    }
+
+    private void RefreshObservationZoom()
+    {
+        if (!_viewCamera)
+        {
+            return;
+        }
+        if (_isFirstPerson || !_inputCtrl || !_inputCtrl.isActiveAndEnabled ||
+            _inputCtrl.IsGameplayInputBlocked || CameraControlAuthority.IsControlled)
+        {
+            _observationZoomRequested = false;
+        }
+        float target = _baseFieldOfView;
+        if (_observationZoomRequested)
+        {
+            Vector3 eye = GetEyePosition();
+            float currentDistance = Vector3.Distance(_viewCamera.transform.position, eye);
+            float firstPersonRatio = Mathf.Clamp01(_firstPersonDistance /
+                Mathf.Max(currentDistance, _firstPersonDistance));
+            float firstPersonFov = 2f * Mathf.Atan(
+                Mathf.Tan(_baseFieldOfView * Mathf.Deg2Rad * 0.5f) * firstPersonRatio) * Mathf.Rad2Deg;
+            target = (_baseFieldOfView + firstPersonFov) * 0.5f;
+        }
+        _targetFieldOfView = target;
+        _currentObservationFov = Mathf.SmoothDamp(
+            _currentObservationFov,
+            _targetFieldOfView,
+            ref _fieldOfViewVelocity,
+            _observationZoomSmoothTime,
+            Mathf.Infinity,
+            Time.unscaledDeltaTime);
+        _viewCamera.ResetProjectionMatrix();
+        if (_currentObservationFov >= _baseFieldOfView - 0.01f)
+        {
+            return;
+        }
+        Matrix4x4 projection = _viewCamera.projectionMatrix;
+        float scale = Mathf.Tan(_baseFieldOfView * Mathf.Deg2Rad * 0.5f) /
+            Mathf.Tan(_currentObservationFov * Mathf.Deg2Rad * 0.5f);
+        Vector3 actorViewport = _viewCamera.WorldToViewportPoint(_target.position + _pivotOffset);
+        Vector2 focusViewport = new Vector2(0.5f, 0.5f);
+        if (actorViewport.z > 0f)
+        {
+            focusViewport = (focusViewport + new Vector2(actorViewport.x, actorViewport.y)) * 0.5f;
+        }
+        Vector4 wRow = projection.GetRow(3);
+        Vector4 xRow = projection.GetRow(0) * scale +
+            (1f - scale) * (focusViewport.x * 2f - 1f) * wRow;
+        Vector4 yRow = projection.GetRow(1) * scale +
+            (1f - scale) * (focusViewport.y * 2f - 1f) * wRow;
+        projection.SetRow(0, xRow);
+        projection.SetRow(1, yRow);
+        _viewCamera.projectionMatrix = projection;
     }
 
     private Vector3 GetEyePosition()
@@ -358,6 +430,7 @@ public sealed class LobbyPlayerCameraCtrl : MonoBehaviour
         _zoomStep = Mathf.Max(0.01f, _zoomStep);
         _zoomSmoothTime = Mathf.Max(0.01f, _zoomSmoothTime);
         _firstPersonDistance = Mathf.Max(0.01f, _firstPersonDistance);
+        _observationZoomSmoothTime = Mathf.Max(0.01f, _observationZoomSmoothTime);
     }
 
     private void Receive(PlayerInputCommand command)
@@ -369,6 +442,18 @@ public sealed class LobbyPlayerCameraCtrl : MonoBehaviour
         else if (command.Action == GJInputAction.CycleWeapon && command.Phase == PlayerInputPhase.Performed)
         {
             AdjustDistance(command.Value.y);
+        }
+        else if (command.Action == GJInputAction.Aim)
+        {
+            if (command.Phase == PlayerInputPhase.Started)
+            {
+                _observationZoomRequested = !_isFirstPerson && _inputCtrl &&
+                    !_inputCtrl.IsGameplayInputBlocked && !CameraControlAuthority.IsControlled;
+            }
+            else if (command.Phase == PlayerInputPhase.Canceled)
+            {
+                _observationZoomRequested = false;
+            }
         }
     }
 }

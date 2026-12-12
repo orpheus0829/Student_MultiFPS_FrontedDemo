@@ -1,7 +1,9 @@
 using System;
+using System.Collections;
 using System.Reflection;
 using NUnit.Framework;
 using UnityEngine;
+using UnityEngine.TestTools;
 
 namespace GunDemo.Tests
 {
@@ -93,40 +95,42 @@ namespace GunDemo.Tests
                 new[] { typeof(string) });
             MethodInfo getModeIndex = catalogType.GetMethod("GetSoundSetIndex",
                 new[] { typeof(string), typeof(bool) });
-            MethodInfo getClip = catalogType.GetMethod("GetClip",
+            MethodInfo getResourceId = catalogType.GetMethod("GetResourceId",
                 new[] { typeof(string), typeof(bool), typeof(int) });
-            MethodInfo getModeClip = catalogType.GetMethod("GetClip",
+            MethodInfo getModeResourceId = catalogType.GetMethod("GetResourceId",
                 new[] { typeof(string), typeof(bool), typeof(int), typeof(bool) });
             string[] scenes =
             {
                 "Lobby", "example", "BattleField1", "BattleField2",
                 "BattleField3", "BattleField4", "BattleField5"
             };
-            int[] expected = { 0, 1, 0, 4, 2, 0, 0 };
+            int[] expected = { 0, 3, 0, 3, 2, 0, 0 };
             for (int i = 0; i < scenes.Length; i++)
             {
                 int index = (int)getIndex.Invoke(catalog, new object[] { scenes[i] });
                 Assert.That(index, Is.EqualTo(expected[i]), scenes[i]);
-                Assert.That(getClip.Invoke(catalog,
-                    new object[] { scenes[i], false, 0 }), Is.Not.Null, scenes[i]);
-                Assert.That(getClip.Invoke(catalog,
-                    new object[] { scenes[i], true, 0 }), Is.Not.Null, scenes[i]);
+                Assert.That(getResourceId.Invoke(catalog,
+                    new object[] { scenes[i], false, 0 }), Is.Not.Null.And.Not.Empty, scenes[i]);
+                Assert.That(getResourceId.Invoke(catalog,
+                    new object[] { scenes[i], true, 0 }), Is.Not.Null.And.Not.Empty, scenes[i]);
             }
             Assert.That(getModeIndex.Invoke(catalog, new object[] { "Lobby", true }),
-                Is.EqualTo(4), "大厅场景内的靶场模式必须使用沙地音效组。");
-            Assert.That(getModeClip.Invoke(catalog,
-                new object[] { "Lobby", false, 0, true }), Is.Not.Null);
-            Assert.That(getModeClip.Invoke(catalog,
-                new object[] { "Lobby", true, 0, true }), Is.Not.Null);
-            AudioClip walk = (AudioClip)getClip.Invoke(catalog,
+                Is.EqualTo(3), "大厅场景内的靶场模式必须使用沙地音效组。");
+            Assert.That(getModeResourceId.Invoke(catalog,
+                new object[] { "Lobby", false, 0, true }), Is.EqualTo(
+                    "audio.footstep.sand.walk.footstep_sand_walking_1_01"));
+            Assert.That(getModeResourceId.Invoke(catalog,
+                new object[] { "Lobby", true, 0, true }), Is.EqualTo(
+                    "audio.footstep.sand.sprint.footstep_sand_running_1_01"));
+            string walk = (string)getResourceId.Invoke(catalog,
                 new object[] { "BattleField2", false, 0 });
-            AudioClip run = (AudioClip)getClip.Invoke(catalog,
+            string run = (string)getResourceId.Invoke(catalog,
                 new object[] { "BattleField2", true, 0 });
             Assert.That(walk, Is.Not.SameAs(run));
         }
 
-        [Test]
-        public void ShootingRangeModeInLobbyScene_PlaysSandFootsteps()
+        [UnityTest]
+        public IEnumerator ShootingRangeModeInLobbyScene_PlaysSandFootsteps()
         {
             Type modeType = GetRuntimeType("LobbyCombatModeInteraction");
             FieldInfo activeMode = modeType.GetField("_activeMode",
@@ -143,6 +147,11 @@ namespace GunDemo.Tests
                 emitStep.Invoke(emitter, new object[] { 6f, 0.8f, false, false });
                 AudioSource source = FindFootstepSource(actor.transform.position);
                 Assert.That(source, Is.Not.Null);
+                float timeout = Time.realtimeSinceStartup + 5f;
+                while (!source.clip && Time.realtimeSinceStartup < timeout)
+                {
+                    yield return null;
+                }
                 StringAssert.Contains("Sand", source.clip.name);
             }
             finally

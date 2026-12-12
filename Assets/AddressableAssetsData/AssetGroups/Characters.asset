@@ -65,6 +65,13 @@ MonoBehaviour:
     - type.animation
     - type.recoil
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 241a7aff60d49104184210174f7bfa9b
+    m_Address: animation.lobby_idle.mcu_am_walllean_idle_loop_06_lookdown
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - type.animation
+    - type.lobby
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 244564eab3852b9498c7180b88d95cb5
     m_Address: weapon.as_val.animator.first_person_character
     m_ReadOnly: 0
@@ -108,12 +115,26 @@ MonoBehaviour:
     - type.animator
     - weapon.dgl-50
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 2db8f72139e3cc44188f878004427277
+    m_Address: animation.lobby_idle.mcu_am_walllean_trans_stand
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - type.animation
+    - type.lobby
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 30455ef43c1629e408172e2a70eefaa5
     m_Address: weapon.ak.animator.first_person_character
     m_ReadOnly: 0
     m_SerializedLabels:
     - type.animator
     - weapon.ak
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 33f68a0b0505a5843997271f2a93ed05
+    m_Address: animation.lobby_idle.mcu_am_walllean_idle_loop_03_lookleft
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - type.animation
+    - type.lobby
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 389e01f669ce711488adff4f68084ab9
     m_Address: weapon.kar98k.animator.first_person_character
@@ -184,6 +205,13 @@ MonoBehaviour:
     m_SerializedLabels:
     - type.data
     - type.glove
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 59c0f70beec3b564197e9fa24c18514b
+    m_Address: animation.lobby_idle.mcu_am_walllean_idle_loop_04_tapleg
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - type.animation
+    - type.lobby
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 5b2daaa46f0a65e40ada758ace209e79
     m_Address: character.glove.thermal_knit.data
@@ -347,6 +375,13 @@ MonoBehaviour:
     - type.animation
     - type.recoil
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 9952fe079fca9d741872944eca357418
+    m_Address: animation.lobby_idle.mcu_am_walllean_idle_loop_02_lookaround
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - type.animation
+    - type.lobby
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 9ce8145f3e6955840a0ae1cbf890b0ba
     m_Address: weapon.kxg_12.animator.first_person_character
     m_ReadOnly: 0
@@ -447,6 +482,13 @@ MonoBehaviour:
     m_SerializedLabels:
     - type.accessory
     - type.prefab
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: b665d4676b37c624aaf50782bcfdf10c
+    m_Address: animation.lobby_idle.mcu_am_walllean_idle_loop_01
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - type.animation
+    - type.lobby
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: b830f44c7ecb9834286fd64a26731a63
     m_Address: character.accessory.headphone.prefab

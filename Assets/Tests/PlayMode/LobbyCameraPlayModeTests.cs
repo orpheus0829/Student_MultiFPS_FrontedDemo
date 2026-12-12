@@ -3,6 +3,8 @@ using System.Collections;
 using System.Reflection;
 using NUnit.Framework;
 using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
 using UnityEngine.Rendering;
 using UnityEngine.TestTools;
 
@@ -141,6 +143,137 @@ namespace GunDemo.Tests
             RenderPipelineManager.beginCameraRendering -= ObserveCameraRendering;
         }
 
+        [UnityTest]
+        public IEnumerator AimInputSmoothlyZoomsAroundTheScreenAndCharacterMidpointAndRestoresOnRelease()
+        {
+            yield return null;
+            float baseFov = _camera.fieldOfView;
+            Vector3 position = _camera.transform.position;
+            Vector3 actorViewport = _camera.WorldToViewportPoint(_owner.transform.position + Vector3.up * 1.3f);
+            Vector2 focusViewport = (new Vector2(0.5f, 0.5f) +
+                new Vector2(actorViewport.x, actorViewport.y)) * 0.5f;
+            Vector3 focusDirection = _camera.ViewportPointToRay(focusViewport).direction;
+            float currentDistance = Vector3.Distance(_camera.transform.position,
+                _owner.transform.position + Vector3.up * 1.3f);
+            float firstPersonFov = 2f * Mathf.Atan(Mathf.Tan(baseFov * Mathf.Deg2Rad * 0.5f) *
+                Mathf.Clamp01(Read<float>("_firstPersonDistance") / currentDistance)) * Mathf.Rad2Deg;
+            float expectedTargetFov = (baseFov + firstPersonFov) * 0.5f;
+            SendAim("Started");
+            for (int i = 0; i < 8; i++)
+            {
+                yield return null;
+            }
+
+            float zoomedFov = Read<float>("_currentObservationFov");
+            Assert.That(zoomedFov, Is.LessThan(baseFov));
+            Assert.That(Read<float>("_targetFieldOfView"), Is.EqualTo(expectedTargetFov).Within(0.1f));
+            Assert.That(zoomedFov, Is.EqualTo(expectedTargetFov).Within(0.5f));
+            Assert.That(_camera.transform.position, Is.EqualTo(position));
+            Assert.That(Vector3.Dot(focusDirection, _camera.ViewportPointToRay(focusViewport).direction),
+                Is.GreaterThan(0.9999f));
+
+            SendAim("Canceled");
+            yield return null;
+            Assert.That(Read<float>("_currentObservationFov"), Is.LessThan(baseFov));
+            for (int i = 0; i < 8; i++)
+            {
+                yield return null;
+            }
+            Assert.That(Read<float>("_currentObservationFov"), Is.GreaterThan(zoomedFov));
+            yield return WaitForFieldOfView(baseFov);
+            Assert.That(Read<float>("_currentObservationFov"), Is.EqualTo(baseFov).Within(0.1f));
+        }
+
+        [UnityTest]
+        public IEnumerator AimInputDoesNotZoomAfterTheLobbyCameraEntersFirstPerson()
+        {
+            ZoomIn();
+            yield return WaitForFirstPerson();
+            float baseFov = _camera.fieldOfView;
+
+            SendAim("Started");
+            for (int i = 0; i < 12; i++)
+            {
+                yield return null;
+            }
+
+            Assert.That(Read<float>("_currentObservationFov"), Is.EqualTo(baseFov).Within(0.1f));
+            Assert.That(IsFirstPerson(), Is.True);
+        }
+
+        [UnityTest]
+        public IEnumerator AimZoomUsesCurrentScrollAndWallCompressedDistancesWithoutChangingModelScale()
+        {
+            yield return null;
+            AdjustScrollDistance(2);
+            yield return WaitForCameraDistance();
+            yield return AssertObservationFovUsesCurrentDistance();
+
+            _wall = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            _wall.transform.position = new Vector3(0f, 1.3f, -0.5f);
+            _wall.transform.localScale = new Vector3(4f, 4f, 0.1f);
+            Physics.SyncTransforms();
+            yield return WaitForCameraCompression();
+            yield return AssertObservationFovUsesCurrentDistance();
+        }
+
+        [UnityTest]
+        public IEnumerator MappedAimInputControlsLobbyObservationZoom()
+        {
+            yield return null;
+            object aimId = Enum.Parse(RuntimeType("GJInputAction"), "Aim");
+            InputAction aimAction = (InputAction)_inputManager.GetType().GetMethod("GetAction")
+                .Invoke(_inputManager, new[] { aimId });
+            string previousOverride = aimAction.bindings[0].overridePath;
+            bool wasEnabled = aimAction.enabled;
+            float baseFov = _camera.fieldOfView;
+            Mouse mouse = InputSystem.AddDevice<Mouse>();
+            aimAction.ApplyBindingOverride(0, "<Mouse>/rightButton");
+            aimAction.Enable();
+            try
+            {
+                InputSystem.QueueStateEvent(mouse, new MouseState());
+                InputSystem.Update();
+                InputSystem.QueueStateEvent(mouse,
+                    new MouseState().WithButton(MouseButton.Right));
+                InputSystem.Update();
+                _input.GetType().GetMethod("Update", Private).Invoke(_input, null);
+                for (int i = 0; i < 8; i++)
+                {
+                    yield return null;
+                }
+                Assert.That(Read<bool>("_observationZoomRequested"), Is.True);
+                Assert.That(Read<float>("_currentObservationFov"), Is.LessThan(baseFov));
+
+                InputSystem.QueueStateEvent(mouse, new MouseState());
+                InputSystem.Update();
+                _input.GetType().GetMethod("Update", Private).Invoke(_input, null);
+                if (_inputManager.GetType().GetMethod("GetActivationMode")
+                    .Invoke(_inputManager, new[] { aimId }).ToString() == "Toggle")
+                {
+                    InputSystem.QueueStateEvent(mouse,
+                        new MouseState().WithButton(MouseButton.Right));
+                    InputSystem.Update();
+                    _input.GetType().GetMethod("Update", Private).Invoke(_input, null);
+                    InputSystem.QueueStateEvent(mouse, new MouseState());
+                    InputSystem.Update();
+                }
+                yield return WaitForFieldOfView(baseFov);
+                Assert.That(Read<bool>("_observationZoomRequested"), Is.False);
+            }
+            finally
+            {
+                _input.GetType().GetMethod("SetGameplayInputBlocked")
+                    .Invoke(_input, new object[] { this, true });
+                _input.GetType().GetMethod("SetGameplayInputBlocked")
+                    .Invoke(_input, new object[] { this, false });
+                if (previousOverride == null) aimAction.RemoveBindingOverride(0);
+                else aimAction.ApplyBindingOverride(0, previousOverride);
+                if (!wasEnabled) aimAction.Disable();
+                InputSystem.RemoveDevice(mouse);
+            }
+        }
+
         private void ObserveCameraRendering(ScriptableRenderContext context, Camera camera)
         {
             if (camera == _camera)
@@ -275,6 +408,57 @@ namespace GunDemo.Tests
             }
         }
 
+        private void AdjustScrollDistance(int steps)
+        {
+            for (int i = 0; i < steps; i++) Call(_controller, "AdjustDistance", 1f);
+        }
+
+        private IEnumerator WaitForCameraDistance()
+        {
+            float deadline = Time.realtimeSinceStartup + 3f;
+            while (Mathf.Abs(Read<float>("_currentCameraDistance") - Read<float>("_targetZoomDistance")) > 0.001f &&
+                Time.realtimeSinceStartup < deadline)
+            {
+                yield return null;
+            }
+            Assert.That(Mathf.Abs(Read<float>("_currentCameraDistance") - Read<float>("_targetZoomDistance")),
+                Is.LessThanOrEqualTo(0.001f));
+        }
+
+        private IEnumerator WaitForCameraCompression()
+        {
+            float deadline = Time.realtimeSinceStartup + 3f;
+            while (Read<float>("_currentCameraDistance") >= Read<float>("_targetZoomDistance") - 0.01f &&
+                Time.realtimeSinceStartup < deadline)
+            {
+                yield return null;
+            }
+            Assert.That(Read<float>("_currentCameraDistance"), Is.LessThan(Read<float>("_targetZoomDistance")));
+        }
+
+        private IEnumerator AssertObservationFovUsesCurrentDistance()
+        {
+            Vector3 cameraPosition = _camera.transform.position;
+            Vector3 ownerScale = _owner.transform.lossyScale;
+            Vector3 bodyScale = _body.transform.lossyScale;
+            SendAim("Started");
+            for (int i = 0; i < 8; i++) yield return null;
+
+            float baseFov = _camera.fieldOfView;
+            float currentDistance = Vector3.Distance(_camera.transform.position,
+                _owner.transform.position + Vector3.up * 1.3f);
+            float firstPersonFov = 2f * Mathf.Atan(Mathf.Tan(baseFov * Mathf.Deg2Rad * 0.5f) *
+                Mathf.Clamp01(Read<float>("_firstPersonDistance") / currentDistance)) * Mathf.Rad2Deg;
+            Assert.That(Read<float>("_targetFieldOfView"),
+                Is.EqualTo((baseFov + firstPersonFov) * 0.5f).Within(0.1f));
+            Assert.That(Vector3.Distance(_camera.transform.position, cameraPosition), Is.LessThan(0.005f));
+            Assert.That(_owner.transform.lossyScale, Is.EqualTo(ownerScale));
+            Assert.That(_body.transform.lossyScale, Is.EqualTo(bodyScale));
+
+            SendAim("Canceled");
+            yield return WaitForFieldOfView(baseFov);
+        }
+
         private IEnumerator WaitForFirstPerson()
         {
             float deadline = Time.realtimeSinceStartup + 3f;
@@ -283,6 +467,17 @@ namespace GunDemo.Tests
                 yield return null;
             }
             Assert.That(IsFirstPerson(), Is.True);
+        }
+
+        private IEnumerator WaitForFieldOfView(float target)
+        {
+            float deadline = Time.realtimeSinceStartup + 3f;
+            while (Mathf.Abs(Read<float>("_currentObservationFov") - target) > 0.1f &&
+                Time.realtimeSinceStartup < deadline)
+            {
+                yield return null;
+            }
+            Assert.That(Mathf.Abs(Read<float>("_currentObservationFov") - target), Is.LessThanOrEqualTo(0.1f));
         }
 
         private bool IsFirstPerson()
@@ -307,6 +502,17 @@ namespace GunDemo.Tests
         private static object Call(object target, string method, params object[] arguments)
         {
             return target.GetType().GetMethod(method).Invoke(target, arguments);
+        }
+
+        private void SendAim(string phase)
+        {
+            Type actionType = RuntimeType("GJInputAction");
+            Type phaseType = RuntimeType("PlayerInputPhase");
+            Type commandType = RuntimeType("PlayerInputCommand");
+            object command = Activator.CreateInstance(commandType,
+                Enum.Parse(actionType, "Aim"), Enum.Parse(phaseType, phase), Vector2.zero);
+            _controller.GetType().GetMethod("Receive", Private).Invoke(_controller,
+                new[] { command });
         }
 
         private static Type RuntimeType(string name)
