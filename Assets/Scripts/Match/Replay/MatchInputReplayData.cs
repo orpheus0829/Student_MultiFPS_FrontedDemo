@@ -113,6 +113,7 @@ public sealed class MatchReplayRespawnRequestState
 [Serializable]
 public sealed class MatchReplayBootstrap
 {
+    public float DroppedWeaponLifetimeSeconds;
     public MatchReplayTimestamp Stamp;
     public GameplaySimulationStep Clock;
     public string SceneName;

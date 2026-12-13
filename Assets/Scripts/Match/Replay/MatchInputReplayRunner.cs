@@ -560,6 +560,8 @@ public sealed class MatchInputReplayRunner : IDisposable
         _scene = SceneManager.CreateScene("操作回放_" + Guid.NewGuid().ToString("N"),
             new CreateSceneParameters(LocalPhysicsMode.Physics3D));
         _simulation = new GameplaySimulationContext(_scene, true, bootstrap.RandomState);
+        _simulation.DroppedWeaponLifetimeSeconds = bootstrap.DroppedWeaponLifetimeSeconds > 0f
+            ? bootstrap.DroppedWeaponLifetimeSeconds : 60f;
         _simulation.AuthoritativeActorStates = _clip.HasAuthoritativeActorStates;
         _simulation.PresentationRandomState = bootstrap.PresentationRandomState;
         _simulation.Mode = bootstrap.Mode;

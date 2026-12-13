@@ -104,6 +104,7 @@ public sealed class MatchReplayRecorder
         GameplayMatchLifecycleState lifecycle = manager.CaptureLifecycleState();
         MatchReplayBootstrap bootstrap = new MatchReplayBootstrap
         {
+            DroppedWeaponLifetimeSeconds = _simulation.DroppedWeaponLifetimeSeconds,
             Stamp = CreateTimestamp(),
             Clock = CaptureClock(),
             SceneName = scene.name,

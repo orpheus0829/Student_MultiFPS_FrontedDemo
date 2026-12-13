@@ -154,6 +154,7 @@ public sealed class GameplaySimulationContext
     }
     public int RoundIndex { get; set; }
     public ModeKind Mode { get; set; }
+    public float DroppedWeaponLifetimeSeconds { get; set; } = DroppedWeaponEntity.DefaultLifetimeSeconds;
     public bool IsPlayable { get; set; } = true;
     public bool PresentationSuppressed { get; set; }
     public string StepResolutionFailure { get; private set; }

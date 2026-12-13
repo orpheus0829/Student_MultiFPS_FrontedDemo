@@ -259,7 +259,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::BulletImpactCtrl
   _maximumDecals: 80
-  _decalLifetime: 25
+  _decalLifetime: 5
   _decalFadeDuration: 1.5
   _decalSize: 0.11
   _surfaceOffset: 0.006

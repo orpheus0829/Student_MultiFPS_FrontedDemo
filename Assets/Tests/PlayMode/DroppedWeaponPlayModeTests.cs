@@ -40,6 +40,9 @@ namespace GunDemo.Tests
                     .Invoke(null, new[] { source });
                 Assert.That(states.Count, Is.EqualTo(1));
                 object state = JsonUtility.FromJson(JsonUtility.ToJson(states[0]), states[0].GetType());
+                Assert.That((float)state.GetType().GetField("RemainingLifetime").GetValue(state),
+                    Is.EqualTo(15f).Within(0.01f));
+                state.GetType().GetField("RemainingLifetime").SetValue(state, 45f);
                 string id = (string)state.GetType().GetField("ObjectId").GetValue(state);
                 Assert.That(id, Is.EqualTo("spawn.actor.0.dropped_weapon.1"));
                 const double replayStart = 250d;
@@ -73,6 +76,55 @@ namespace GunDemo.Tests
                 simulationType.GetMethod("Unregister").Invoke(null, new[] { replay });
                 SceneManager.UnloadSceneAsync(sourceScene);
                 SceneManager.UnloadSceneAsync(replayScene);
+            }
+            yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator SpawnedReplayDropsUseRecordedLifetimeAndExpireAtItsDeadline()
+        {
+            System.Type simulationType = System.Type.GetType("GameplaySimulation, Assembly-CSharp", true);
+            System.Type contextType = System.Type.GetType("GameplaySimulationContext, Assembly-CSharp", true);
+            System.Type droppedType = System.Type.GetType("DroppedWeaponEntity, Assembly-CSharp", true);
+            Scene scene = SceneManager.CreateScene("DropLifetimeReplay",
+                new CreateSceneParameters(LocalPhysicsMode.Physics3D));
+            object replay = System.Activator.CreateInstance(contextType, scene, true, 1u);
+            simulationType.GetMethod("Register").Invoke(null, new[] { replay });
+            GameObject model = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            SceneManager.MoveGameObjectToScene(model, scene);
+            contextType.GetMethod("RegisterObject").Invoke(replay, new object[] { "actor.0", model });
+            MethodInfo clock = contextType.GetMethod("SetClock", new[]
+                { typeof(float), typeof(float), typeof(float), typeof(double), typeof(double) });
+            try
+            {
+                foreach (float lifetime in new[] { 15f, 60f })
+                {
+                    contextType.GetProperty("DroppedWeaponLifetimeSeconds").SetValue(replay, lifetime);
+                    clock.Invoke(replay, new object[] { 0f, 0f, 1f, 100d, 100d });
+                    Component dropped = (Component)droppedType.GetMethod("CreateFromModel",
+                        BindingFlags.Public | BindingFlags.Static).Invoke(null, new object[]
+                        { model, "weapon.ak.data", 17, 41, Vector3.up * 10f, Quaternion.identity, Vector3.zero });
+                    var states = (System.Collections.IList)droppedType.GetMethod("CaptureSimulationStates")
+                        .Invoke(null, new[] { replay });
+                    Assert.That(states.Count, Is.EqualTo(1));
+                    object state = states[0];
+                    Assert.That(state.GetType().GetField("RemainingLifetime").GetValue(state),
+                        Is.EqualTo(lifetime));
+                    string id = (string)state.GetType().GetField("ObjectId").GetValue(state);
+                    clock.Invoke(replay, new object[] { 0f, 0f, 1f, 100d + lifetime - 0.01d, 100d + lifetime - 0.01d });
+                    Assert.That(contextType.GetMethod("ExecuteStep").Invoke(replay,
+                        new object[] { id + "|DroppedWeaponEntity", "Update" }), Is.True);
+                    Assert.That(dropped.gameObject.activeSelf, Is.True);
+                    clock.Invoke(replay, new object[] { 0f, 0f, 1f, 100d + lifetime + 0.01d, 100d + lifetime + 0.01d });
+                    Assert.That(contextType.GetMethod("ExecuteStep").Invoke(replay,
+                        new object[] { id + "|DroppedWeaponEntity", "Update" }), Is.True);
+                    Assert.That(dropped.gameObject.activeSelf, Is.False);
+                }
+            }
+            finally
+            {
+                simulationType.GetMethod("Unregister").Invoke(null, new[] { replay });
+                SceneManager.UnloadSceneAsync(scene);
             }
             yield return null;
         }

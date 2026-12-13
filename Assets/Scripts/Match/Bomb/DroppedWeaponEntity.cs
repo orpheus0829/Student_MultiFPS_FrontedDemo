@@ -24,13 +24,15 @@ public sealed class DroppedWeaponSimulationState
 [DisallowMultipleComponent]
 public sealed class DroppedWeaponEntity : MonoBehaviour, IWorldInteraction
 {
+    public const float DefaultLifetimeSeconds = 15f;
+
     private static readonly List<DroppedWeaponEntity> All =
         new List<DroppedWeaponEntity>();
     [SerializeField] private string _weaponResourceId;
     [SerializeField] private int _magazineAmmo;
     [SerializeField] private int _reserveAmmo;
     [SerializeField, Min(1f), InspectorName("自动清理秒数")]
-    private float _lifetimeSeconds = 60f;
+    private float _lifetimeSeconds = DefaultLifetimeSeconds;
     private bool _isBeingPickedUp;
     private Vector3 _pendingVelocity;
     private float _expiresAt;
@@ -95,7 +97,10 @@ public sealed class DroppedWeaponEntity : MonoBehaviour, IWorldInteraction
     private void OnEnable()
     {
         if (!All.Contains(this)) All.Add(this);
-        _expiresAt = GameplaySimulation.UnscaledTime(this) + _lifetimeSeconds;
+        GameplaySimulationContext simulation = GameplaySimulation.GetContext(this);
+        float lifetime = simulation != null && simulation.IsReplay
+            ? simulation.DroppedWeaponLifetimeSeconds : _lifetimeSeconds;
+        _expiresAt = GameplaySimulation.UnscaledTime(this) + lifetime;
     }
 
     private void Update()

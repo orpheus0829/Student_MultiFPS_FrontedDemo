@@ -18,7 +18,7 @@ public sealed class BulletImpactCtrl : MonoBehaviour
 
     [Header("弹孔")]
     [SerializeField, Min(1)] private int _maximumDecals = 80;
-    [SerializeField, Min(0.01f)] private float _decalLifetime = 25f;
+    [SerializeField, Min(0.01f)] private float _decalLifetime = 5f;
     [SerializeField, Min(0f), InspectorName("结束渐隐时间")]
     private float _decalFadeDuration = 1.5f;
     [SerializeField, Min(0.01f)] private float _decalSize = 0.11f;
