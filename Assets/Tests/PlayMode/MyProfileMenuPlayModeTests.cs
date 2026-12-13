@@ -320,6 +320,71 @@ namespace GunDemo.Tests
         }
 
         [UnityTest]
+        public IEnumerator ImportedAvatarPortraitAppliesExistingImageAndOnlyImportLabelOpensPicker()
+        {
+            const string importedId = "avatar.imported.local";
+            IDictionary sprites = (IDictionary)RuntimeType("PlayerAvatarLocalImage")
+                .GetField("Sprites", StaticPrivate).GetValue(null);
+            Texture2D texture = new Texture2D(4, 4);
+            Sprite sprite = Sprite.Create(texture, new Rect(0f, 0f, 4f, 4f), Vector2.one * 0.5f);
+            try
+            {
+                yield return OpenMenu();
+                ((Button)Field(_menu, "_avatarButton")).onClick.Invoke();
+                yield return WaitFor(() => ActiveComponents("PlayerAvatarOptionUI").Length > 1, "加载头像选项");
+                Component imported = null;
+                Component standard = null;
+                foreach (Component option in ActiveComponents("PlayerAvatarOptionUI"))
+                {
+                    if ((string)Field(option, "_avatarId") == importedId) imported = option;
+                    else if (!string.IsNullOrEmpty((string)Field(option, "_avatarId"))) standard = option;
+                }
+                Assert.That(imported, Is.Not.Null);
+                Assert.That(standard, Is.Not.Null);
+                Button portraitButton = (Button)Field(imported, "_button");
+                Button importButton = (Button)Field(imported, "_importButton");
+                Component label = (Component)Field(imported, "_nameText");
+                Assert.That(portraitButton.interactable, Is.False, "尚未导入时图片不能应用。");
+                Assert.That(importButton.isActiveAndEnabled && importButton.IsInteractable(), Is.True);
+                int importCount = 0;
+                imported.GetType().GetField("_import", Private).SetValue(imported, (Action)(() => importCount++));
+                GameObject labelHandler = ExecuteEvents.GetEventHandler<IPointerClickHandler>(label.gameObject);
+                Assert.That(labelHandler, Is.SameAs(importButton.gameObject));
+                ExecuteEvents.Execute(labelHandler, new PointerEventData(EventSystem.current), ExecuteEvents.pointerClickHandler);
+                Assert.That(importCount, Is.EqualTo(1));
+                Assert.That(Property<string>(_account, "AvatarId"), Is.Empty);
+
+                sprites[_accountId] = sprite;
+                Call(imported, "SetPortrait", sprite);
+                Assert.That(portraitButton.interactable, Is.True);
+                Image portrait = (Image)Field(imported, "_portrait");
+                GameObject portraitHandler = ExecuteEvents.GetEventHandler<IPointerClickHandler>(portrait.gameObject);
+                Assert.That(portraitHandler, Is.SameAs(portraitButton.gameObject));
+                ExecuteEvents.Execute(portraitHandler, new PointerEventData(EventSystem.current), ExecuteEvents.pointerClickHandler);
+                Assert.That(Property<string>(_account, "AvatarId"), Is.EqualTo(importedId));
+                Assert.That(importCount, Is.EqualTo(1), "点图片只应用已导入头像。");
+                Assert.That(((GameObject)Field(imported, "_selected")).activeSelf, Is.True);
+
+                Assert.That((bool)Call(_account, "SetAvatarId", string.Empty), Is.True);
+                ExecuteEvents.Execute(labelHandler, new PointerEventData(EventSystem.current), ExecuteEvents.pointerClickHandler);
+                Assert.That(importCount, Is.EqualTo(2));
+                Assert.That(Property<string>(_account, "AvatarId"), Is.Empty, "点导入文字不会同时应用图片。");
+                Assert.That(((Button)Field(standard, "_importButton")).enabled, Is.False);
+                Component standardLabel = (Component)Field(standard, "_nameText");
+                Assert.That(Property<bool>(standardLabel, "raycastTarget"), Is.False);
+                Assert.That(ExecuteEvents.GetEventHandler<IPointerClickHandler>(standardLabel.gameObject),
+                    Is.SameAs(((Button)Field(standard, "_button")).gameObject));
+            }
+            finally
+            {
+                if (_menu) Call(_menu, "CloseImmediately");
+                sprites.Remove(_accountId);
+                UnityEngine.Object.DestroyImmediate(sprite);
+                UnityEngine.Object.DestroyImmediate(texture);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator EmptyHistoryAndReplayPagesShowCenteredPlaceholders()
         {
             Type recordType = RuntimeType("MatchHistoryRecord");
@@ -527,7 +592,11 @@ namespace GunDemo.Tests
             InputSystem.Update();
             InputSystem.QueueStateEvent(_keyboard, new KeyboardState(Key.F8));
             InputSystem.Update();
-            Assert.That(_settingsAction.WasPressedThisFrame(), Is.True);
+            Assert.That(_settingsAction.WasPressedThisFrame(), Is.True,
+                $"keyboardEnabled={_keyboard.enabled}, keyPressed={_keyboard.f8Key.isPressed}, " +
+                $"actionEnabled={_settingsAction.enabled}, controls={_settingsAction.controls.Count}, " +
+                $"focused={Application.isFocused}, background={InputSystem.settings.backgroundBehavior}, " +
+                $"editorInput={InputSystem.settings.editorInputBehaviorInPlayMode}");
             MethodInfo update = _menu.GetType().GetMethod("Update", Private);
             Assert.That(update, Is.Not.Null);
             update.Invoke(_menu, null);

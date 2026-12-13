@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.Reflection;
+using System.Threading.Tasks;
 using NUnit.Framework;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -27,6 +28,48 @@ namespace GunDemo.Tests
         {
             EditorSceneManager.ClosePreviewScene(_replay);
             EditorSceneManager.ClosePreviewScene(_source);
+        }
+
+        [Test]
+        public async Task LinearReplayCrossesSameRoundCheckpointsWithoutReplacingItsWorld()
+        {
+            Type bootstrapType = RuntimeType("MatchReplayBootstrap");
+            object clip = Activator.CreateInstance(RuntimeType("MatchReplayClip"));
+            IList bootstraps = (IList)clip.GetType().GetField("Bootstraps").GetValue(clip);
+            for (int i = 0; i < 3; i++)
+            {
+                object bootstrap = Activator.CreateInstance(bootstrapType);
+                object stamp = bootstrapType.GetField("Stamp").GetValue(bootstrap);
+                stamp.GetType().GetField("RoundIndex").SetValue(stamp, i == 2 ? 3 : 2);
+                stamp.GetType().GetField("MatchTime").SetValue(stamp, i * 5d);
+                stamp.GetType().GetField("Tick").SetValue(stamp, (long)i);
+                bootstrapType.GetField("Stamp").SetValue(bootstrap, stamp);
+                bootstraps.Add(bootstrap);
+            }
+            clip.GetType().GetField("EndTime").SetValue(clip, 15d);
+            IList instructions = (IList)clip.GetType().GetField("Instructions").GetValue(clip);
+            for (int i = 0; i < 2; i++)
+            {
+                object instruction = Activator.CreateInstance(RuntimeType("MatchReplayInstruction"));
+                Type type = instruction.GetType();
+                type.GetField("Kind").SetValue(instruction, Enum.Parse(RuntimeType("MatchReplayInstructionKind"), "Bootstrap"));
+                type.GetField("BootstrapIndex").SetValue(instruction, i);
+                type.GetField("Stamp").SetValue(instruction, bootstrapType.GetField("Stamp").GetValue(bootstraps[i]));
+                instructions.Add(instruction);
+            }
+            Type runnerType = RuntimeType("MatchInputReplayRunner");
+            object runner = Activator.CreateInstance(runnerType);
+            const BindingFlags fields = BindingFlags.Instance | BindingFlags.NonPublic;
+            runnerType.GetField("_clip", fields).SetValue(runner, clip);
+            runnerType.GetField("_bootstrap", fields).SetValue(runner, bootstraps[0]);
+            runnerType.GetField("_bootstrapIndex", fields).SetValue(runner, 0);
+            runnerType.GetField("_simulation", fields).SetValue(runner, _context);
+            runnerType.GetField("_scene", fields).SetValue(runner, _replay);
+            await (Task)runnerType.GetMethod("AdvanceToAsync").Invoke(runner, new object[] { 6d });
+            Assert.That(runnerType.GetField("_simulation", fields).GetValue(runner), Is.SameAs(_context));
+            Assert.That(runnerType.GetProperty("WorldBuildCount").GetValue(runner), Is.EqualTo(0));
+            Assert.That(runnerType.GetField("_instructionIndex", fields).GetValue(runner), Is.EqualTo(2));
+            Assert.That(runnerType.GetMethod("RequiresWorldRebuild", fields).Invoke(runner, new object[] { 2 }), Is.EqualTo(true));
         }
 
         [Test]
@@ -136,6 +179,85 @@ namespace GunDemo.Tests
             Assert.That(childClone.transform.GetSiblingIndex(), Is.EqualTo(1));
             Assert.That(clone.transform.childCount, Is.EqualTo(2));
             Assert.That(_replay.GetRootGameObjects().Length, Is.EqualTo(3));
+        }
+
+        [Test]
+        public void CaptureWorld_ExcludesTransientImpactVisualsAndTheirChildren()
+        {
+            GameObject root = CreateObject("Props", _source);
+            GameObject wall = CreateObject("Wall", _source, root.transform);
+            foreach (string type in new[] { "BulletImpactVisual", "BloodMistVisual" })
+            {
+                GameObject visual = CreateObject(type, _source, wall.transform);
+                visual.AddComponent(RuntimeType(type));
+                CreateObject("VisualChild", _source, visual.transform);
+                Assert.That(PathOf(visual), Is.Empty);
+            }
+            object recorder = Activator.CreateInstance(RuntimeType("MatchReplayRecorder"), new object[] { null });
+            recorder.GetType().GetField("_simulation", BindingFlags.Instance | BindingFlags.NonPublic)
+                .SetValue(recorder, _context);
+            object bootstrap = Activator.CreateInstance(RuntimeType("MatchReplayBootstrap"));
+            recorder.GetType().GetMethod("CaptureWorld", BindingFlags.Instance | BindingFlags.NonPublic)
+                .Invoke(recorder, new object[] { root.transform, bootstrap });
+            IList states = (IList)bootstrap.GetType().GetField("WorldObjects").GetValue(bootstrap);
+            Assert.That(states.Count, Is.EqualTo(2));
+            Assert.That(states[0].GetType().GetField("SourcePath").GetValue(states[0]), Is.EqualTo(PathOf(root)));
+            Assert.That(states[1].GetType().GetField("SourcePath").GetValue(states[1]), Is.EqualTo(PathOf(wall)));
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void CloneWorld_OldDuplicateTransientPathsDoNotBlockMapRecovery(bool sourceContainsImpact)
+        {
+            GameObject root = CreateObject("Props", _source);
+            GameObject wall = CreateObject("Wall", _source, root.transform);
+            object bootstrap = Activator.CreateInstance(RuntimeType("MatchReplayBootstrap"));
+            AddWorldState(bootstrap, root, "world/0");
+            AddWorldState(bootstrap, wall, "world/0/0");
+            string oldImpactPath = PathOf(wall) + "/BulletImpactDecal%28Clone%29:0";
+            if (sourceContainsImpact)
+            {
+                GameObject impact = CreateObject("BulletImpactDecal(Clone)", _source, wall.transform);
+                impact.AddComponent(RuntimeType("BulletImpactVisual"));
+            }
+            IList states = (IList)bootstrap.GetType().GetField("WorldObjects").GetValue(bootstrap);
+            foreach (string id in new[] { "world/0/0/1", "world/0/0/2" })
+            {
+                object state = Activator.CreateInstance(RuntimeType("MatchReplayWorldBootstrap"));
+                state.GetType().GetField("ObjectId").SetValue(state, id);
+                state.GetType().GetField("SourcePath").SetValue(state, oldImpactPath);
+                states.Add(state);
+            }
+            InvokeCloneWorld(bootstrap);
+            Assert.That(Resolve("world/0"), Is.Not.Null);
+            Assert.That(Resolve("world/0/0"), Is.Not.Null);
+            Assert.That(Resolve("world/0/0").transform.childCount, Is.Zero);
+        }
+
+        [Test]
+        public void CloneWorld_StillRejectsAmbiguousPersistentMapPaths()
+        {
+            GameObject root = CreateObject("Props", _source);
+            object bootstrap = Activator.CreateInstance(RuntimeType("MatchReplayBootstrap"));
+            AddWorldState(bootstrap, root, "world/0");
+            AddWorldState(bootstrap, root, "world/1");
+            TargetInvocationException exception = Assert.Throws<TargetInvocationException>(() => InvokeCloneWorld(bootstrap));
+            Assert.That(exception.InnerException, Is.TypeOf<InvalidOperationException>());
+            Assert.That(exception.InnerException.Message, Does.Contain(PathOf(root)));
+        }
+
+        private void InvokeCloneWorld(object bootstrap)
+        {
+            GameObject staging = CreateObject("ReplayStaging", _replay);
+            staging.SetActive(false);
+            Type runnerType = RuntimeType("MatchInputReplayRunner");
+            object runner = Activator.CreateInstance(runnerType);
+            const BindingFlags fields = BindingFlags.Instance | BindingFlags.NonPublic;
+            runnerType.GetField("_sourceScene", fields).SetValue(runner, _source);
+            runnerType.GetField("_scene", fields).SetValue(runner, _replay);
+            runnerType.GetField("_simulation", fields).SetValue(runner, _context);
+            runnerType.GetField("_stagingRoot", fields).SetValue(runner, staging);
+            runnerType.GetMethod("CloneWorld", fields).Invoke(runner, new[] { bootstrap });
         }
 
         private static GameObject CreateObject(string name, Scene scene, Transform parent = null)

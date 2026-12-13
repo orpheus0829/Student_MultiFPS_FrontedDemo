@@ -67,6 +67,60 @@ namespace GunDemo.Tests
         }
 
         [UnityTest]
+        public IEnumerator UndownloadedReplayCanDeleteItsCardIndexAndInstructionData()
+        {
+            object library = Activator.CreateInstance(RuntimeType("AccountReplayService"),
+                System.IO.Path.Combine(_directory, "replays"));
+            SeedReplay(library, _accountId, "local.remove", 1, 1);
+            SeedReplay(library, _accountId, "local.keep", 0, 2);
+            _host = UnityEngine.Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>(PrefabPath));
+            _menu = _host.GetComponent(RuntimeType("MyProfileMenuUI"));
+            _menu.GetType().GetField("_replayService", Private).SetValue(_menu, library);
+            Assert.That((bool)Call(_menu, "OpenForAccount", _actor, _account), Is.True);
+            FindButton("最佳回放").onClick.Invoke();
+            yield return WaitFor(() => ActiveComponents("MatchReplayCardUI").Length == 2 &&
+                TaskStatusOfLoading(), "加载未下载的回放卡片");
+            Component card = Array.Find(ActiveComponents("MatchReplayCardUI"),
+                value => Property<string>(value, "ReplayId") == "local.remove.replay");
+            Assert.That(card, Is.Not.Null);
+            ((Button)Field(card, "_button")).onClick.Invoke();
+            Button play = (Button)Field(_menu, "_replayPlayButton");
+            Button download = (Button)Field(_menu, "_replayDownloadButton");
+            Button delete = FindButton("删除回放");
+            Assert.That(delete, Is.Not.Null);
+            Assert.That(delete.gameObject.activeInHierarchy, Is.True);
+            Assert.That(delete.transition, Is.EqualTo(Selectable.Transition.ColorTint));
+            Assert.That(download.gameObject.activeInHierarchy, Is.True);
+            Assert.That(((Button)Field(_menu, "_replayRevealButton")).gameObject.activeSelf, Is.False);
+            RectTransform playRect = (RectTransform)play.transform;
+            RectTransform downloadRect = (RectTransform)download.transform;
+            RectTransform deleteRect = (RectTransform)delete.transform;
+            Assert.That(playRect.anchoredPosition.x + playRect.rect.width * 0.5f,
+                Is.LessThan(downloadRect.anchoredPosition.x - downloadRect.rect.width * 0.5f));
+            Assert.That(downloadRect.anchoredPosition.x + downloadRect.rect.width * 0.5f,
+                Is.LessThan(deleteRect.anchoredPosition.x - deleteRect.rect.width * 0.5f));
+            delete.onClick.Invoke();
+            IList records = (IList)Call(library, "GetRecords", _accountId);
+            Assert.That(records.Count, Is.EqualTo(1));
+            Assert.That(records[0].GetType().GetField("ReplayId").GetValue(records[0]),
+                Is.EqualTo("local.keep.replay"));
+            Assert.That(System.IO.Directory.GetFiles(_directory, "*.replay.gz",
+                System.IO.SearchOption.AllDirectories).Length, Is.EqualTo(1));
+            Assert.That(ActiveComponents("MatchReplayCardUI").Length, Is.EqualTo(1));
+            Assert.That(((GameObject)Field(_menu, "_replayActions")).activeSelf, Is.False);
+            Assert.That(((Component)Field(_menu, "_replayEmptyText")).gameObject.activeSelf, Is.False);
+            card = ActiveComponents("MatchReplayCardUI")[0];
+            ((Button)Field(card, "_button")).onClick.Invoke();
+            delete.onClick.Invoke();
+            Assert.That(((IList)Call(library, "GetRecords", _accountId)).Count, Is.Zero);
+            Assert.That(System.IO.Directory.GetFiles(_directory, "*.replay.gz",
+                System.IO.SearchOption.AllDirectories), Is.Empty);
+            Assert.That(ActiveComponents("MatchReplayCardUI"), Is.Empty);
+            Assert.That(HasActiveText("暂时没有比赛精华回放"), Is.True);
+            yield return null;
+        }
+
+        [UnityTest]
         public IEnumerator DownloadedReplayUsesNativeButtonsAndDeletesVideoAndReplayTogether()
         {
             object library = Activator.CreateInstance(RuntimeType("AccountReplayService"),
@@ -141,8 +195,15 @@ namespace GunDemo.Tests
             Assert.That(((Component)Field(card, "_downloadedText")).gameObject.activeSelf, Is.False);
             Assert.That(((Button)Field(_menu, "_replayDownloadButton")).gameObject.activeInHierarchy, Is.True);
             Assert.That(((Button)Field(_menu, "_replayRevealButton")).gameObject.activeSelf, Is.False);
-            Assert.That(((Button)Field(_menu, "_replayDeleteButton")).gameObject.activeSelf, Is.False);
+            Button delete = (Button)Field(_menu, "_replayDeleteButton");
+            Assert.That(delete.gameObject.activeInHierarchy, Is.True);
             Assert.That(((IList)Call(library, "GetRecords", _accountId)).Count, Is.EqualTo(1));
+            delete.onClick.Invoke();
+            Assert.That(((IList)Call(library, "GetRecords", _accountId)).Count, Is.Zero);
+            Assert.That(System.IO.Directory.GetFiles(_directory, "*.replay.gz",
+                System.IO.SearchOption.AllDirectories), Is.Empty);
+            Assert.That(ActiveComponents("MatchReplayCardUI"), Is.Empty);
+            Assert.That(HasActiveText("暂时没有比赛精华回放"), Is.True);
             yield return null;
         }
 

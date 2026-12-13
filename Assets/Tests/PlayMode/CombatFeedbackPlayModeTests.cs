@@ -12,6 +12,71 @@ namespace GunDemo.Tests
     public sealed class CombatFeedbackPlayModeTests
     {
         [UnityTest]
+        public IEnumerator TransientWordNoteFloatsThenMovesRightAndFadesWithoutJoiningTheQueue()
+        {
+            yield return LoadExampleScene();
+            Type type = GetRuntimeType("WordNoteUI");
+            object ui = type.GetProperty("Instance").GetValue(null);
+            Assert.That(ui, Is.Not.Null);
+            Type notes = GetRuntimeType("WordNote");
+            notes.GetMethod("Show", new[] { typeof(string), typeof(float) })
+                .Invoke(null, new object[] { "队列提示保留", 10f });
+            int count = (int)type.GetProperty("QueueCount").GetValue(ui);
+            float previousScale = Time.timeScale;
+            bool entered = false;
+            bool drifted = false;
+            bool exitedRight = false;
+            float rightExitAfter = -1f;
+            float rightExitHeight = -1f;
+            try
+            {
+                Time.timeScale = 0f;
+                float riseStartedAt = Time.realtimeSinceStartup;
+                type.GetMethod("ShowTransient").Invoke(ui, new object[] { "回放加载失败，已返回大厅。", 3f });
+                FieldInfo field = type.GetField("_transientText", BindingFlags.Instance | BindingFlags.NonPublic);
+                Component transient = field.GetValue(ui) as Component;
+                Assert.That(transient, Is.Not.Null);
+                RectTransform rect = (RectTransform)transient.transform;
+                Assert.That(rect.anchorMin.y, Is.EqualTo(0.2f).Within(0.001f));
+                Assert.That(rect.anchorMax.y, Is.EqualTo(0.2f).Within(0.001f));
+                float expectedRise = ((RectTransform)rect.parent).rect.height * 0.2f;
+                Assert.That((rect.anchorMin.x + rect.anchorMax.x) * 0.5f, Is.EqualTo(0.5f));
+                Assert.That(transient.GetType().GetProperty("alignment").GetValue(transient).ToString(), Is.EqualTo("Center"));
+                float defaultFontSize = (float)type.GetField("_defaultFontSize", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(ui);
+                Assert.That((float)transient.GetType().GetProperty("fontSize").GetValue(transient), Is.EqualTo(defaultFontSize * 0.5f));
+                PropertyInfo alphaProperty = transient.GetType().GetProperty("alpha");
+                float deadline = Time.realtimeSinceStartup + 5f;
+                while (transient && Time.realtimeSinceStartup < deadline)
+                {
+                    float alpha = (float)alphaProperty.GetValue(transient);
+                    Vector2 position = rect.anchoredPosition;
+                    Assert.That(position.y, Is.InRange(0f, expectedRise + 0.01f));
+                    entered |= alpha > 0.95f && position.y >= 35f;
+                    drifted |= position.y > 40f && Mathf.Abs(position.x) < 0.01f;
+                    if (rightExitAfter < 0f && position.x > 1f)
+                    {
+                        rightExitAfter = Time.realtimeSinceStartup - riseStartedAt;
+                        rightExitHeight = position.y;
+                    }
+                    exitedRight |= position.x > 1f && alpha > 0f && alpha < 0.95f;
+                    Assert.That(type.GetProperty("QueueCount").GetValue(ui), Is.EqualTo(count));
+                    yield return null;
+                }
+                Assert.That(entered, Is.True);
+                Assert.That(drifted, Is.True);
+                Assert.That(exitedRight, Is.True);
+                Assert.That(rightExitAfter, Is.InRange(0.5f, 1.5f));
+                Assert.That(rightExitHeight, Is.InRange(expectedRise * 0.97f, expectedRise));
+                Assert.That(field.GetValue(ui), Is.Null);
+            }
+            finally
+            {
+                Time.timeScale = previousScale;
+                notes.GetMethod("Clear", System.Type.EmptyTypes).Invoke(null, null);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator ReplaySnapshotDuringDeathPreservesRespawnLookAndViewInput()
         {
             yield return LoadExampleScene();
@@ -77,6 +142,52 @@ namespace GunDemo.Tests
                 if ((bool)isDead.GetValue(life)) respawn.Invoke(life, null);
                 lifeType.GetMethod("SetAutoRespawn").Invoke(life, new object[] { previousAutoRespawn });
                 cameraType.GetMethod("SetThirdPerson").Invoke(camera, new object[] { false });
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator DeadCheckpointDerivesRagdollAfterRestoringAnimationAndCanRespawn()
+        {
+            yield return LoadExampleScene();
+            Component input = UnityEngine.Object.FindFirstObjectByType(
+                GetRuntimeType("PlayerInputCtrl")) as Component;
+            Assert.That(input, Is.Not.Null);
+            Type lifeType = GetRuntimeType("PlayerLifeCtrl");
+            Component life = input.GetComponent(lifeType);
+            Component health = input.GetComponent(GetRuntimeType("CharacterHealth"));
+            Component animation = input.GetComponent(GetRuntimeType("PlayerAnimationCtrl"));
+            Component ragdoll = input.GetComponent(GetRuntimeType("PlayerRagdollCtrl"));
+            Assert.That(life, Is.Not.Null);
+            Assert.That(health, Is.Not.Null);
+            Assert.That(animation, Is.Not.Null);
+            Assert.That(ragdoll, Is.Not.Null);
+            BindingFlags fields = BindingFlags.Instance | BindingFlags.NonPublic;
+            Animator body = (Animator)ragdoll.GetType().GetField("_bodyAnimator", fields).GetValue(ragdoll);
+            Assert.That(body, Is.Not.Null);
+            bool previousAutoRespawn = (bool)lifeType.GetProperty("AutoRespawnEnabled").GetValue(life);
+            lifeType.GetMethod("SetAutoRespawn").Invoke(life, new object[] { false });
+            try
+            {
+                object state = animation.GetType().GetMethod("CaptureSimulationState").Invoke(animation, null);
+                health.GetType().GetMethod("InitializeSimulationState")
+                    .Invoke(health, new object[] { 100f, 0f, false });
+                animation.GetType().GetMethod("RestoreSimulationState").Invoke(animation, new[] { state });
+                lifeType.GetMethod("RestoreSimulationState").Invoke(life, null);
+                Assert.That((bool)lifeType.GetProperty("IsDead").GetValue(life), Is.True);
+                Assert.That((bool)ragdoll.GetType().GetField("_isActive", fields).GetValue(ragdoll), Is.True);
+                Assert.That(body.enabled, Is.False);
+                Rigidbody[] bones = body.GetComponentsInChildren<Rigidbody>(true);
+                Assert.That(bones.Length, Is.GreaterThan(0));
+                foreach (Rigidbody bone in bones) Assert.That(bone.isKinematic, Is.False);
+                Assert.That((bool)lifeType.GetMethod("TryRespawn").Invoke(life, null), Is.True);
+                Assert.That(body.enabled, Is.True);
+                Assert.That((bool)ragdoll.GetType().GetField("_isActive", fields).GetValue(ragdoll), Is.False);
+            }
+            finally
+            {
+                if ((bool)lifeType.GetProperty("IsDead").GetValue(life))
+                    lifeType.GetMethod("TryRespawn").Invoke(life, null);
+                lifeType.GetMethod("SetAutoRespawn").Invoke(life, new object[] { previousAutoRespawn });
             }
         }
 

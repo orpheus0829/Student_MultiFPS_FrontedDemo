@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Linq;
 using System.Reflection;
 using NUnit.Framework;
@@ -15,6 +16,69 @@ namespace GunDemo.Tests
             "Assets/Prefabs/Match/PostGame/赛后展示点.prefab";
         private const string ReplayTracerPath =
             "Assets/Prefabs/Effects/Weapons/HovlBulletTracer.prefab";
+
+        [Test]
+        public void VictoryTitleDoesNotStartBuildingTheReplayWorld()
+        {
+            GameObject stageObject = new GameObject("DeferredReplayStage");
+            GameObject matchObject = new GameObject("DeferredReplayMatch");
+            GameObject resourceObject = new GameObject("DeferredReplayResources");
+            stageObject.SetActive(false);
+            matchObject.SetActive(false);
+            resourceObject.SetActive(false);
+            IEnumerator sequence = null;
+            Component stage = null;
+            Type stageType = Type.GetType("MatchPostGameStage, Assembly-CSharp", true);
+            BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
+            Type resourceType = Type.GetType("ResourceMgr, Assembly-CSharp", true);
+            FieldInfo resourceInstance = resourceType.BaseType.GetField("_instance",
+                BindingFlags.Static | BindingFlags.NonPublic);
+            object previousResources = resourceInstance.GetValue(null);
+            try
+            {
+                resourceInstance.SetValue(null, resourceObject.AddComponent(resourceType));
+                Type matchType = Type.GetType("MatchManager, Assembly-CSharp", true);
+                Type clipType = Type.GetType("MatchReplayClip, Assembly-CSharp", true);
+                Type bootstrapType = Type.GetType("MatchReplayBootstrap, Assembly-CSharp", true);
+                Type instructionType = Type.GetType("MatchReplayInstruction, Assembly-CSharp", true);
+                stage = stageObject.AddComponent(stageType);
+                Component match = matchObject.AddComponent(matchType);
+                object clip = Activator.CreateInstance(clipType);
+                clipType.GetField("HighlightSlot").SetValue(clip, 0);
+                clipType.GetField("HighlightOwnerSlot").SetValue(clip, 0);
+                clipType.GetField("StartTime").SetValue(clip, 1d);
+                clipType.GetField("EndTime").SetValue(clip, 2d);
+                ((IList)clipType.GetField("Bootstraps").GetValue(clip))
+                    .Add(Activator.CreateInstance(bootstrapType));
+                IList instructions = (IList)clipType.GetField("Instructions").GetValue(clip);
+                instructions.Add(Activator.CreateInstance(instructionType));
+                instructions.Add(Activator.CreateInstance(instructionType));
+                Assert.That(clipType.GetProperty("IsValid").GetValue(clip), Is.True);
+                stageType.GetField("_match", flags).SetValue(stage, match);
+                matchType.GetField("_bestReplayClip", flags).SetValue(match, clip);
+                sequence = (IEnumerator)stageType.GetMethod("RunSequence", flags)
+                    .Invoke(stage, new object[] { 0 });
+                Assert.That(sequence.MoveNext(), Is.True);
+                Assert.That(sequence.Current, Is.TypeOf<WaitForSecondsRealtime>());
+                Assert.That(stageType.GetField("_slowMotionActive", flags).GetValue(stage), Is.True);
+                Assert.That(stageType.GetField("_preparedClip", flags).GetValue(stage), Is.Null);
+                Assert.That(stageType.GetField("_replayPreparation", flags).GetValue(stage), Is.Null);
+            }
+            finally
+            {
+                (sequence as IDisposable)?.Dispose();
+                if (stage)
+                {
+                    stageType.GetMethod("EndSlowMotion", flags).Invoke(stage, null);
+                    stageType.GetMethod("ReleaseReplayPreparation", flags).Invoke(stage, null);
+                    (stageType.GetField("_visualResources", flags).GetValue(stage) as IDisposable)?.Dispose();
+                }
+                resourceInstance.SetValue(null, previousResources);
+                Object.DestroyImmediate(stageObject);
+                Object.DestroyImmediate(matchObject);
+                Object.DestroyImmediate(resourceObject);
+            }
+        }
 
         [TestCase("PersonalBest", "亮眼表现：")]
         [TestCase("MatchBest", "全场最佳：")]

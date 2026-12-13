@@ -98,6 +98,9 @@ public sealed class AnimatorSimulationState
 
     public void Restore(Animator animator)
     {
+        if (string.IsNullOrEmpty(ControllerName) &&
+            (Parameters == null || Parameters.Length == 0) &&
+            (Layers == null || Layers.Length == 0)) return;
         if (!animator || !animator.runtimeAnimatorController)
         {
             throw new InvalidOperationException("无法恢复未绑定控制器的 Animator。");

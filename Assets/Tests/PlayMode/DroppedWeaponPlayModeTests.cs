@@ -4,11 +4,79 @@ using System.Threading.Tasks;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.TestTools;
+using UnityEngine.SceneManagement;
 
 namespace GunDemo.Tests
 {
     public sealed class DroppedWeaponPlayModeTests
     {
+        [UnityTest]
+        public IEnumerator CheckpointRestoresDroppedWeaponIdentityPhysicsAmmoAndLifetimeInItsOwnWorld()
+        {
+            System.Type simulationType = System.Type.GetType("GameplaySimulation, Assembly-CSharp", true);
+            System.Type contextType = System.Type.GetType("GameplaySimulationContext, Assembly-CSharp", true);
+            System.Type droppedType = System.Type.GetType("DroppedWeaponEntity, Assembly-CSharp", true);
+            Scene sourceScene = SceneManager.CreateScene("DropCheckpointSource", new CreateSceneParameters(LocalPhysicsMode.Physics3D));
+            Scene replayScene = SceneManager.CreateScene("DropCheckpointReplay", new CreateSceneParameters(LocalPhysicsMode.Physics3D));
+            object source = System.Activator.CreateInstance(contextType, sourceScene, false, 1u);
+            object replay = System.Activator.CreateInstance(contextType, replayScene, true, 1u);
+            simulationType.GetMethod("Register").Invoke(null, new[] { source });
+            simulationType.GetMethod("Register").Invoke(null, new[] { replay });
+            contextType.GetProperty("IsBootstrapping").SetValue(replay, true);
+            GameObject model = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            SceneManager.MoveGameObjectToScene(model, sourceScene);
+            contextType.GetMethod("RegisterObject").Invoke(source, new object[] { "actor.0", model });
+            try
+            {
+                contextType.GetMethod("SetClock", new[] { typeof(float), typeof(float), typeof(float), typeof(double), typeof(double) })
+                    .Invoke(source, new object[] { 0f, 0f, 1f, 250d, 250d });
+                MethodInfo create = droppedType.GetMethod("CreateFromModel", BindingFlags.Public | BindingFlags.Static);
+                Component dropped = (Component)create.Invoke(null, new object[] { model, "weapon.ak.data", 17, 41,
+                    new Vector3(3f, 10f, -2f), Quaternion.Euler(31f, 72f, 19f), Vector3.zero });
+                Rigidbody body = dropped.GetComponent<Rigidbody>();
+                body.linearVelocity = new Vector3(1f, 2f, 3f);
+                body.angularVelocity = new Vector3(0.1f, 0.2f, 0.3f);
+                System.Collections.IList states = (System.Collections.IList)droppedType.GetMethod("CaptureSimulationStates")
+                    .Invoke(null, new[] { source });
+                Assert.That(states.Count, Is.EqualTo(1));
+                object state = JsonUtility.FromJson(JsonUtility.ToJson(states[0]), states[0].GetType());
+                string id = (string)state.GetType().GetField("ObjectId").GetValue(state);
+                Assert.That(id, Is.EqualTo("spawn.actor.0.dropped_weapon.1"));
+                const double replayStart = 250d;
+                contextType.GetMethod("SetClock", new[] { typeof(float), typeof(float), typeof(float), typeof(double), typeof(double) })
+                    .Invoke(replay, new object[] { 0f, 0f, 1f, replayStart, replayStart });
+                Component restored = (Component)droppedType.GetMethod("RestoreSimulationState")
+                    .Invoke(null, new[] { state, replay, model });
+                Assert.That(restored.gameObject.scene, Is.EqualTo(replayScene));
+                Assert.That(contextType.GetMethod("ResolveRegisteredObject").Invoke(replay, new object[] { id }), Is.EqualTo(restored.gameObject));
+                Assert.That(Quaternion.Angle(restored.transform.rotation, dropped.transform.rotation), Is.LessThan(0.001f));
+                Assert.That(restored.transform.position, Is.EqualTo(dropped.transform.position));
+                Assert.That(restored.GetComponent<Rigidbody>().linearVelocity, Is.EqualTo(body.linearVelocity));
+                Assert.That(restored.GetComponent<Rigidbody>().angularVelocity, Is.EqualTo(body.angularVelocity));
+                Assert.That(droppedType.GetProperty("MagazineAmmo").GetValue(restored), Is.EqualTo(17));
+                Assert.That(droppedType.GetProperty("ReserveAmmo").GetValue(restored), Is.EqualTo(41));
+                System.Collections.IList restoredStates = (System.Collections.IList)droppedType.GetMethod("CaptureSimulationStates").Invoke(null, new[] { replay });
+                Assert.That(JsonUtility.ToJson(restoredStates[0]), Is.EqualTo(JsonUtility.ToJson(state)));
+                Assert.That(((System.Collections.IList)contextType.GetMethod("CaptureSpawnSequences").Invoke(replay, null)).Count, Is.Zero);
+                contextType.GetProperty("IsBootstrapping").SetValue(replay, false);
+                float lifetime = (float)state.GetType().GetField("RemainingLifetime").GetValue(state);
+                contextType.GetMethod("SetClock", new[] { typeof(float), typeof(float), typeof(float), typeof(double), typeof(double) })
+                    .Invoke(replay, new object[] { 0f, 0f, 1f, replayStart + lifetime + 1d, replayStart + lifetime + 1d });
+                Assert.That(contextType.GetMethod("ExecuteStep").Invoke(replay,
+                    new object[] { id + "|DroppedWeaponEntity", "Update" }), Is.True);
+                Assert.That(restored.gameObject.activeSelf, Is.False);
+                Assert.That(dropped.gameObject.activeSelf, Is.True);
+            }
+            finally
+            {
+                simulationType.GetMethod("Unregister").Invoke(null, new[] { source });
+                simulationType.GetMethod("Unregister").Invoke(null, new[] { replay });
+                SceneManager.UnloadSceneAsync(sourceScene);
+                SceneManager.UnloadSceneAsync(replayScene);
+            }
+            yield return null;
+        }
+
         [UnityTest]
         public IEnumerator ResourceDropUsesWorldModelRotationAndPickupCollider()
         {

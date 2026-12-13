@@ -3,6 +3,7 @@ using System.Collections;
 using System.Reflection;
 using NUnit.Framework;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 
 namespace GunDemo.Tests
@@ -10,6 +11,144 @@ namespace GunDemo.Tests
     public sealed class WeaponProjectileFlightPlayModeTests
     {
         private const int TestCollisionLayer = 31;
+
+        [Test]
+        public void InFlightCheckpointRestoresIdentityTravelledDamageAndOwnerWithoutRefiring()
+        {
+            Scene sourceScene = SceneManager.CreateScene("ProjectileCheckpointSource_" + Guid.NewGuid().ToString("N"));
+            Scene replayScene = SceneManager.CreateScene("ProjectileCheckpointReplay_" + Guid.NewGuid().ToString("N"),
+                new CreateSceneParameters(LocalPhysicsMode.Physics3D));
+            Type simulationType = GetRuntimeType("GameplaySimulationContext");
+            Type gameplay = GetRuntimeType("GameplaySimulation");
+            object source = Activator.CreateInstance(simulationType, sourceScene, false, 327u);
+            object replay = Activator.CreateInstance(simulationType, replayScene, true, 327u);
+            gameplay.GetMethod("Register").Invoke(null, new[] { source });
+            gameplay.GetMethod("Register").Invoke(null, new[] { replay });
+            GameObject owner = new GameObject("CheckpointShooter");
+            GameObject replayOwner = new GameObject("RestoredShooter");
+            GameObject bullet = new GameObject("CheckpointProjectile");
+            GameObject prefab = new GameObject("CheckpointProjectilePrefab");
+            GameObject target = new GameObject("CheckpointTarget");
+            GameObject restoredObject = null;
+            UnityEngine.Object weapon = null;
+            try
+            {
+                SceneManager.MoveGameObjectToScene(owner, sourceScene);
+                SceneManager.MoveGameObjectToScene(bullet, sourceScene);
+                SceneManager.MoveGameObjectToScene(replayOwner, replayScene);
+                SceneManager.MoveGameObjectToScene(target, replayScene);
+                Component ownerInfo = owner.AddComponent(GetRuntimeType("PlayerInfo"));
+                replayOwner.AddComponent(GetRuntimeType("PlayerInfo"));
+                target.AddComponent(GetRuntimeType("PlayerInfo"));
+                Component health = target.AddComponent(GetRuntimeType("CharacterHealth"));
+                target.layer = TestCollisionLayer;
+                target.AddComponent<SphereCollider>().radius = 0.25f;
+                Vector3 origin = new Vector3(1900f, 1900f, 1900f);
+                owner.transform.position = origin;
+                replayOwner.transform.position = origin;
+                target.transform.position = origin + Vector3.forward * 5f;
+                simulationType.GetMethod("RegisterActor").Invoke(source, new object[] { 6, owner, 0 });
+                simulationType.GetMethod("RegisterActor").Invoke(replay, new object[] { 6, replayOwner, 0 });
+                simulationType.GetMethod("RegisterActor").Invoke(replay, new object[] { 1, target, 1 });
+                prefab.SetActive(false);
+                prefab.AddComponent(GetRuntimeType("WeaponProjectileCtrl"));
+                weapon = ScriptableObject.CreateInstance(GetRuntimeType("WeaponDefinitionSO"));
+                object damage = GetProperty(weapon, "Damage");
+                SetField(damage, "_projectileSpeed", 10f);
+                SetField(damage, "_projectileRadius", 0f);
+                SetField(damage, "_maximumHitRange", 20f);
+                SetField(damage, "_closeDamage", 40f);
+                SetField(damage, "_farDamage", 0f);
+                SetField(damage, "_closeDamageRange", 0f);
+                SetField(damage, "_farDamageRange", 10f);
+                SetField(damage, "_upperBodyMultiplier", 1f);
+                SetField(GetProperty(weapon, "Effects"), "_tracerResourceId", "effect.test.projectile");
+                bullet.transform.position = origin;
+                Component projectile = bullet.AddComponent(GetRuntimeType("WeaponProjectileCtrl"));
+                Invoke(projectile, "Initialize", new[]
+                {
+                    weapon.GetType(), GetRuntimeType("PlayerInfo"), typeof(Transform),
+                    GetRuntimeType("BulletImpactCtrl"), typeof(LayerMask), typeof(Vector3)
+                }, weapon, ownerInfo, owner.transform, null, (LayerMask)(1 << TestCollisionLayer), Vector3.forward);
+                bullet.transform.position = origin + Vector3.forward * 3f;
+                SetField(projectile, "_travelledDistance", 3f);
+                IList states = (IList)projectile.GetType().GetMethod("CaptureSimulationStates")
+                    .Invoke(null, new[] { source });
+                Assert.That(states.Count, Is.EqualTo(1));
+                object state = states[0];
+                string id = (string)state.GetType().GetField("ObjectId").GetValue(state);
+                Assert.That(id, Is.EqualTo("spawn.actor.6.projectile.1"));
+                Assert.That(state.GetType().GetField("OwnerId").GetValue(state), Is.EqualTo("actor.6"));
+                UnityEngine.Object.DestroyImmediate(bullet);
+                Component restored = (Component)projectile.GetType().GetMethod("RestoreSimulationState")
+                    .Invoke(null, new[] { state, replay, prefab });
+                restoredObject = restored.gameObject;
+                Assert.That(simulationType.GetMethod("ResolveRegisteredObject").Invoke(replay, new object[] { id }),
+                    Is.SameAs(restoredObject));
+                Assert.That(restoredObject.transform.position, Is.EqualTo(origin + Vector3.forward * 3f));
+                Assert.That(((IList)simulationType.GetMethod("CaptureSpawnSequences").Invoke(replay, null)).Count,
+                    Is.Zero, "恢复飞行中的弹丸不能伪造一次新的开火或推进生成序号。");
+                Assert.That(GetProperty<float>(health, "CurrentHealth"), Is.EqualTo(100f));
+                simulationType.GetMethod("SetClock", new[]
+                {
+                    typeof(float), typeof(float), typeof(float), typeof(double), typeof(double)
+                }).Invoke(replay, new object[] { 0.25f, 0.25f, 1f, 30.25d, 30.25d });
+                Physics.SyncTransforms();
+                Assert.That(simulationType.GetMethod("ExecuteStep").Invoke(replay,
+                    new object[] { id + "|WeaponProjectileCtrl", "Update" }), Is.EqualTo(true));
+                Assert.That(GetProperty<float>(health, "CurrentHealth"), Is.EqualTo(79f).Within(0.02f));
+                Assert.That(restoredObject.activeSelf, Is.False);
+            }
+            finally
+            {
+                gameplay.GetMethod("Unregister").Invoke(null, new[] { source });
+                gameplay.GetMethod("Unregister").Invoke(null, new[] { replay });
+                if (restoredObject) UnityEngine.Object.DestroyImmediate(restoredObject);
+                if (bullet) UnityEngine.Object.DestroyImmediate(bullet);
+                UnityEngine.Object.DestroyImmediate(owner);
+                UnityEngine.Object.DestroyImmediate(replayOwner);
+                UnityEngine.Object.DestroyImmediate(prefab);
+                UnityEngine.Object.DestroyImmediate(target);
+                if (weapon) UnityEngine.Object.DestroyImmediate(weapon);
+                SceneManager.UnloadSceneAsync(sourceScene);
+                SceneManager.UnloadSceneAsync(replayScene);
+            }
+        }
+
+        [Test]
+        public void FinishedTracerIsPresentationAndProducesNoCheckpointOrGameplayStep()
+        {
+            Scene scene = SceneManager.CreateScene("ProjectileFade_" + Guid.NewGuid().ToString("N"));
+            Type simulationType = GetRuntimeType("GameplaySimulationContext");
+            Type gameplay = GetRuntimeType("GameplaySimulation");
+            object simulation = Activator.CreateInstance(simulationType, scene, false, 328u);
+            gameplay.GetMethod("Register").Invoke(null, new[] { simulation });
+            GameObject bullet = new GameObject("FinishedTracer");
+            try
+            {
+                SceneManager.MoveGameObjectToScene(bullet, scene);
+                Component projectile = bullet.AddComponent(GetRuntimeType("WeaponProjectileCtrl"));
+                simulationType.GetMethod("RegisterObject").Invoke(simulation,
+                    new object[] { "spawn.actor.6.projectile.29", bullet });
+                SetField(projectile, "_isFlying", false);
+                int recordedSteps = 0;
+                Action<object> record = _ => recordedSteps++;
+                EventInfo recorded = simulationType.GetEvent("StepRecorded");
+                recorded.AddEventHandler(simulation,
+                    Delegate.CreateDelegate(recorded.EventHandlerType, record.Target, record.Method));
+                projectile.GetType().GetMethod("Update", BindingFlags.Instance | BindingFlags.NonPublic)
+                    .Invoke(projectile, null);
+                Assert.That(recordedSteps, Is.Zero);
+                Assert.That(((IList)projectile.GetType().GetMethod("CaptureSimulationStates")
+                    .Invoke(null, new[] { simulation })).Count, Is.Zero);
+            }
+            finally
+            {
+                gameplay.GetMethod("Unregister").Invoke(null, new[] { simulation });
+                UnityEngine.Object.DestroyImmediate(bullet);
+                SceneManager.UnloadSceneAsync(scene);
+            }
+        }
 
         [TestCase("Automatic", 600f, 0, 0f)]
         [TestCase("SemiAutomatic", 300f, 0, 0f)]

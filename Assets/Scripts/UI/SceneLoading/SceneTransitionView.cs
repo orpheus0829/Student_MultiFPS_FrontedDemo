@@ -59,15 +59,15 @@ public sealed class SceneTransitionView : MonoBehaviour
     }
 
     public Task PlayAsync(string sceneResourceId, Action<Scene> onLoaded,
-        Action beforeActivation, Func<Scene, Task> prepare = null)
+        Action beforeActivation, Func<Scene, Task> prepare = null, Action onCovered = null)
     {
         TaskCompletionSource<bool> completion = new TaskCompletionSource<bool>();
-        StartCoroutine(Play(sceneResourceId, onLoaded, beforeActivation, prepare, completion));
+        StartCoroutine(Play(sceneResourceId, onLoaded, beforeActivation, prepare, onCovered, completion));
         return completion.Task;
     }
 
     private IEnumerator Play(string sceneResourceId, Action<Scene> onLoaded,
-        Action beforeActivation, Func<Scene, Task> prepare,
+        Action beforeActivation, Func<Scene, Task> prepare, Action onCovered,
         TaskCompletionSource<bool> completion)
     {
         if (!_movingMask || !_blackCover || !_loadingText)
@@ -86,6 +86,12 @@ public sealed class SceneTransitionView : MonoBehaviour
         _movingMask.anchoredPosition = new Vector2(0f, maskHeight);
         yield return MoveMask(maskHeight, 0f, _dropDuration);
 
+        if (onCovered != null)
+        {
+            yield return new WaitForEndOfFrame();
+            try { onCovered(); }
+            catch (Exception exception) { Debug.LogException(exception); }
+        }
         _blackCover.SetActive(true);
         float loadingStart = Time.realtimeSinceStartup;
         Task<SceneInstance> loading = ResourceMgr.instance.LoadSceneAsync(

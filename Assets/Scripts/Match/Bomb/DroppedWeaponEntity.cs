@@ -2,6 +2,24 @@ using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using UnityEngine;
+using UnityEngine.SceneManagement;
+
+[Serializable]
+public sealed class DroppedWeaponSimulationState
+{
+    public string ObjectId;
+    public string WeaponResourceId;
+    public int MagazineAmmo;
+    public int ReserveAmmo;
+    public Vector3 Position;
+    public Quaternion Rotation;
+    public Vector3 Scale;
+    public Vector3 Velocity;
+    public Vector3 AngularVelocity;
+    public float RemainingLifetime;
+    public bool IsKinematic;
+    public bool IsSleeping;
+}
 
 [DisallowMultipleComponent]
 public sealed class DroppedWeaponEntity : MonoBehaviour, IWorldInteraction
@@ -20,6 +38,59 @@ public sealed class DroppedWeaponEntity : MonoBehaviour, IWorldInteraction
     public string WeaponResourceId { get { return _weaponResourceId; } }
     public int MagazineAmmo { get { return _magazineAmmo; } }
     public int ReserveAmmo { get { return _reserveAmmo; } }
+
+    public static List<DroppedWeaponSimulationState> CaptureSimulationStates(
+        GameplaySimulationContext simulation)
+    {
+        List<DroppedWeaponSimulationState> result = new List<DroppedWeaponSimulationState>();
+        for (int i = 0; i < All.Count; i++)
+        {
+            DroppedWeaponEntity entity = All[i];
+            if (!entity || !entity.isActiveAndEnabled ||
+                GameplaySimulation.GetContext(entity) != simulation) continue;
+            Rigidbody body = entity.GetComponent<Rigidbody>();
+            result.Add(new DroppedWeaponSimulationState
+            {
+                ObjectId = simulation.GetObjectId(entity.gameObject),
+                WeaponResourceId = entity._weaponResourceId,
+                MagazineAmmo = entity._magazineAmmo,
+                ReserveAmmo = entity._reserveAmmo,
+                Position = entity.transform.position,
+                Rotation = entity.transform.rotation,
+                Scale = entity.transform.localScale,
+                Velocity = body ? body.linearVelocity : Vector3.zero,
+                AngularVelocity = body ? body.angularVelocity : Vector3.zero,
+                IsKinematic = body && body.isKinematic,
+                IsSleeping = body && body.IsSleeping(),
+                RemainingLifetime = Mathf.Max(0f, entity._expiresAt - simulation.UnscaledTime)
+            });
+        }
+        return result;
+    }
+
+    public static DroppedWeaponEntity RestoreSimulationState(
+        DroppedWeaponSimulationState state, GameplaySimulationContext simulation, GameObject modelPrefab)
+    {
+        if (state == null || simulation == null || string.IsNullOrWhiteSpace(state.ObjectId))
+            throw new ArgumentException("掉落武器快照缺少身份。");
+        DroppedWeaponEntity entity = CreateFromModel(modelPrefab, state.WeaponResourceId,
+            state.MagazineAmmo, state.ReserveAmmo, state.Position, state.Rotation,
+            Vector3.zero, false, null, simulation, state.ObjectId);
+        if (!entity) throw new InvalidOperationException("无法恢复掉落武器：" + state.WeaponResourceId);
+        entity.transform.localScale = state.Scale;
+        entity.Publish();
+        entity._expiresAt = simulation.UnscaledTime + state.RemainingLifetime;
+        Rigidbody body = entity.GetComponent<Rigidbody>();
+        body.isKinematic = state.IsKinematic;
+        if (!body.isKinematic)
+        {
+            body.linearVelocity = state.Velocity;
+            body.angularVelocity = state.AngularVelocity;
+            if (state.IsSleeping) body.Sleep();
+            else body.WakeUp();
+        }
+        return entity;
+    }
 
     private void OnEnable()
     {
@@ -176,11 +247,21 @@ public sealed class DroppedWeaponEntity : MonoBehaviour, IWorldInteraction
         Quaternion rotation,
         Vector3 impulse,
         bool publishImmediately,
-        Component owner = null)
+        Component owner = null,
+        GameplaySimulationContext restoringContext = null,
+        string restoredId = null)
     {
         if (!sourceModel || string.IsNullOrWhiteSpace(weaponResourceId)) return null;
         GameObject dropped = Instantiate(sourceModel, position, rotation);
-        GameplaySimulation.RegisterSpawn(owner ? owner : sourceModel.transform, dropped, "dropped_weapon");
+        if (restoringContext != null)
+        {
+            SceneManager.MoveGameObjectToScene(dropped, restoringContext.Scene);
+            restoringContext.RegisterObject(restoredId, dropped);
+        }
+        else
+        {
+            GameplaySimulation.RegisterSpawn(owner ? owner : sourceModel.transform, dropped, "dropped_weapon");
+        }
         if (!publishImmediately) dropped.SetActive(false);
         dropped.name = "掉落武器";
         dropped.transform.SetParent(null, true);
@@ -204,7 +285,7 @@ public sealed class DroppedWeaponEntity : MonoBehaviour, IWorldInteraction
         for (int i = 0; i < renderers.Length; i++)
         {
             Renderer renderer = renderers[i];
-            if (!IsWeaponModelRenderer(renderer))
+            if (!IsWeaponModelRenderer(renderer, dropped.transform))
             {
                 continue;
             }
@@ -345,11 +426,15 @@ public sealed class DroppedWeaponEntity : MonoBehaviour, IWorldInteraction
         }
     }
 
-    private static bool IsWeaponModelRenderer(Renderer renderer)
+    private static bool IsWeaponModelRenderer(Renderer renderer, Transform root)
     {
-        if (!renderer || !renderer.gameObject.activeSelf || !renderer.enabled)
+        if (!renderer || !renderer.enabled)
         {
             return false;
+        }
+        for (Transform current = renderer.transform; current && current != root; current = current.parent)
+        {
+            if (!current.gameObject.activeSelf) return false;
         }
 
         return renderer is MeshRenderer || renderer is SkinnedMeshRenderer;

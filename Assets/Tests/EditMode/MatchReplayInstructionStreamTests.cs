@@ -42,6 +42,57 @@ namespace GunDemo.Tests
         }
 
         [Test]
+        public void WindowPreservesEveryInstructionAndSequenceGapAfterSkippedBootstrap()
+        {
+            IList stream = CreateStream();
+            string[] kinds = { "Bootstrap", "Step", "Operation", "AsyncContinuation", "Lifecycle", "Step" };
+            for (int i = 0; i < kinds.Length; i++) stream.Add(CreateInstruction(kinds[i], i, 400 + i));
+            IList window = (IList)stream.GetType().GetMethod("CreateWindow").Invoke(stream,
+                new object[] { 0, double.MaxValue, new Dictionary<int, int>() });
+            IList restored = (IList)JsonUtility.FromJson(JsonUtility.ToJson(window), window.GetType());
+            Assert.That(restored.Count, Is.EqualTo(kinds.Length - 1));
+            for (int i = 0; i < restored.Count; i++)
+                Assert.That(JsonUtility.ToJson(restored[i]), Is.EqualTo(JsonUtility.ToJson(stream[i + 1])));
+            stream.Clear();
+            Assert.That(JsonUtility.ToJson(restored), Is.EqualTo(JsonUtility.ToJson(window)));
+        }
+
+        [Test]
+        public void WindowCopiesCompactRecordsWithoutPerStepObjectAllocations()
+        {
+            IList stream = CreateStream();
+            object step = CreateInstruction("Step", 0, 0);
+            for (int i = 0; i < 30000; i++)
+            {
+                object stamp = Field(step, "Stamp");
+                Set(stamp, "Sequence", (long)i);
+                Set(step, "Stamp", stamp);
+                stream.Add(step);
+            }
+            MethodInfo createWindow = stream.GetType().GetMethod("CreateWindow");
+            createWindow.Invoke(stream, new object[] { 0, double.MaxValue, null });
+            long before = GC.GetAllocatedBytesForCurrentThread();
+            System.Diagnostics.Stopwatch timer = System.Diagnostics.Stopwatch.StartNew();
+            IList window = (IList)createWindow.Invoke(stream, new object[] { 0, double.MaxValue, null });
+            timer.Stop();
+            long compactBytes = GC.GetAllocatedBytesForCurrentThread() - before;
+            long compactTicks = timer.ElapsedTicks;
+            before = GC.GetAllocatedBytesForCurrentThread();
+            timer.Restart();
+            IList baseline = CreateStream();
+            for (int i = 0; i < stream.Count; i++) baseline.Add(stream[i]);
+            timer.Stop();
+            long decodedBytes = GC.GetAllocatedBytesForCurrentThread() - before;
+            TestContext.WriteLine("window_records=" + window.Count + "; compact_bytes=" + compactBytes +
+                "; decoded_bytes=" + decodedBytes + "; compact_ms=" +
+                compactTicks * 1000d / System.Diagnostics.Stopwatch.Frequency + "; decoded_ms=" + timer.Elapsed.TotalMilliseconds);
+            Assert.That(window.Count, Is.EqualTo(baseline.Count));
+            Assert.That(JsonUtility.ToJson(window[window.Count - 1]),
+                Is.EqualTo(JsonUtility.ToJson(baseline[baseline.Count - 1])));
+            if (decodedBytes > 0) Assert.That(compactBytes, Is.LessThan(decodedBytes / 2));
+        }
+
+        [Test]
         public void CompactStream_RoundTripsEveryInstructionKindWithoutClockOrSequenceLoss()
         {
             IList stream = CreateStream();
@@ -181,6 +232,45 @@ namespace GunDemo.Tests
             Assert.That(json.Length, Is.LessThan(expandedBytes * 0.15d));
         }
 
+        [Test]
+        public void ActorStatePayloadsSurviveSnapshotWindowAndCallerMutation()
+        {
+            IList stream = CreateStream();
+            object instruction = CreateInstruction("Operation", 0, 5);
+            object operation = Field(instruction, "Operation");
+            object motion = Activator.CreateInstance(RuntimeType("PlayerMotionSimulationState"));
+            object movement = Activator.CreateInstance(RuntimeType("PlayerMoveSimulationState"));
+            Set(movement, "HorizontalVelocity", new Vector3(1f, 0f, 2f));
+            Set(motion, "Position", new Vector3(3f, 4f, 5f));
+            Set(motion, "Movement", movement);
+            object damage = Activator.CreateInstance(RuntimeType("CombatDamageSimulationState"));
+            object health = Activator.CreateInstance(RuntimeType("CharacterHealthSimulationState"));
+            Set(health, "MaximumHealth", 200f);
+            Set(health, "CurrentHealth", 73f);
+            Set(damage, "Health", health);
+            Set(damage, "TargetId", "actor.5");
+            Set(damage, "AppliedDamage", 43.5f);
+            Set(operation, "Motion", motion);
+            Set(operation, "Damage", damage);
+            Set(instruction, "Operation", operation);
+            stream.Add(instruction);
+            Set(movement, "HorizontalVelocity", Vector3.zero);
+            Set(health, "CurrentHealth", 0f);
+            IList snapshot = (IList)stream.GetType().GetMethod("CreateSnapshot").Invoke(stream, null);
+            IList window = (IList)stream.GetType().GetMethod("CreateWindow").Invoke(stream,
+                new object[] { 0, double.MaxValue, null });
+            IList restored = (IList)JsonUtility.FromJson(JsonUtility.ToJson(window), window.GetType());
+            foreach (IList values in new[] { stream, snapshot, window, restored })
+            {
+                object stored = Field(values[0], "Operation");
+                Assert.That(Field(Field(Field(stored, "Motion"), "Movement"), "HorizontalVelocity"),
+                    Is.EqualTo(new Vector3(1f, 0f, 2f)));
+                Assert.That(Field(Field(Field(stored, "Damage"), "Health"), "CurrentHealth"), Is.EqualTo(73f));
+                Set(Field(Field(stored, "Damage"), "Health"), "CurrentHealth", -999f);
+                Assert.That(Field(Field(Field(Field(values[0], "Operation"), "Damage"), "Health"), "CurrentHealth"),
+                    Is.EqualTo(73f));
+            }
+        }
         private static IList CreateStream()
         {
             return (IList)Activator.CreateInstance(RuntimeType("MatchReplayInstructionStream"));

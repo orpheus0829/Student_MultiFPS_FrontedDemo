@@ -532,9 +532,13 @@ namespace GunDemo.Tests
         {
             Type clipType = GetRuntimeType("MatchReplayClip");
             Assert.That((int)clipType.GetField("CurrentVersion").GetRawConstantValue(),
-                Is.EqualTo(20));
+                Is.EqualTo(24));
             Assert.That(clipType.GetField("Bootstraps"), Is.Not.Null);
             Assert.That(clipType.GetField("Instructions"), Is.Not.Null);
+            Type checkpoint = GetRuntimeType("MatchReplayBootstrap");
+            Assert.That(checkpoint.GetField("ContinuationSequences"), Is.Not.Null);
+            Assert.That(checkpoint.GetField("DroppedWeapons"), Is.Not.Null);
+            Assert.That(checkpoint.GetField("Projectiles"), Is.Not.Null);
             Type instruction = GetRuntimeType("MatchReplayInstruction");
             Assert.That(instruction.GetField("Stamp"), Is.Not.Null);
             Assert.That(instruction.GetField("ActorSlot"), Is.Not.Null);

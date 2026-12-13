@@ -27,7 +27,7 @@ public static class SceneTransitionService
 
     public static bool LoadScene(string sceneResourceId, Action<Scene> onLoaded = null,
         Func<Scene, Task> prepare = null, Action onRevealed = null,
-        Action<Exception> onFailed = null)
+        Action<Exception> onFailed = null, Action onCovered = null)
     {
         if (_isLoading || string.IsNullOrWhiteSpace(sceneResourceId))
         {
@@ -36,14 +36,14 @@ public static class SceneTransitionService
 
         _isLoading = true;
         _resources = new ResourceScope(ResourceMgr.instance);
-        _ = RunTransitionAsync(sceneResourceId, onLoaded, prepare, onRevealed, onFailed,
+        _ = RunTransitionAsync(sceneResourceId, onLoaded, prepare, onRevealed, onFailed, onCovered,
             _resources, _generation);
         return true;
     }
 
     private static async Task RunTransitionAsync(string sceneResourceId,
         Action<Scene> onLoaded, Func<Scene, Task> prepare, Action onRevealed,
-        Action<Exception> onFailed, ResourceScope resources, int generation)
+        Action<Exception> onFailed, Action onCovered, ResourceScope resources, int generation)
     {
         GameObject instance = null;
         Exception failure = null;
@@ -58,7 +58,7 @@ public static class SceneTransitionService
 
             UnityEngine.Object.DontDestroyOnLoad(instance);
             await view.PlayAsync(sceneResourceId, onLoaded, NotifySceneReplacementStarting,
-                prepare);
+                prepare, onCovered);
             onRevealed?.Invoke();
         }
         catch (Exception exception)

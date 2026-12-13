@@ -57,6 +57,84 @@ namespace GunDemo.Tests
         }
 
         [Test]
+        public void DeadBootstrapRespawnsThroughRecordedOperationsBeforeGrantingSpawnProtection()
+        {
+            Type gameplay = RuntimeType("GameplaySimulation");
+            object simulation = Activator.CreateInstance(RuntimeType("GameplaySimulationContext"),
+                _testScene, true, 902u);
+            gameplay.GetMethod("Register").Invoke(null, new[] { simulation });
+            try
+            {
+                GameObject actor = CreateActor(-1, Vector3.zero);
+                actor.SetActive(false);
+                Behaviour input = (Behaviour)actor.AddComponent(RuntimeType("PlayerInputCtrl"));
+                input.enabled = false;
+                Behaviour movement = (Behaviour)actor.AddComponent(RuntimeType("PlayerMoveCtrl"));
+                GameObject cameraObject = NewObject("ReplayCamera");
+                cameraObject.transform.SetParent(actor.transform, false);
+                Camera view = cameraObject.AddComponent<Camera>();
+                view.enabled = false;
+                Behaviour camera = (Behaviour)cameraObject.AddComponent(RuntimeType("FirstPersonCameraCtrl"));
+                SetField(camera, "_inputCtrl", input);
+                Component protection = actor.AddComponent(RuntimeType("PlayerSpawnProtectionCtrl"));
+                Component life = actor.AddComponent(RuntimeType("PlayerLifeCtrl"));
+                actor.SetActive(true);
+                life.GetType().GetMethod("SetAutoRespawn").Invoke(life, new object[] { false });
+                simulation.GetType().GetMethod("RegisterActor").Invoke(simulation, new object[] { 0, actor, 0 });
+                Component health = actor.GetComponent(RuntimeType("CharacterHealth"));
+                health.GetType().GetMethod("InitializeSimulationState").Invoke(health, new object[] { 100f, 0f, false });
+                Assert.That(life.GetType().GetProperty("IsDead").GetValue(life), Is.EqualTo(false));
+                life.GetType().GetMethod("RestoreSimulationState").Invoke(life, null);
+                Assert.That(life.GetType().GetProperty("IsDead").GetValue(life), Is.EqualTo(true));
+                Assert.That(movement.enabled, Is.False);
+                Assert.That(camera.enabled, Is.False);
+                Assert.That(actor.GetComponent<CharacterController>().enabled, Is.False);
+                Assert.That(life.GetType().GetProperty("HasScheduledRespawn").GetValue(life), Is.EqualTo(false));
+
+                object router = RuntimeType("PlayerOperationRouter").GetMethod("GetOrAdd")
+                    .Invoke(null, new object[] { actor });
+                object operation = Activator.CreateInstance(RuntimeType("GameplayOperation"));
+                Type operationType = operation.GetType();
+                Type kind = RuntimeType("GameplayOperationKind");
+                Vector3 spawn = new Vector3(7f, 2f, -4f);
+                operationType.GetField("Kind").SetValue(operation, Enum.Parse(kind, "Respawn"));
+                operationType.GetField("Origin").SetValue(operation, spawn);
+                operationType.GetField("Direction").SetValue(operation, Vector3.up * 90f);
+                router.GetType().GetMethod("Execute").Invoke(router, new[] { operation });
+                Assert.That(health.GetType().GetProperty("IsDead").GetValue(health), Is.EqualTo(false));
+                Assert.That(life.GetType().GetProperty("IsDead").GetValue(life), Is.EqualTo(false));
+                Assert.That(Vector3.Distance(actor.transform.position, spawn), Is.LessThan(0.001f));
+                Assert.That(movement.enabled, Is.True);
+                Assert.That(camera.enabled, Is.True);
+                Assert.That(view.transform.parent, Is.SameAs(actor.transform));
+                Assert.That(actor.GetComponent<CharacterController>().enabled, Is.True);
+                Assert.That(actor.transform.Find("Head").GetComponent<Collider>().enabled, Is.True);
+
+                GameObject zoneObject = NewObject("ReplaySpawnZone");
+                Component zone = zoneObject.AddComponent(RuntimeType("PlayerSpawnZone"));
+                ((Behaviour)zone).enabled = false;
+                GameObject visual = NewObject("ProtectionVisualPrefab");
+                SetField(zone, "_spawnProtectionVisualPrefab", visual);
+                simulation.GetType().GetMethod("RegisterObject").Invoke(simulation, new object[] { "world/5/12", zoneObject });
+                object state = Activator.CreateInstance(RuntimeType("MatchReplaySpawnProtection"));
+                state.GetType().GetField("Enabled").SetValue(state, true);
+                state.GetType().GetField("ZoneId").SetValue(state, "world/5/12");
+                state.GetType().GetField("Duration").SetValue(state, 5f);
+                state.GetType().GetField("RemainingTime").SetValue(state, 3f);
+                operationType.GetField("Kind").SetValue(operation, Enum.Parse(kind, "SpawnProtection"));
+                operationType.GetField("Protection").SetValue(operation, state);
+                router.GetType().GetMethod("Execute").Invoke(router, new[] { operation });
+                Assert.That(protection.GetType().GetProperty("IsProtected").GetValue(protection), Is.EqualTo(true));
+                Assert.That(protection.GetType().GetProperty("SourceZone").GetValue(protection), Is.SameAs(zone));
+                Assert.That(protection.GetType().GetProperty("VisualInstance").GetValue(protection), Is.Not.Null);
+            }
+            finally
+            {
+                gameplay.GetMethod("Unregister").Invoke(null, new[] { simulation });
+            }
+        }
+
+        [Test]
         public void HealthBootstrapsPreserveRecoveryPolicyAndRemainingDelayAcrossSimulationClocks()
         {
             Scene replayScene = SceneManager.CreateScene("HealthReplay_" + Guid.NewGuid().ToString("N"),
@@ -565,6 +643,58 @@ namespace GunDemo.Tests
         }
 
         [UnityTest]
+        public IEnumerator ImpactLoadingAndDifferentDecalCountsDoNotCreateGameplayContinuations()
+        {
+            Type simulationType = RuntimeType("GameplaySimulationContext");
+            Type gameplay = RuntimeType("GameplaySimulation");
+            foreach (bool replay in new[] { false, true })
+            {
+                object simulation = Activator.CreateInstance(simulationType, _testScene, replay, 778u);
+                gameplay.GetMethod("Register").Invoke(null, new[] { simulation });
+                List<string> continuations = new List<string>();
+                Action<string> recordContinuation = continuations.Add;
+                simulationType.GetEvent("AsyncContinuationRecorded").AddEventHandler(simulation, recordContinuation);
+                int recordedSteps = 0;
+                Action<object> recordStep = value => recordedSteps++;
+                EventInfo stepEvent = simulationType.GetEvent("StepRecorded");
+                stepEvent.AddEventHandler(simulation, Delegate.CreateDelegate(
+                    stepEvent.EventHandlerType, recordStep.Target, recordStep.Method));
+                GameObject host = NewObject(replay ? "ReplayImpactPresentation" : "RecordedImpactPresentation");
+                Component impact = null;
+                try
+                {
+                    simulationType.GetMethod("RegisterActor").Invoke(simulation, new object[] { 17, host, 0 });
+                    impact = host.AddComponent(RuntimeType("BulletImpactCtrl"));
+                    Task preparation = (Task)impact.GetType().GetProperty("PreparationTask").GetValue(impact);
+                    float deadline = Time.realtimeSinceStartup + 20f;
+                    while (!preparation.IsCompleted && Time.realtimeSinceStartup < deadline) yield return null;
+                    Assert.That(preparation.IsCompletedSuccessfully, Is.True);
+                    GameObject wall = NewObject("ImpactWall");
+                    wall.transform.position = new Vector3(2700f, 2700f, 2700f);
+                    BoxCollider collider = wall.AddComponent<BoxCollider>();
+                    Physics.SyncTransforms();
+                    Assert.That(collider.Raycast(new Ray(wall.transform.position - Vector3.forward * 3f,
+                        Vector3.forward), out RaycastHit hit, 5f), Is.True);
+                    int count = replay ? 3 : 11;
+                    for (int i = 0; i < count; i++) impact.GetType().GetMethod("ShowImpact").Invoke(impact, new object[] { hit });
+                    deadline = Time.realtimeSinceStartup + 5f;
+                    ICollection decals = (ICollection)Field(impact, "_decals");
+                    while (decals.Count < count && Time.realtimeSinceStartup < deadline) yield return null;
+                    Assert.That(decals.Count, Is.EqualTo(count));
+                    impact.GetType().GetMethod("Update", PrivateInstance).Invoke(impact, null);
+                    Assert.That(continuations, Is.Empty);
+                    Assert.That(recordedSteps, Is.Zero);
+                    Assert.That(simulationType.GetProperty("HasPendingAsyncContinuations").GetValue(simulation), Is.False);
+                }
+                finally
+                {
+                    if (impact) ((Behaviour)impact).enabled = false;
+                    gameplay.GetMethod("Unregister").Invoke(null, new[] { simulation });
+                }
+            }
+        }
+
+        [UnityTest]
         public IEnumerator ProjectileBloodMistUsesAppliedDamageAndReplaysAtSameSize()
         {
             GameObject shooter = CreateActor(0, Vector3.one * 1700f);
@@ -815,6 +945,70 @@ namespace GunDemo.Tests
             }
         }
 
+        [Test]
+        public void RecordedDamageOwnsHealthArmorAndDeathDespiteDifferentLiveHits()
+        {
+            Type simulationType = RuntimeType("GameplaySimulationContext");
+            Type gameplay = RuntimeType("GameplaySimulation");
+            object simulation = Activator.CreateInstance(simulationType, _testScene, true, 948u);
+            simulationType.GetProperty("AuthoritativeActorStates").SetValue(simulation, true);
+            gameplay.GetMethod("Register").Invoke(null, new[] { simulation });
+            try
+            {
+                GameObject shooter = NewObject("RecordedShooter");
+                Component info = shooter.AddComponent(RuntimeType("PlayerInfo"));
+                GameObject victim = NewObject("RecordedVictim");
+                victim.AddComponent(RuntimeType("PlayerInfo"));
+                Component health = victim.AddComponent(RuntimeType("CharacterHealth"));
+                Component armor = victim.AddComponent(RuntimeType("PlayerArmorCtrl"));
+                Component life = victim.AddComponent(RuntimeType("PlayerLifeCtrl"));
+                life.GetType().GetMethod("SetAutoRespawn").Invoke(life, new object[] { false });
+                simulationType.GetMethod("RegisterActor").Invoke(simulation, new object[] { 1, shooter, 0 });
+                simulationType.GetMethod("RegisterActor").Invoke(simulation, new object[] { 5, victim, 1 });
+                int deaths = 0;
+                health.GetType().GetEvent("Died").AddEventHandler(health, (Action)(() => deaths++));
+                MethodInfo liveDamage = RuntimeType("CombatDamage").GetMethod("Apply", new[]
+                { RuntimeType("CharacterHealth"), typeof(float), RuntimeType("PlayerInfo") });
+                liveDamage.Invoke(null, new object[] { health, 9999f, info });
+                Assert.That(health.GetType().GetProperty("CurrentHealth").GetValue(health), Is.EqualTo(100f));
+                object state = Activator.CreateInstance(RuntimeType("CombatDamageSimulationState"));
+                object snapshot = health.GetType().GetMethod("CaptureSimulationState").Invoke(health, null);
+                Action<object, string, object> set = (target, name, value) => target.GetType().GetField(name).SetValue(target, value);
+                set(snapshot, "CurrentHealth", 60f);
+                set(state, "TargetId", "actor.5");
+                set(state, "InstigatorId", "actor.1");
+                set(state, "Outcome", Enum.Parse(RuntimeType("DamageOutcome"), "Hit"));
+                set(state, "Health", snapshot);
+                set(state, "AppliedDamage", 40f);
+                set(state, "RemainingHealth", 60f);
+                set(state, "HasArmor", true);
+                set(state, "Armor", 25f);
+                set(state, "HasHelmet", true);
+                MethodInfo restore = RuntimeType("CombatDamage").GetMethod("RestoreSimulationState");
+                restore.Invoke(null, new[] { simulation, state });
+                Assert.That(health.GetType().GetProperty("CurrentHealth").GetValue(health), Is.EqualTo(60f));
+                Assert.That(armor.GetType().GetProperty("Armor").GetValue(armor), Is.EqualTo(25f));
+                Assert.That(life.GetType().GetProperty("IsDead").GetValue(life), Is.False);
+                liveDamage.Invoke(null, new object[] { health, 9999f, info });
+                Assert.That(health.GetType().GetProperty("CurrentHealth").GetValue(health), Is.EqualTo(60f));
+                set(snapshot, "CurrentHealth", 0f);
+                set(snapshot, "IsDead", true);
+                set(state, "Outcome", Enum.Parse(RuntimeType("DamageOutcome"), "Kill"));
+                set(state, "AppliedDamage", 60f);
+                set(state, "RemainingHealth", 0f);
+                set(state, "Armor", 0f);
+                restore.Invoke(null, new[] { simulation, state });
+                Assert.That(health.GetType().GetProperty("CurrentHealth").GetValue(health), Is.EqualTo(0f));
+                Assert.That(life.GetType().GetProperty("IsDead").GetValue(life), Is.True);
+                Assert.That(deaths, Is.EqualTo(1));
+                liveDamage.Invoke(null, new object[] { health, 9999f, info });
+                Assert.That(deaths, Is.EqualTo(1));
+            }
+            finally
+            {
+                gameplay.GetMethod("Unregister").Invoke(null, new[] { simulation });
+            }
+        }
         private void AssertBloodMistPrefabScale(Component mist, Component impact)
         {
             Vector3 expected = BloodMistPrefab(impact).transform.localScale;

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 
 [DisallowMultipleComponent]
@@ -7,6 +8,8 @@ public sealed class WeaponProjectileCtrl : MonoBehaviour
     private const int HitBufferSize = 32;
     private const float MinimumDirectionMagnitude = 0.0001f;
     private const float BodyHitboxPreferenceTolerance = 0.75f;
+    private static readonly List<WeaponProjectileCtrl> ActiveProjectiles =
+        new List<WeaponProjectileCtrl>();
 
     [Header("弹丸曳光")]
     [SerializeField, Min(0.1f)] private float _tracerLength = 3f;
@@ -45,6 +48,7 @@ public sealed class WeaponProjectileCtrl : MonoBehaviour
     private string _sourceName;
     private string _sourceIconId;
     private WeaponCategory _sourceWeaponCategory;
+    private string _prefabResourceId;
     private bool _isFlying;
 
     public event Action<WeaponProjectileCtrl, Vector3> FlightFinished;
@@ -57,6 +61,7 @@ public sealed class WeaponProjectileCtrl : MonoBehaviour
 
     private void OnEnable()
     {
+        if (!ActiveProjectiles.Contains(this)) ActiveProjectiles.Add(this);
         _tracerFadeRemaining = 0f;
         if (_tracer)
         {
@@ -68,16 +73,15 @@ public sealed class WeaponProjectileCtrl : MonoBehaviour
 
     private void Update()
     {
-        if (!GameplaySimulation.BeginStep(this, nameof(Update)))
-        {
-            return;
-        }
         if (!_isFlying)
         {
             UpdateTracerFade();
             return;
         }
-
+        if (!GameplaySimulation.BeginStep(this, nameof(Update)))
+        {
+            return;
+        }
         if (TryFindInitialOverlap(out Collider overlappingCollider))
         {
             ResolveCharacterHit(overlappingCollider, overlappingCollider.ClosestPoint(transform.position));
@@ -114,6 +118,7 @@ public sealed class WeaponProjectileCtrl : MonoBehaviour
 
     private void OnDisable()
     {
+        ActiveProjectiles.Remove(this);
         NotifyFlightFinished();
         _tracerFadeRemaining = 0f;
         if (_tracer)
@@ -121,6 +126,17 @@ public sealed class WeaponProjectileCtrl : MonoBehaviour
             _tracer.enabled = false;
         }
         StopParticles();
+    }
+
+    public static void SimulatePresentation(GameplaySimulationContext simulation)
+    {
+        if (simulation == null || !simulation.IsReplay || !simulation.AuthoritativeActorStates) return;
+        for (int i = ActiveProjectiles.Count - 1; i >= 0; i--)
+        {
+            WeaponProjectileCtrl projectile = ActiveProjectiles[i];
+            if (!projectile || !projectile._isFlying || GameplaySimulation.GetContext(projectile) != simulation) continue;
+            simulation.ExecuteStep(simulation.GetObjectId(projectile.gameObject) + "|WeaponProjectileCtrl", nameof(Update));
+        }
     }
 
     public void Initialize(
@@ -170,6 +186,7 @@ public sealed class WeaponProjectileCtrl : MonoBehaviour
         _sourceName = weaponData.Basic.WeaponName;
         _sourceIconId = weaponData.Basic.SilhouetteResourceId;
         _sourceWeaponCategory = weaponData.Basic.Category;
+        _prefabResourceId = weaponData.Effects.TracerResourceId;
         transform.rotation = Quaternion.LookRotation(_direction, Vector3.up);
         _isFlying = _maximumDistance > 0f;
 
@@ -177,6 +194,112 @@ public sealed class WeaponProjectileCtrl : MonoBehaviour
         {
             FinishFlight();
         }
+    }
+
+    public static List<WeaponProjectileSimulationState> CaptureSimulationStates(
+        GameplaySimulationContext simulation)
+    {
+        List<WeaponProjectileSimulationState> result = new List<WeaponProjectileSimulationState>();
+        for (int i = 0; i < ActiveProjectiles.Count; i++)
+        {
+            WeaponProjectileCtrl projectile = ActiveProjectiles[i];
+            if (!projectile || !projectile.isActiveAndEnabled || !projectile._isFlying ||
+                GameplaySimulation.GetContext(projectile) != simulation) continue;
+            result.Add(new WeaponProjectileSimulationState
+            {
+                ObjectId = simulation.GetObjectId(projectile.gameObject),
+                OwnerId = projectile._ownerRoot ? simulation.GetObjectId(projectile._ownerRoot.gameObject) : null,
+                ImpactObjectId = projectile._impactCtrl ? simulation.GetObjectId(projectile._impactCtrl.gameObject) : null,
+                PrefabResourceId = projectile._prefabResourceId,
+                Position = projectile.transform.position,
+                Direction = projectile._direction,
+                HitMask = projectile._hitMask,
+                Speed = projectile._speed,
+                Radius = projectile._radius,
+                MaximumDistance = projectile._maximumDistance,
+                TravelledDistance = projectile._travelledDistance,
+                CloseDamage = projectile._closeDamage,
+                FarDamage = projectile._farDamage,
+                CloseDamageRange = projectile._closeDamageRange,
+                FarDamageRange = projectile._farDamageRange,
+                HeadMultiplier = projectile._headMultiplier,
+                UpperBodyMultiplier = projectile._upperBodyMultiplier,
+                LowerBodyMultiplier = projectile._lowerBodyMultiplier,
+                BaseHitScore = projectile._baseHitScore,
+                DamageScorePerHealth = projectile._damageScorePerHealth,
+                WeaponScoreFactor = projectile._weaponScoreFactor,
+                CloseDistanceScoreFactor = projectile._closeDistanceScoreFactor,
+                FarDistanceScoreFactor = projectile._farDistanceScoreFactor,
+                KillBonus = projectile._killBonus,
+                SourceId = projectile._sourceId,
+                SourceName = projectile._sourceName,
+                SourceIconId = projectile._sourceIconId,
+                SourceWeaponCategory = projectile._sourceWeaponCategory
+            });
+        }
+        return result;
+    }
+
+    public static WeaponProjectileCtrl RestoreSimulationState(
+        WeaponProjectileSimulationState state, GameplaySimulationContext simulation, GameObject prefab)
+    {
+        if (state == null || simulation == null || string.IsNullOrWhiteSpace(state.ObjectId) ||
+            string.IsNullOrWhiteSpace(state.PrefabResourceId) ||
+            state.Direction.sqrMagnitude <= MinimumDirectionMagnitude ||
+            state.MaximumDistance <= state.TravelledDistance || state.Speed <= 0f)
+            throw new ArgumentException("飞行弹丸快照无效。");
+        GameObject owner = simulation.ResolveObject(state.OwnerId);
+        if (!owner) throw new InvalidOperationException("找不到飞行弹丸所属角色：" + state.OwnerId);
+        if (!prefab || !prefab.GetComponent<WeaponProjectileCtrl>())
+            throw new InvalidOperationException("找不到飞行弹丸资源：" + state.PrefabResourceId);
+        GameObject impactObject = simulation.ResolveObject(state.ImpactObjectId);
+        if (!string.IsNullOrWhiteSpace(state.ImpactObjectId) &&
+            (!impactObject || !impactObject.GetComponent<BulletImpactCtrl>()))
+            throw new InvalidOperationException("找不到飞行弹丸命中呈现器：" + state.ImpactObjectId);
+        GameObject instance = Instantiate(prefab, state.Position,
+            Quaternion.LookRotation(state.Direction, Vector3.up), owner.transform);
+        instance.transform.SetParent(null, true);
+        UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(instance, simulation.Scene);
+        WeaponProjectileCtrl projectile = instance.GetComponent<WeaponProjectileCtrl>();
+        projectile._ownerRoot = owner.transform;
+        projectile._instigator = owner.GetComponent<PlayerInfo>();
+        projectile._impactCtrl = impactObject ? impactObject.GetComponent<BulletImpactCtrl>() : null;
+        projectile._prefabResourceId = state.PrefabResourceId;
+        projectile._direction = state.Direction.normalized;
+        projectile._hitMask = state.HitMask;
+        projectile._speed = state.Speed;
+        projectile._radius = state.Radius;
+        projectile._maximumDistance = state.MaximumDistance;
+        projectile._travelledDistance = state.TravelledDistance;
+        projectile._closeDamage = state.CloseDamage;
+        projectile._farDamage = state.FarDamage;
+        projectile._closeDamageRange = state.CloseDamageRange;
+        projectile._farDamageRange = state.FarDamageRange;
+        projectile._headMultiplier = state.HeadMultiplier;
+        projectile._upperBodyMultiplier = state.UpperBodyMultiplier;
+        projectile._lowerBodyMultiplier = state.LowerBodyMultiplier;
+        projectile._baseHitScore = state.BaseHitScore;
+        projectile._damageScorePerHealth = state.DamageScorePerHealth;
+        projectile._weaponScoreFactor = state.WeaponScoreFactor;
+        projectile._closeDistanceScoreFactor = state.CloseDistanceScoreFactor;
+        projectile._farDistanceScoreFactor = state.FarDistanceScoreFactor;
+        projectile._killBonus = state.KillBonus;
+        projectile._sourceId = state.SourceId;
+        projectile._sourceName = state.SourceName;
+        projectile._sourceIconId = state.SourceIconId;
+        projectile._sourceWeaponCategory = state.SourceWeaponCategory;
+        projectile._isFlying = true;
+        simulation.RegisterObject(state.ObjectId, instance);
+        instance.SetActive(true);
+        projectile.RefreshTracer();
+        simulation.RegisterPresentation(instance);
+        return projectile;
+    }
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void ResetStaticState()
+    {
+        ActiveProjectiles.Clear();
     }
 
     private bool TryFindNearestHit(float distance, out RaycastHit nearestHit)
@@ -418,7 +541,9 @@ public sealed class WeaponProjectileCtrl : MonoBehaviour
     private void FinishFlight()
     {
         NotifyFlightFinished();
-        if (_tracer && _tracer.enabled && _tracerFadeDuration > 0f)
+        GameplaySimulationContext simulation = GameplaySimulation.GetContext(this);
+        if (_tracer && _tracer.enabled && _tracerFadeDuration > 0f &&
+            (simulation == null || !simulation.PresentationSuppressed))
         {
             _tracerFadeRemaining = _tracerFadeDuration;
             for (int i = 0; i < _particleSystems.Length; i++)
@@ -499,7 +624,13 @@ public sealed class WeaponProjectileCtrl : MonoBehaviour
             return;
         }
 
-        _tracerFadeRemaining = Mathf.Max(0f, _tracerFadeRemaining - GameplaySimulation.DeltaTime(this));
+        GameplaySimulationContext simulation = GameplaySimulation.GetContext(this);
+        if (simulation != null && simulation.PresentationSuppressed)
+        {
+            gameObject.SetActive(false);
+            return;
+        }
+        _tracerFadeRemaining = Mathf.Max(0f, _tracerFadeRemaining - Time.unscaledDeltaTime);
         float alpha = _tracerFadeRemaining / _tracerFadeDuration;
         _tracer.widthMultiplier = _tracerWidth * alpha;
         if (_tracerFadeRemaining <= 0f)

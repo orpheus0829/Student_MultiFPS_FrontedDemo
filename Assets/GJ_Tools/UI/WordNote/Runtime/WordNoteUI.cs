@@ -29,6 +29,11 @@ public sealed class WordNoteUI : MonoBehaviour
     [SerializeField, InspectorName("上浮距离"), Min(0f)] private float _floatDistance = 36f;
     [SerializeField, InspectorName("进入时间"), Min(0f)] private float _enterDuration = 0.2f;
     [SerializeField, InspectorName("离开时间"), Min(0f)] private float _exitDuration = 0.18f;
+    [SerializeField, Range(0f, 1f), InspectorName("一次性提示起点屏幕高度")] private float _transientHeight = 0.2f;
+    [SerializeField, Range(0f, 1f), InspectorName("一次性提示终点屏幕高度")] private float _transientEndHeight = 0.4f;
+    [SerializeField, Min(0.01f), InspectorName("一次性提示上浮减速强度")] private float _transientRiseSharpness = 5f;
+    [SerializeField, Min(0f), InspectorName("一次性提示右移距离")] private float _transientExitDistance = 120f;
+    [SerializeField, Min(0.01f), InspectorName("一次性提示退场时间")] private float _transientExitDuration = 0.45f;
 
     [Header("屏幕适配")]
     [SerializeField, InspectorName("安全区域")] private RectTransform _safeArea;
@@ -182,11 +187,22 @@ public sealed class WordNoteUI : MonoBehaviour
         }
 
         StopTransient();
-        _transientText = Instantiate(_text, _text.transform.parent);
+        Transform screenRoot = _text.canvas ? _text.canvas.rootCanvas.transform : _text.transform.parent;
+        _transientText = Instantiate(_text, screenRoot);
         _transientText.name = "一次性上浮提示";
         _transientText.text = content;
-        ApplyStyle(_transientText, DefaultStyle);
+        _transientText.alpha = 0f;
         _transientText.gameObject.SetActive(true);
+        ApplyStyle(_transientText, DefaultStyle);
+        _transientText.enableAutoSizing = false;
+        _transientText.fontSize *= 0.5f;
+        _transientText.alignment = TextAlignmentOptions.Center;
+        _transientText.raycastTarget = false;
+        RectTransform rect = _transientText.rectTransform;
+        rect.anchorMin = new Vector2(0.08f, _transientHeight);
+        rect.anchorMax = new Vector2(0.92f, _transientHeight);
+        rect.pivot = new Vector2(0.5f, 0.5f);
+        rect.sizeDelta = new Vector2(0f, 140f);
         _transientRoutine = StartCoroutine(AnimateTransient(Mathf.Max(0f, duration)));
     }
 
@@ -320,9 +336,10 @@ public sealed class WordNoteUI : MonoBehaviour
 
         _active = _queue[0];
         _active.Remaining = _active.Duration;
-        ApplyStyle(_active.Style);
         _text.text = _active.Content;
+        _text.alpha = 0f;
         _text.gameObject.SetActive(true);
+        ApplyStyle(_active.Style);
         _animationTime = 0f;
         _text.rectTransform.anchoredPosition =
             _basePosition + Vector2.down * _floatDistance;
@@ -477,37 +494,36 @@ public sealed class WordNoteUI : MonoBehaviour
     {
         RectTransform rect = _transientText.rectTransform;
         float elapsed = 0f;
-        Vector2 enterStart = _basePosition + Vector2.down * _floatDistance;
+        Vector2 enterStart = Vector2.zero;
+        RectTransform screen = rect.parent as RectTransform;
+        float riseDistance = screen ? screen.rect.height * Mathf.Max(0f, _transientEndHeight - _transientHeight) : 0f;
+        Vector2 riseTarget = Vector2.up * riseDistance;
+        float sharpness = Mathf.Max(0.01f, _transientRiseSharpness);
+        float riseProgress = 0f;
+        float fadeInDuration = Mathf.Max(0.01f, _enterDuration * 0.5f);
         rect.anchoredPosition = enterStart;
         _transientText.alpha = 0f;
-        while (elapsed < _enterDuration)
+        while (riseProgress < 0.97f && elapsed < Mathf.Max(fadeInDuration, duration))
         {
             elapsed += Time.unscaledDeltaTime;
-            float progress = Mathf.SmoothStep(0f, 1f,
-                Mathf.Clamp01(elapsed / _enterDuration));
-            rect.anchoredPosition = Vector2.LerpUnclamped(enterStart, _basePosition, progress);
-            _transientText.alpha = progress;
+            riseProgress = 1f - Mathf.Exp(-sharpness * elapsed);
+            rect.anchoredPosition = Vector2.LerpUnclamped(enterStart, riseTarget, riseProgress);
+            _transientText.alpha = Mathf.Clamp01(elapsed / fadeInDuration);
             yield return null;
         }
 
-        rect.anchoredPosition = _basePosition;
-        _transientText.alpha = 1f;
+        float riseElapsed = elapsed;
+        float exitStartAlpha = _transientText.alpha;
         elapsed = 0f;
-        while (elapsed < duration)
-        {
-            elapsed += Time.unscaledDeltaTime;
-            yield return null;
-        }
-
-        elapsed = 0f;
-        while (elapsed < _exitDuration)
+        while (elapsed < _transientExitDuration)
         {
             elapsed += Time.unscaledDeltaTime;
             float progress = Mathf.SmoothStep(0f, 1f,
-                Mathf.Clamp01(elapsed / _exitDuration));
-            rect.anchoredPosition = Vector2.LerpUnclamped(
-                _basePosition, _basePosition + Vector2.up * _floatDistance, progress);
-            _transientText.alpha = 1f - progress;
+                Mathf.Clamp01(elapsed / _transientExitDuration));
+            riseProgress = 1f - Mathf.Exp(-sharpness * (riseElapsed + elapsed));
+            rect.anchoredPosition = Vector2.LerpUnclamped(enterStart, riseTarget, riseProgress) +
+                Vector2.right * (_transientExitDistance * progress);
+            _transientText.alpha = exitStartAlpha * (1f - progress);
             yield return null;
         }
 

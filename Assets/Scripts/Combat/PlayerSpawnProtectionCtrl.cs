@@ -55,10 +55,23 @@ public sealed class PlayerSpawnProtectionCtrl : MonoBehaviour
         }
         GameObject zoneObject = GameplaySimulation.ResolveObject(this, state.ZoneId);
         PlayerSpawnZone zone = zoneObject ? zoneObject.GetComponent<PlayerSpawnZone>() : null;
-        if (!zone || !Grant(zone, new SpawnProtectionPolicy(true, state.HoldWhileInside,
+        if (!zone)
+        {
+            throw new System.InvalidOperationException("回放缺少出生保护区域：" + state.ZoneId);
+        }
+        if (!zone.SpawnProtectionVisualPrefab)
+        {
+            throw new System.InvalidOperationException("回放出生保护区域缺少视觉资源：" + state.ZoneId);
+        }
+        if (!_health || _health.IsDead)
+        {
+            throw new System.InvalidOperationException("回放出生保护要求角色已复活：" +
+                GameplaySimulation.GetObjectId(gameObject));
+        }
+        if (!Grant(zone, new SpawnProtectionPolicy(true, state.HoldWhileInside,
             state.Duration, state.ExitGraceDuration), zone.SpawnProtectionVisualPrefab))
         {
-            throw new System.InvalidOperationException("回放缺少出生保护区域或资源。");
+            throw new System.InvalidOperationException("回放出生保护恢复失败：" + state.ZoneId);
         }
         _expiresAt = state.RemainingTime < 0f ? float.PositiveInfinity :
             GameplaySimulation.Time(this) + state.RemainingTime;

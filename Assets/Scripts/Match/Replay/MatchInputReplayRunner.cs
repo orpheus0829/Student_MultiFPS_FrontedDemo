@@ -24,6 +24,7 @@ public sealed class MatchInputReplayRunner : IDisposable
         public PlayerCharacterModelCtrl Models;
         public PlayerWeaponViewCtrl WeaponView;
         public PlayerOperationRouter Router;
+        public PlayerLifeCtrl Life;
         public PlayerKinemationViewCtrl Kinemation;
         public int Kills;
         public BombInteractCtrl BombInteraction;
@@ -45,6 +46,8 @@ public sealed class MatchInputReplayRunner : IDisposable
     private readonly List<ParticleSystem> _particles = new List<ParticleSystem>();
     private readonly HashSet<string> _missingSteps = new HashSet<string>();
     private readonly HashSet<string> _missingContinuations = new HashSet<string>();
+    private readonly Dictionary<CharacterHealth, DamageResult> _lastDamageByTarget =
+        new Dictionary<CharacterHealth, DamageResult>();
     private readonly HashSet<Animator> _evaluatedAnimators = new HashSet<Animator>();
     private readonly Dictionary<Animator, DirectorUpdateMode> _animatorUpdateModes =
         new Dictionary<Animator, DirectorUpdateMode>();
@@ -75,6 +78,7 @@ public sealed class MatchInputReplayRunner : IDisposable
     private PlayerInfo _subtitleSpeaker;
     private string _subtitleText;
     private float _subtitleExpiresAt;
+    private readonly System.Diagnostics.Stopwatch _preparationStageClock = new System.Diagnostics.Stopwatch();
 
     public bool IsReady { get; private set; }
     public int ExecutedInstructionCount { get; private set; }
@@ -82,6 +86,9 @@ public sealed class MatchInputReplayRunner : IDisposable
     public int MissingContinuationCount { get { return _missingContinuations.Count; } }
     public double WorldPreparationMilliseconds { get; private set; }
     public double HiddenPreRollMilliseconds { get; private set; }
+    public string PreparationStage { get; private set; } = "idle";
+    public double PreparationStageMilliseconds { get { return _preparationStageClock.Elapsed.TotalMilliseconds; } }
+    public int WorldBuildCount { get; private set; }
     public float PreparationFrameBudgetMilliseconds { get; set; } = 8f;
     public GameplaySimulationContext Simulation { get { return _simulation; } }
     public Scene Scene { get { return _scene; } }
@@ -114,7 +121,7 @@ public sealed class MatchInputReplayRunner : IDisposable
 
     public async Task PrepareAsync(MatchReplayClip clip, MatchManager match, Camera outputCamera)
     {
-        if (_disposed || clip == null || !clip.IsValid)
+        if (_disposed || clip == null || !clip.TryUpgradeForPlayback())
         {
             return;
         }
@@ -186,6 +193,7 @@ public sealed class MatchInputReplayRunner : IDisposable
                 actor.Voice?.SetSimulationListener(Viewer);
             }
         }
+        SetPreparationStage("preroll");
         preparation.Restart();
         await AdvanceToAsync(clip.StartTime);
         if (_disposed)
@@ -195,6 +203,8 @@ public sealed class MatchInputReplayRunner : IDisposable
         HiddenPreRollMilliseconds += preparation.Elapsed.TotalMilliseconds;
         RefreshView();
         IsReady = true;
+        SetPreparationStage("ready");
+        _preparationStageClock.Stop();
     }
 
     public async Task AdvanceToAsync(double targetTime)
@@ -220,7 +230,7 @@ public sealed class MatchInputReplayRunner : IDisposable
                 _instructionIndex++;
                 if (instruction.Kind == MatchReplayInstructionKind.Bootstrap)
                 {
-                    if (instruction.BootstrapIndex != _bootstrapIndex)
+                    if (RequiresWorldRebuild(instruction.BootstrapIndex))
                     {
                         await BuildWorldAsync(instruction.BootstrapIndex);
                         if (_disposed)
@@ -256,10 +266,17 @@ public sealed class MatchInputReplayRunner : IDisposable
                     {
                         return;
                     }
-                    SetNativeExecution(true);
-                    if (!applied && _missingContinuations.Add(instruction.ContinuationId))
+                    if (!applied && TryRecoverLegacyDeathDrop(instruction.ContinuationId))
                     {
+                        applied = await _simulation.ReleaseAsyncContinuationAsync(
+                            instruction.ContinuationId, ResumeNativeExecution);
+                    }
+                    SetNativeExecution(true);
+                    if (!applied)
+                    {
+                        _missingContinuations.Add(instruction.ContinuationId);
                         Debug.LogWarning("操作回放找不到异步续体：" + instruction.ContinuationId);
+                        throw new InvalidOperationException("回放异步操作与记录不一致。");
                     }
                 }
                 else if (instruction.Kind == MatchReplayInstructionKind.Step && instruction.Step != null)
@@ -272,7 +289,15 @@ public sealed class MatchInputReplayRunner : IDisposable
                         !_simulation.ExecuteStep(instruction.Step.TargetId, instruction.Step.MethodName))
                     {
                         ReportMissingStep(instruction.Step);
+                        throw new InvalidOperationException("回放对象与记录不一致：" +
+                            instruction.Step.TargetId + ":" + instruction.Step.MethodName +
+                            "，instruction=" + _instructionIndex + "，matchTime=" + _time);
                     }
+                }
+                else if (instruction.Kind == MatchReplayInstructionKind.Operation &&
+                    instruction.Operation.Kind == GameplayOperationKind.DamageState)
+                {
+                    CombatDamage.RestoreSimulationState(_simulation, instruction.Operation.Damage);
                 }
                 else if (instruction.Kind == MatchReplayInstructionKind.Operation &&
                     _actors.TryGetValue(instruction.ActorSlot, out Actor actor) && actor.Router)
@@ -520,6 +545,8 @@ public sealed class MatchInputReplayRunner : IDisposable
         }
         bool wasVisible = _visible;
         ReleaseWorld();
+        WorldBuildCount++;
+        SetPreparationStage("world");
         int generation = ++_generation;
         _bootstrapIndex = bootstrapIndex;
         MatchReplayBootstrap bootstrap = _clip.Bootstraps[bootstrapIndex];
@@ -533,6 +560,7 @@ public sealed class MatchInputReplayRunner : IDisposable
         _scene = SceneManager.CreateScene("操作回放_" + Guid.NewGuid().ToString("N"),
             new CreateSceneParameters(LocalPhysicsMode.Physics3D));
         _simulation = new GameplaySimulationContext(_scene, true, bootstrap.RandomState);
+        _simulation.AuthoritativeActorStates = _clip.HasAuthoritativeActorStates;
         _simulation.PresentationRandomState = bootstrap.PresentationRandomState;
         _simulation.Mode = bootstrap.Mode;
         _simulation.IsBootstrapping = true;
@@ -552,14 +580,18 @@ public sealed class MatchInputReplayRunner : IDisposable
         SceneManager.MoveGameObjectToScene(physicsObject, _scene);
         physicsObject.AddComponent<GameplaySimulationPhysicsDriver>();
         _simulation.RegisterObject("service.physics", physicsObject);
+        SetPreparationStage("actors");
+        List<Task> actorPreparations = new List<Task>(bootstrap.Actors.Count);
         for (int i = 0; i < bootstrap.Actors.Count; i++)
         {
-            await BuildActorAsync(bootstrap.Actors[i]);
-            if (_disposed || generation != _generation)
-            {
-                return;
-            }
+            actorPreparations.Add(BuildActorAsync(bootstrap.Actors[i]));
         }
+        await Task.WhenAll(actorPreparations);
+        if (_disposed || generation != _generation)
+        {
+            return;
+        }
+        SetPreparationStage("voices");
         foreach (Actor actor in _actors.Values)
         {
             if (!actor.Voice)
@@ -579,6 +611,35 @@ public sealed class MatchInputReplayRunner : IDisposable
             }
         }
         RestoreWorld(bootstrap);
+        SetPreparationStage("dropped weapons");
+        if (bootstrap.DroppedWeapons != null)
+        {
+            for (int i = 0; i < bootstrap.DroppedWeapons.Count; i++)
+            {
+                DroppedWeaponSimulationState state = bootstrap.DroppedWeapons[i];
+                WeaponDefinitionSO weapon = await _resources.LoadAsync<WeaponDefinitionSO>(state.WeaponResourceId);
+                if (_disposed || generation != _generation) return;
+                if (!weapon) throw new InvalidOperationException("找不到掉落武器数据：" + state.WeaponResourceId);
+                GameObject model = await _resources.LoadAsync<GameObject>(weapon.Resources.WorldModelPrefabResourceId);
+                if (_disposed || generation != _generation) return;
+                DroppedWeaponEntity entity = DroppedWeaponEntity.RestoreSimulationState(state, _simulation, model);
+                CacheReplayRenderers(entity.gameObject);
+            }
+        }
+        SetPreparationStage("projectiles");
+        if (bootstrap.Projectiles != null)
+        {
+            for (int i = 0; i < bootstrap.Projectiles.Count; i++)
+            {
+                WeaponProjectileSimulationState state = bootstrap.Projectiles[i];
+                GameObject prefab = await _resources.LoadAsync<GameObject>(state.PrefabResourceId);
+                if (_disposed || generation != _generation) return;
+                if (!prefab) throw new InvalidOperationException("找不到回放弹丸资源：" + state.PrefabResourceId);
+                WeaponProjectileCtrl projectile = WeaponProjectileCtrl.RestoreSimulationState(state, _simulation, prefab);
+                CacheRegisteredObject(projectile.gameObject);
+            }
+        }
+        SetPreparationStage("bomb");
         if (bootstrap.Bomb != null && _match && _match.Config != null)
         {
             GameObject rulesObject = new GameObject("回放爆破规则");
@@ -598,6 +659,7 @@ public sealed class MatchInputReplayRunner : IDisposable
         _lifecycle = lifecycleObject.AddComponent<GameplayMatchLifecycle>();
         _lifecycle.Configure(bootstrap.Mode, _bombRules);
         _lifecycle.RestoreBootstrap(bootstrap);
+        SetPreparationStage("presentation");
         CacheNativeComponents();
         Actor viewer = FindViewer();
         if (viewer != null && viewer.Info)
@@ -626,6 +688,7 @@ public sealed class MatchInputReplayRunner : IDisposable
                 }
             }
         }
+        SetPreparationStage("animation");
         SetNativeExecution(true);
         foreach (Actor actor in _actors.Values)
         {
@@ -657,10 +720,64 @@ public sealed class MatchInputReplayRunner : IDisposable
             actor.Camera?.RestoreSimulationState(actor.Bootstrap.Camera);
             FirstPersonCameraMotionCtrl motion = actor.Root.GetComponentInChildren<FirstPersonCameraMotionCtrl>(true);
             motion?.RestoreSimulationState(actor.Bootstrap.CameraMotion);
+            if (actor.Life)
+            {
+                actor.Life.SetAutoRespawn(actor.Bootstrap.AutoRespawnEnabled);
+                if (actor.Bootstrap.RespawnDelay >= 0f)
+                {
+                    actor.Life.SetRespawnDelayOverride(actor.Bootstrap.RespawnDelay);
+                }
+                PlayerSpawnZone spawnZone = null;
+                if (!string.IsNullOrEmpty(actor.Bootstrap.SpawnZoneObjectId))
+                {
+                    GameObject spawnZoneObject = _simulation.ResolveRegisteredObject(
+                        actor.Bootstrap.SpawnZoneObjectId);
+                    if (spawnZoneObject)
+                    {
+                        spawnZone = spawnZoneObject.GetComponent<PlayerSpawnZone>();
+                    }
+                }
+                actor.Life.BindSpawnZone(spawnZone);
+                actor.Life.RestoreSimulationState();
+            }
+        }
+        if (bootstrap.PendingRespawns != null)
+        {
+            for (int i = 0; i < bootstrap.PendingRespawns.Count; i++)
+            {
+                MatchReplayRespawnRequestState request = bootstrap.PendingRespawns[i];
+                if (request == null)
+                {
+                    continue;
+                }
+                if (!_actors.TryGetValue(request.ActorSlot, out Actor actor) || !actor.Life)
+                {
+                    throw new InvalidOperationException(
+                        "回放待复活对象不存在：slot=" + request.ActorSlot);
+                }
+
+                GameObject spawnZoneObject = _simulation.ResolveRegisteredObject(
+                    request.ZoneObjectId);
+                PlayerSpawnZone spawnZone = spawnZoneObject
+                    ? spawnZoneObject.GetComponent<PlayerSpawnZone>()
+                    : null;
+                if (!spawnZone)
+                {
+                    throw new InvalidOperationException(
+                        "回放待复活区域不存在：" + request.ZoneObjectId);
+                }
+                if (!spawnZone.RestoreRespawnRequest(actor.Life, request.RemainingTime))
+                {
+                    throw new InvalidOperationException(
+                        "回放待复活状态不一致：slot=" + request.ActorSlot +
+                        "，zone=" + request.ZoneObjectId);
+                }
+            }
         }
         SetNativeExecution(false);
         Physics.SyncTransforms();
         _simulation.RestoreSpawnSequences(bootstrap.SpawnSequences);
+        _simulation.RestoreContinuationSequences(bootstrap.ContinuationSequences);
         _simulation.RandomState = bootstrap.RandomState;
         _simulation.PresentationRandomState = bootstrap.PresentationRandomState;
         _simulation.IsBootstrapping = false;
@@ -759,7 +876,7 @@ public sealed class MatchInputReplayRunner : IDisposable
             }
             if (!objectIds.TryAdd(state.SourcePath, state.ObjectId))
             {
-                throw new InvalidOperationException("操作回放世界路径重复：" + state.SourcePath);
+                objectIds[state.SourcePath] = string.Empty;
             }
         }
         GameObject[] roots = _sourceScene.GetRootGameObjects();
@@ -795,6 +912,10 @@ public sealed class MatchInputReplayRunner : IDisposable
             UnityEngine.Object.DestroyImmediate(clone.gameObject);
             return;
         }
+        if (string.IsNullOrEmpty(objectId))
+        {
+            throw new InvalidOperationException("操作回放世界路径重复：" + MatchReplayWorldPath.Create(original));
+        }
         _simulation.RegisterObject(objectId, clone.gameObject);
         Renderer[] renderers = original.GetComponents<Renderer>();
         for (int i = 0; i < renderers.Length; i++)
@@ -819,10 +940,6 @@ public sealed class MatchInputReplayRunner : IDisposable
             MonoBehaviour behaviour = behaviours[i];
             if (!behaviour || IsWorldBehaviour(behaviour))
             {
-                if (behaviour is PlayerSpawnZone)
-                {
-                    behaviour.enabled = false;
-                }
                 continue;
             }
             UnityEngine.Object.DestroyImmediate(behaviour);
@@ -903,6 +1020,7 @@ public sealed class MatchInputReplayRunner : IDisposable
             Models = instance.GetComponent<PlayerCharacterModelCtrl>(),
             WeaponView = instance.GetComponent<PlayerWeaponViewCtrl>(),
             Router = PlayerOperationRouter.GetOrAdd(instance),
+            Life = instance.GetComponent<PlayerLifeCtrl>(),
             Kinemation = instance.GetComponent<PlayerKinemationViewCtrl>(),
             Kills = bootstrap.Kills,
             BombInteraction = instance.GetComponent<BombInteractCtrl>(),
@@ -1008,6 +1126,7 @@ public sealed class MatchInputReplayRunner : IDisposable
                 return;
             }
         }
+        SetActorControlsEnabled(instance);
         if (actor.Health)
         {
             if (bootstrap.HealthState != null)
@@ -1091,7 +1210,6 @@ public sealed class MatchInputReplayRunner : IDisposable
             await gloveSkin.PreparationTask;
             if (_disposed || generation != _generation) return;
         }
-        SetActorControlsEnabled(instance);
         CacheRegisteredObject(instance);
         ActorReady?.Invoke(bootstrap.Slot, instance);
     }
@@ -1210,13 +1328,13 @@ public sealed class MatchInputReplayRunner : IDisposable
 
     private void SetNativeExecution(bool executing)
     {
-        for (int i = 0; i < _animators.Count; i++)
-        {
-            PrepareNativeAnimator(_animators[i]);
-        }
         if (_executing == executing)
         {
             return;
+        }
+        for (int i = 0; i < _animators.Count; i++)
+        {
+            PrepareNativeAnimator(_animators[i]);
         }
         _executing = executing;
         if (!executing)
@@ -1266,6 +1384,10 @@ public sealed class MatchInputReplayRunner : IDisposable
         if (deltaTime <= 0f)
         {
             return;
+        }
+        if (_simulation.AuthoritativeActorStates)
+        {
+            WeaponProjectileCtrl.SimulatePresentation(_simulation);
         }
         _evaluatedAnimators.Clear();
         foreach (Actor actor in _actors.Values)
@@ -1372,6 +1494,10 @@ public sealed class MatchInputReplayRunner : IDisposable
 
     private void HandleDamage(DamageResult result)
     {
+        if (result != null && result.Target && result.WasApplied)
+        {
+            _lastDamageByTarget[result.Target] = result;
+        }
         if (_visible)
         {
             DamageResolved?.Invoke(result);
@@ -1399,6 +1525,89 @@ public sealed class MatchInputReplayRunner : IDisposable
         {
             _hostileKills++;
         }
+    }
+
+    private bool TryRecoverLegacyDeathDrop(string continuationId)
+    {
+        if (_clip == null || _clip.HasAuthoritativeActorStates || _bootstrap == null ||
+            string.IsNullOrWhiteSpace(continuationId)) return false;
+        string decoded = Uri.UnescapeDataString(continuationId);
+        string[] parts = decoded.Split('|');
+        if (parts.Length != 3 || parts[0].IndexOf("continuation.actor.", StringComparison.Ordinal) != 0 ||
+            parts[1] != nameof(PlayerWeaponWorldInteractionCtrl) ||
+            parts[2].IndexOf(nameof(PlayerWeaponWorldInteractionCtrl) + ".await.7.", StringComparison.Ordinal) < 0)
+            return false;
+        string actorPart = parts[0].Substring("continuation.".Length);
+        if (actorPart.IndexOf("actor.", StringComparison.Ordinal) != 0 ||
+            !int.TryParse(actorPart.Substring("actor.".Length), out int slot) ||
+            !_actors.TryGetValue(slot, out Actor actor) ||
+            !actor.Root || !actor.Health || !actor.Life || actor.Life.IsDead ||
+            !actor.Inventory || string.IsNullOrWhiteSpace(actor.Inventory.PrimaryWeaponResourceId))
+            return false;
+        string[] idParts = parts[2].Split('.');
+        if (idParts.Length == 0 || !long.TryParse(idParts[idParts.Length - 1], out long sequence))
+            return false;
+        string source = parts[0].Substring("continuation.".Length) + "|" + parts[1] + "|";
+        long previousDeathDrops = GetBootstrapContinuationSequence(source +
+            nameof(PlayerWeaponWorldInteractionCtrl) + ".await.4");
+        if (sequence != previousDeathDrops + 1 ||
+            !HasFutureContinuation(actorPart, parts[1], nameof(PlayerWeaponWorldInteractionCtrl) + ".await.4." + sequence) ||
+            !HasFutureContinuation(actorPart, parts[1], "dropped_weapon.data." + sequence) ||
+            !HasFutureContinuation(actorPart, parts[1], "dropped_weapon.model." + sequence) ||
+            !HasFutureContinuation(actorPart, parts[1], nameof(PlayerWeaponWorldInteractionCtrl) + ".await.8." + sequence))
+            return false;
+        DamageResult previousHit = _lastDamageByTarget.TryGetValue(actor.Health, out DamageResult hit)
+            ? hit : null;
+        PlayerInfo instigator = previousHit != null && previousHit.Instigator != actor.Info
+            ? previousHit.Instigator : null;
+        DamageRequest request = new DamageRequest(actor.Health, actor.Health.CurrentHealth)
+        {
+            Instigator = instigator,
+            SourceId = previousHit != null ? previousHit.SourceId : string.Empty,
+            SourceName = previousHit != null ? previousHit.SourceName : string.Empty,
+            SourceIconId = previousHit != null ? previousHit.SourceIconId : string.Empty,
+            SourceWeaponCategory = previousHit != null ? previousHit.SourceWeaponCategory : null,
+            BodyPart = previousHit != null ? previousHit.BodyPart : BodyPart.UpperBody,
+            HitDistance = previousHit != null ? previousHit.HitDistance : 0f,
+            HitDirection = previousHit != null ? previousHit.HitDirection : Vector3.zero,
+            BypassArmor = true
+        };
+        request.HitPoint = previousHit != null && previousHit.HasHitPoint
+            ? previousHit.HitPoint : actor.Root.transform.position + Vector3.up;
+        CharacterHealthSimulationState state = actor.Health.CaptureSimulationState();
+        state.CurrentHealth = 0f;
+        state.IsDead = true;
+        state.HasRecoveryTime = false;
+        state.RecoveryTimeRemaining = 0f;
+        float damage = actor.Health.CurrentHealth;
+        actor.Health.ApplySimulationDamage(state, damage, true);
+        GameplaySimulation.PublishDamage(new DamageResult(DamageOutcome.Kill, request,
+            actor.Info, damage, damage, 0f, 0, previousHit != null ? previousHit.KillScore : 0));
+        return actor.Life.IsDead;
+    }
+
+    private long GetBootstrapContinuationSequence(string source)
+    {
+        if (_bootstrap.ContinuationSequences == null) return 0;
+        for (int i = 0; i < _bootstrap.ContinuationSequences.Count; i++)
+        {
+            GameplayContinuationSequence sequence = _bootstrap.ContinuationSequences[i];
+            if (sequence != null && string.Equals(sequence.Source, source, StringComparison.Ordinal))
+                return sequence.Sequence;
+        }
+        return 0;
+    }
+
+    private bool HasFutureContinuation(string actorId, string componentType, string channel)
+    {
+        string expected = "continuation." + Uri.EscapeDataString(actorId + "|" + componentType + "|" + channel);
+        for (int i = _instructionIndex; i < _clip.Instructions.Count; i++)
+        {
+            MatchReplayInstruction instruction = _clip.Instructions[i];
+            if (instruction.Kind == MatchReplayInstructionKind.AsyncContinuation &&
+                string.Equals(instruction.ContinuationId, expected, StringComparison.Ordinal)) return true;
+        }
+        return false;
     }
 
     private int ResolveBombTeam(PlayerInfo player)
@@ -1471,6 +1680,23 @@ public sealed class MatchInputReplayRunner : IDisposable
         }
     }
 
+    private void SetPreparationStage(string stage)
+    {
+        PreparationStage = stage;
+        _preparationStageClock.Restart();
+    }
+
+    private bool RequiresWorldRebuild(int bootstrapIndex)
+    {
+        if (bootstrapIndex < 0 || bootstrapIndex >= _clip.Bootstraps.Count ||
+            _clip.Bootstraps[bootstrapIndex] == null)
+        {
+            throw new InvalidOperationException("操作回放起始世界索引无效。");
+        }
+        return _bootstrap == null || _bootstrap.Stamp.RoundIndex !=
+            _clip.Bootstraps[bootstrapIndex].Stamp.RoundIndex;
+    }
+
     private int FindBootstrap(double time)
     {
         int selected = -1;
@@ -1538,11 +1764,6 @@ public sealed class MatchInputReplayRunner : IDisposable
         if (_visible || !_scene.IsValid() || !_scene.isLoaded)
         {
             return;
-        }
-        GameObject[] roots = _scene.GetRootGameObjects();
-        for (int i = 0; i < roots.Length; i++)
-        {
-            CacheReplayRenderers(roots[i]);
         }
         foreach (Renderer renderer in _replayRenderers)
         {

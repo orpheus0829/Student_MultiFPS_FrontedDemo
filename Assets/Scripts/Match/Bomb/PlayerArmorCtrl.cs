@@ -70,4 +70,13 @@ public sealed class PlayerArmorCtrl : MonoBehaviour
         ArmorChanged?.Invoke(_armor, _maximumArmor);
         return incomingDamage - absorbed;
     }
+
+    public void RestoreSimulationState(float armor, bool hasHelmet)
+    {
+        float restoredArmor = Mathf.Clamp(armor, 0f, _maximumArmor);
+        if (Mathf.Approximately(_armor, restoredArmor) && _hasHelmet == hasHelmet) return;
+        _armor = restoredArmor;
+        _hasHelmet = hasHelmet;
+        ArmorChanged?.Invoke(_armor, _maximumArmor);
+    }
 }

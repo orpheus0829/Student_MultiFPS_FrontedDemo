@@ -88,6 +88,31 @@ namespace GunDemo.Tests
                 Has.Property("Result").False);
         }
 
+        [Test]
+        public void CheckpointRestoresContinuationNumberAndTracksUnfinishedOperations()
+        {
+            object source = CreateContext(false);
+            Type type = source.GetType();
+            Action<string> record = _ => { };
+            type.GetEvent("AsyncContinuationRecorded").AddEventHandler(source, record);
+            MethodInfo create = type.GetMethod("CreateAsyncContinuationId", BindingFlags.Instance | BindingFlags.NonPublic);
+            MethodInfo complete = type.GetMethod("RecordAsyncContinuation", BindingFlags.Instance | BindingFlags.NonPublic);
+            PropertyInfo pending = type.GetProperty("HasPendingAsyncContinuations");
+            string first = (string)create.Invoke(source, new object[] { null, "pickup" });
+            Assert.That(pending.GetValue(source), Is.True);
+            complete.Invoke(source, new object[] { first });
+            Assert.That(pending.GetValue(source), Is.False);
+            object snapshot = type.GetMethod("CaptureContinuationSequences").Invoke(source, null);
+            string next = (string)create.Invoke(source, new object[] { null, "pickup" });
+            Assert.That(next, Does.EndWith(".2"));
+            object replay = CreateContext(true);
+            type.GetMethod("RestoreContinuationSequences").Invoke(replay, new[] { snapshot });
+            Assert.That(create.Invoke(replay, new object[] { null, "pickup" }), Is.EqualTo(next));
+            type.GetMethod("CancelAsyncContinuations", BindingFlags.Instance | BindingFlags.NonPublic)
+                .Invoke(source, null);
+            Assert.That(pending.GetValue(source), Is.False);
+        }
+
         private static void ExecuteFlow(object awaiter, List<string> events)
         {
             events.Add("begin");

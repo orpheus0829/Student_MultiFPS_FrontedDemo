@@ -30,6 +30,11 @@ public sealed class PlayerMoveSimulationState
     public float QueuedSlideRemaining;
     public float ControllerHeight;
     public Vector3 ControllerCenter;
+
+    public PlayerMoveSimulationState CreateSnapshot()
+    {
+        return (PlayerMoveSimulationState)MemberwiseClone();
+    }
 }
 
 [DisallowMultipleComponent]
@@ -372,15 +377,30 @@ public sealed class PlayerMoveCtrl : MonoBehaviour
         if (_isVaulting)
         {
             UpdateVault();
-            return;
         }
-        if (_isSliding)
+        else if (_isSliding)
         {
             UpdateSlide();
-            return;
         }
-
-        UpdateMovement();
+        else
+        {
+            UpdateMovement();
+        }
+        GameplaySimulationContext simulation = GameplaySimulation.GetContext(this);
+        if (simulation != null && !simulation.IsReplay && !simulation.IsBootstrapping &&
+            simulation.AuthoritativeActorStates)
+        {
+            simulation.RecordOperation(gameObject, new GameplayOperation
+            {
+                Kind = GameplayOperationKind.MotionState,
+                Motion = new PlayerMotionSimulationState
+                {
+                    Position = transform.position,
+                    Rotation = transform.rotation,
+                    Movement = CaptureSimulationState()
+                }
+            });
+        }
     }
 
     private void OnDisable()

@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.IO;
+using System.IO.Compression;
 using System.Reflection;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
@@ -44,6 +45,48 @@ namespace GunDemo.Tests
             Assert.That(Get(records[0], "ModelId"), Is.EqualTo("character.ellen"));
             Assert.That(Directory.GetFiles(_directory, "*.replay.gz", SearchOption.AllDirectories).Length,
                 Is.EqualTo(1));
+        }
+
+        [Test]
+        public void LegacyImpactPresentationMigratesWithoutChangingGameplayOrSavedBytes()
+        {
+            object clip = CreateClip();
+            IList instructions = (IList)Get(clip, "Instructions");
+            object impactStep = Activator.CreateInstance(RuntimeType("MatchReplayInstruction"));
+            object step = Activator.CreateInstance(RuntimeType("GameplaySimulationStep"));
+            Set(step, "TargetId", "actor.5|BulletImpactCtrl");
+            Set(step, "MethodName", "Update");
+            Set(impactStep, "Step", step);
+            instructions.Add(impactStep);
+            object visualContinuation = Activator.CreateInstance(RuntimeType("MatchReplayInstruction"));
+            Set(visualContinuation, "Kind", Enum.ToObject(RuntimeType("MatchReplayInstructionKind"), 3));
+            Set(visualContinuation, "ContinuationId", "continuation.actor.5%7CBulletImpactCtrl%7CBulletImpactCtrl.await.12.45");
+            instructions.Add(visualContinuation);
+            object gameplayContinuation = Activator.CreateInstance(RuntimeType("MatchReplayInstruction"));
+            Set(gameplayContinuation, "Kind", Get(visualContinuation, "Kind"));
+            Set(gameplayContinuation, "ContinuationId", "continuation.actor.5%7CWeaponActionCtrl%7CWeaponActionCtrl.await.1.45");
+            instructions.Add(gameplayContinuation);
+            string expectedGameplay = JsonUtility.ToJson(gameplayContinuation);
+            Assert.That(Save("account.a", CreateRecord("match.legacy", 0, 0), clip), Is.True);
+            string path = Directory.GetFiles(_directory, "*.replay.gz", SearchOption.AllDirectories)[0];
+            string document;
+            using (FileStream file = File.OpenRead(path))
+            using (GZipStream compressed = new GZipStream(file, CompressionMode.Decompress))
+            using (StreamReader reader = new StreamReader(compressed)) document = reader.ReadToEnd();
+            document = document.Replace("\"Version\":24", "\"Version\":22");
+            using (FileStream file = File.Create(path))
+            using (GZipStream compressed = new GZipStream(file, CompressionMode.Compress))
+            using (StreamWriter writer = new StreamWriter(compressed)) writer.Write(document);
+            byte[] original = File.ReadAllBytes(path);
+            Assert.That(TryLoad("account.a", "match.legacy.replay", out object restored), Is.True);
+            Assert.That(Get(restored, "Version"), Is.EqualTo(24));
+            IList retained = (IList)Get(restored, "Instructions");
+            Assert.That(retained.Count, Is.EqualTo(3));
+            Assert.That(JsonUtility.ToJson(retained[2]), Is.EqualTo(expectedGameplay));
+            Assert.That(File.ReadAllBytes(path), Is.EqualTo(original));
+            string upgraded = JsonUtility.ToJson(restored);
+            Assert.That((bool)restored.GetType().GetMethod("TryUpgradeForPlayback").Invoke(restored, null), Is.True);
+            Assert.That(JsonUtility.ToJson(restored), Is.EqualTo(upgraded));
         }
 
         [Test]
@@ -220,6 +263,26 @@ namespace GunDemo.Tests
             _service = NewService();
             Assert.That(Get(Records("account.a")[0], "DownloadedVideoPath"), Is.Empty);
             Assert.That(TryLoad("account.a", "match.video.replay", out _), Is.True);
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void RemovingReplayWithoutVideoDeletesOnlyItsAccountIndexEntryAndClip(bool videoRemovedExternally)
+        {
+            if (videoRemovedExternally) File.Delete(SeedDownloadedReplay());
+            else Assert.That(Save("account.a", CreateRecord("match.video", 1, 0), CreateClip()), Is.True);
+            Assert.That(Save("account.a", CreateRecord("match.keep", 0, 1), CreateClip()), Is.True);
+            Assert.That(Save("account.b", CreateRecord("match.video", 0, 0), CreateClip()), Is.True);
+            Assert.That(RemoveDownloadedReplay(), Is.True);
+            _service = NewService();
+            IList records = Records("account.a");
+            Assert.That(records.Count, Is.EqualTo(1));
+            Assert.That(Get(records[0], "ReplayId"), Is.EqualTo("match.keep.replay"));
+            Assert.That(TryLoad("account.a", "match.video.replay", out _), Is.False);
+            Assert.That(TryLoad("account.a", "match.keep.replay", out _), Is.True);
+            Assert.That(TryLoad("account.b", "match.video.replay", out _), Is.True);
+            Assert.That(Directory.GetFiles(_directory, "*.replay.gz",
+                SearchOption.AllDirectories).Length, Is.EqualTo(2));
         }
 
         [Test]

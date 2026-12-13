@@ -61,6 +61,9 @@ public static class CombatDamage
         }
 
         CharacterHealth target = request.Target;
+        GameplaySimulationContext simulation = GameplaySimulation.GetContext(target);
+        if (simulation != null && simulation.IsReplay && simulation.AuthoritativeActorStates)
+            return CreateIgnoredResult(request);
         if (request.Instigator && !GameplaySimulation.SameWorld(request.Instigator, target))
         {
             return CreateIgnoredResult(request);
@@ -169,10 +172,87 @@ public static class CombatDamage
 
     private static void PublishResolved(DamageResult result)
     {
+        GameplaySimulationContext simulation = GameplaySimulation.GetContext(result.Target);
+        if (simulation != null && !simulation.IsReplay && !simulation.IsBootstrapping &&
+            simulation.AuthoritativeActorStates)
+        {
+            bool hasArmor = result.Target.TryGetComponent(out PlayerArmorCtrl armor);
+            simulation.RecordOperation(result.Target.gameObject, new GameplayOperation
+            {
+                Kind = GameplayOperationKind.DamageState,
+                Damage = new CombatDamageSimulationState
+                {
+                    TargetId = simulation.GetObjectId(result.Target.gameObject),
+                    InstigatorId = result.Instigator ? simulation.GetObjectId(result.Instigator.gameObject) : string.Empty,
+                    Outcome = result.Outcome,
+                    Health = result.Target.CaptureSimulationState(),
+                    HasArmor = hasArmor,
+                    Armor = hasArmor ? armor.Armor : 0f,
+                    HasHelmet = hasArmor && armor.HasHelmet,
+                    SourceId = result.SourceId,
+                    SourceName = result.SourceName,
+                    SourceIconId = result.SourceIconId,
+                    HasWeaponCategory = result.SourceWeaponCategory.HasValue,
+                    WeaponCategory = result.SourceWeaponCategory.GetValueOrDefault(),
+                    BodyPart = result.BodyPart,
+                    RequestedDamage = result.RequestedDamage,
+                    AppliedDamage = result.AppliedDamage,
+                    RemainingHealth = result.RemainingHealth,
+                    HitDistance = result.HitDistance,
+                    HasHitPoint = result.HasHitPoint,
+                    HitPoint = result.HitPoint,
+                    HitDirection = result.HitDirection,
+                    HitScore = result.HitScore,
+                    KillScore = result.KillScore
+                }
+            });
+        }
         GameplaySimulation.PublishDamage(result);
         if (!GameplaySimulation.IsReplay(result.Target))
         {
             DamageResolved?.Invoke(result);
+        }
+    }
+
+    public static void RestoreSimulationState(GameplaySimulationContext simulation, CombatDamageSimulationState state)
+    {
+        if (simulation == null || !simulation.IsReplay || !simulation.AuthoritativeActorStates ||
+            state == null || state.Health == null)
+            throw new InvalidOperationException("回放缺少有效的伤害状态。");
+        GameObject targetObject = simulation.ResolveObject(state.TargetId);
+        if (!targetObject || !targetObject.TryGetComponent(out CharacterHealth target) ||
+            GameplaySimulation.GetContext(target) != simulation)
+            throw new InvalidOperationException("回放伤害对象不存在：" + state.TargetId);
+        GameObject instigatorObject = simulation.ResolveObject(state.InstigatorId);
+        PlayerInfo instigator = instigatorObject ? instigatorObject.GetComponent<PlayerInfo>() : null;
+        if (!string.IsNullOrEmpty(state.InstigatorId) && !instigator)
+            throw new InvalidOperationException("回放伤害来源不存在：" + state.InstigatorId);
+        if (!ResolvingTargets.Add(target)) throw new InvalidOperationException("回放伤害重入。");
+        try
+        {
+            DamageRequest request = new DamageRequest(target, state.RequestedDamage)
+            {
+                Instigator = instigator,
+                SourceId = state.SourceId,
+                SourceName = state.SourceName,
+                SourceIconId = state.SourceIconId,
+                SourceWeaponCategory = state.HasWeaponCategory ? (WeaponCategory?)state.WeaponCategory : null,
+                BodyPart = state.BodyPart,
+                HitDistance = state.HitDistance,
+                HitDirection = state.HitDirection
+            };
+            if (state.HasHitPoint) request.HitPoint = state.HitPoint;
+            if (state.HasArmor && target.TryGetComponent(out PlayerArmorCtrl armor))
+                armor.RestoreSimulationState(state.Armor, state.HasHelmet);
+            target.ApplySimulationDamage(state.Health, state.AppliedDamage, state.Outcome == DamageOutcome.Kill);
+            if (state.Outcome == DamageOutcome.Protected &&
+                target.TryGetComponent(out PlayerSpawnProtectionCtrl protection)) protection.NotifyProtectedHit(request);
+            PublishResolved(new DamageResult(state.Outcome, request, target.PlayerInfo, state.RequestedDamage,
+                state.AppliedDamage, state.RemainingHealth, state.HitScore, state.KillScore));
+        }
+        finally
+        {
+            ResolvingTargets.Remove(target);
         }
     }
 

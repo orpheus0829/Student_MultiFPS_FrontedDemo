@@ -1027,6 +1027,9 @@ MonoBehaviour:
   _floatDistance: 36
   _enterDuration: 0.2
   _exitDuration: 0.18
+  _transientHeight: 0.2
+  _transientEndHeight: 0.4
+  _transientRiseSharpness: 5
   _safeArea: {fileID: 5744713394516465885}
   _text: {fileID: 7652126119146707167}
   _dontDestroyOnLoad: 0

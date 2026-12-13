@@ -65,9 +65,10 @@ public enum MatchReplayKind
 [Serializable]
 public sealed class MatchReplayClip
 {
-    public const int CurrentVersion = 20;
+    public const int CurrentVersion = 25;
 
     public int Version = CurrentVersion;
+    public bool HasAuthoritativeActorStates;
     public string ModeId;
     public string MapId;
     public string SceneResourceId;
@@ -110,6 +111,42 @@ public sealed class MatchReplayClip
                 HighlightOwnerSlot >= 0 && Bootstraps != null && Bootstraps.Count > 0 &&
                 Instructions != null && Instructions.Count > 1 && EndTime > StartTime;
         }
+    }
+
+    public bool TryUpgradeForPlayback()
+    {
+        if (Version == CurrentVersion) return IsValid;
+        if (Version == 24)
+        {
+            Version = CurrentVersion;
+            return IsValid;
+        }
+        if (Version == 23)
+        {
+            Version = CurrentVersion;
+            return IsValid;
+        }
+        if (Version != 22 || Instructions == null || Bootstraps == null) return false;
+        MatchReplayInstructionStream upgraded = new MatchReplayInstructionStream();
+        foreach (MatchReplayInstruction instruction in Instructions)
+        {
+            if (instruction.Kind == MatchReplayInstructionKind.Step &&
+                instruction.Step != null && instruction.Step.TargetId != null &&
+                instruction.Step.TargetId.EndsWith("|BulletImpactCtrl", StringComparison.Ordinal)) continue;
+            if (instruction.Kind == MatchReplayInstructionKind.AsyncContinuation &&
+                !string.IsNullOrEmpty(instruction.ContinuationId) &&
+                Uri.UnescapeDataString(instruction.ContinuationId).Contains("|BulletImpactCtrl|BulletImpactCtrl.await.")) continue;
+            upgraded.Add(instruction);
+        }
+        foreach (MatchReplayBootstrap bootstrap in Bootstraps)
+        {
+            bootstrap?.ContinuationSequences?.RemoveAll(sequence => sequence != null &&
+                sequence.Source != null && sequence.Source.Contains("|BulletImpactCtrl|BulletImpactCtrl.await."));
+        }
+        Instructions = upgraded;
+        Version = 23;
+        Version = CurrentVersion;
+        return IsValid;
     }
 }
 

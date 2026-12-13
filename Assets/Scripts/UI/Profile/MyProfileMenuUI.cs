@@ -548,7 +548,8 @@ public sealed class MyProfileMenuUI : MonoBehaviour
     private void AddAvatarOption(string id, string displayName, string spriteId, int version)
     {
         PlayerAvatarOptionUI option = Instantiate(_avatarOptionTemplate, _avatarContent);
-        option.Bind(id, displayName, string.Equals(id, _account.AvatarId, StringComparison.Ordinal), SelectAvatar);
+        option.Bind(id, displayName, string.Equals(id, _account.AvatarId, StringComparison.Ordinal),
+            SelectAvatar, PlayerAvatarLocalImage.IsImportedAvatar(id) ? ImportAvatar : null);
         option.gameObject.SetActive(true);
         _avatarOptions.Add(option);
         if (string.Equals(id, ImportedAvatarId, StringComparison.Ordinal))
@@ -579,13 +580,10 @@ public sealed class MyProfileMenuUI : MonoBehaviour
 
     private void SelectAvatar(string id)
     {
-        if (string.Equals(id, ImportedAvatarId, StringComparison.Ordinal))
-        {
-            ImportAvatar();
-            return;
-        }
         if (!_isOpen || _account == null || !_avatarCatalog ||
-            !string.IsNullOrEmpty(id) && _avatarCatalog.Find(id) == null)
+            (PlayerAvatarLocalImage.IsImportedAvatar(id)
+                ? !LoadImportedAvatarSprite()
+                : !string.IsNullOrEmpty(id) && _avatarCatalog.Find(id) == null))
         {
             return;
         }
@@ -1122,7 +1120,7 @@ public sealed class MyProfileMenuUI : MonoBehaviour
         AddListener(_replayPlayButton, PlaySelectedReplay);
         AddListener(_replayDownloadButton, DownloadSelectedReplay);
         AddListener(_replayRevealButton, RevealSelectedReplayVideo);
-        AddListener(_replayDeleteButton, DeleteSelectedReplayVideo);
+        AddListener(_replayDeleteButton, DeleteSelectedReplay);
         AddListener(_replayDownloadFolderButton, SelectReplayDownloadFolder);
         CacheTabLabel(_replaysTabButton, 3);
         SetPageActive(_replayCardTemplate ? _replayCardTemplate.gameObject : null, false);
@@ -1136,7 +1134,7 @@ public sealed class MyProfileMenuUI : MonoBehaviour
         RemoveListener(_replayPlayButton, PlaySelectedReplay);
         RemoveListener(_replayDownloadButton, DownloadSelectedReplay);
         RemoveListener(_replayRevealButton, RevealSelectedReplayVideo);
-        RemoveListener(_replayDeleteButton, DeleteSelectedReplayVideo);
+        RemoveListener(_replayDeleteButton, DeleteSelectedReplay);
         RemoveListener(_replayDownloadFolderButton, SelectReplayDownloadFolder);
     }
 
@@ -1306,7 +1304,7 @@ public sealed class MyProfileMenuUI : MonoBehaviour
         RefreshReplayDownloadedStatus();
     }
 
-    private void DeleteSelectedReplayVideo()
+    private void DeleteSelectedReplay()
     {
         if (!TryGetSelectedReplay(out AccountReplayRecord record) || _replayService == null)
         {
@@ -1359,20 +1357,14 @@ public sealed class MyProfileMenuUI : MonoBehaviour
         SetPageActive(_replayRevealButton ? _replayRevealButton.gameObject : null,
             _selectedReplayCard && _replayActions.activeSelf && selectedDownloaded);
         SetPageActive(_replayDeleteButton ? _replayDeleteButton.gameObject : null,
-            _selectedReplayCard && _replayActions.activeSelf && selectedDownloaded);
+            _selectedReplayCard && _replayActions.activeSelf);
         PositionReplayActionButtons(selectedDownloaded);
     }
 
     private void PositionReplayActionButtons(bool downloaded)
     {
-        if (!downloaded)
-        {
-            SetReplayActionButtonPosition(_replayPlayButton, -126f, 218f);
-            SetReplayActionButtonPosition(_replayDownloadButton, 126f, 218f);
-            return;
-        }
         SetReplayActionButtonPosition(_replayPlayButton, -240f, 190f);
-        SetReplayActionButtonPosition(_replayRevealButton, 0f, 190f);
+        SetReplayActionButtonPosition(downloaded ? _replayRevealButton : _replayDownloadButton, 0f, 190f);
         SetReplayActionButtonPosition(_replayDeleteButton, 240f, 190f);
     }
 

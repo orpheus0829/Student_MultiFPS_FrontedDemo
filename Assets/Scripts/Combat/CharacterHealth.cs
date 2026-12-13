@@ -157,13 +157,35 @@ public sealed class CharacterHealth : MonoBehaviour
         {
             return;
         }
+        RestoreStateFields(state);
+        HealthChanged?.Invoke(_currentHealth, _maxHealth);
+    }
+
+    private void RestoreStateFields(CharacterHealthSimulationState state)
+    {
         _maxHealth = Mathf.Max(1f, state.MaximumHealth);
         _isDead = state.IsDead;
         _currentHealth = _isDead ? 0f : Mathf.Clamp(state.CurrentHealth, 0.001f, _maxHealth);
         _recoveryEnabled = state.RecoveryEnabled;
         _nextRecoveryTime = state.HasRecoveryTime
             ? GameplaySimulation.Time(this) + state.RecoveryTimeRemaining : float.PositiveInfinity;
-        HealthChanged?.Invoke(_currentHealth, _maxHealth);
+    }
+
+    internal void ApplySimulationDamage(CharacterHealthSimulationState state, float appliedDamage, bool wasKilled)
+    {
+        if (state == null || _isResolvingDamage) throw new InvalidOperationException("回放伤害状态无效或重入。");
+        _isResolvingDamage = true;
+        try
+        {
+            RestoreStateFields(state);
+            if (appliedDamage > 0f) DamageTaken?.Invoke(appliedDamage);
+            HealthChanged?.Invoke(_currentHealth, _maxHealth);
+            if (wasKilled) Died?.Invoke();
+        }
+        finally
+        {
+            _isResolvingDamage = false;
+        }
     }
 
     public void InitializeSimulationState(float maximumHealth, float currentHealth, bool alive)

@@ -53,10 +53,6 @@ public sealed class BulletImpactCtrl : MonoBehaviour
 
     private void Update()
     {
-        if (!GameplaySimulation.BeginStep(this, nameof(Update)))
-        {
-            return;
-        }
         while (_bloodMists.Count > 0 &&
             (!_bloodMists.Peek() || !_bloodMists.Peek().IsAlive))
         {
@@ -159,7 +155,7 @@ public sealed class BulletImpactCtrl : MonoBehaviour
         }
         try
         {
-            await GameplaySimulation.AwaitAsync(this, _loadTask, "BulletImpactCtrl.await.1");
+            await _loadTask;
         }
         catch (OperationCanceledException)
         {
@@ -172,10 +168,10 @@ public sealed class BulletImpactCtrl : MonoBehaviour
         GameObject instance = null;
         try
         {
-            instance = await GameplaySimulation.AwaitAsync(this, _resourceMgr.InstantiateAsync(
+            instance = await _resourceMgr.InstantiateAsync(
                 BloodMistVisual.ResourceId, position, Quaternion.LookRotation(
                     direction.sqrMagnitude > 0.0001f ? -direction : Vector3.up),
-                GameplaySimulation.GetPreparationRoot(this)), "BulletImpactCtrl.await.2", abandoned => { if (abandoned && _resourceMgr) _resourceMgr.ReleaseInstance(abandoned); });
+                GameplaySimulation.GetPreparationRoot(this));
             if (!instance)
             {
                 return;
@@ -221,14 +217,14 @@ public sealed class BulletImpactCtrl : MonoBehaviour
     {
         try
         {
-            await GameplaySimulation.AwaitAsync(this, assets.LoadAsync<GameObject>(DecalResourceId), "BulletImpactCtrl.await.3");
-            await GameplaySimulation.AwaitAsync(this, assets.LoadAsync<GameObject>(BloodMistVisual.ResourceId), "BulletImpactCtrl.await.4");
-            await GameplaySimulation.AwaitAsync(this, LoadTextureAsync(assets, ImpactSurfaceType.Concrete, ConcreteResourceId, loadVersion), "BulletImpactCtrl.await.5");
-            await GameplaySimulation.AwaitAsync(this, LoadTextureAsync(assets, ImpactSurfaceType.Metal, MetalResourceId, loadVersion), "BulletImpactCtrl.await.6");
-            await GameplaySimulation.AwaitAsync(this, LoadTextureAsync(assets, ImpactSurfaceType.Wood, WoodResourceId, loadVersion), "BulletImpactCtrl.await.7");
-            await GameplaySimulation.AwaitAsync(this, LoadTextureAsync(assets, ImpactSurfaceType.Dirt, DirtResourceId, loadVersion), "BulletImpactCtrl.await.8");
-            await GameplaySimulation.AwaitAsync(this, LoadTextureAsync(assets, ImpactSurfaceType.Brick, BrickResourceId, loadVersion), "BulletImpactCtrl.await.9");
-            await GameplaySimulation.AwaitAsync(this, LoadTextureAsync(assets, ImpactSurfaceType.Glass, GlassResourceId, loadVersion), "BulletImpactCtrl.await.10");
+            await assets.LoadAsync<GameObject>(DecalResourceId);
+            await assets.LoadAsync<GameObject>(BloodMistVisual.ResourceId);
+            await LoadTextureAsync(assets, ImpactSurfaceType.Concrete, ConcreteResourceId, loadVersion);
+            await LoadTextureAsync(assets, ImpactSurfaceType.Metal, MetalResourceId, loadVersion);
+            await LoadTextureAsync(assets, ImpactSurfaceType.Wood, WoodResourceId, loadVersion);
+            await LoadTextureAsync(assets, ImpactSurfaceType.Dirt, DirtResourceId, loadVersion);
+            await LoadTextureAsync(assets, ImpactSurfaceType.Brick, BrickResourceId, loadVersion);
+            await LoadTextureAsync(assets, ImpactSurfaceType.Glass, GlassResourceId, loadVersion);
         }
         catch (OperationCanceledException)
         {
@@ -245,7 +241,7 @@ public sealed class BulletImpactCtrl : MonoBehaviour
         string resourceId,
         int loadVersion)
     {
-        Texture2D texture = await GameplaySimulation.AwaitAsync(this, assets.LoadAsync<Texture2D>(resourceId), "BulletImpactCtrl.await.11");
+        Texture2D texture = await assets.LoadAsync<Texture2D>(resourceId);
         if (texture && loadVersion == _loadVersion && this)
         {
             _textures[surface] = texture;
@@ -266,7 +262,7 @@ public sealed class BulletImpactCtrl : MonoBehaviour
 
         try
         {
-            await GameplaySimulation.AwaitAsync(this, _loadTask, "BulletImpactCtrl.await.12");
+            await _loadTask;
         }
         catch (OperationCanceledException)
         {
@@ -289,9 +285,8 @@ public sealed class BulletImpactCtrl : MonoBehaviour
         GameObject instance = null;
         try
         {
-            instance = await GameplaySimulation.AwaitAsync(this, _resourceMgr.InstantiateAsync(
-                DecalResourceId, position, rotation, GameplaySimulation.GetPreparationRoot(this)),
-                "BulletImpactCtrl.await.13", abandoned => { if (abandoned && _resourceMgr) _resourceMgr.ReleaseInstance(abandoned); });
+            instance = await _resourceMgr.InstantiateAsync(
+                DecalResourceId, position, rotation, GameplaySimulation.GetPreparationRoot(this));
             if (!instance)
             {
                 return;

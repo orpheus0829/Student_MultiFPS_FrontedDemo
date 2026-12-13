@@ -415,8 +415,6 @@ public sealed class PlayerWeaponViewCtrl : MonoBehaviour
             InitializeFirstPersonOptic(weaponData);
             Animator firstPersonAnimator = GetWeaponAnimator(_firstPersonWeapon);
             Animator thirdPersonAnimator = GetWeaponAnimator(_thirdPersonWeapon);
-            _firstPersonView.SetWeaponAnimator(firstPersonAnimator);
-            _thirdPersonView.SetWeaponAnimator(thirdPersonAnimator);
             _muzzlePoint = ResolveWeaponPoint(_firstPersonWeapon, weaponData.Ik.MuzzlePointPath);
             _thirdPersonMuzzlePoint = ResolveWeaponPoint(
                 _thirdPersonWeapon, weaponData.Ik.MuzzlePointPath);
@@ -433,6 +431,8 @@ public sealed class PlayerWeaponViewCtrl : MonoBehaviour
             _thirdPersonWeapon.transform.SetParent(_thirdPersonView.WeaponRoot, false);
             InitializeWeaponIdle(firstPersonAnimator);
             InitializeWeaponIdle(thirdPersonAnimator);
+            _firstPersonView.SetWeaponAnimator(firstPersonAnimator);
+            _thirdPersonView.SetWeaponAnimator(thirdPersonAnimator);
             RefreshFirstPersonRendererCache();
             FirstPersonWeaponReady?.Invoke(weaponData, _muzzlePoint);
             ThirdPersonWeaponReady?.Invoke(weaponData, _thirdPersonMuzzlePoint);

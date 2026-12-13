@@ -28,6 +28,7 @@ public static class SavedMatchReplayPlayback
         catch (Exception exception)
         {
             Debug.LogWarning("回放视频下载地址不可用：" + exception.Message);
+            WordNote.ShowTransient("视频下载地址不可用，请重新设置下载目录。", 3f);
             return false;
         }
     }
@@ -39,9 +40,16 @@ public static class SavedMatchReplayPlayback
             return false;
         library = library ?? AccountReplayService.CreateLocalService();
         if (!library.TryLoadClip(account.AccountId, record.ReplayId, out MatchReplayClip clip))
+        {
+            WordNote.ShowTransient("回放文件缺失、损坏或版本不兼容，无法播放。", 3f);
             return false;
+        }
         string sceneName = clip.Bootstraps[0].SceneName;
-        if (string.IsNullOrWhiteSpace(sceneName)) return false;
+        if (string.IsNullOrWhiteSpace(sceneName))
+        {
+            WordNote.ShowTransient("回放缺少地图信息，无法播放。", 3f);
+            return false;
+        }
         _opening = true;
         bool started = SceneTransitionService.LoadScene(string.IsNullOrWhiteSpace(clip.SceneResourceId)
             ? "scene." + sceneName.ToLowerInvariant() : clip.SceneResourceId,
@@ -84,7 +92,9 @@ public static class SavedMatchReplayPlayback
                 _opening = false;
                 Release();
                 Debug.LogWarning("最佳回放无法播放，返回大厅：" + exception.Message);
-                SceneTransitionService.LoadScene(SceneTransitionService.LobbyResourceId);
+                SceneTransitionService.LoadScene(SceneTransitionService.LobbyResourceId,
+                    onRevealed: () => WordNote.ShowTransient("回放加载失败，已返回大厅。", 3f),
+                    onFailed: failure => WordNote.ShowTransient("回放加载失败，返回大厅也未成功，请重试。", 3f));
             });
         if (!started) _opening = false;
         return started;

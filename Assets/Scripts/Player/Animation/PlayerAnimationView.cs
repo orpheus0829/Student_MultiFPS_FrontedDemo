@@ -968,7 +968,9 @@ public sealed class PlayerAnimationView : MonoBehaviour
             ? _weaponAnimator.runtimeAnimatorController
             : null;
         if (characterController == _cachedCharacterController &&
-            weaponController == _cachedWeaponController)
+            weaponController == _cachedWeaponController &&
+            _characterParameters.IsReady == (_characterAnimator && _characterAnimator.isInitialized) &&
+            _weaponParameters.IsReady == (_weaponAnimator && _weaponAnimator.isInitialized))
         {
             return;
         }
@@ -1282,6 +1284,7 @@ public sealed class PlayerAnimationView : MonoBehaviour
 
     private sealed class AnimatorParameterCache
     {
+        public bool IsReady { get; private set; }
         private readonly HashSet<int> _floats = new HashSet<int>();
         private readonly HashSet<int> _bools = new HashSet<int>();
         private readonly HashSet<int> _ints = new HashSet<int>();
@@ -1289,17 +1292,19 @@ public sealed class PlayerAnimationView : MonoBehaviour
 
         public void Refresh(Animator animator)
         {
+            IsReady = false;
             _floats.Clear();
             _bools.Clear();
             _ints.Clear();
             _triggers.Clear();
 
-            if (!animator || !animator.runtimeAnimatorController)
+            if (!animator || !animator.runtimeAnimatorController || !animator.isInitialized)
             {
                 return;
             }
 
             AnimatorControllerParameter[] parameters = animator.parameters;
+            IsReady = true;
             for (int i = 0; i < parameters.Length; i++)
             {
                 AnimatorControllerParameter parameter = parameters[i];

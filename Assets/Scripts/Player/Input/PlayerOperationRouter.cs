@@ -234,6 +234,13 @@ public sealed class PlayerOperationRouter : MonoBehaviour
                 if (TryGetComponent(out PlayerMoveCtrl movement))
                     movement.SetExternalLock(_replayMovementLockOwner, operation.BoolValue);
                 break;
+            case GameplayOperationKind.MotionState:
+                if (GameplaySimulation.IsReplay(this) && operation.Motion != null)
+                {
+                    transform.SetPositionAndRotation(operation.Motion.Position, operation.Motion.Rotation);
+                    GetComponent<PlayerMoveCtrl>()?.RestoreSimulationState(operation.Motion.Movement);
+                }
+                break;
         }
     }
 

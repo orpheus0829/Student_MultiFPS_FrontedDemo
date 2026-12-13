@@ -8,18 +8,24 @@ public sealed class PlayerAvatarOptionUI : MonoBehaviour
 {
     [Header("头像选项")]
     [SerializeField] private Button _button;
+    [SerializeField] private Button _importButton;
     [SerializeField] private Image _portrait;
     [SerializeField] private TMP_Text _nameText;
     [SerializeField] private GameObject _selected;
 
     private string _avatarId;
     private Action<string> _selection;
+    private Action _import;
 
     private void Awake()
     {
         if (_button)
         {
             _button.onClick.AddListener(Select);
+        }
+        if (_importButton)
+        {
+            _importButton.onClick.AddListener(Import);
         }
     }
 
@@ -29,15 +35,26 @@ public sealed class PlayerAvatarOptionUI : MonoBehaviour
         {
             _button.onClick.RemoveListener(Select);
         }
+        if (_importButton)
+        {
+            _importButton.onClick.RemoveListener(Import);
+        }
     }
 
-    public void Bind(string avatarId, string displayName, bool selected, Action<string> selection)
+    public void Bind(string avatarId, string displayName, bool selected, Action<string> selection,
+        Action import = null)
     {
         _avatarId = avatarId;
         _selection = selection;
+        _import = import;
+        if (_importButton)
+        {
+            _importButton.enabled = import != null;
+        }
         if (_nameText)
         {
             _nameText.text = displayName;
+            _nameText.raycastTarget = import != null;
         }
         SetSelected(selected);
         SetPortrait(null);
@@ -45,6 +62,10 @@ public sealed class PlayerAvatarOptionUI : MonoBehaviour
 
     public void SetPortrait(Sprite sprite)
     {
+        if (_button && _import != null)
+        {
+            _button.interactable = sprite;
+        }
         if (_portrait)
         {
             _portrait.sprite = sprite;
@@ -69,5 +90,10 @@ public sealed class PlayerAvatarOptionUI : MonoBehaviour
     private void Select()
     {
         _selection?.Invoke(_avatarId);
+    }
+
+    private void Import()
+    {
+        _import?.Invoke();
     }
 }

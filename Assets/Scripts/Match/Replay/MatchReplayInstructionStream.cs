@@ -182,7 +182,7 @@ public sealed class MatchReplayInstructionStream : IList<MatchReplayInstruction>
         GameplaySimulationStep clock)
     {
         int payload = _operations.Count;
-        operation.Protection = CloneProtection(operation.Protection);
+        operation = CloneOperation(operation);
         _operations.Add(operation);
         Append(stamp, MatchReplayInstructionKind.Operation, actorSlot, clock, payload);
     }
@@ -225,7 +225,7 @@ public sealed class MatchReplayInstructionStream : IList<MatchReplayInstruction>
         for (int i = 0; i < _operations.Count; i++)
         {
             GameplayOperation operation = _operations[i];
-            operation.Protection = CloneProtection(operation.Protection);
+            operation = CloneOperation(operation);
             result._operations.Add(operation);
         }
         for (int i = 0; i < _lifecycles.Count; i++) result._lifecycles.Add(CloneLifecycle(_lifecycles[i]));
@@ -236,24 +236,76 @@ public sealed class MatchReplayInstructionStream : IList<MatchReplayInstruction>
         IReadOnlyDictionary<int, int> bootstrapIndices)
     {
         MatchReplayInstructionStream result = new MatchReplayInstructionStream();
+        result.EnsureIndices();
+        int[] routes = new int[_routes.Count];
+        int sourceSegmentIndex = -1;
+        int stampIndex = -1;
+        int clockIndex = -1;
         for (int i = Mathf.Clamp(firstIndex, 0, Count); i < Count; i++)
         {
-            MatchReplayInstruction instruction = this[i];
-            if (instruction.Stamp.MatchTime > endTime)
+            int segmentIndex = FindSegment(i);
+            Segment sourceSegment = _segments[segmentIndex];
+            if (segmentIndex != sourceSegmentIndex)
             {
-                break;
+                Stamp stamp = _stamps[sourceSegment.Stamp];
+                if (BitConverter.Int64BitsToDouble(stamp.MatchTimeBits) > endTime) break;
+                stampIndex = Intern(stamp, result._stamps, result._stampIndices);
+                clockIndex = sourceSegment.Clock < 0 ? -1 :
+                    Intern(_clocks[sourceSegment.Clock], result._clocks, result._clockIndices);
+                sourceSegmentIndex = segmentIndex;
             }
-            if (instruction.Kind == MatchReplayInstructionKind.Bootstrap)
+            Record record = _records[i];
+            Route route = _routes[record.Route];
+            int payload = record.Payload;
+            if (route.Kind == MatchReplayInstructionKind.Bootstrap)
             {
                 if (bootstrapIndices == null ||
-                    !bootstrapIndices.TryGetValue(instruction.BootstrapIndex,
-                        out int mappedIndex))
+                    !bootstrapIndices.TryGetValue(payload, out payload))
                 {
                     continue;
                 }
-                instruction.BootstrapIndex = mappedIndex;
             }
-            result.Add(instruction);
+            else if (route.Kind == MatchReplayInstructionKind.Operation)
+            {
+                GameplayOperation operation = _operations[payload];
+                operation = CloneOperation(operation);
+                payload = result._operations.Count;
+                result._operations.Add(operation);
+            }
+            else if (route.Kind == MatchReplayInstructionKind.AsyncContinuation && payload >= 0)
+            {
+                payload = InternString(_continuations[payload], result._continuations, result._continuationIndices);
+            }
+            else if (route.Kind == MatchReplayInstructionKind.Lifecycle && payload >= 0)
+            {
+                GameplayMatchLifecycleState lifecycle = CloneLifecycle(_lifecycles[payload]);
+                payload = result._lifecycles.Count;
+                result._lifecycles.Add(lifecycle);
+            }
+            int routeIndex = routes[record.Route] - 1;
+            if (routeIndex < 0)
+            {
+                route.Target = route.Target < 0 ? -1 :
+                    InternString(_targets[route.Target], result._targets, result._targetIndices);
+                route.Method = route.Method < 0 ? -1 :
+                    InternString(_methods[route.Method], result._methods, result._methodIndices);
+                routeIndex = Intern(route, result._routes, result._routeIndices);
+                routes[record.Route] = routeIndex + 1;
+            }
+            long sequence = unchecked(sourceSegment.Sequence + i - sourceSegment.FirstIndex);
+            bool beginsSegment = result._segments.Count == 0;
+            if (!beginsSegment)
+            {
+                Segment previous = result._segments[result._segments.Count - 1];
+                beginsSegment = previous.Stamp != stampIndex || previous.Clock != clockIndex ||
+                    unchecked(previous.Sequence + result.Count - previous.FirstIndex) != sequence;
+            }
+            if (beginsSegment)
+            {
+                result._segments.Add(new Segment
+                { FirstIndex = result.Count, Stamp = stampIndex, Clock = clockIndex, Sequence = sequence });
+            }
+            result._records.Add(new Record { Route = routeIndex, Payload = payload });
         }
         return result;
     }
@@ -266,7 +318,7 @@ public sealed class MatchReplayInstructionStream : IList<MatchReplayInstruction>
         {
             case MatchReplayInstructionKind.Operation:
                 GameplayOperation operation = item.Operation;
-                operation.Protection = CloneProtection(operation.Protection);
+                operation = CloneOperation(operation);
                 payload = _operations.Count;
                 _operations.Add(operation);
                 break;
@@ -499,7 +551,7 @@ public sealed class MatchReplayInstructionStream : IList<MatchReplayInstruction>
         {
             case MatchReplayInstructionKind.Operation:
                 GameplayOperation operation = _operations[record.Payload];
-                operation.Protection = CloneProtection(operation.Protection);
+                operation = CloneOperation(operation);
                 result.Operation = operation;
                 break;
             case MatchReplayInstructionKind.Bootstrap:
@@ -592,6 +644,13 @@ public sealed class MatchReplayInstructionStream : IList<MatchReplayInstruction>
         throw new ArgumentException("必须提供回放指令。", nameof(value));
     }
 
+    private static GameplayOperation CloneOperation(GameplayOperation operation)
+    {
+        operation.Protection = CloneProtection(operation.Protection);
+        operation.Motion = operation.Motion?.CreateSnapshot();
+        operation.Damage = operation.Damage?.CreateSnapshot();
+        return operation;
+    }
     private static MatchReplaySpawnProtection CloneProtection(MatchReplaySpawnProtection state)
     {
         if (state == null) return null;

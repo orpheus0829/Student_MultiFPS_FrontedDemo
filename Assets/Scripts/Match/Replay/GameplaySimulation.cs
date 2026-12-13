@@ -13,6 +13,13 @@ public sealed class GameplaySpawnSequence
     public long Sequence;
 }
 
+[Serializable]
+public sealed class GameplayContinuationSequence
+{
+    public string Source;
+    public long Sequence;
+}
+
 public readonly struct GameplaySimulationAwaitable : INotifyCompletion
 {
     private readonly Task _task;
@@ -119,6 +126,7 @@ public sealed class GameplaySimulationContext
         new Dictionary<string, Dictionary<string, StepExecution>>();
     private readonly Dictionary<string, long> _spawnSequences = new Dictionary<string, long>();
     private readonly Dictionary<string, long> _continuationSequences = new Dictionary<string, long>();
+    private readonly HashSet<string> _recordingContinuations = new HashSet<string>();
     private readonly Dictionary<string, PendingAsyncContinuation> _asyncContinuations =
         new Dictionary<string, PendingAsyncContinuation>();
     private bool _continuationsCancelled;
@@ -138,7 +146,12 @@ public sealed class GameplaySimulationContext
     public Scene Scene { get; private set; }
     public bool IsReplay { get; private set; }
     public bool IsBootstrapping { get; set; }
+    public bool AuthoritativeActorStates { get; set; }
     public bool AsyncContinuationsCancelled { get { return _continuationsCancelled; } }
+    public bool HasPendingAsyncContinuations
+    {
+        get { return IsReplay ? _asyncContinuations.Count > 0 : _recordingContinuations.Count > 0; }
+    }
     public int RoundIndex { get; set; }
     public ModeKind Mode { get; set; }
     public bool IsPlayable { get; set; } = true;
@@ -186,13 +199,16 @@ public sealed class GameplaySimulationContext
         string key = source + "|" + channel;
         _continuationSequences.TryGetValue(key, out long sequence);
         _continuationSequences[key] = ++sequence;
-        return "continuation." + Uri.EscapeDataString(key) + "." + sequence;
+        string id = "continuation." + Uri.EscapeDataString(key) + "." + sequence;
+        if (!IsReplay) _recordingContinuations.Add(id);
+        return id;
     }
 
     internal void RecordAsyncContinuation(string id)
     {
         if (!IsReplay && !_continuationsCancelled && !string.IsNullOrEmpty(id))
         {
+            _recordingContinuations.Remove(id);
             AsyncContinuationRecorded?.Invoke(id);
         }
     }
@@ -257,6 +273,7 @@ public sealed class GameplaySimulationContext
             return;
         }
         _continuationsCancelled = true;
+        _recordingContinuations.Clear();
         PendingAsyncContinuation[] pending = new PendingAsyncContinuation[_asyncContinuations.Count];
         _asyncContinuations.Values.CopyTo(pending, 0);
         _asyncContinuations.Clear();
@@ -326,6 +343,24 @@ public sealed class GameplaySimulationContext
         return actor;
     }
 
+    public int GetActorSlot(GameObject actor)
+    {
+        if (!actor)
+        {
+            return -1;
+        }
+
+        foreach (KeyValuePair<int, GameObject> entry in _actors)
+        {
+            if (entry.Value == actor)
+            {
+                return entry.Key;
+            }
+        }
+
+        return -1;
+    }
+
     public int GetTeam(GameObject actor)
     {
         if (!actor)
@@ -376,6 +411,29 @@ public sealed class GameplaySimulationContext
         if (instance)
         {
             ObjectRegistered?.Invoke(instance);
+        }
+    }
+
+    public List<GameplayContinuationSequence> CaptureContinuationSequences()
+    {
+        List<GameplayContinuationSequence> result =
+            new List<GameplayContinuationSequence>(_continuationSequences.Count);
+        foreach (KeyValuePair<string, long> pair in _continuationSequences)
+        {
+            result.Add(new GameplayContinuationSequence { Source = pair.Key, Sequence = pair.Value });
+        }
+        return result;
+    }
+
+    public void RestoreContinuationSequences(IReadOnlyList<GameplayContinuationSequence> state)
+    {
+        _continuationSequences.Clear();
+        if (state == null) return;
+        for (int i = 0; i < state.Count; i++)
+        {
+            GameplayContinuationSequence sequence = state[i];
+            if (sequence != null && !string.IsNullOrWhiteSpace(sequence.Source))
+                _continuationSequences[sequence.Source] = Math.Max(0L, sequence.Sequence);
         }
     }
 
@@ -511,7 +569,7 @@ public sealed class GameplaySimulationContext
 
     public void RecordStep(Component owner, string methodName)
     {
-        if (IsReplay || !owner)
+        if (IsReplay || !owner || AuthoritativeActorStates && owner is WeaponProjectileCtrl)
         {
             return;
         }
@@ -876,6 +934,7 @@ public static class GameplaySimulation
             instance.GetComponent<Canvas>() ||
             instance.GetComponent<Camera>() || instance.GetComponent<UnityEngine.EventSystems.EventSystem>() ||
             instance.GetComponent<TacticalSignalMgr>() || instance.GetComponent<WeaponProjectileCtrl>() ||
+            instance.GetComponent<BulletImpactVisual>() || instance.GetComponent<BloodMistVisual>() ||
             instance.GetComponent<DroppedWeaponEntity>() || instance.GetComponent<BombEntity>() ||
             instance.GetComponent<GameplayMatchLifecycle>() ||
             instance.GetComponent<GameplaySimulationPhysicsDriver>();
@@ -900,6 +959,14 @@ public static class GameplaySimulation
     {
         GameplaySimulationContext context = GetContext(owner);
         return context == null ? string.Empty : context.GetObjectId(owner);
+    }
+
+    public static int GetActorSlot(Component owner)
+    {
+        GameplaySimulationContext context = GetContext(owner);
+        return context != null && owner
+            ? context.GetActorSlot(owner.gameObject)
+            : -1;
     }
 
     public static GameObject ResolveObject(Component owner, string id)

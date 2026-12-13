@@ -70,6 +70,9 @@ public sealed class MatchReplayActorBootstrap
     public float Health;
     public float MaxHealth;
     public CharacterHealthSimulationState HealthState;
+    public bool AutoRespawnEnabled;
+    public float RespawnDelay = -1f;
+    public string SpawnZoneObjectId;
     public float Armor;
     public bool HasHelmet;
     public int MagazineAmmo;
@@ -100,6 +103,14 @@ public sealed class MatchReplaySpawnProtection
 }
 
 [Serializable]
+public sealed class MatchReplayRespawnRequestState
+{
+    public string ZoneObjectId;
+    public int ActorSlot = -1;
+    public float RemainingTime;
+}
+
+[Serializable]
 public sealed class MatchReplayBootstrap
 {
     public MatchReplayTimestamp Stamp;
@@ -119,8 +130,47 @@ public sealed class MatchReplayBootstrap
     public bool HasTimeLimit;
     public List<MatchReplayActorBootstrap> Actors = new List<MatchReplayActorBootstrap>();
     public List<MatchReplayWorldBootstrap> WorldObjects = new List<MatchReplayWorldBootstrap>();
+    public List<MatchReplayRespawnRequestState> PendingRespawns =
+        new List<MatchReplayRespawnRequestState>();
     public List<GameplaySpawnSequence> SpawnSequences = new List<GameplaySpawnSequence>();
+    public List<GameplayContinuationSequence> ContinuationSequences =
+        new List<GameplayContinuationSequence>();
+    public List<DroppedWeaponSimulationState> DroppedWeapons = new List<DroppedWeaponSimulationState>();
+    public List<WeaponProjectileSimulationState> Projectiles = new List<WeaponProjectileSimulationState>();
     public MatchReplayBombBootstrap Bomb;
+}
+
+[Serializable]
+public sealed class WeaponProjectileSimulationState
+{
+    public string ObjectId;
+    public string OwnerId;
+    public string ImpactObjectId;
+    public string PrefabResourceId;
+    public Vector3 Position;
+    public Vector3 Direction;
+    public int HitMask;
+    public float Speed;
+    public float Radius;
+    public float MaximumDistance;
+    public float TravelledDistance;
+    public float CloseDamage;
+    public float FarDamage;
+    public float CloseDamageRange;
+    public float FarDamageRange;
+    public float HeadMultiplier;
+    public float UpperBodyMultiplier;
+    public float LowerBodyMultiplier;
+    public float BaseHitScore;
+    public float DamageScorePerHealth;
+    public float WeaponScoreFactor;
+    public float CloseDistanceScoreFactor;
+    public float FarDistanceScoreFactor;
+    public float KillBonus;
+    public string SourceId;
+    public string SourceName;
+    public string SourceIconId;
+    public WeaponCategory SourceWeaponCategory;
 }
 
 [Serializable]

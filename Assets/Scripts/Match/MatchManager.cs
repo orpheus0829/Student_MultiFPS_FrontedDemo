@@ -56,6 +56,7 @@ public sealed class MatchManager : BaseMgr<MatchManager>
     private readonly MatchPossessionRegistry _possessionRegistry =
         new MatchPossessionRegistry();
     private readonly List<PlayerSpawnZone> _spawnZones = new List<PlayerSpawnZone>();
+    private readonly List<PlayerSpawnZone> _fallbackSpawnZones = new List<PlayerSpawnZone>();
     private readonly List<Behaviour> _postMatchSuspendedBehaviours =
         new List<Behaviour>();
 
@@ -539,6 +540,16 @@ public sealed class MatchManager : BaseMgr<MatchManager>
         {
             _rules?.OnRoundEnd(winningTeam == _bombAttackerTeam);
             SetRoundRespawnPolicy(false);
+        }
+
+        for (int i = 0; i < _roster.Count; i++)
+        {
+            MatchParticipant participant = _roster[i];
+            if (participant != null && participant.Info &&
+                participant.Info.TryGetComponent(out PlayerLifeCtrl life))
+            {
+                life.SetAutoRespawn(false);
+            }
         }
 
         int matchWinScore = _config != null
@@ -1366,10 +1377,11 @@ public sealed class MatchManager : BaseMgr<MatchManager>
             life.Respawned += HandleParticipantRespawned;
             _boundLifeCtrls[participant] = life;
             PlayerSpawnZone spawnZone = FindSpawnZoneForParticipant(participant);
-            if (spawnZone)
+            if (!spawnZone && _config.Mode.Kind == ModeKind.Solo)
             {
-                life.BindSpawnZone(spawnZone);
+                spawnZone = CreateFallbackSpawnZone(participant);
             }
+            life.BindSpawnZone(spawnZone);
         }
         _loadoutReadyBySlot[participant.Slot] = false;
         ConfigureParticipantForMode(participant);
@@ -1734,6 +1746,14 @@ public sealed class MatchManager : BaseMgr<MatchManager>
             _spawnZones[i].EndMatchControl();
         }
         _spawnZones.Clear();
+        for (int i = 0; i < _fallbackSpawnZones.Count; i++)
+        {
+            if (_fallbackSpawnZones[i])
+            {
+                Destroy(_fallbackSpawnZones[i].gameObject);
+            }
+        }
+        _fallbackSpawnZones.Clear();
     }
 
     private void HandleSpawned(CharacterHealth health, int slot)
@@ -1922,6 +1942,14 @@ public sealed class MatchManager : BaseMgr<MatchManager>
         {
             return null;
         }
+        for (int i = 0; i < _fallbackSpawnZones.Count; i++)
+        {
+            PlayerSpawnZone fallback = _fallbackSpawnZones[i];
+            if (fallback && fallback.MatchSlotOffset == participant.Slot)
+            {
+                return fallback;
+            }
+        }
         int physicalTeam = GetPhysicalSpawnTeam(participant.Team);
         for (int i = 0; i < _spawnZones.Count; i++)
         {
@@ -1971,6 +1999,29 @@ public sealed class MatchManager : BaseMgr<MatchManager>
         }
 
         return null;
+    }
+
+    private PlayerSpawnZone CreateFallbackSpawnZone(MatchParticipant participant)
+    {
+        if (participant == null || !participant.Info)
+        {
+            return null;
+        }
+
+        GameObject fallbackObject = new GameObject("单人复活点_" + participant.Slot);
+        fallbackObject.transform.SetPositionAndRotation(
+            participant.Info.transform.position,
+            participant.Info.transform.rotation);
+        if (participant.Info.gameObject.scene.IsValid() &&
+            fallbackObject.scene != participant.Info.gameObject.scene)
+        {
+            SceneManager.MoveGameObjectToScene(fallbackObject, participant.Info.gameObject.scene);
+        }
+
+        PlayerSpawnZone fallback = fallbackObject.AddComponent<PlayerSpawnZone>();
+        fallback.ConfigureFallbackPoint(participant.Slot);
+        _fallbackSpawnZones.Add(fallback);
+        return fallback;
     }
 
     private int GetPhysicalSpawnTeam(int participantTeam)

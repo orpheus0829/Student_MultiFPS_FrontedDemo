@@ -22,6 +22,8 @@ public sealed class ReplayVideoRecorder : MonoBehaviour
     private int _pendingAudioOffset;
     private int _sampleRate;
     private double _startedAt;
+    private float _openingWhiteFadeDuration;
+    private readonly byte[] _whiteBlend = new byte[256];
     private volatile bool _recording;
     private string _outputPath;
     private string _temporaryPath;
@@ -29,7 +31,7 @@ public sealed class ReplayVideoRecorder : MonoBehaviour
     public bool IsRecording { get { return _recording; } }
     public string OutputPath { get { return _outputPath; } }
 
-    public void Begin(string outputPath)
+    public void Begin(string outputPath, float openingWhiteFadeDuration = 0f)
     {
         if (_recording) throw new InvalidOperationException("回放视频正在录制。");
         if (string.IsNullOrWhiteSpace(outputPath))
@@ -42,6 +44,7 @@ public sealed class ReplayVideoRecorder : MonoBehaviour
         int width = Mathf.Max(2, Mathf.FloorToInt(Screen.width * scale) / 2 * 2);
         int height = Mathf.Max(2, Mathf.FloorToInt(Screen.height * scale) / 2 * 2);
         _sampleRate = Mathf.Max(8000, AudioSettings.outputSampleRate);
+        _openingWhiteFadeDuration = Mathf.Max(0f, openingWhiteFadeDuration);
         try
         {
             _writer = new ReplayAviWriter(_temporaryPath, width, height, FrameRate, _sampleRate);
@@ -75,7 +78,8 @@ public sealed class ReplayVideoRecorder : MonoBehaviour
         {
             if (_writer != null)
             {
-                int frames = Mathf.Max(1, Mathf.CeilToInt(
+                CaptureFrame();
+                int frames = Mathf.Max(_writer.FrameCount + 1, Mathf.CeilToInt(
                     (float)(Time.realtimeSinceStartupAsDouble - _startedAt) * FrameRate));
                 if (_lastFrame != null)
                     while (_writer.FrameCount < frames) _writer.WriteFrame(_lastFrame);
@@ -158,12 +162,27 @@ public sealed class ReplayVideoRecorder : MonoBehaviour
         {
             RenderTexture.active = _scaled;
             _frame.ReadPixels(new Rect(0, 0, _frame.width, _frame.height), 0, 0, false);
+            ApplyOpeningWhiteFlash();
             _lastFrame = _frame.EncodeToJPG(80);
         }
         finally
         {
             RenderTexture.active = previous;
         }
+    }
+
+    private void ApplyOpeningWhiteFlash()
+    {
+        if (_openingWhiteFadeDuration <= 0f) return;
+        float progress = _writer.FrameCount == 0 ? 0f :
+            (float)(Time.realtimeSinceStartupAsDouble - _startedAt) / _openingWhiteFadeDuration;
+        if (progress >= 1f) return;
+        progress = Mathf.Clamp01(progress);
+        for (int i = 0; i < _whiteBlend.Length; i++)
+            _whiteBlend[i] = (byte)Mathf.RoundToInt(Mathf.Lerp(255f, i, progress));
+        var pixels = _frame.GetRawTextureData<byte>();
+        for (int i = 0; i < pixels.Length; i++)
+            pixels[i] = _whiteBlend[pixels[i]];
     }
 
     private void ReceiveAudio(float[] data, int channels)

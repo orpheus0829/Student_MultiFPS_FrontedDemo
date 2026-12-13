@@ -102,6 +102,50 @@ namespace GunDemo.Tests
             }
         }
 
+        [Test]
+        public void JsonRoundTripOfMissingWeaponAnimatorDoesNotRestoreAnEmptyController()
+        {
+            Type viewType = Type.GetType("PlayerAnimationSimulationState+View, Assembly-CSharp", true);
+            object view = Activator.CreateInstance(viewType);
+            object restored = JsonUtility.FromJson(JsonUtility.ToJson(view), viewType);
+            object weapon = viewType.GetField("Weapon").GetValue(restored);
+            Animator animator = CreateAnimator("Replay");
+            animator.speed = 1.5f;
+            animator.SetFloat("Amount", 0.6f);
+            if (weapon != null) Assert.DoesNotThrow(() => Restore(weapon, animator));
+            Assert.That(animator.speed, Is.EqualTo(1.5f));
+            Assert.That(animator.GetFloat("Amount"), Is.EqualTo(0.6f));
+        }
+
+        [Test]
+        public void CapturedStateStillRejectsADifferentController()
+        {
+            Animator animator = CreateAnimator("Replay");
+            object state = Capture(animator);
+            state.GetType().GetField("ControllerName").SetValue(state, "DifferentController");
+            TargetInvocationException error = Assert.Throws<TargetInvocationException>(() => Restore(state, animator));
+            Assert.That(error.InnerException, Is.TypeOf<InvalidOperationException>());
+        }
+
+        [Test]
+        public void ParameterCacheWaitsForAnimatorInitialization()
+        {
+            GameObject root = new GameObject("InactiveWeapon");
+            _objects.Add(root);
+            root.SetActive(false);
+            Animator animator = root.AddComponent<Animator>();
+            animator.runtimeAnimatorController = _controller;
+            Type cacheType = Type.GetType("PlayerAnimationView+AnimatorParameterCache, Assembly-CSharp", true);
+            object cache = Activator.CreateInstance(cacheType, true);
+            cacheType.GetMethod("Refresh").Invoke(cache, new object[] { animator });
+            Assert.That(cacheType.GetProperty("IsReady").GetValue(cache), Is.False);
+            root.SetActive(true);
+            animator.Update(0f);
+            cacheType.GetMethod("Refresh").Invoke(cache, new object[] { animator });
+            Assert.That(cacheType.GetProperty("IsReady").GetValue(cache), Is.True);
+            Assert.That(cacheType.GetMethod("HasFloat").Invoke(cache, new object[] { Animator.StringToHash("Amount") }), Is.True);
+        }
+
         private void AddState(AnimatorStateMachine machine, string name, string property,
             float first, float last)
         {

@@ -265,7 +265,7 @@ public sealed class AccountReplayService
                         !string.Equals(document.AccountId, normalizedId, StringComparison.Ordinal) ||
                         !string.Equals(document.ReplayId, replayId, StringComparison.Ordinal) ||
                         !string.Equals(document.MatchId, record.MatchId, StringComparison.Ordinal) ||
-                        document.Clip == null || !document.Clip.IsValid ||
+                        document.Clip == null || !document.Clip.TryUpgradeForPlayback() ||
                         document.Clip.Kind != record.Kind ||
                         !string.Equals(document.Clip.ModeId, record.ModeId, StringComparison.Ordinal) ||
                         !string.Equals(document.Clip.MapId, record.MapId, StringComparison.Ordinal))

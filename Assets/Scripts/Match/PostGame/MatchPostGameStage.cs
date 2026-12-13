@@ -65,7 +65,6 @@ public sealed class MatchPostGameStage : MonoBehaviour
     private MatchInputReplayRunner _replayRunner;
     private Task _replayPreparation;
     private MatchReplayClip _preparedClip;
-    private MatchHighlightPeak _preparedPeak;
     private MatchConfig _preparedMatchConfig;
     private float _replayPreparationStartedAt;
     private ResourceScope _replayCardResources;
@@ -90,6 +89,9 @@ public sealed class MatchPostGameStage : MonoBehaviour
     private GameplayChatUI _replayChat;
     private string _prewarmSignature = string.Empty;
     private Coroutine _prewarmRoutine;
+    private float _nextPrewarmCheck;
+    private MatchConfig _prewarmMatchConfig;
+    private string _replayFailureNotice;
     private RoomTeammateStatusUI _teammateStatus;
     private bool _teammateStatusWasEnabled;
     private readonly List<CameraState> _cameraStates = new List<CameraState>();
@@ -199,14 +201,20 @@ public sealed class MatchPostGameStage : MonoBehaviour
         {
             UpdateSavedReplayInput();
         }
-        if (!_savedReplayActive && _match && _sequence == null)
+        if (!_savedReplayActive && _match && _sequence == null &&
+            _prewarmRoutine == null && Time.unscaledTime >= _nextPrewarmCheck)
         {
-            PrepareReplayPreview();
+            _nextPrewarmCheck = Time.unscaledTime + 0.5f;
+            if (_prewarmMatchConfig != _match.Config)
+            {
+                ReleasePrewarmedResources();
+                _prewarmSignature = string.Empty;
+                _prewarmMatchConfig = _match.Config;
+            }
             string signature = BuildPrewarmSignature();
             if (!string.Equals(signature, _prewarmSignature, StringComparison.Ordinal))
             {
                 _prewarmSignature = signature;
-                if (_prewarmRoutine != null) StopCoroutine(_prewarmRoutine);
                 _prewarmRoutine = StartCoroutine(RefreshPrewarmCache());
             }
         }
@@ -244,9 +252,8 @@ public sealed class MatchPostGameStage : MonoBehaviour
 
     private IEnumerator RefreshPrewarmCache()
     {
-        ReleasePrewarmedResources();
         if (!_match || !_prewarmRoot) yield break;
-        _prewarmResources = new ResourceScope(ResourceMgr.instance);
+        if (_prewarmResources == null) _prewarmResources = new ResourceScope(ResourceMgr.instance);
         _prewarmRoot.gameObject.SetActive(false);
         int layer = LayerMask.NameToLayer("PostGamePresentation");
         for (int i = 0; i < _match.Roster.Count; i++)
@@ -298,6 +305,7 @@ public sealed class MatchPostGameStage : MonoBehaviour
     private void ReleasePrewarmedResources()
     {
         _prewarmResources?.Dispose();
+        _prewarmResources = null;
         _prewarmedInstances.Clear();
     }
 
@@ -326,21 +334,6 @@ public sealed class MatchPostGameStage : MonoBehaviour
         if (clip == null || !clip.IsValid)
         {
             ReleaseReplayPreparation();
-        }
-        if (clip != null && clip.IsValid)
-        {
-            if (!CanReusePreparedReplay(clip))
-            {
-                BeginReplayPreparation(clip, false);
-            }
-            if (_replayRunner != null)
-            {
-                _replayRunner.PreparationFrameBudgetMilliseconds = 16f;
-            }
-            _replayPreparationStartedAt = Time.realtimeSinceStartup;
-            _replayCardResources?.Dispose();
-            _replayCardResources = new ResourceScope(ResourceMgr.instance);
-            _ = PrepareReplayPlayerCardAsync(clip, _replayCardResources);
         }
         if (_ui)
         {
@@ -395,6 +388,20 @@ public sealed class MatchPostGameStage : MonoBehaviour
         }
         _postMatchPresentationActive = true;
         _match?.SuspendLiveGameplayForPostMatch();
+        if (clip != null && clip.IsValid)
+        {
+            if (!CanReusePreparedReplay(clip))
+            {
+                BeginReplayPreparation(clip);
+            }
+            if (_replayRunner != null)
+            {
+                _replayRunner.PreparationFrameBudgetMilliseconds = 16f;
+            }
+            _replayCardResources?.Dispose();
+            _replayCardResources = new ResourceScope(ResourceMgr.instance);
+            _ = PrepareReplayPlayerCardAsync(clip, _replayCardResources);
+        }
         _match?.PublishPostMatchReplay();
         HideLiveParticipantVisuals();
         SetStageVisible(true, false, false);
@@ -442,6 +449,11 @@ public sealed class MatchPostGameStage : MonoBehaviour
         _ui?.SetResultVisible(true);
         ShowFinalScoreboard();
         yield return FadeBlack(0f, _fastRevealDuration);
+        if (!string.IsNullOrEmpty(_replayFailureNotice))
+        {
+            WordNote.ShowTransient(_replayFailureNotice, 3f);
+            _replayFailureNotice = null;
+        }
         _sequence = null;
     }
 
@@ -798,27 +810,6 @@ public sealed class MatchPostGameStage : MonoBehaviour
         _spawnedVisuals.Add(nameplate);
     }
 
-    private void PrepareReplayPreview()
-    {
-        if (_preparedMatchConfig != null && _preparedMatchConfig != _match.Config)
-        {
-            ReleaseReplayPreparation();
-        }
-        MatchHighlightPeak peak = _match.BestHighlight;
-        if (_match.State != MatchState.InRound || peak == null || peak == _preparedPeak ||
-            _match.MatchTimelineTime < peak.PeakTime + _match.HighlightTracker.Config.PostRollDuration)
-        {
-            return;
-        }
-        MatchReplayClip clip = _match.CreateReplayPreview();
-        if (clip == null || !clip.IsValid)
-        {
-            return;
-        }
-        BeginReplayPreparation(clip, true);
-        _preparedPeak = peak;
-    }
-
     private bool CanReusePreparedReplay(MatchReplayClip clip)
     {
         return clip != null && _preparedClip != null &&
@@ -831,12 +822,13 @@ public sealed class MatchPostGameStage : MonoBehaviour
             _preparedClip.StartTime == clip.StartTime && _preparedClip.EndTime == clip.EndTime;
     }
 
-    private void BeginReplayPreparation(MatchReplayClip clip, bool background)
+    private void BeginReplayPreparation(MatchReplayClip clip)
     {
         _replayRunner?.Dispose();
         _replayRunner = new MatchInputReplayRunner();
-        _replayRunner.PreparationFrameBudgetMilliseconds = background ? 2f : 16f;
+        _replayRunner.PreparationFrameBudgetMilliseconds = 16f;
         _preparedClip = clip;
+        _replayFailureNotice = null;
         _preparedMatchConfig = _match.Config;
         _replayPreparationStartedAt = Time.realtimeSinceStartup;
         _replayPreparation = PrepareReplayAsync(clip, _replayRunner);
@@ -855,10 +847,14 @@ public sealed class MatchPostGameStage : MonoBehaviour
         }
         catch (Exception exception)
         {
+            string stage = runner.PreparationStage;
+            double stageMilliseconds = runner.PreparationStageMilliseconds;
             runner.Dispose();
             if (!_stopping && _replayRunner == runner)
             {
-                Debug.LogWarning("操作回放准备失败：" + exception, this);
+                Debug.LogWarning($"操作回放准备失败（阶段 {stage}，耗时 {stageMilliseconds:F0} 毫秒）：" +
+                    exception, this);
+                SetReplayFailure("回放初始化失败");
                 _replayRunner = null;
             }
         }
@@ -879,12 +875,18 @@ public sealed class MatchPostGameStage : MonoBehaviour
         }
     }
 
+    private void SetReplayFailure(string reason)
+    {
+        _replayFailureNotice = reason + (_savedReplayActive
+            ? "，已返回大厅。" : "，已跳过回放并进入结算。");
+    }
+
     private IEnumerator PlayReplay(MatchReplayClip clip)
     {
         CleanupStageActors();
         if (_replayPreparation == null)
         {
-            BeginReplayPreparation(clip, false);
+            BeginReplayPreparation(clip);
         }
         if (_replayRunner != null)
         {
@@ -897,8 +899,10 @@ public sealed class MatchPostGameStage : MonoBehaviour
         }
         if (!_replayPreparation.IsCompleted)
         {
+            SetReplayFailure("回放准备超时");
             Debug.LogWarning(
                 $"操作回放准备超时，已等待 {Time.realtimeSinceStartup - _replayPreparationStartedAt:F1} 秒；" +
+                $"当前阶段 {_replayRunner?.PreparationStage} {_replayRunner?.PreparationStageMilliseconds:F0} 毫秒，" +
                 $"世界重建 {_replayRunner?.WorldPreparationMilliseconds:F0} 毫秒，" +
                 $"预滚 {_replayRunner?.HiddenPreRollMilliseconds:F0} 毫秒，" +
                 $"已执行 {_replayRunner?.ExecutedInstructionCount ?? 0} 条指令。跳过回放并进入结算。",
@@ -909,7 +913,12 @@ public sealed class MatchPostGameStage : MonoBehaviour
         if (_replayPreparation.IsFaulted || _replayPreparation.IsCanceled ||
             _replayRunner == null || !_replayRunner.IsReady)
         {
-            Debug.LogWarning("操作回放初始化失败：" + _replayPreparation.Exception, this);
+            if (string.IsNullOrEmpty(_replayFailureNotice))
+            {
+                Debug.LogWarning("操作回放初始化失败：" +
+                    (_replayPreparation.Exception?.ToString() ?? "回放准备未完成。"), this);
+            }
+            SetReplayFailure("回放初始化失败");
             _replayRunner?.Dispose();
             _replayRunner = null;
             yield break;
@@ -969,6 +978,7 @@ public sealed class MatchPostGameStage : MonoBehaviour
             }
             if (!advance.IsCompleted)
             {
+                SetReplayFailure("回放播放超时");
                 Debug.LogWarning(
                     $"操作回放播放超时：进度 {elapsed:F2}/{duration:F2} 秒，" +
                     $"已执行 {_replayRunner.ExecutedInstructionCount} 条指令。进入结算。",
@@ -978,6 +988,7 @@ public sealed class MatchPostGameStage : MonoBehaviour
             }
             if (advance.IsFaulted || advance.IsCanceled)
             {
+                SetReplayFailure("回放播放失败");
                 Debug.LogWarning("操作回放执行失败：" + advance.Exception, this);
                 break;
             }
@@ -1222,10 +1233,28 @@ public sealed class MatchPostGameStage : MonoBehaviour
         {
             yield return null;
         }
-        if (!SceneTransitionService.LoadScene(_lobbySceneResourceId))
+        string notice = _replayFailureNotice;
+        if (!SceneTransitionService.LoadScene(_lobbySceneResourceId,
+            onRevealed: () =>
+            {
+                if (!string.IsNullOrEmpty(notice)) WordNote.ShowTransient(notice, 3f);
+            },
+            onFailed: exception =>
+            {
+                if (this)
+                {
+                    FinishVideoExport(true);
+                    _returning = false;
+                }
+                WordNote.ShowTransient("返回大厅失败，请重试。", 3f);
+            },
+            onCovered: _videoRecorder && _videoRecorder.IsRecording
+                ? (Action)(() => FinishVideoExport()) : null))
         {
+            FinishVideoExport(true);
             _returning = false;
             Debug.LogWarning("返回大厅未能启动场景加载，可再次点击重试。", this);
+            WordNote.ShowTransient("暂时无法返回大厅，请重试。", 3f);
         }
         yield break;
     }
@@ -1551,7 +1580,6 @@ public sealed class MatchPostGameStage : MonoBehaviour
         _replayRunner = null;
         _replayPreparation = null;
         _preparedClip = null;
-        _preparedPeak = null;
         _preparedMatchConfig = null;
         _replayCardResources?.Dispose();
         _replayCardResources = null;
@@ -1646,7 +1674,7 @@ public sealed class MatchPostGameStage : MonoBehaviour
         _ui?.SetReplayHud(false);
         _ui?.SetReplayHeader(false);
         if (_ui) { _ui.BlackAlpha = 0f; _ui.WhiteAlpha = 0f; }
-        BeginReplayPreparation(clip, false);
+        BeginReplayPreparation(clip);
         Task completed = await Task.WhenAny(_replayPreparation, Task.Delay(120000));
         if (!this || _stopping) throw new OperationCanceledException();
         if (completed != _replayPreparation || _replayRunner == null || !_replayRunner.IsReady)
@@ -1705,11 +1733,12 @@ public sealed class MatchPostGameStage : MonoBehaviour
             try
             {
                 _videoRecorder = gameObject.AddComponent<ReplayVideoRecorder>();
-                _videoRecorder.Begin(videoPath);
+                _videoRecorder.Begin(videoPath, ReplayWhiteFadeDuration);
             }
             catch (Exception exception)
             {
                 Debug.LogWarning("无法开始导出视频：" + exception.Message, this);
+                WordNote.ShowTransient("无法开始导出视频，请检查下载目录。", 3f);
                 if (_videoRecorder) Destroy(_videoRecorder);
                 _videoRecorder = null;
             }
@@ -1733,7 +1762,7 @@ public sealed class MatchPostGameStage : MonoBehaviour
         yield return FadeBlack(1f, _fastFadeDuration);
         SetStageVisible(false, false, true);
         yield return PlayReplay(_savedReplayClip);
-        FinishVideoExport();
+        if (!string.IsNullOrEmpty(_replayFailureNotice)) FinishVideoExport(true);
         _sequence = null;
         ReturnToLobby();
     }

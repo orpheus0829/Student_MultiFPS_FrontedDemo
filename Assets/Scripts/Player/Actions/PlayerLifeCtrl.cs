@@ -62,7 +62,6 @@ public sealed class PlayerLifeCtrl : MonoBehaviour
     private Quaternion _initialRotation;
     private Collider[] _hitboxColliders;
     private bool[] _hitboxEnabled;
-    private SmartTimer.TimerTask _respawnTask;
     private bool _isClosing;
     private float _respawnDelayOverride = -1f;
     private Transform _killerLookTarget;
@@ -91,14 +90,19 @@ public sealed class PlayerLifeCtrl : MonoBehaviour
         get { return _autoRespawn; }
     }
 
+    public PlayerSpawnZone SpawnZone
+    {
+        get { return _spawnZone; }
+    }
+
     public bool HasScheduledRespawn
     {
-        get { return _respawnTask != null && _respawnTask.IsRunning; }
+        get { return _spawnZone && _spawnZone.HasRespawnRequest(this); }
     }
 
     public float RespawnRemaining
     {
-        get { return HasScheduledRespawn ? _respawnTask.Remaining : -1f; }
+        get { return _spawnZone ? _spawnZone.GetRespawnRemaining(this) : -1f; }
     }
 
     public void SetAutoRespawn(bool enabled)
@@ -106,7 +110,18 @@ public sealed class PlayerLifeCtrl : MonoBehaviour
         _autoRespawn = enabled;
         if (!enabled)
         {
-            CancelRespawnTask();
+            CancelScheduledRespawn();
+        }
+    }
+
+    public void RestoreSimulationState()
+    {
+        CancelScheduledRespawn();
+        _isDead = _health && _health.IsDead;
+        if (_isDead)
+        {
+            ApplyDeathPresentation();
+            _ragdoll?.FallWithoutImpulse();
         }
     }
 
@@ -122,7 +137,7 @@ public sealed class PlayerLifeCtrl : MonoBehaviour
 
     public void CancelScheduledRespawn()
     {
-        CancelRespawnTask();
+        _spawnZone?.CancelRespawn(this);
     }
 
     public bool RestartAutomaticRespawnCountdown(float delay = -1f)
@@ -132,8 +147,8 @@ public sealed class PlayerLifeCtrl : MonoBehaviour
             return false;
         }
 
-        ScheduleRespawn(delay >= 0f ? delay : RespawnDelay);
-        return true;
+        return _spawnZone && _spawnZone.EnqueueRespawn(
+            this, delay >= 0f ? delay : RespawnDelay);
     }
 
     public PlayerDataSO PlayerData
@@ -251,7 +266,7 @@ public sealed class PlayerLifeCtrl : MonoBehaviour
     {
         _isClosing = true;
         GameplaySimulation.UnsubscribeDamage(this, HandleDamageResolved);
-        CancelRespawnTask();
+        CancelScheduledRespawn();
         ClearKillerTracking();
     }
 
@@ -263,7 +278,20 @@ public sealed class PlayerLifeCtrl : MonoBehaviour
 
     public void BindSpawnZone(PlayerSpawnZone zone)
     {
+        if (_spawnZone == zone)
+        {
+            return;
+        }
+
+        float remainingTime = _spawnZone
+            ? _spawnZone.GetRespawnRemaining(this)
+            : -1f;
+        _spawnZone?.CancelRespawn(this);
         _spawnZone = zone;
+        if (remainingTime >= 0f && _isDead && _autoRespawn && _spawnZone)
+        {
+            _spawnZone.EnqueueRespawn(this, remainingTime);
+        }
     }
 
     public void Respawn()
@@ -294,7 +322,7 @@ public sealed class PlayerLifeCtrl : MonoBehaviour
             return false;
         }
 
-        CancelRespawnTask();
+        CancelScheduledRespawn();
         if (_characterController)
         {
             _characterController.enabled = false;
@@ -325,6 +353,11 @@ public sealed class PlayerLifeCtrl : MonoBehaviour
         return true;
     }
 
+    internal bool TryRespawnFromSpawnZone(PlayerSpawnZone zone)
+    {
+        return zone && _spawnZone == zone && _autoRespawn && TryRespawn();
+    }
+
     public bool ResetForRound()
     {
         if (_isClosing || !_health)
@@ -332,7 +365,7 @@ public sealed class PlayerLifeCtrl : MonoBehaviour
             return false;
         }
 
-        CancelRespawnTask();
+        CancelScheduledRespawn();
         if (_isDead)
         {
             return TryRespawn();
@@ -372,6 +405,16 @@ public sealed class PlayerLifeCtrl : MonoBehaviour
             armor.ClearEquipment();
         }
         _weaponWorldInteraction?.DropPrimaryOnDeath(clearsEquipmentOnDeath);
+        ApplyDeathPresentation();
+        _ragdoll?.Fall(result.HitPoint, result.HitDirection, result.AppliedDamage);
+        if (_autoRespawn)
+        {
+            _spawnZone?.EnqueueRespawn(this, RespawnDelay);
+        }
+    }
+
+    private void ApplyDeathPresentation()
+    {
         _weaponViewCtrl?.SetWeaponModelsVisible(false);
         PrepareDeathCamera();
         CaptureAndDisableControls();
@@ -387,11 +430,6 @@ public sealed class PlayerLifeCtrl : MonoBehaviour
         if (_animationCtrl && _animationCtrl.FirstPersonView)
         {
             _animationCtrl.FirstPersonView.gameObject.SetActive(false);
-        }
-        _ragdoll?.Fall(result.HitPoint, result.HitDirection, result.AppliedDamage);
-        if (_autoRespawn)
-        {
-            ScheduleRespawn(RespawnDelay);
         }
     }
 
@@ -465,10 +503,6 @@ public sealed class PlayerLifeCtrl : MonoBehaviour
             transform.SetPositionAndRotation(_recordedSpawnPosition, _recordedSpawnRotation);
             return;
         }
-        if (GameplaySimulation.IsReplay(this))
-        {
-            throw new InvalidOperationException("回放复活缺少出生操作。");
-        }
         if (_spawnZone && _spawnZone.TryGetRandomPosition(out Vector3 position))
         {
             transform.position = position;
@@ -479,38 +513,16 @@ public sealed class PlayerLifeCtrl : MonoBehaviour
             transform.position = _initialPosition;
             transform.rotation = _initialRotation;
         }
-        GameplaySimulation.RecordOperation(this, new GameplayOperation
+        if (roundReset)
         {
-            Kind = GameplayOperationKind.Respawn,
-            Origin = transform.position,
-            Direction = transform.rotation.eulerAngles,
-            IntValue = roundReset ? 1 : 0
-        });
-    }
-
-    private void CancelRespawnTask()
-    {
-        if (_respawnTask == null || !_respawnTask.IsRunning)
-        {
-            return;
+            GameplaySimulation.RecordOperation(this, new GameplayOperation
+            {
+                Kind = GameplayOperationKind.Respawn,
+                Origin = transform.position,
+                Direction = transform.rotation.eulerAngles,
+                IntValue = 1
+            });
         }
-
-        _respawnTask.OnEnd -= Respawn;
-        _respawnTask.Stop();
-        _respawnTask = null;
-    }
-
-    private void ScheduleRespawn(float delay)
-    {
-        CancelRespawnTask();
-        if (GameplaySimulation.IsReplay(this))
-        {
-            return;
-        }
-        _respawnTask = SmartTimer.instance.SetTimer(
-            this,
-            Mathf.Max(0f, delay),
-            Respawn);
     }
 
     private void SetHitboxesEnabled(bool isEnabled)

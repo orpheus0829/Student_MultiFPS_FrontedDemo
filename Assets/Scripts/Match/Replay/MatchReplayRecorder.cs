@@ -5,12 +5,13 @@ using UnityEngine.SceneManagement;
 
 public sealed class MatchReplayRecorder
 {
-    private const double BootstrapIntervalSeconds = 20d;
+    private const double BootstrapIntervalSeconds = 5d;
     private readonly MatchHighlightConfig _config;
     private readonly MatchReplayInstructionStream _instructions = new MatchReplayInstructionStream();
     private readonly List<MatchReplayBootstrap> _bootstraps = new List<MatchReplayBootstrap>();
     private readonly List<int> _bootstrapInstructionIndices = new List<int>();
     private readonly List<bool> _roundStartBootstraps = new List<bool>();
+    private readonly Dictionary<Transform, string> _worldPaths = new Dictionary<Transform, string>();
     private readonly Dictionary<int, MatchHighlightPeak> _personalPeaks =
         new Dictionary<int, MatchHighlightPeak>();
     private GameplaySimulationContext _simulation;
@@ -35,6 +36,7 @@ public sealed class MatchReplayRecorder
         _manager = manager;
         if (_recording && _simulation != null && manager &&
             manager.State == MatchState.InRound &&
+            !_simulation.HasPendingAsyncContinuations &&
             matchTime - _lastBootstrapTime >= BootstrapIntervalSeconds)
         {
             CaptureBootstrap(manager, _simulation.Scene, false);
@@ -75,6 +77,7 @@ public sealed class MatchReplayRecorder
         Scene scene = firstActor.gameObject.scene;
         uint seed = unchecked((uint)(manager.RoundIndex + 1) * 2654435761u);
         _simulation = new GameplaySimulationContext(scene, false, seed);
+        _simulation.AuthoritativeActorStates = true;
         _simulation.Mode = manager.Config.Mode.Kind;
         _simulation.IsPlayable = manager.State == MatchState.InRound;
         GameplaySimulation.Register(_simulation);
@@ -131,6 +134,16 @@ public sealed class MatchReplayRecorder
             }
             bootstrap.Actors.Add(CaptureActor(participant));
         }
+        PlayerSpawnZone[] spawnZones = UnityEngine.Object.FindObjectsByType<PlayerSpawnZone>(
+            FindObjectsInactive.Include,
+            FindObjectsSortMode.None);
+        for (int i = 0; i < spawnZones.Length; i++)
+        {
+            if (spawnZones[i] && spawnZones[i].gameObject.scene == scene)
+            {
+                spawnZones[i].AppendRespawnSnapshot(bootstrap.PendingRespawns);
+            }
+        }
         GameObject[] roots = scene.GetRootGameObjects();
         for (int i = 0; i < roots.Length; i++)
         {
@@ -138,6 +151,9 @@ public sealed class MatchReplayRecorder
         }
         bootstrap.Bomb = MatchReplayBombBootstrap.Capture(manager.BombRuntime, _simulation);
         bootstrap.SpawnSequences = _simulation.CaptureSpawnSequences();
+        bootstrap.ContinuationSequences = _simulation.CaptureContinuationSequences();
+        bootstrap.DroppedWeapons = DroppedWeaponEntity.CaptureSimulationStates(_simulation);
+        bootstrap.Projectiles = WeaponProjectileCtrl.CaptureSimulationStates(_simulation);
         _bootstraps.Add(bootstrap);
         _bootstrapInstructionIndices.Add(_instructions.Count);
         _roundStartBootstraps.Add(registerActors);
@@ -351,6 +367,7 @@ public sealed class MatchReplayRecorder
         }
         MatchReplayClip clip = new MatchReplayClip
         {
+            HasAuthoritativeActorStates = true,
             ModeId = matchConfig != null && matchConfig.Mode ? matchConfig.Mode.ModeId : string.Empty,
             MapId = matchConfig != null && matchConfig.Map ? matchConfig.Map.MapId : string.Empty,
             SceneResourceId = "scene." + ((matchConfig != null && matchConfig.Map
@@ -404,6 +421,7 @@ public sealed class MatchReplayRecorder
             _physicsDriver = null;
         }
         _instructions.Clear();
+        _worldPaths.Clear();
         _bootstraps.Clear();
         _bootstrapInstructionIndices.Clear();
         _roundStartBootstraps.Clear();
@@ -440,6 +458,11 @@ public sealed class MatchReplayRecorder
     {
         if (!_recording || !_manager || !source || _manager.State == MatchState.MatchOver)
         {
+            return;
+        }
+        if (operation.Kind == GameplayOperationKind.DamageState)
+        {
+            _instructions.AddOperation(CreateTimestamp(), -1, operation, CaptureClock());
             return;
         }
         PlayerInfo info = source.GetComponentInParent<PlayerInfo>();
@@ -502,6 +525,7 @@ public sealed class MatchReplayRecorder
         actor.TryGetComponent(out PlayerKinemationViewCtrl kinemation);
         actor.TryGetComponent(out WeaponAccessoryCtrl accessories);
         actor.TryGetComponent(out PlayerGloveSkinCtrl gloves);
+        actor.TryGetComponent(out PlayerLifeCtrl life);
         FirstPersonCameraCtrl camera = actor.GetComponentInChildren<FirstPersonCameraCtrl>(true);
         return new MatchReplayActorBootstrap
         {
@@ -526,6 +550,11 @@ public sealed class MatchReplayRecorder
             Health = participant.Health.CurrentHealth,
             MaxHealth = participant.Health.MaxHealth,
             HealthState = participant.Health.CaptureSimulationState(),
+            AutoRespawnEnabled = life && life.AutoRespawnEnabled,
+            RespawnDelay = life ? life.RespawnDelay : -1f,
+            SpawnZoneObjectId = life && life.SpawnZone
+                ? GameplaySimulation.GetObjectId(life.SpawnZone.gameObject)
+                : string.Empty,
             Armor = armor ? armor.Armor : 0f,
             HasHelmet = armor && armor.HasHelmet,
             MagazineAmmo = combat ? combat.MagazineAmmo : 0,
@@ -551,10 +580,15 @@ public sealed class MatchReplayRecorder
         {
             return;
         }
+        if (!_worldPaths.TryGetValue(target, out string sourcePath))
+        {
+            sourcePath = MatchReplayWorldPath.Create(target);
+            _worldPaths[target] = sourcePath;
+        }
         bootstrap.WorldObjects.Add(new MatchReplayWorldBootstrap
         {
             ObjectId = _simulation.GetObjectId(target.gameObject),
-            SourcePath = MatchReplayWorldPath.Create(target),
+            SourcePath = sourcePath,
             LocalPosition = target.localPosition,
             LocalRotation = target.localRotation,
             LocalScale = target.localScale,
