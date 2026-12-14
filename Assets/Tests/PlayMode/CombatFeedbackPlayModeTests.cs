@@ -443,6 +443,52 @@ namespace GunDemo.Tests
             Assert.That(selfKillContent, Does.Contain("自杀玩家"));
             Assert.That(selfKillContent, Does.Not.Contain("weapon."));
 
+            Type reasonType = GetRuntimeType("DamageKillReason");
+            int combinedReasonValue = Convert.ToInt32(Enum.Parse(reasonType, "Airborne")) |
+                Convert.ToInt32(Enum.Parse(reasonType, "Sliding")) |
+                Convert.ToInt32(Enum.Parse(reasonType, "HipFirePrecision")) |
+                Convert.ToInt32(Enum.Parse(reasonType, "Headshot"));
+            object combinedReasons = Enum.ToObject(reasonType, combinedReasonValue);
+            Type relationType = GetRuntimeType("KillFeedNameRelation");
+            object neutralRelation = Enum.Parse(relationType, "Neutral");
+            object combinedMessage = Activator.CreateInstance(messageType,
+                "玩家丙", "目标丙", "weapon.ak.silhouette", combinedReasons,
+                neutralRelation, neutralRelation);
+            showKill.Invoke(killFeeds[0], new[] { combinedMessage });
+            Component combinedText = content.GetChild(0).GetComponentInChildren(textType, true);
+            string combinedContent = (string)textType.GetProperty("text").GetValue(combinedText);
+            string[] orderedTokens =
+            {
+                "weapon.ak.silhouette", "kill_airborne", "kill_slide", "kill_noscope", "skull_red"
+            };
+            int previousTokenPosition = -1;
+            for (int i = 0; i < orderedTokens.Length; i++)
+            {
+                int tokenPosition = combinedContent.IndexOf(orderedTokens[i], StringComparison.Ordinal);
+                Assert.That(tokenPosition, Is.GreaterThan(previousTokenPosition), orderedTokens[i]);
+                previousTokenPosition = tokenPosition;
+            }
+
+            object combinedNoWeaponMessage = Activator.CreateInstance(messageType,
+                "玩家丁", "目标丁", string.Empty, combinedReasons,
+                neutralRelation, neutralRelation);
+            showKill.Invoke(killFeeds[0], new[] { combinedNoWeaponMessage });
+            Component combinedNoWeaponText = content.GetChild(0).GetComponentInChildren(textType, true);
+            string combinedNoWeaponContent =
+                (string)textType.GetProperty("text").GetValue(combinedNoWeaponText);
+            string[] noWeaponTokens =
+            {
+                "skull_white", "kill_airborne", "kill_slide", "kill_noscope", "skull_red"
+            };
+            previousTokenPosition = -1;
+            for (int i = 0; i < noWeaponTokens.Length; i++)
+            {
+                int tokenPosition = combinedNoWeaponContent.IndexOf(
+                    noWeaponTokens[i], StringComparison.Ordinal);
+                Assert.That(tokenPosition, Is.GreaterThan(previousTokenPosition), noWeaponTokens[i]);
+                previousTokenPosition = tokenPosition;
+            }
+
             ClearWordNoteRegion("TopRight");
             yield return DestroyWordNoteUI();
         }

@@ -100,6 +100,12 @@ public static class KillFeedSpriteAssetBuilder
         string redSkullPath = KillIconFolder + "/KillSkull_Red.png";
         AddRequiredKillIcon(sources, tokens, whiteSkullPath, "skull_white", report);
         AddRequiredKillIcon(sources, tokens, redSkullPath, "skull_red", report);
+        AddRequiredKillIcon(sources, tokens, KillIconFolder + "/Icon_Wings_Half.png",
+            "kill_airborne", report);
+        AddRequiredKillIcon(sources, tokens, KillIconFolder + "/Icon_Slide_Kill.png",
+            "kill_slide", report);
+        AddRequiredKillIcon(sources, tokens, KillIconFolder + "/Icon_Scope_NoADS.png",
+            "kill_noscope", report);
 
         if (report.WeaponIconCount == 0)
         {
@@ -108,10 +114,10 @@ public static class KillFeedSpriteAssetBuilder
             return sources;
         }
 
-        if (report.KillIconCount != 2)
+        if (report.KillIconCount != 5)
         {
             report.Success = false;
-            report.Message = "击杀图标不完整，需要 KillSkull_White.png 和 KillSkull_Red.png。";
+            report.Message = "击杀图标不完整，需要两种骷髅图标以及空中、滑铲和不开镜图标。";
             return sources;
         }
 

@@ -136,6 +136,7 @@ public sealed class KillAwardedEvent
     public string WeaponName { get; private set; }
     public string WeaponId { get; private set; }
     public bool WasHeadshot { get; private set; }
+    public DamageKillReason KillReasons { get; private set; }
     public WeaponCategory? WeaponCategory { get; private set; }
     public float HitDistance { get; private set; }
     public double OccurredAt { get; private set; }
@@ -152,7 +153,23 @@ public sealed class KillAwardedEvent
         double occurredAt = 0d,
         int roundIndex = 0)
         : this(killer, victim, weaponId, weaponName, wasHeadshot,
-            weaponCategory, hitDistance, occurredAt, roundIndex, killer)
+            weaponCategory, hitDistance, occurredAt, roundIndex, killer, DamageKillReason.None)
+    {
+    }
+
+    public KillAwardedEvent(
+        MatchParticipant killer,
+        MatchParticipant victim,
+        string weaponId,
+        string weaponName,
+        bool wasHeadshot,
+        WeaponCategory? weaponCategory,
+        float hitDistance,
+        double occurredAt,
+        int roundIndex,
+        DamageKillReason killReasons)
+        : this(killer, victim, weaponId, weaponName, wasHeadshot,
+            weaponCategory, hitDistance, occurredAt, roundIndex, killer, killReasons)
     {
     }
 
@@ -167,6 +184,24 @@ public sealed class KillAwardedEvent
         double occurredAt,
         int roundIndex,
         MatchParticipant killerActor)
+        : this(killer, victim, weaponId, weaponName, wasHeadshot,
+            weaponCategory, hitDistance, occurredAt, roundIndex, killerActor,
+            DamageKillReason.None)
+    {
+    }
+
+    public KillAwardedEvent(
+        MatchParticipant killer,
+        MatchParticipant victim,
+        string weaponId,
+        string weaponName,
+        bool wasHeadshot,
+        WeaponCategory? weaponCategory,
+        float hitDistance,
+        double occurredAt,
+        int roundIndex,
+        MatchParticipant killerActor,
+        DamageKillReason killReasons)
     {
         Killer = killer;
         KillerActor = killerActor ?? killer;
@@ -174,6 +209,7 @@ public sealed class KillAwardedEvent
         WeaponId = weaponId ?? string.Empty;
         WeaponName = weaponName ?? string.Empty;
         WasHeadshot = wasHeadshot;
+        KillReasons = killReasons | (wasHeadshot ? DamageKillReason.Headshot : DamageKillReason.None);
         WeaponCategory = weaponCategory;
         HitDistance = Mathf.Max(0f, hitDistance);
         OccurredAt = occurredAt;

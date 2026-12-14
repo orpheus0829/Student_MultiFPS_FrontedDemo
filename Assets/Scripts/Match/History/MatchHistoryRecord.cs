@@ -25,6 +25,8 @@ public sealed class MatchHistoryPlayerRecord
     [SerializeField] private int _deaths;
     [SerializeField] private int _assists;
     [SerializeField] private int _score;
+    [SerializeField] private List<WeaponMatchStatistics> _weaponStatistics =
+        new List<WeaponMatchStatistics>();
 
     public int Slot { get { return _slot; } }
     public int Team { get { return _team; } }
@@ -42,6 +44,10 @@ public sealed class MatchHistoryPlayerRecord
     public int Deaths { get { return _deaths; } }
     public int Assists { get { return _assists; } }
     public int Score { get { return _score; } }
+    public IReadOnlyList<WeaponMatchStatistics> WeaponStatistics
+    {
+        get { return _weaponStatistics ?? (IReadOnlyList<WeaponMatchStatistics>)Array.Empty<WeaponMatchStatistics>(); }
+    }
 
     public MatchHistoryPlayerRecord(MatchParticipant participant)
     {
@@ -61,6 +67,14 @@ public sealed class MatchHistoryPlayerRecord
         _deaths = participant.Deaths;
         _assists = participant.Assists;
         _score = participant.Score;
+    }
+
+    internal void SetWeaponStatistics(IReadOnlyList<WeaponMatchStatistics> statistics)
+    {
+        _weaponStatistics = new List<WeaponMatchStatistics>();
+        if (statistics == null) return;
+        for (int i = 0; i < statistics.Count; i++)
+            if (statistics[i] != null) _weaponStatistics.Add(statistics[i].Clone());
     }
 }
 
@@ -201,6 +215,19 @@ public sealed class MatchHistoryRecord
     public void SetHighlightSlot(int slot)
     {
         _highlightSlot = slot;
+    }
+
+    public void SetWeaponStatistics(int slot, IReadOnlyList<WeaponMatchStatistics> statistics)
+    {
+        if (_players == null) return;
+        for (int i = 0; i < _players.Count; i++)
+        {
+            if (_players[i] != null && _players[i].Slot == slot)
+            {
+                _players[i].SetWeaponStatistics(statistics);
+                return;
+            }
+        }
     }
 
     private int GetLegacyScore(bool friendly)

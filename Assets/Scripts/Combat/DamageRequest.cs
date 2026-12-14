@@ -8,6 +8,7 @@ public sealed class DamageRequest
     private string _sourceName;
     private string _sourceIconId;
     private WeaponCategory? _sourceWeaponCategory;
+    private DamageKillReason _killReasons;
     private float _baseDamage;
     private float _hitDistance;
     private float _baseHitScore;
@@ -87,6 +88,12 @@ public sealed class DamageRequest
     {
         get { return _sourceWeaponCategory; }
         set { _sourceWeaponCategory = value; }
+    }
+
+    public DamageKillReason KillReasons
+    {
+        get { return _killReasons; }
+        set { _killReasons = value; }
     }
 
     public float BaseDamage
@@ -247,6 +254,7 @@ public sealed class DamageRequest
         _sourceName = string.Empty;
         _sourceIconId = string.Empty;
         _sourceWeaponCategory = null;
+        _killReasons = DamageKillReason.None;
         _baseDamage = baseDamage;
         _hitDistance = 0f;
         _baseHitScore = 0f;
@@ -271,6 +279,7 @@ public sealed class DamageRequest
             _sourceName = string.Empty;
             _sourceIconId = string.Empty;
             _sourceWeaponCategory = null;
+            _killReasons = DamageKillReason.None;
             _baseDamage = 0f;
             _hitDistance = 0f;
             _baseHitScore = 0f;
@@ -292,6 +301,7 @@ public sealed class DamageRequest
         _sourceName = source.SourceName;
         _sourceIconId = source.SourceIconId;
         _sourceWeaponCategory = source.SourceWeaponCategory;
+        _killReasons = source.KillReasons;
         _baseDamage = source.BaseDamage;
         _hitDistance = source.HitDistance;
         _baseHitScore = source.BaseHitScore;

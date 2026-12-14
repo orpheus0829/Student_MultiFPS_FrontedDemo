@@ -110,7 +110,7 @@ TextureImporter:
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
-      customData: 
+      customData:
       outline: []
       physicsShape: []
       tessellationDetail: 0
@@ -118,7 +118,7 @@ TextureImporter:
       spriteID: 735487ed66d6ef447968d0a77c245ece
       internalID: -668030719
       vertices: []
-      indices: 
+      indices:
       edges: []
       weights: []
     - serializedVersion: 2
@@ -132,7 +132,7 @@ TextureImporter:
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
-      customData: 
+      customData:
       outline: []
       physicsShape: []
       tessellationDetail: 0
@@ -140,7 +140,7 @@ TextureImporter:
       spriteID: cf18d5e3c5a5087479abcf67482399bc
       internalID: -1475889121
       vertices: []
-      indices: 
+      indices:
       edges: []
       weights: []
     - serializedVersion: 2
@@ -154,7 +154,7 @@ TextureImporter:
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
-      customData: 
+      customData:
       outline: []
       physicsShape: []
       tessellationDetail: 0
@@ -162,7 +162,7 @@ TextureImporter:
       spriteID: 103a4ce6217d25a45ae57ee55a9041ec
       internalID: -1061734629
       vertices: []
-      indices: 
+      indices:
       edges: []
       weights: []
     - serializedVersion: 2
@@ -176,7 +176,7 @@ TextureImporter:
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
-      customData: 
+      customData:
       outline: []
       physicsShape: []
       tessellationDetail: 0
@@ -184,7 +184,7 @@ TextureImporter:
       spriteID: fff5cbff641df9f449a6e877fb5dc3f9
       internalID: -2084788386
       vertices: []
-      indices: 
+      indices:
       edges: []
       weights: []
     - serializedVersion: 2
@@ -198,7 +198,7 @@ TextureImporter:
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
-      customData: 
+      customData:
       outline: []
       physicsShape: []
       tessellationDetail: 0
@@ -206,7 +206,7 @@ TextureImporter:
       spriteID: 67485561343d3884b81c86126412668a
       internalID: 85889068
       vertices: []
-      indices: 
+      indices:
       edges: []
       weights: []
     - serializedVersion: 2
@@ -220,7 +220,7 @@ TextureImporter:
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
-      customData: 
+      customData:
       outline: []
       physicsShape: []
       tessellationDetail: 0
@@ -228,7 +228,7 @@ TextureImporter:
       spriteID: 19f051e53abc64340897e7eace8389d4
       internalID: -1200515518
       vertices: []
-      indices: 
+      indices:
       edges: []
       weights: []
     - serializedVersion: 2
@@ -242,7 +242,7 @@ TextureImporter:
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
-      customData: 
+      customData:
       outline: []
       physicsShape: []
       tessellationDetail: 0
@@ -250,7 +250,7 @@ TextureImporter:
       spriteID: d0699e060ce5c614dbcc454f68e559ba
       internalID: 283779662
       vertices: []
-      indices: 
+      indices:
       edges: []
       weights: []
     - serializedVersion: 2
@@ -264,7 +264,7 @@ TextureImporter:
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
-      customData: 
+      customData:
       outline: []
       physicsShape: []
       tessellationDetail: 0
@@ -272,7 +272,7 @@ TextureImporter:
       spriteID: c80e14af845aef84199ab66998365608
       internalID: -57243944
       vertices: []
-      indices: 
+      indices:
       edges: []
       weights: []
     - serializedVersion: 2
@@ -286,7 +286,7 @@ TextureImporter:
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
-      customData: 
+      customData:
       outline: []
       physicsShape: []
       tessellationDetail: 0
@@ -294,7 +294,7 @@ TextureImporter:
       spriteID: 89b1071ebd0a5084eaa102e5590d812e
       internalID: -128910336
       vertices: []
-      indices: 
+      indices:
       edges: []
       weights: []
     - serializedVersion: 2
@@ -308,7 +308,7 @@ TextureImporter:
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
-      customData: 
+      customData:
       outline: []
       physicsShape: []
       tessellationDetail: 0
@@ -316,21 +316,21 @@ TextureImporter:
       spriteID: 13f6c4aaac915cb4d9f0b8e5b40cea2c
       internalID: -2068107627
       vertices: []
-      indices: 
+      indices:
       edges: []
       weights: []
     - serializedVersion: 2
       name: weapon.mgx5.silhouette
       rect:
         serializedVersion: 2
-        x: 1048
+        x: 1560
         y: 1337
         width: 464
         height: 142
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
-      customData: 
+      customData:
       outline: []
       physicsShape: []
       tessellationDetail: 0
@@ -338,21 +338,21 @@ TextureImporter:
       spriteID: deda9f75a7b57d74f93d989948c95611
       internalID: -478169300
       vertices: []
-      indices: 
+      indices:
       edges: []
       weights: []
     - serializedVersion: 2
       name: weapon.mk14-ebr.silhouette
       rect:
         serializedVersion: 2
-        x: 1560
-        y: 1355
+        x: 24
+        y: 1099
         width: 464
         height: 106
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
-      customData: 
+      customData:
       outline: []
       physicsShape: []
       tessellationDetail: 0
@@ -360,21 +360,21 @@ TextureImporter:
       spriteID: b46d6a712d053714593ff054e5b37dfc
       internalID: -702650206
       vertices: []
-      indices: 
+      indices:
       edges: []
       weights: []
     - serializedVersion: 2
       name: weapon.mps5.silhouette
       rect:
         serializedVersion: 2
-        x: 24
+        x: 536
         y: 1054
         width: 464
         height: 195
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
-      customData: 
+      customData:
       outline: []
       physicsShape: []
       tessellationDetail: 0
@@ -382,21 +382,21 @@ TextureImporter:
       spriteID: 946db7aeca14c3c44b95292fb9317d39
       internalID: 747320358
       vertices: []
-      indices: 
+      indices:
       edges: []
       weights: []
     - serializedVersion: 2
       name: weapon.mx16a4.silhouette
       rect:
         serializedVersion: 2
-        x: 536
+        x: 1048
         y: 1087
         width: 464
         height: 130
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
-      customData: 
+      customData:
       outline: []
       physicsShape: []
       tessellationDetail: 0
@@ -404,21 +404,21 @@ TextureImporter:
       spriteID: a1781101ef73d6345bf664fc9dab58d3
       internalID: -271818708
       vertices: []
-      indices: 
+      indices:
       edges: []
       weights: []
     - serializedVersion: 2
       name: weapon.pdw90.silhouette
       rect:
         serializedVersion: 2
-        x: 1048
+        x: 1560
         y: 1065
         width: 464
         height: 173
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
-      customData: 
+      customData:
       outline: []
       physicsShape: []
       tessellationDetail: 0
@@ -426,21 +426,21 @@ TextureImporter:
       spriteID: 651b7b0383dcb3f4ea4daf53d7627792
       internalID: -82243075
       vertices: []
-      indices: 
+      indices:
       edges: []
       weights: []
     - serializedVersion: 2
       name: weapon.striker-v.silhouette
       rect:
         serializedVersion: 2
-        x: 1560
-        y: 1069
+        x: 24
+        y: 813
         width: 464
         height: 166
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
-      customData: 
+      customData:
       outline: []
       physicsShape: []
       tessellationDetail: 0
@@ -448,21 +448,21 @@ TextureImporter:
       spriteID: 5068f3ac34525eb4da4c7e356caf1f7b
       internalID: 1450644621
       vertices: []
-      indices: 
+      indices:
       edges: []
       weights: []
     - serializedVersion: 2
       name: weapon.svd.silhouette
       rect:
         serializedVersion: 2
-        x: 24
+        x: 536
         y: 854
         width: 464
         height: 83
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
-      customData: 
+      customData:
       outline: []
       physicsShape: []
       tessellationDetail: 0
@@ -470,21 +470,21 @@ TextureImporter:
       spriteID: fa3fad13b9184ab47afde9bd1be083c3
       internalID: 1015806722
       vertices: []
-      indices: 
+      indices:
       edges: []
       weights: []
     - serializedVersion: 2
       name: weapon.viper-357.silhouette
       rect:
         serializedVersion: 2
-        x: 565
+        x: 1077
         y: 792
         width: 406
         height: 208
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
-      customData: 
+      customData:
       outline: []
       physicsShape: []
       tessellationDetail: 0
@@ -492,21 +492,21 @@ TextureImporter:
       spriteID: bcc05b7d27b4c9140ae45c9410474fc0
       internalID: 632085220
       vertices: []
-      indices: 
+      indices:
       edges: []
       weights: []
     - serializedVersion: 2
       name: weapon.x18.silhouette
       rect:
         serializedVersion: 2
-        x: 1136
+        x: 1648
         y: 792
         width: 287
         height: 208
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
-      customData: 
+      customData:
       outline: []
       physicsShape: []
       tessellationDetail: 0
@@ -514,33 +514,11 @@ TextureImporter:
       spriteID: 344773eeb327cb44e8221a24cf90c928
       internalID: -800736570
       vertices: []
-      indices: 
+      indices:
       edges: []
       weights: []
     - serializedVersion: 2
       name: skull_white
-      rect:
-        serializedVersion: 2
-        x: 1701
-        y: 792
-        width: 182
-        height: 208
-      alignment: 0
-      pivot: {x: 0.5, y: 0.5}
-      border: {x: 0, y: 0, z: 0, w: 0}
-      customData: 
-      outline: []
-      physicsShape: []
-      tessellationDetail: 0
-      bones: []
-      spriteID: 787dc8da7a76b2841a8ecfa187606f61
-      internalID: -276491151
-      vertices: []
-      indices: 
-      edges: []
-      weights: []
-    - serializedVersion: 2
-      name: skull_red
       rect:
         serializedVersion: 2
         x: 165
@@ -550,7 +528,29 @@ TextureImporter:
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
-      customData: 
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 787dc8da7a76b2841a8ecfa187606f61
+      internalID: -276491151
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: skull_red
+      rect:
+        serializedVersion: 2
+        x: 677
+        y: 536
+        width: 182
+        height: 208
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
       outline: []
       physicsShape: []
       tessellationDetail: 0
@@ -558,23 +558,114 @@ TextureImporter:
       spriteID: 6d15aa0f8c6222d45a4edc6c9b016d3c
       internalID: -1097630394
       vertices: []
-      indices: 
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: weapon.meleefist-alt.silhouette
+      rect:
+        serializedVersion: 2
+        x: 1178
+        y: 1304
+        width: 204
+        height: 208
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 741ce4fa0efbe5047a6c78e91ff6c35c
+      internalID: 1285730633
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: kill_airborne
+      rect:
+        serializedVersion: 2
+        x: 1176
+        y: 551
+        width: 208
+        height: 178
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 18cdbca42bb3aee47ab21c7e8fb6bd1c
+      internalID: -411136388
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: kill_slide
+      rect:
+        serializedVersion: 2
+        x: 1688
+        y: 591
+        width: 208
+        height: 98
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: f42a78727dbcaa342885cb1d81eb83c5
+      internalID: 506937878
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: kill_noscope
+      rect:
+        serializedVersion: 2
+        x: 154
+        y: 280
+        width: 204
+        height: 208
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 44c7ee7726d86dc4eb92ff3a59d11d31
+      internalID: -1383320907
+      vertices: []
+      indices:
       edges: []
       weights: []
     outline: []
-    customData: 
+    customData:
     physicsShape: []
     bones: []
     spriteID: ae65059513d86ac41834222093685cd9
     internalID: 0
     vertices: []
-    indices: 
+    indices:
     edges: []
     weights: []
     secondaryTextures: []
     spriteCustomMetadata:
       entries: []
     nameFileIdTable:
+      kill_airborne: -411136388
+      kill_noscope: -1383320907
+      kill_slide: 506937878
       skull_red: -1097630394
       skull_white: -276491151
       weapon.ak.silhouette: -668030719
@@ -587,6 +678,7 @@ TextureImporter:
       weapon.kxg-12.silhouette: -57243944
       weapon.l96x.silhouette: -128910336
       weapon.m1911.silhouette: -2068107627
+      weapon.meleefist-alt.silhouette: 1285730633
       weapon.mgx5.silhouette: -478169300
       weapon.mk14-ebr.silhouette: -702650206
       weapon.mps5.silhouette: 747320358

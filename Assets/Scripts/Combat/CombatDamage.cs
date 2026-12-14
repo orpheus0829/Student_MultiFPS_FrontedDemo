@@ -194,6 +194,7 @@ public static class CombatDamage
                     SourceIconId = result.SourceIconId,
                     HasWeaponCategory = result.SourceWeaponCategory.HasValue,
                     WeaponCategory = result.SourceWeaponCategory.GetValueOrDefault(),
+                    KillReasons = result.KillReasons,
                     BodyPart = result.BodyPart,
                     RequestedDamage = result.RequestedDamage,
                     AppliedDamage = result.AppliedDamage,
@@ -237,6 +238,7 @@ public static class CombatDamage
                 SourceName = state.SourceName,
                 SourceIconId = state.SourceIconId,
                 SourceWeaponCategory = state.HasWeaponCategory ? (WeaponCategory?)state.WeaponCategory : null,
+                KillReasons = state.KillReasons,
                 BodyPart = state.BodyPart,
                 HitDistance = state.HitDistance,
                 HitDirection = state.HitDirection

@@ -10,6 +10,7 @@ public sealed class DamageResult
     private readonly string _sourceName;
     private readonly string _sourceIconId;
     private readonly WeaponCategory? _sourceWeaponCategory;
+    private readonly DamageKillReason _killReasons;
     private readonly BodyPart _bodyPart;
     private readonly float _requestedDamage;
     private readonly float _appliedDamage;
@@ -54,8 +55,13 @@ public sealed class DamageResult
     {
         get
         {
-            return _bodyPart == BodyPart.Head;
+            return (_killReasons & DamageKillReason.Headshot) != 0;
         }
+    }
+
+    public DamageKillReason KillReasons
+    {
+        get { return _killReasons; }
     }
 
     public CharacterHealth Target
@@ -215,6 +221,8 @@ public sealed class DamageResult
         _sourceIconId = request != null ? request.SourceIconId : string.Empty;
         _sourceWeaponCategory = request != null ? request.SourceWeaponCategory : null;
         _bodyPart = request != null ? request.BodyPart : BodyPart.None;
+        _killReasons = (request != null ? request.KillReasons : DamageKillReason.None) |
+            KillReasonRegistry.EvaluateImpact(_bodyPart);
         _requestedDamage = requestedDamage;
         _appliedDamage = appliedDamage;
         _remainingHealth = remainingHealth;

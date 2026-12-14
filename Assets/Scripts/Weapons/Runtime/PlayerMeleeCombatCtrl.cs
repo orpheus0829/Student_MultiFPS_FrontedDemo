@@ -21,6 +21,7 @@ public sealed class PlayerMeleeCombatCtrl : MonoBehaviour
     [SerializeField, InspectorName("玩家身份")] private PlayerInfo _playerInfo;
     [SerializeField, InspectorName("生命组件")] private CharacterHealth _health;
     [SerializeField, InspectorName("瞄准相机")] private FirstPersonCameraCtrl _cameraCtrl;
+    private PlayerMoveCtrl _moveCtrl;
 
     private readonly Collider[] _hitBuffer = new Collider[HitBufferSize];
     private readonly HashSet<CharacterHealth> _seenTargets = new HashSet<CharacterHealth>();
@@ -285,6 +286,12 @@ public sealed class PlayerMeleeCombatCtrl : MonoBehaviour
         request.BodyDamageFactor = 1f;
         request.BodyScoreFactor = 1f;
         request.KillBonus = damage.KillBonus;
+        request.KillReasons = KillReasonRegistry.EvaluateShot(new KillReasonShotContext(
+            _weaponData.Basic.Category,
+            !_moveCtrl || _moveCtrl.IsGrounded,
+            _moveCtrl && _moveCtrl.IsSliding,
+            _moveCtrl && _moveCtrl.IsVaulting,
+            _actionCtrl && _actionCtrl.IsAiming));
         request.HitPoint = bestPoint;
         request.HitDirection = direction;
         DamageResult result = CombatDamage.Apply(request);
@@ -354,6 +361,7 @@ public sealed class PlayerMeleeCombatCtrl : MonoBehaviour
         if (!_playerInfo) TryGetComponent(out _playerInfo);
         if (!_health) TryGetComponent(out _health);
         if (!_cameraCtrl) _cameraCtrl = GetComponentInChildren<FirstPersonCameraCtrl>(true);
+        if (!_moveCtrl) TryGetComponent(out _moveCtrl);
     }
 
     private void ReleaseOldestHitEffect()

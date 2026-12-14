@@ -122,6 +122,84 @@ namespace GunDemo.Tests
             Assert.That(Property(participant, "Deaths"), Is.EqualTo(1));
         }
 
+        [Test]
+        public void SettledWeaponStatisticsAddProficiencyOnceAndSurviveReload()
+        {
+            string json = "{\"_matchId\":\"mastery.match\",\"_modeId\":\"mode.test\",\"_modeName\":\"测试模式\",\"_localSlot\":0,\"_players\":[{\"_slot\":0,\"_weaponStatistics\":[{\"WeaponId\":\"weapon.ak.data\",\"WeaponName\":\"AK\",\"SilhouetteResourceId\":\"weapon.ak.silhouette\",\"Category\":0,\"Kills\":2,\"Score\":400,\"StreakKills\":1,\"KillReasons\":[{\"Reason\":1,\"Count\":1}]}]}]}";
+            object record = JsonUtility.FromJson(json, RuntimeType("MatchHistoryRecord"));
+
+            Assert.That(Save(record), Is.True);
+            Assert.That(Save(record), Is.True);
+
+            IList weapons = (IList)Property(_account, "WeaponProficiencies");
+            Assert.That(weapons.Count, Is.EqualTo(1));
+            object weapon = weapons[0];
+            Assert.That(FieldValue(weapon, "WeaponId"), Is.EqualTo("weapon.ak.data"));
+            Assert.That(FieldValue(weapon, "Kills"), Is.EqualTo(2));
+            Assert.That(FieldValue(weapon, "Score"), Is.EqualTo(400L));
+            Assert.That(FieldValue(weapon, "StreakKills"), Is.EqualTo(1));
+            Assert.That(FieldValue(weapon, "Experience"), Is.EqualTo(275L));
+            Assert.That(Property(weapon, "Level"), Is.EqualTo(3));
+
+            IList modes = (IList)Property(Property(_account, "CareerStatistics"), "ModeMatchCounts");
+            Assert.That(modes.Count, Is.EqualTo(1));
+            Assert.That(FieldValue(modes[0], "ModeId"), Is.EqualTo("mode.test"));
+            Assert.That(FieldValue(modes[0], "Matches"), Is.EqualTo(1));
+
+            object reloaded = ReloadAccount();
+            IList persistedWeapons = (IList)Property(reloaded, "WeaponProficiencies");
+            Assert.That(persistedWeapons.Count, Is.EqualTo(1));
+            Assert.That(FieldValue(persistedWeapons[0], "Experience"), Is.EqualTo(275L));
+        }
+
+        [Test]
+        public void WeaponProficiencyExperienceUsesLogarithmicCurveAcrossAllLevels()
+        {
+            Type type = RuntimeType("AccountWeaponProficiency");
+            MethodInfo required = type.GetMethod("ExperienceRequiredForLevel");
+            Assert.That((float)required.Invoke(null, new object[] { 1 }), Is.EqualTo(80f).Within(.001f));
+            Assert.That(Mathf.RoundToInt((float)required.Invoke(null, new object[] { 2 })), Is.EqualTo(158));
+            Assert.That(Mathf.RoundToInt((float)required.Invoke(null, new object[] { 15 })), Is.EqualTo(386));
+            Assert.That(Mathf.RoundToInt((float)required.Invoke(null, new object[] { 16 })), Is.EqualTo(393));
+            Assert.That((float)required.Invoke(null, new object[] { 100 }), Is.EqualTo(600f).Within(.001f));
+            int earlyIncrease = Mathf.RoundToInt((float)required.Invoke(null, new object[] { 3 })) -
+                Mathf.RoundToInt((float)required.Invoke(null, new object[] { 2 }));
+            int lateIncrease = Mathf.RoundToInt((float)required.Invoke(null, new object[] { 100 })) -
+                Mathf.RoundToInt((float)required.Invoke(null, new object[] { 99 }));
+            Assert.That(lateIncrease, Is.LessThan(earlyIncrease));
+        }
+
+        [Test]
+        public void WeaponProficiencyStopsAtLevelOneHundredWithAFullBar()
+        {
+            Type proficiencyType = RuntimeType("AccountWeaponProficiency");
+            Type statisticsType = RuntimeType("WeaponMatchStatistics");
+            int maximumLevel = (int)proficiencyType.GetField("MaximumLevel").GetRawConstantValue();
+            long maximumExperience = (long)proficiencyType.GetMethod("GetLevelThreshold")
+                .Invoke(null, new object[] { maximumLevel });
+            object proficiency = Activator.CreateInstance(proficiencyType);
+            proficiencyType.GetField("Experience").SetValue(proficiency, maximumExperience - 1);
+            object match = Activator.CreateInstance(statisticsType);
+            statisticsType.GetField("Kills").SetValue(match, 2);
+            statisticsType.GetField("Score").SetValue(match, 600);
+            MethodInfo addMatch = proficiencyType.GetMethod("AddMatch");
+
+            addMatch.Invoke(proficiency, new[] { match });
+            long cappedExperience = (long)FieldValue(proficiency, "Experience");
+            addMatch.Invoke(proficiency, new[] { match });
+
+            Assert.That(FieldValue(proficiency, "Experience"), Is.EqualTo(maximumExperience));
+            Assert.That(Property(proficiency, "Level"), Is.EqualTo(maximumLevel));
+            Assert.That(Property(proficiency, "ExperienceIntoLevel"),
+                Is.EqualTo(Property(proficiency, "ExperienceForNextLevel")));
+            Assert.That(FieldValue(proficiency, "Kills"), Is.EqualTo(4));
+            Assert.That(FieldValue(proficiency, "Score"), Is.EqualTo(1200L));
+            Assert.That(cappedExperience, Is.EqualTo(maximumExperience));
+            object[] getLevelArgs = { long.MaxValue, null };
+            Assert.That(proficiencyType.GetMethod("GetLevel").Invoke(null, getLevelArgs),
+                Is.EqualTo(maximumLevel));
+        }
+
         private bool Save(object record)
         {
             return (bool)_account.GetType().GetMethod("SettleMatch").Invoke(_account, new[] { record, (object)1 });
@@ -143,6 +221,11 @@ namespace GunDemo.Tests
         private static object Property(object value, string name)
         {
             return value.GetType().GetProperty(name).GetValue(value);
+        }
+
+        private static object FieldValue(object value, string name)
+        {
+            return value.GetType().GetField(name).GetValue(value);
         }
 
         private static Type RuntimeType(string name)

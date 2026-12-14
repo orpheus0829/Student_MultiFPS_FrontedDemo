@@ -252,6 +252,67 @@ namespace GunDemo.Tests
             Assert.That(Property<string>(values.GetValue(1), "text"), Is.EqualTo(.5f.ToString("0.0%")));
             Assert.That(Property<string>(values.GetValue(4), "text"), Is.EqualTo("34"));
             Assert.That(Property<string>(values.GetValue(5), "text"), Is.EqualTo("16"));
+            GameObject profilePage = (GameObject)Field(_menu, "_profilePage");
+            Assert.That(profilePage.GetComponent<ScrollRect>(), Is.Not.Null);
+            Transform content = profilePage.transform.Find("档案纵向视口/档案纵向内容");
+            Assert.That(content, Is.Not.Null);
+            Transform originalCareerData = content.Find("原有生涯数据");
+            Transform screenshotOverview = content.Find("档案概况");
+            Assert.That(originalCareerData, Is.Not.Null);
+            Assert.That(screenshotOverview, Is.Not.Null);
+            Assert.That(originalCareerData.Find("原有生涯数据显示区域"), Is.Not.Null);
+            Transform careerTitle = screenshotOverview.Find("游玩概览标题/游玩概览");
+            Assert.That(careerTitle, Is.Not.Null);
+            Assert.That(careerTitle.gameObject.activeInHierarchy, Is.True);
+            Assert.That(((Component)values.GetValue(0)).transform.IsChildOf(
+                originalCareerData.Find("原有生涯数据显示区域")), Is.True);
+            Transform modePanel = screenshotOverview.Find("三列档案内容/模式场次");
+            Transform weaponPanel = screenshotOverview.Find("三列档案内容/常用枪械");
+            Transform rankingPanel = screenshotOverview.Find("三列档案内容/熟练度排行");
+            Assert.That(modePanel, Is.Not.Null);
+            Assert.That(weaponPanel, Is.Not.Null);
+            Assert.That(rankingPanel, Is.Not.Null);
+            Type roundedGraphicType = RuntimeType("RoundedRectGraphic");
+            Assert.That(Property<Color>(weaponPanel.GetComponent(roundedGraphicType), "color").a,
+                Is.Zero);
+            Assert.That(careerTitle.parent.GetComponent(roundedGraphicType), Is.Null);
+            Vector3[] titleCorners = new Vector3[4];
+            Vector3[] modeCorners = new Vector3[4];
+            Vector3[] rankingCorners = new Vector3[4];
+            careerTitle.GetComponent<RectTransform>().GetWorldCorners(titleCorners);
+            modePanel.GetComponent<RectTransform>().GetWorldCorners(modeCorners);
+            rankingPanel.GetComponent<RectTransform>().GetWorldCorners(rankingCorners);
+            Assert.That(titleCorners[0].x, Is.EqualTo(modeCorners[0].x).Within(0.01f));
+            Assert.That(titleCorners[2].x, Is.EqualTo(rankingCorners[2].x).Within(0.01f));
+            Assert.That(Property<float>(modePanel.GetComponent(roundedGraphicType), "Radius"),
+                Is.EqualTo(16f));
+            Transform modeRow = modePanel.Find("模式场次行");
+            Assert.That(Property<float>(modeRow.GetComponent(roundedGraphicType), "Radius"),
+                Is.EqualTo(10f));
+            Transform matchProgress = modeRow.Find("场次占比");
+            Assert.That(matchProgress.GetComponent(roundedGraphicType), Is.Not.Null);
+            Transform matchFill = matchProgress.Find("进度填充");
+            Assert.That(matchFill.GetComponent<RectTransform>().anchorMax.x,
+                Is.EqualTo(0.5f).Within(0.01f));
+            Color selectedColor = (Color)RuntimeType("MyProfileMenuUI")
+                .GetField("SelectedTabColor", BindingFlags.Public | BindingFlags.Static).GetValue(null);
+            Color expectedProgressColor = Color.Lerp(new Color32(86, 115, 137, 255),
+                selectedColor, 0.5f);
+            Color actualProgressColor = Property<Color>(matchFill.GetComponent(roundedGraphicType),
+                "color");
+            Assert.That(actualProgressColor.r, Is.EqualTo(expectedProgressColor.r).Within(0.01f));
+            Assert.That(actualProgressColor.g, Is.EqualTo(expectedProgressColor.g).Within(0.01f));
+            Assert.That(actualProgressColor.b, Is.EqualTo(expectedProgressColor.b).Within(0.01f));
+            Transform performanceViewport = weaponPanel.Find("枪械表现视口");
+            Transform rankingViewport = rankingPanel.Find("熟练度排名视口");
+            Assert.That(performanceViewport.GetComponent<Image>().color.a, Is.Zero);
+            Assert.That(performanceViewport.GetComponent<ScrollRect>().content,
+                Is.EqualTo(performanceViewport.Find("枪械表现列表")));
+            Assert.That(rankingViewport.GetComponent<ScrollRect>().content,
+                Is.EqualTo(rankingViewport.Find("熟练度排名列表")));
+            Assert.That((bool)RuntimeType("AccountWeaponProficiencyData")
+                .GetMethod("IsExcludedWeapon", BindingFlags.Public | BindingFlags.Static)
+                .Invoke(null, new object[] { "weapon.kolibri.data" }), Is.True);
             Image button = ((Button)Field(_menu, "_renameButton")).targetGraphic as Image;
             Assert.That(button, Is.Not.Null);
             Assert.That(button.type, Is.EqualTo(Image.Type.Sliced));

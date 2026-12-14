@@ -724,6 +724,8 @@ public sealed class MatchManager : BaseMgr<MatchManager>
         }
         MatchHistoryRecord record = new MatchHistoryRecord(
             _config, _roster, local, winningTeam, result.FriendlyScore, hostileScore);
+        if (local.Info && local.Info.TryGetComponent(out CombatScore combatScore))
+            record.SetWeaponStatistics(local.Slot, combatScore.CaptureWeaponStatistics());
         record.SetHighlightSlot(_highlightTracker != null && _highlightTracker.BestPeak != null
             ? _highlightTracker.BestPeak.ParticipantSlot : -1);
         Task historySave = SettleLocalMatchAsync(_historyAccountId, record);
@@ -1266,10 +1268,15 @@ public sealed class MatchManager : BaseMgr<MatchManager>
         if (validEnemyKill)
         {
             int killScore = _config.Registry.GetInt("score.kill", 100);
-            int headshotScore = result.WasHeadshot
-                ? _config.Registry.GetInt("score.headshotBonus", 25)
-                : 0;
-            attackerOwner.RecordKill(killScore + headshotScore, result.WasHeadshot);
+            int reasonBonus = KillReasonRegistry.GetScoreBonus(result.KillReasons,
+                (key, fallback) => _config.Registry.GetInt(key, fallback));
+            int attributedKillScore = killScore + reasonBonus;
+            attackerOwner.RecordKill(attributedKillScore, result.WasHeadshot);
+            if (attackerActor.Info && attackerActor.Info.TryGetComponent(out CombatScore combatScore))
+            {
+                combatScore.AddScore(attributedKillScore, result);
+                combatScore.RecordWeaponKill(result);
+            }
             attackerOwner.RecordScoreReached(++_nextKillSequence);
             AddTeamScore(attackerActor.Team, 1);
             ParticipantStatChanged?.Invoke(attackerOwner);
@@ -1305,7 +1312,8 @@ public sealed class MatchManager : BaseMgr<MatchManager>
             result.HitDistance,
             _matchTimelineTime,
             _roundIndex,
-            validEnemyKill ? attackerActor : null);
+            validEnemyKill ? attackerActor : null,
+            result.KillReasons);
         _highlightTracker?.RecordKill(killEvent);
         KillAwarded?.Invoke(killEvent);
         _possessionRegistry.ReleaseByActor(victimActor);

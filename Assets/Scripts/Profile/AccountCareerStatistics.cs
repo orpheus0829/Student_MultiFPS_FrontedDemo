@@ -25,6 +25,8 @@ public sealed class AccountCareerStatistics
     [SerializeField] private int _bestMatchKills;
     [SerializeField] private int _bestMatchScore;
     [SerializeField] private long _totalScore;
+    [SerializeField] private List<AccountModeMatchCount> _modeMatchCounts =
+        new List<AccountModeMatchCount>();
 
     public bool IsInitialized { get { return _initialized; } }
     public bool IncludesLegacyMatches { get { return _includesLegacyMatches; } }
@@ -43,6 +45,10 @@ public sealed class AccountCareerStatistics
     public int BestMatchKills { get { return _bestMatchKills; } }
     public int BestMatchScore { get { return _bestMatchScore; } }
     public long TotalScore { get { return _totalScore; } }
+    public IReadOnlyList<AccountModeMatchCount> ModeMatchCounts
+    {
+        get { return _modeMatchCounts == null ? Array.Empty<AccountModeMatchCount>() : _modeMatchCounts; }
+    }
     public float WinRate { get { return _totalMatches > 0 ? (float)_wins / _totalMatches : 0f; } }
     public float KillDeathRatio { get { return (float)_kills / Math.Max(1, _deaths); } }
     public float KillDeathAssistRatio { get { return (float)(_kills + _assists) / Math.Max(1, _deaths); } }
@@ -80,6 +86,7 @@ public sealed class AccountCareerStatistics
         _initialized = true;
         _recordedMatchIds.Add(record.MatchId);
         _totalMatches++;
+        RecordMode(record.ModeId, record.ModeName);
         if (record.Outcome == MatchHistoryOutcome.Win)
         {
             _wins++;
@@ -116,5 +123,39 @@ public sealed class AccountCareerStatistics
             break;
         }
         return true;
+    }
+
+    public void InitializeModeMatchCounts(IReadOnlyList<MatchHistoryRecord> records)
+    {
+        if (_modeMatchCounts != null && _modeMatchCounts.Count > 0) return;
+        _modeMatchCounts = new List<AccountModeMatchCount>();
+        if (records == null) return;
+        for (int i = records.Count - 1; i >= 0; i--)
+        {
+            MatchHistoryRecord record = records[i];
+            if (record != null) RecordMode(record.ModeId, record.ModeName);
+        }
+    }
+
+    private void RecordMode(string modeId, string modeName)
+    {
+        string key = string.IsNullOrWhiteSpace(modeId) ? "mode.unknown" : modeId;
+        if (_modeMatchCounts == null) _modeMatchCounts = new List<AccountModeMatchCount>();
+        for (int i = 0; i < _modeMatchCounts.Count; i++)
+        {
+            AccountModeMatchCount current = _modeMatchCounts[i];
+            if (current != null && string.Equals(current.ModeId, key, StringComparison.Ordinal))
+            {
+                current.Matches++;
+                if (string.IsNullOrWhiteSpace(current.ModeName)) current.ModeName = modeName ?? string.Empty;
+                return;
+            }
+        }
+        _modeMatchCounts.Add(new AccountModeMatchCount
+        {
+            ModeId = key,
+            ModeName = modeName ?? string.Empty,
+            Matches = 1
+        });
     }
 }

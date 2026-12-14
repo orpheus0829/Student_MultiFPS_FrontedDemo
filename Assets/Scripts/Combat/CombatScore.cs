@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 
 [DisallowMultipleComponent]
@@ -8,6 +9,11 @@ public sealed class CombatScore : MonoBehaviour
     private PlayerInfo _playerInfo;
     private EventMgr.Subscription _damageSubscription;
     private int _totalScore;
+    private readonly Dictionary<string, int> _scoreByWeapon =
+        new Dictionary<string, int>(StringComparer.Ordinal);
+    private readonly Dictionary<string, WeaponMatchStatistics> _weaponStatistics =
+        new Dictionary<string, WeaponMatchStatistics>(StringComparer.Ordinal);
+    private int _currentKillStreak;
 
     public int TotalScore
     {
@@ -18,6 +24,7 @@ public sealed class CombatScore : MonoBehaviour
     }
 
     public event Action<int, int> ScoreChanged;
+    public IReadOnlyDictionary<string, int> ScoreByWeapon { get { return _scoreByWeapon; } }
 
     private void Awake()
     {
@@ -46,29 +53,101 @@ public sealed class CombatScore : MonoBehaviour
 
     public void AddScore(int score)
     {
+        AddScore(score, string.Empty);
+    }
+
+    public void AddScore(int score, string weaponId)
+    {
+        AddScore(score, weaponId, string.Empty, string.Empty, null);
+    }
+
+    public void AddScore(int score, DamageResult source)
+    {
+        if (source == null) return;
+        AddScore(score, source.SourceId, source.SourceName, source.SourceIconId,
+            source.SourceWeaponCategory);
+    }
+
+    private void AddScore(int score, string weaponId, string weaponName,
+        string silhouetteResourceId, WeaponCategory? category)
+    {
         if (score <= 0)
         {
             return;
         }
 
         _totalScore += score;
+        if (!string.IsNullOrWhiteSpace(weaponId) &&
+            !AccountWeaponProficiencyData.IsExcludedWeapon(weaponId))
+        {
+            string key = weaponId.Trim();
+            _scoreByWeapon.TryGetValue(key, out int currentScore);
+            _scoreByWeapon[key] = currentScore + score;
+            WeaponMatchStatistics statistics = GetOrCreateWeaponStatistics(
+                key, weaponName, silhouetteResourceId, category);
+            statistics.Score += score;
+        }
         ScoreChanged?.Invoke(score, _totalScore);
+    }
+
+    public void RecordWeaponKill(DamageResult result)
+    {
+        if (result == null || string.IsNullOrWhiteSpace(result.SourceId) ||
+            AccountWeaponProficiencyData.IsExcludedWeapon(result.SourceId)) return;
+        _currentKillStreak++;
+        WeaponMatchStatistics statistics = GetOrCreateWeaponStatistics(
+            result.SourceId, result.SourceName, result.SourceIconId,
+            result.SourceWeaponCategory);
+        statistics.RecordKill(result.KillReasons);
+        if (_currentKillStreak > 1) statistics.StreakKills++;
+    }
+
+    public List<WeaponMatchStatistics> CaptureWeaponStatistics()
+    {
+        List<WeaponMatchStatistics> result = new List<WeaponMatchStatistics>(_weaponStatistics.Count);
+        foreach (KeyValuePair<string, WeaponMatchStatistics> entry in _weaponStatistics)
+            result.Add(entry.Value.Clone());
+        return result;
     }
 
     public void ResetScore()
     {
         _totalScore = 0;
+        _scoreByWeapon.Clear();
+        _weaponStatistics.Clear();
+        _currentKillStreak = 0;
         ScoreChanged?.Invoke(0, _totalScore);
     }
 
     private void ReceiveDamageResult(DamageResult result)
     {
-        if (result == null || !_playerInfo || result.Instigator != _playerInfo)
-        {
-            return;
-        }
+        if (result == null || !_playerInfo) return;
+        if (result.WasKill && result.Victim == _playerInfo) _currentKillStreak = 0;
+        if (result.Instigator == _playerInfo) AddScore(result.AwardedScore, result);
+    }
 
-        AddScore(result.AwardedScore);
+    private WeaponMatchStatistics GetOrCreateWeaponStatistics(string weaponId,
+        string weaponName, string silhouetteResourceId, WeaponCategory? category)
+    {
+        if (!_weaponStatistics.TryGetValue(weaponId, out WeaponMatchStatistics statistics))
+        {
+            statistics = new WeaponMatchStatistics
+            {
+                WeaponId = weaponId,
+                WeaponName = weaponName ?? string.Empty,
+                SilhouetteResourceId = silhouetteResourceId ?? string.Empty,
+                Category = category.GetValueOrDefault()
+            };
+            _weaponStatistics.Add(weaponId, statistics);
+        }
+        else
+        {
+            if (!string.IsNullOrWhiteSpace(weaponName)) statistics.WeaponName = weaponName;
+            if (!string.IsNullOrWhiteSpace(silhouetteResourceId))
+                statistics.SilhouetteResourceId = silhouetteResourceId;
+            if (category.HasValue) statistics.Category = category.Value;
+        }
+        return statistics;
     }
 
     private void StopListening()

@@ -72,6 +72,7 @@ public sealed class CombatDamageSimulationState
     public string SourceIconId;
     public bool HasWeaponCategory;
     public WeaponCategory WeaponCategory;
+    public DamageKillReason KillReasons;
     public BodyPart BodyPart;
     public float RequestedDamage;
     public float AppliedDamage;

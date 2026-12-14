@@ -1,5 +1,6 @@
 using System.Text;
 using System.Globalization;
+using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
 
@@ -22,12 +23,10 @@ public sealed class KillFeedUI : MonoBehaviour
     [SerializeField, InspectorName("停留时间"), Min(0f)] private float _duration = 4f;
 
     [Header("图标名称")]
-    [SerializeField, InspectorName("爆头骷髅图标名称")] private string _headshotSpriteToken = "skull_red";
     [SerializeField, InspectorName("无武器击杀骷髅图标名称")] private string _normalKillSpriteToken = "skull_white";
 
     [Header("元素排版")]
     [SerializeField, InspectorName("元素间距（字宽）"), Range(0f, 1f)] private float _elementGapEm = 0.25f;
-    [SerializeField, InspectorName("爆头骷髅相对文字大小"), Range(0.5f, 2f)] private float _headshotSpriteScale = 1.15f;
     [SerializeField, InspectorName("友军与自己名字颜色")] private Color _friendlyNameColor = new Color(0.25f, 0.62f, 1f, 1f);
     [SerializeField, InspectorName("敌军名字颜色")] private Color _hostileNameColor = new Color(1f, 0.25f, 0.25f, 1f);
     [SerializeField, InspectorName("自己名字方括号颜色")] private Color _selfBracketColor = new Color(1f, 0.18f, 0.18f, 1f);
@@ -138,12 +137,14 @@ public sealed class KillFeedUI : MonoBehaviour
         AppendName(builder, EscapeName(message.KillerName),
             ResolveRelation(message.Killer, message.KillerRelation));
         bool hasWeaponIcon = IsSafeSpriteToken(message.WeaponSpriteToken);
-        AppendSprite(builder, hasWeaponIcon
-            ? message.WeaponSpriteToken
-            : message.IsHeadshot ? _headshotSpriteToken : _normalKillSpriteToken, 1f);
-        if (message.IsHeadshot && hasWeaponIcon)
+        IReadOnlyList<IKillReasonRule> reasonRules = KillReasonRegistry.FeedRules;
+        AppendSprite(builder, hasWeaponIcon ? message.WeaponSpriteToken : _normalKillSpriteToken, 1f);
+        for (int i = 0; i < reasonRules.Count; i++)
         {
-            AppendSprite(builder, _headshotSpriteToken, _headshotSpriteScale);
+            IKillReasonRule rule = reasonRules[i];
+            if ((message.KillReasons & rule.Reason) == 0 || !IsSafeSpriteToken(rule.SpriteToken))
+                continue;
+            AppendSprite(builder, rule.SpriteToken, rule.SpriteScale);
         }
         AppendName(builder, EscapeName(message.VictimName),
             ResolveRelation(message.Victim, message.VictimRelation));

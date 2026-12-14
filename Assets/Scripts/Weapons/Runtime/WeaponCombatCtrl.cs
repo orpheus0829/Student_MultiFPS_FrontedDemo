@@ -609,10 +609,11 @@ public sealed class WeaponCombatCtrl : MonoBehaviour
         Ray aimRay = _cameraCtrl.GetCenterAimRay();
         Ray centerRay = CreateProjectileRay(muzzlePoint.position, aimRay, maximumRange);
         int pelletCount = Mathf.Max(1, _weaponData.Fire.PelletsPerShot);
+        DamageKillReason launchKillReasons = CaptureLaunchKillReasons();
         for (int i = 0; i < pelletCount; i++)
         {
             Ray shotRay = CreateSpreadRay(centerRay, spread, pelletCount > 1);
-            SpawnProjectile(shotRay);
+            SpawnProjectileWithKillReasons(shotRay, launchKillReasons);
         }
 
         _spreadFromShots = Mathf.Min(
@@ -651,6 +652,11 @@ public sealed class WeaponCombatCtrl : MonoBehaviour
 
     private void SpawnProjectile(Ray shotRay)
     {
+        SpawnProjectileWithKillReasons(shotRay, DamageKillReason.None);
+    }
+
+    private void SpawnProjectileWithKillReasons(Ray shotRay, DamageKillReason launchKillReasons)
+    {
         if (!_projectilePool)
         {
             _projectilePool = ObjectPool.instance;
@@ -669,14 +675,26 @@ public sealed class WeaponCombatCtrl : MonoBehaviour
             return;
         }
 
-        projectile.Initialize(
+        projectile.InitializeWithKillReasons(
             _weaponData,
             _playerInfo,
             transform,
             _impactCtrl,
             _hitMask,
-            shotRay.direction);
+            shotRay.direction,
+            launchKillReasons);
         ProjectileLaunched?.Invoke(_weaponData, projectile, shotRay);
+    }
+
+    private DamageKillReason CaptureLaunchKillReasons()
+    {
+        KillReasonShotContext context = new KillReasonShotContext(
+            _weaponData.Basic.Category,
+            !_moveCtrl || _moveCtrl.IsGrounded,
+            _moveCtrl && _moveCtrl.IsSliding,
+            _moveCtrl && _moveCtrl.IsVaulting,
+            _aimCtrl && _aimCtrl.IsAiming);
+        return KillReasonRegistry.EvaluateShot(context);
     }
 
     private Transform GetMuzzlePoint()

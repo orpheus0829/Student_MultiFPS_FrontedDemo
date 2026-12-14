@@ -73,13 +73,13 @@ namespace GunDemo.Tests
             using (FileStream file = File.OpenRead(path))
             using (GZipStream compressed = new GZipStream(file, CompressionMode.Decompress))
             using (StreamReader reader = new StreamReader(compressed)) document = reader.ReadToEnd();
-            document = document.Replace("\"Version\":24", "\"Version\":22");
+            document = document.Replace("\"Version\":25", "\"Version\":22");
             using (FileStream file = File.Create(path))
             using (GZipStream compressed = new GZipStream(file, CompressionMode.Compress))
             using (StreamWriter writer = new StreamWriter(compressed)) writer.Write(document);
             byte[] original = File.ReadAllBytes(path);
             Assert.That(TryLoad("account.a", "match.legacy.replay", out object restored), Is.True);
-            Assert.That(Get(restored, "Version"), Is.EqualTo(24));
+            Assert.That(Get(restored, "Version"), Is.EqualTo(25));
             IList retained = (IList)Get(restored, "Instructions");
             Assert.That(retained.Count, Is.EqualTo(3));
             Assert.That(JsonUtility.ToJson(retained[2]), Is.EqualTo(expectedGameplay));

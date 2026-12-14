@@ -132,6 +132,7 @@ public sealed class AccountDataDocument
     public AccountRangeData ShootingRange = new AccountRangeData();
     public List<MatchHistoryRecord> MatchHistory;
     public AccountCareerStatistics CareerStatistics;
+    public AccountWeaponProficiencyData WeaponProficiency = new AccountWeaponProficiencyData();
 }
 
 public sealed class AccountDataService
@@ -182,6 +183,19 @@ public sealed class AccountDataService
             return _data.CareerStatistics != null && _data.CareerStatistics.IsInitialized
                 ? Clone(_data.CareerStatistics) : AccountCareerStatistics.FromRecords(_data.MatchHistory);
         }
+    }
+    public IReadOnlyList<AccountWeaponProficiency> WeaponProficiencies
+    {
+        get
+        {
+            AccountWeaponProficiencyData data = _data.WeaponProficiency ??
+                new AccountWeaponProficiencyData();
+            return data.Clone().Weapons;
+        }
+    }
+    public AccountCareerProfileSnapshot CreateCareerProfileSnapshot()
+    {
+        return new AccountCareerProfileSnapshot(CareerStatistics, WeaponProficiencies);
     }
 
     public static AccountDataService Current
@@ -238,6 +252,12 @@ public sealed class AccountDataService
             _data.Accessories.Bindings = new List<AccessoryEquipmentData>();
         if (_data.Accessories.Hosts == null)
             _data.Accessories.Hosts = new List<AccessoryHostEquipmentData>();
+        if (_data.WeaponProficiency == null)
+            _data.WeaponProficiency = new AccountWeaponProficiencyData();
+        if (_data.WeaponProficiency.Weapons == null)
+            _data.WeaponProficiency.Weapons = new List<AccountWeaponProficiency>();
+        if (_data.CareerStatistics != null && _data.CareerStatistics.IsInitialized)
+            _data.CareerStatistics.InitializeModeMatchCounts(_data.MatchHistory);
     }
 
     public static AccountDataService ForAccount(string accountId)
@@ -344,6 +364,23 @@ public sealed class AccountDataService
         AccountDataDocument next = Clone(_data);
         next.CareerStatistics = CareerStatistics;
         if (!next.CareerStatistics.Record(record)) return true;
+        next.CareerStatistics.InitializeModeMatchCounts(null);
+        if (next.WeaponProficiency == null)
+            next.WeaponProficiency = new AccountWeaponProficiencyData();
+        MatchHistoryPlayerRecord localPlayer = null;
+        if (record.Players != null)
+        {
+            for (int i = 0; i < record.Players.Count; i++)
+            {
+                if (record.Players[i] != null && record.Players[i].Slot == record.LocalSlot)
+                {
+                    localPlayer = record.Players[i];
+                    break;
+                }
+            }
+        }
+        if (localPlayer != null)
+            next.WeaponProficiency.AddMatch(localPlayer.WeaponStatistics);
         if (next.MatchHistory == null) next.MatchHistory = new List<MatchHistoryRecord>();
         next.MatchHistory.Insert(0, record);
         int retained = Math.Max(0, maximumCount);

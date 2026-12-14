@@ -172,6 +172,7 @@ public sealed class WeaponProjectileSimulationState
     public string SourceName;
     public string SourceIconId;
     public WeaponCategory SourceWeaponCategory;
+    public DamageKillReason KillReasons;
 }
 
 [Serializable]

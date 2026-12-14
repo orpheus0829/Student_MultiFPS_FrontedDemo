@@ -16,7 +16,7 @@ public sealed class MyProfileMenuUI : MonoBehaviour
     private const long MaximumAvatarFileSize = 20 * 1024 * 1024;
     private const int MaximumAvatarDimension = 8192;
     private const long MaximumAvatarPixels = 4 * 1024 * 1024;
-    private static readonly Color SelectedTabColor = new Color32(242, 209, 112, 255);
+    public static readonly Color SelectedTabColor = new Color32(242, 209, 112, 255);
     private static readonly Color IdleTabColor = new Color32(48, 48, 50, 255);
 
     [Header("窗口")]
@@ -77,6 +77,7 @@ public sealed class MyProfileMenuUI : MonoBehaviour
     private ResourceScope _scope;
     private PlayerAvatarCatalogSO _avatarCatalog;
     private Task<PlayerAvatarCatalogSO> _catalogLoad;
+    private Task<WeaponCatalogSO> _weaponCatalogLoad;
     private string _activeAccountIdAtOpen;
     private int _openVersion;
     private int _detailVersion;
@@ -88,6 +89,7 @@ public sealed class MyProfileMenuUI : MonoBehaviour
     private bool _showingDetail;
     private TMP_Text[] _tabLabels;
     private Task _loadingTask = Task.CompletedTask;
+    private CareerProfilePageView _careerProfileView;
 
     public bool IsOpen { get { return _isOpen; } }
     public Task LoadingTask { get { return _loadingTask; } }
@@ -109,6 +111,11 @@ public sealed class MyProfileMenuUI : MonoBehaviour
         AddListener(_renameCloseButton, Back);
         AddListener(_avatarCloseButton, Back);
         _tabLabels = new TMP_Text[4];
+        TMP_Text profileTextTemplate = _careerStatValues != null && _careerStatValues.Length > 0
+            ? _careerStatValues[0] : GetComponentInChildren<TMP_Text>(true);
+        _careerProfileView = new CareerProfilePageView(_profilePage, profileTextTemplate,
+            RequestCareerWeaponIcon);
+        _careerProfileView.Initialize();
         CacheTabLabel(_profileTabButton, 0);
         CacheTabLabel(_historyTabButton, 1);
         CacheTabLabel(_friendsTabButton, 2);
@@ -216,11 +223,13 @@ public sealed class MyProfileMenuUI : MonoBehaviour
         _detailVersion++;
         _profileVersion++;
         HideNestedPages();
+        _careerProfileView?.ClearGeneratedViews();
         ClearGeneratedViews();
         ClearSprites();
         _scope?.Dispose();
         _scope = null;
         _catalogLoad = null;
+        _weaponCatalogLoad = null;
         _avatarCatalog = null;
         _spriteLoads.Clear();
         _weaponLoads.Clear();
@@ -385,13 +394,15 @@ public sealed class MyProfileMenuUI : MonoBehaviour
         }
         SetText(_profileNameText, string.IsNullOrWhiteSpace(_account.Nickname) ? "玩家" : _account.Nickname);
         SetText(_accountIdText, string.Empty);
-        RefreshCareerStatistics();
-        _ = LoadProfileAvatarAsync(_openVersion, ++_profileVersion);
+        int profileVersion = ++_profileVersion;
+        RefreshCareerStatistics(profileVersion);
+        _ = LoadProfileAvatarAsync(_openVersion, profileVersion);
     }
 
-    private void RefreshCareerStatistics()
+    private void RefreshCareerStatistics(int profileVersion)
     {
-        AccountCareerStatistics statistics = _account.CareerStatistics;
+        AccountCareerProfileSnapshot snapshot = _account.CreateCareerProfileSnapshot();
+        AccountCareerStatistics statistics = snapshot.CareerStatistics;
         bool detailed = statistics.HasDetailedStatistics;
         string[] values =
         {
@@ -410,6 +421,139 @@ public sealed class MyProfileMenuUI : MonoBehaviour
             SetText(_careerStatValues[i], i < values.Length ? values[i] : string.Empty);
         }
         SetText(_careerStatusText, string.Empty);
+        _careerProfileView?.Render(snapshot, snapshot.WeaponProficiencies);
+        _ = LoadCatalogWeaponProficienciesAsync(snapshot, _openVersion, profileVersion);
+    }
+
+    private async Task LoadCatalogWeaponProficienciesAsync(
+        AccountCareerProfileSnapshot snapshot, int version, int profileVersion)
+    {
+        try
+        {
+            if (_weaponCatalogLoad == null)
+                _weaponCatalogLoad = _scope.LoadAsync<WeaponCatalogSO>("weapon.catalog");
+            WeaponCatalogSO catalog = await _weaponCatalogLoad;
+            if (!IsCurrent(version) || profileVersion != _profileVersion || !catalog) return;
+
+            IReadOnlyList<string> resourceIds = catalog.WeaponResourceIds;
+            List<Task<WeaponDefinitionSO>> weaponTasks = new List<Task<WeaponDefinitionSO>>(resourceIds.Count);
+            for (int i = 0; i < resourceIds.Count; i++)
+            {
+                string resourceId = resourceIds[i];
+                if (!_weaponLoads.TryGetValue(resourceId, out Task<WeaponDefinitionSO> task))
+                {
+                    task = _scope.LoadAsync<WeaponDefinitionSO>(resourceId);
+                    _weaponLoads.Add(resourceId, task);
+                }
+                weaponTasks.Add(task);
+            }
+            await Task.WhenAll(weaponTasks);
+            if (!IsCurrent(version) || profileVersion != _profileVersion) return;
+
+            List<AccountWeaponProficiency> allWeapons = new List<AccountWeaponProficiency>();
+            for (int i = 0; i < weaponTasks.Count; i++)
+            {
+                WeaponDefinitionSO definition = weaponTasks[i].Result;
+                if (!definition || AccountWeaponProficiencyData.IsExcludedWeapon(
+                    definition.Basic.WeaponId)) continue;
+                AccountWeaponProficiency saved = FindWeaponProficiency(
+                    snapshot.WeaponProficiencies, definition.Basic.WeaponId);
+                allWeapons.Add(saved == null
+                    ? CreateDefaultWeaponProficiency(definition)
+                    : CopyWeaponProficiency(saved, definition));
+            }
+            if (snapshot.WeaponProficiencies != null)
+            {
+                for (int i = 0; i < snapshot.WeaponProficiencies.Count; i++)
+                {
+                    AccountWeaponProficiency saved = snapshot.WeaponProficiencies[i];
+                    if (saved != null && !AccountWeaponProficiencyData.IsExcludedWeapon(saved.WeaponId) &&
+                        FindWeaponProficiency(allWeapons, saved.WeaponId) == null)
+                        allWeapons.Add(CopyWeaponProficiency(saved, null));
+                }
+            }
+            _careerProfileView?.Render(snapshot, allWeapons);
+        }
+        catch (Exception exception)
+        {
+            ReportImageFailure(version, exception);
+        }
+    }
+
+    private static AccountWeaponProficiency FindWeaponProficiency(
+        IReadOnlyList<AccountWeaponProficiency> weapons, string weaponId)
+    {
+        if (weapons == null || string.IsNullOrWhiteSpace(weaponId)) return null;
+        for (int i = 0; i < weapons.Count; i++)
+            if (weapons[i] != null && string.Equals(weapons[i].WeaponId, weaponId,
+                StringComparison.Ordinal)) return weapons[i];
+        return null;
+    }
+
+    private static AccountWeaponProficiency CreateDefaultWeaponProficiency(
+        WeaponDefinitionSO definition)
+    {
+        return new AccountWeaponProficiency
+        {
+            WeaponId = definition.Basic.WeaponId,
+            WeaponName = definition.Basic.WeaponName,
+            SilhouetteResourceId = definition.Basic.SilhouetteResourceId,
+            Category = definition.Basic.Category
+        };
+    }
+
+    private static AccountWeaponProficiency CopyWeaponProficiency(
+        AccountWeaponProficiency source, WeaponDefinitionSO definition)
+    {
+        return new AccountWeaponProficiency
+        {
+            WeaponId = source.WeaponId,
+            WeaponName = definition ? definition.Basic.WeaponName : source.WeaponName,
+            SilhouetteResourceId = definition
+                ? definition.Basic.SilhouetteResourceId : source.SilhouetteResourceId,
+            Category = definition ? definition.Basic.Category : source.Category,
+            Experience = source.Experience,
+            Kills = source.Kills,
+            Score = source.Score,
+            StreakKills = source.StreakKills,
+            KillReasons = CopyReasonCounts(source.KillReasons)
+        };
+    }
+
+    private static List<WeaponKillReasonCount> CopyReasonCounts(
+        List<WeaponKillReasonCount> source)
+    {
+        List<WeaponKillReasonCount> result = new List<WeaponKillReasonCount>();
+        if (source == null) return result;
+        for (int i = 0; i < source.Count; i++)
+            if (source[i] != null)
+                result.Add(new WeaponKillReasonCount
+                {
+                    Reason = source[i].Reason,
+                    Count = source[i].Count
+                });
+        return result;
+    }
+
+    private void RequestCareerWeaponIcon(Image image, string resourceId)
+    {
+        if (image && !string.IsNullOrWhiteSpace(resourceId))
+            _ = LoadCareerWeaponIconAsync(image, resourceId, _openVersion, _profileVersion);
+    }
+
+    private async Task LoadCareerWeaponIconAsync(Image image, string resourceId,
+        int version, int profileVersion)
+    {
+        try
+        {
+            Sprite sprite = await LoadSpriteAsync(resourceId);
+            if (IsCurrent(version) && profileVersion == _profileVersion && image)
+                image.sprite = sprite;
+        }
+        catch (Exception exception)
+        {
+            ReportImageFailure(version, exception);
+        }
     }
 
     private async Task LoadHistoryAsync(int version)

@@ -48,6 +48,7 @@ public sealed class WeaponProjectileCtrl : MonoBehaviour
     private string _sourceName;
     private string _sourceIconId;
     private WeaponCategory _sourceWeaponCategory;
+    private DamageKillReason _launchKillReasons;
     private string _prefabResourceId;
     private bool _isFlying;
 
@@ -147,6 +148,19 @@ public sealed class WeaponProjectileCtrl : MonoBehaviour
         LayerMask hitMask,
         Vector3 direction)
     {
+        InitializeWithKillReasons(weaponData, instigator, ownerRoot, impactCtrl, hitMask, direction,
+            DamageKillReason.None);
+    }
+
+    public void InitializeWithKillReasons(
+        WeaponDefinitionSO weaponData,
+        PlayerInfo instigator,
+        Transform ownerRoot,
+        BulletImpactCtrl impactCtrl,
+        LayerMask hitMask,
+        Vector3 direction,
+        DamageKillReason launchKillReasons)
+    {
         if (!weaponData || direction.sqrMagnitude <= MinimumDirectionMagnitude)
         {
             FinishFlight();
@@ -186,6 +200,7 @@ public sealed class WeaponProjectileCtrl : MonoBehaviour
         _sourceName = weaponData.Basic.WeaponName;
         _sourceIconId = weaponData.Basic.SilhouetteResourceId;
         _sourceWeaponCategory = weaponData.Basic.Category;
+        _launchKillReasons = launchKillReasons;
         _prefabResourceId = weaponData.Effects.TracerResourceId;
         transform.rotation = Quaternion.LookRotation(_direction, Vector3.up);
         _isFlying = _maximumDistance > 0f;
@@ -234,7 +249,8 @@ public sealed class WeaponProjectileCtrl : MonoBehaviour
                 SourceId = projectile._sourceId,
                 SourceName = projectile._sourceName,
                 SourceIconId = projectile._sourceIconId,
-                SourceWeaponCategory = projectile._sourceWeaponCategory
+                SourceWeaponCategory = projectile._sourceWeaponCategory,
+                KillReasons = projectile._launchKillReasons
             });
         }
         return result;
@@ -288,6 +304,7 @@ public sealed class WeaponProjectileCtrl : MonoBehaviour
         projectile._sourceName = state.SourceName;
         projectile._sourceIconId = state.SourceIconId;
         projectile._sourceWeaponCategory = state.SourceWeaponCategory;
+        projectile._launchKillReasons = state.KillReasons;
         projectile._isFlying = true;
         simulation.RegisterObject(state.ObjectId, instance);
         instance.SetActive(true);
@@ -479,6 +496,7 @@ public sealed class WeaponProjectileCtrl : MonoBehaviour
         request.SourceName = _sourceName;
         request.SourceIconId = _sourceIconId;
         request.SourceWeaponCategory = _sourceWeaponCategory;
+        request.KillReasons = _launchKillReasons;
         request.HitDistance = _travelledDistance;
         request.BaseHitScore = _baseHitScore;
         request.DamageScorePerHealth = _damageScorePerHealth;

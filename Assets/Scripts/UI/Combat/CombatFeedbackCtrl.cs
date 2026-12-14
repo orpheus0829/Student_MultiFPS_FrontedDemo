@@ -255,7 +255,7 @@ public sealed class CombatFeedbackCtrl : MonoBehaviour
             _killFeedUI.ShowKill(new KillFeedMessage(
                 result.Instigator ? result.Instigator.PlayerName : string.Empty,
                 result.Victim ? result.Victim.PlayerName : string.Empty,
-                result.SourceIconId, result.WasHeadshot,
+                result.SourceIconId, result.KillReasons,
                 ResolveSimulationRelation(result.Instigator),
                 ResolveSimulationRelation(result.Victim)));
             return;
@@ -266,7 +266,7 @@ public sealed class CombatFeedbackCtrl : MonoBehaviour
                 : null,
             result.Victim,
             result.SourceIconId,
-            result.WasHeadshot,
+            result.KillReasons,
             KillFeedKind.Neutral));
     }
 
