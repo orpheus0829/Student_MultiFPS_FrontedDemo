@@ -65,8 +65,13 @@ public static class SavedMatchReplayPlayback
                     1, 0f, string.Empty, string.Empty, clip.RuleSettings);
                 List<MatchSlotConfig> slots = new List<MatchSlotConfig>();
                 foreach (MatchReplayActorBootstrap actor in bootstrap.Actors)
-                    slots.Add(new MatchSlotConfig(actor.Slot, actor.Team, actor.PlayerName,
-                        false, actor.Slot == clip.HighlightOwnerSlot, actor.ModelId));
+                {
+                    MatchSlotConfig slot = new MatchSlotConfig(actor.Slot, actor.Team,
+                        actor.PlayerName, false, actor.Slot == clip.HighlightOwnerSlot,
+                        actor.ModelId);
+                    if (slot.IsLocalPlayer) slot.SetAvatarId(account.AvatarId);
+                    slots.Add(slot);
+                }
                 MatchManager.Instance.ConfigureSavedReplay(new MatchConfig(_mode, slots));
                 _stage = UnityEngine.Object.FindFirstObjectByType<MatchPostGameStage>(
                     FindObjectsInactive.Include);

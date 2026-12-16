@@ -403,10 +403,9 @@ public sealed class PauseSettingsMenuUI : MonoBehaviour
             case GJInputAction.Slide: return "滑铲";
             case GJInputAction.ToggleView: return "切换视角";
             case GJInputAction.Punch: return "近战";
-            case GJInputAction.Interact: return "互动";
+            case GJInputAction.Interact: return "交互";
             case GJInputAction.OpenShop: return "打开商店";
             case GJInputAction.DropWeapon: return "丢弃武器";
-            case GJInputAction.PickupWeapon: return "拾取武器";
             case GJInputAction.LobbyStartGame: return "开始比赛";
             case GJInputAction.LobbyLoadout: return "战备配置";
             case GJInputAction.LobbySwitchCharacter: return "切换角色";
@@ -415,10 +414,9 @@ public sealed class PauseSettingsMenuUI : MonoBehaviour
             case GJInputAction.LobbyFriends: return "我的";
             case GJInputAction.LobbyReturnWorld: return "回到自己的世界";
             case GJInputAction.Chat: return "聊天 / 发送";
-            case GJInputAction.ChatToggleChannel: return "切换聊天频道";
             case GJInputAction.Signal: return "信号轮盘（长按）";
             case GJInputAction.QuickSignal: return "快捷标记";
-            default: return action.ToString();
+            default: return "操作";
         }
     }
 

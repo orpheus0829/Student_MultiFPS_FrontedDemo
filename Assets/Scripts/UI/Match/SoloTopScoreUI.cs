@@ -121,24 +121,14 @@ public sealed class SoloTopScoreUI : MonoBehaviour
             if (participant != null && !unresolved)
             {
                 string modelId = GetModelId(participant);
-                if (participant.IsLocalPlayer && !participant.IsAI &&
-                    PlayerAvatarLocalImage.IsImportedAvatar(participant.AvatarId))
+                string resourceId = _catalog
+                    ? _catalog.FindCharacterResourceId(modelId) : string.Empty;
+                if (!string.IsNullOrWhiteSpace(resourceId))
                 {
-                    AccountDataService account = AccountDataService.Current;
-                    portrait = account != null
-                        ? PlayerAvatarLocalImage.LoadImportedAvatar(account.AccountId) : null;
-                }
-                if (!portrait)
-                {
-                    string resourceId = _catalog ? _catalog.FindResourceId(
-                        participant.AvatarId, modelId, participant.IsAI) : string.Empty;
-                    if (!string.IsNullOrWhiteSpace(resourceId))
+                    _portraits.TryGetValue(resourceId, out portrait);
+                    if (!portrait && _loadingPortraits.Add(resourceId))
                     {
-                        _portraits.TryGetValue(resourceId, out portrait);
-                        if (!portrait && _loadingPortraits.Add(resourceId))
-                        {
-                            _ = LoadPortraitAsync(resourceId, _loadVersion);
-                        }
+                        _ = LoadPortraitAsync(resourceId, _loadVersion);
                     }
                 }
             }

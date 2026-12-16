@@ -62,7 +62,6 @@ public class PlayerInputCtrl : MonoBehaviour
         EmitButton(GJInputAction.Interact);
         EmitButton(GJInputAction.OpenShop);
         EmitButton(GJInputAction.DropWeapon);
-        EmitButton(GJInputAction.PickupWeapon);
         EmitButton(GJInputAction.Settings);
         EmitButton(GJInputAction.Signal);
         EmitButton(GJInputAction.QuickSignal);

@@ -143,7 +143,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::WorldInteractable
   _interactionName: "\u5F00\u95E8"
-  _inputAction: 17
+  _inputAction: 14
   _interactionBehaviour: {fileID: 4385010511051386012}
   _interactionRadius: 3.2
   _promptAnchor: {fileID: 0}

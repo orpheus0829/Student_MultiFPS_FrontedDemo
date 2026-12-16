@@ -1694,9 +1694,15 @@ public sealed class MatchPostGameStage : MonoBehaviour
         _savedReplayParticipants.Clear();
         foreach (MatchReplayActorBootstrap actor in clip.Bootstraps[0].Actors)
         {
-            MatchParticipant participant = new MatchParticipant(new MatchSlotConfig(
-                actor.Slot, actor.Team, actor.PlayerName, false,
-                actor.Slot == clip.HighlightOwnerSlot, actor.ModelId));
+            MatchSlotConfig slot = new MatchSlotConfig(actor.Slot, actor.Team,
+                actor.PlayerName, false, actor.Slot == clip.HighlightOwnerSlot,
+                actor.ModelId);
+            if (slot.IsLocalPlayer && _match)
+            {
+                MatchParticipant matchParticipant = _match.GetParticipantBySlot(actor.Slot);
+                if (matchParticipant != null) slot.SetAvatarId(matchParticipant.AvatarId);
+            }
+            MatchParticipant participant = new MatchParticipant(slot);
             PlayerInfo info = _replayRunner.GetActorInfo(actor.Slot);
             participant.Bind(info, info ? info.GetComponent<CharacterHealth>() : null);
             _savedReplayParticipants[actor.Slot] = participant;

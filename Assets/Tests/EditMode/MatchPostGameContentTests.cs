@@ -17,6 +17,51 @@ namespace GunDemo.Tests
         private const string ReplayTracerPath =
             "Assets/Prefabs/Effects/Weapons/HovlBulletTracer.prefab";
 
+        [Test]
+        public void CharacterPortraitResolutionIgnoresTheSelectedProfileAvatar()
+        {
+            Type avatarCatalogType = Type.GetType("PlayerAvatarCatalogSO, Assembly-CSharp", true);
+            Type characterCatalogType = Type.GetType("MatchReplayPortraitCatalogSO, Assembly-CSharp", true);
+            Type avatarEntryType = Type.GetType("PlayerAvatarEntry, Assembly-CSharp", true);
+            Type characterEntryType = Type.GetType("MatchReplayPortraitEntry, Assembly-CSharp", true);
+            UnityEngine.Object catalog = ScriptableObject.CreateInstance(avatarCatalogType);
+            UnityEngine.Object characterCatalog = ScriptableObject.CreateInstance(characterCatalogType);
+            try
+            {
+                BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
+                object avatarEntry = Activator.CreateInstance(avatarEntryType);
+                avatarEntryType.GetField("_avatarId", flags).SetValue(avatarEntry, "avatar.custom");
+                avatarEntryType.GetField("_spriteResourceId", flags).SetValue(avatarEntry, "avatar.custom.sprite");
+                Array avatarEntries = Array.CreateInstance(avatarEntryType, 1);
+                avatarEntries.SetValue(avatarEntry, 0);
+                avatarCatalogType.GetField("_entries", flags).SetValue(catalog, avatarEntries);
+
+                object characterEntry = Activator.CreateInstance(characterEntryType);
+                characterEntryType.GetField("_modelId", flags).SetValue(characterEntry, "character.test");
+                characterEntryType.GetField("_portraitResourceId", flags).SetValue(characterEntry, "character.test.portrait");
+                Array characterEntries = Array.CreateInstance(characterEntryType, 1);
+                characterEntries.SetValue(characterEntry, 0);
+                characterCatalogType.GetField("_entries", flags).SetValue(characterCatalog, characterEntries);
+                avatarCatalogType.GetField("_characterPortraits", flags)
+                    .SetValue(catalog, characterCatalog);
+
+                Assert.That(avatarCatalogType.GetMethod("FindResourceId")
+                    .Invoke(catalog, new object[] { "avatar.custom", "character.test", false }),
+                    Is.EqualTo("avatar.custom.sprite"));
+                Assert.That(avatarCatalogType.GetMethod("FindCharacterResourceId")
+                    .Invoke(catalog, new object[] { "character.test" }),
+                    Is.EqualTo("character.test.portrait"));
+                Assert.That(avatarCatalogType.GetMethod("FindResourceId")
+                    .Invoke(catalog, new object[] { "avatar.custom", "character.test", true }),
+                    Is.EqualTo("character.test.portrait"));
+            }
+            finally
+            {
+                Object.DestroyImmediate(catalog);
+                Object.DestroyImmediate(characterCatalog);
+            }
+        }
+
         [TestCase(true, 160L, 200L)]
         [TestCase(false, 160L, 160L)]
         public void SummaryUsesSavedExperienceDeltaInsteadOfRecalculatingRewards(bool saved, long previous, long expected)

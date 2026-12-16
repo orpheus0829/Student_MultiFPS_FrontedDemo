@@ -48,6 +48,11 @@ public sealed class PlayerAvatarCatalogSO : ScriptableObject
         PlayerAvatarEntry entry = isAI ? null : Find(avatarId);
         if (entry != null && !string.IsNullOrWhiteSpace(entry.SpriteResourceId))
             return entry.SpriteResourceId;
+        return FindCharacterResourceId(modelId);
+    }
+
+    public string FindCharacterResourceId(string modelId)
+    {
         return _characterPortraits ? _characterPortraits.FindResourceId(modelId) : string.Empty;
     }
 }

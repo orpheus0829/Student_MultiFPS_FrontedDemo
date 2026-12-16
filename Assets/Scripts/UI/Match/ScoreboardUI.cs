@@ -180,7 +180,8 @@ public sealed class ScoreboardUI : MonoBehaviour
 
     private void HandleCommand(PlayerInputCommand command)
     {
-        if (_postMatchForcedVisible || _postMatchCinematic && !_postMatchInteractive) return;
+        if (_postMatchForcedVisible || _postMatchCinematic && !_postMatchInteractive ||
+            !_postMatchInteractive && GameplayModalSession.IsAnyActiveOrReleasedThisFrame) return;
         if (command.Action != GJInputAction.Scoreboard) return;
         if (command.Phase == PlayerInputPhase.Started) SetVisible(true);
         else if (command.Phase == PlayerInputPhase.Canceled) SetVisible(false);
@@ -324,10 +325,7 @@ public sealed class ScoreboardUI : MonoBehaviour
                 true, isLocal, true, true);
             PlayerCharacterModelCtrl models = player.GetComponent<PlayerCharacterModelCtrl>();
             string modelId = models ? models.CurrentModelId : string.Empty;
-            AccountDataService account = isLocal ? AccountDataService.Current : null;
-            string avatarId = account != null ? account.AvatarId : string.Empty;
-            _rows[row].SetIdentityVisuals(
-                ResolveParticipantPortrait(avatarId, modelId, isLocal, false), null, false);
+            _rows[row].SetIdentityVisuals(ResolveParticipantPortrait(modelId), null, false);
             row++;
         }
     }
@@ -340,25 +338,14 @@ public sealed class ScoreboardUI : MonoBehaviour
         {
             modelId = models.CurrentModelId;
         }
-        Sprite portrait = ResolveParticipantPortrait(participant.AvatarId, modelId,
-            participant.IsLocalPlayer, participant.IsAI);
+        Sprite portrait = ResolveParticipantPortrait(modelId);
         row.SetIdentityVisuals(portrait, null, false);
     }
 
-    private Sprite ResolveParticipantPortrait(string avatarId, string modelId, bool isLocal, bool isAI)
+    private Sprite ResolveParticipantPortrait(string modelId)
     {
-        if (isLocal && !isAI && PlayerAvatarLocalImage.IsImportedAvatar(avatarId))
-        {
-            AccountDataService account = AccountDataService.Current;
-            Sprite imported = account != null
-                ? PlayerAvatarLocalImage.LoadImportedAvatar(account.AccountId) : null;
-            if (imported)
-            {
-                return imported;
-            }
-        }
         string portraitId = _avatarCatalog
-            ? _avatarCatalog.FindResourceId(avatarId, modelId, isAI) : string.Empty;
+            ? _avatarCatalog.FindCharacterResourceId(modelId) : string.Empty;
         return GetIdentitySprite(portraitId);
     }
 

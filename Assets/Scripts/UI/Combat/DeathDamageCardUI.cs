@@ -32,8 +32,8 @@ public sealed class DeathDamageCardUI : MonoBehaviour
     [SerializeField] private TMP_Text _healthText;
 
     [Header("头像目录")]
-    [SerializeField, ResourceId(typeof(MatchReplayPortraitCatalogSO))]
-    private string _portraitCatalogId = "ui.match.replay.portrait_catalog";
+    [SerializeField, ResourceId(typeof(PlayerAvatarCatalogSO))]
+    private string _portraitCatalogId = PlayerAvatarCatalogSO.ResourceId;
 
     private int _loadVersion;
     private string _loadedPortraitId;
@@ -53,7 +53,8 @@ public sealed class DeathDamageCardUI : MonoBehaviour
         ReleaseLoadedResources();
     }
 
-    public void Show(string playerName, string modelId, string weaponIconId,
+    public void Show(string playerName, string modelId, string avatarId,
+        bool isAI, bool isLocalPlayer, string accountId, string weaponIconId,
         float headDamage, float upperDamage, float lowerDamage,
         float remainingHealth, float maximumHealth)
     {
@@ -73,7 +74,8 @@ public sealed class DeathDamageCardUI : MonoBehaviour
         RefreshPart(_lowerBody, _lowerDamage, lowerDamage, maximumHealth);
         RefreshHealth(remainingHealth, maximumHealth);
         int version = _loadVersion;
-        _ = LoadVisualsAsync(modelId, weaponIconId, version);
+        _ = LoadVisualsAsync(modelId, avatarId, isAI, isLocalPlayer, accountId,
+            weaponIconId, version);
     }
 
     public void Hide()
@@ -122,7 +124,8 @@ public sealed class DeathDamageCardUI : MonoBehaviour
         }
     }
 
-    private async Task LoadVisualsAsync(string modelId, string weaponIconId, int version)
+    private async Task LoadVisualsAsync(string modelId, string avatarId, bool isAI,
+        bool isLocalPlayer, string accountId, string weaponIconId, int version)
     {
         try
         {
@@ -145,34 +148,43 @@ public sealed class DeathDamageCardUI : MonoBehaviour
                 if (_lowerDamage) _lowerDamage.spriteAsset = drop;
             }
 
-            if (!string.IsNullOrWhiteSpace(modelId))
+            Sprite portrait = null;
+            string portraitId = string.Empty;
+            if (!isAI && isLocalPlayer &&
+                PlayerAvatarLocalImage.IsImportedAvatar(avatarId))
             {
-                MatchReplayPortraitCatalogSO catalog = await resources
-                    .LoadAsync<MatchReplayPortraitCatalogSO>(_portraitCatalogId);
+                portrait = PlayerAvatarLocalImage.LoadImportedAvatar(accountId);
+            }
+            if (!portrait && (!string.IsNullOrWhiteSpace(avatarId) ||
+                !string.IsNullOrWhiteSpace(modelId)))
+            {
+                PlayerAvatarCatalogSO catalog = await resources
+                    .LoadAsync<PlayerAvatarCatalogSO>(_portraitCatalogId);
                 if (!this || version != _loadVersion)
                 {
-                    resources.Release<MatchReplayPortraitCatalogSO>(_portraitCatalogId);
+                    resources.Release<PlayerAvatarCatalogSO>(_portraitCatalogId);
                     return;
                 }
-                string portraitId = catalog ? catalog.FindResourceId(modelId) : string.Empty;
-                resources.Release<MatchReplayPortraitCatalogSO>(_portraitCatalogId);
+                portraitId = catalog
+                    ? catalog.FindResourceId(avatarId, modelId, isAI) : string.Empty;
+                resources.Release<PlayerAvatarCatalogSO>(_portraitCatalogId);
                 if (!string.IsNullOrWhiteSpace(portraitId))
                 {
-                    Sprite sprite = await resources.LoadAsync<Sprite>(portraitId);
+                    portrait = await resources.LoadAsync<Sprite>(portraitId);
                     if (!this || version != _loadVersion)
                     {
                         resources.Release<Sprite>(portraitId);
                         return;
                     }
                     _loadedPortraitId = portraitId;
-                    if (_portrait)
-                    {
-                        _portrait.sprite = sprite;
-                        _portrait.enabled = sprite;
-                    }
-                    if (_portraitFallback) _portraitFallback.gameObject.SetActive(!sprite);
                 }
             }
+            if (_portrait)
+            {
+                _portrait.sprite = portrait;
+                _portrait.enabled = portrait;
+            }
+            if (_portraitFallback) _portraitFallback.gameObject.SetActive(!portrait);
 
             if (!string.IsNullOrWhiteSpace(weaponIconId) &&
                 !string.IsNullOrWhiteSpace(_weaponSpriteAssetId))

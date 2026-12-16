@@ -612,9 +612,17 @@ public sealed class LocalPlayerSpectatorCtrl : MonoBehaviour
         }
         _damageByTarget.TryGetValue(killerHealth, out DamageParts parts);
         MatchParticipant killer = _match ? _match.GetParticipant(result.Instigator) : null;
+        AccountDataService account = killer != null && killer.IsLocalPlayer && !killer.IsAI
+            ? AccountDataService.Current : null;
+        string avatarId = account != null ? account.AvatarId :
+            killer != null ? killer.AvatarId : string.Empty;
         _deathDamageCard.Show(
             result.Instigator.PlayerName,
             killer != null ? killer.ConfiguredModelId : string.Empty,
+            avatarId,
+            killer != null && killer.IsAI,
+            killer != null && killer.IsLocalPlayer,
+            account != null ? account.AccountId : string.Empty,
             result.SourceIconId,
             parts != null ? parts.Head : 0f,
             parts != null ? parts.Upper : 0f,

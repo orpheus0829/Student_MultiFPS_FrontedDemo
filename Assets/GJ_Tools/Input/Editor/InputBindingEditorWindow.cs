@@ -532,7 +532,7 @@ public class InputBindingEditorWindow : EditorWindow
             case GJInputAction.Scoreboard:
                 return "战绩板";
             case GJInputAction.Interact:
-                return "互动";
+                return "交互";
             case GJInputAction.ToggleView:
                 return "切换视角";
             case GJInputAction.Settings:
@@ -541,8 +541,6 @@ public class InputBindingEditorWindow : EditorWindow
                 return "打开商城";
             case GJInputAction.DropWeapon:
                 return "丢弃武器";
-            case GJInputAction.PickupWeapon:
-                return "拾取武器";
             case GJInputAction.CycleWeapon:
                 return "切换武器";
             case GJInputAction.Slide:
@@ -561,8 +559,16 @@ public class InputBindingEditorWindow : EditorWindow
                 return "好友";
             case GJInputAction.LobbyReturnWorld:
                 return "回到自己的世界";
+            case GJInputAction.LobbyAccessories:
+                return "饰品";
+            case GJInputAction.Chat:
+                return "聊天 / 发送";
+            case GJInputAction.Signal:
+                return "信号轮盘（长按）";
+            case GJInputAction.QuickSignal:
+                return "快捷标记";
             default:
-                return id.ToString();
+                return "操作";
         }
     }
 

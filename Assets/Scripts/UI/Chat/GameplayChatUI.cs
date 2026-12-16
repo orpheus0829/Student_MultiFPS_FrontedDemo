@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
-using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
@@ -48,7 +47,7 @@ public sealed class GameplayChatUI : MonoBehaviour
 
     private char ValidateChatCharacter(string text, int position, char value)
     {
-        if (!_open || !InputMgr.instance || !IsChannelTogglePressed(InputMgr.instance))
+        if (!_open || !InputMgr.instance || !IsScoreboardPressed(InputMgr.instance))
             return value;
         if (_context == "Match" && _channelChangedFrame != Time.frameCount)
         {
@@ -107,7 +106,7 @@ public sealed class GameplayChatUI : MonoBehaviour
                 Close(true);
                 return;
             }
-            if (_context == "Match" && IsChannelTogglePressed(manager) &&
+            if (_context == "Match" && IsScoreboardPressed(manager) &&
                 _channelChangedFrame != Time.frameCount)
             {
                 _channelChangedFrame = Time.frameCount;
@@ -139,14 +138,9 @@ public sealed class GameplayChatUI : MonoBehaviour
         }
     }
 
-    private bool IsChannelTogglePressed(InputMgr manager)
+    private bool IsScoreboardPressed(InputMgr manager)
     {
-        if (manager.WasPressedThisFrame(GJInputAction.ChatToggleChannel)) return true;
-
-        var action = manager.GetAction(GJInputAction.ChatToggleChannel);
-        return action != null && action.bindings.Count > 0 &&
-            action.bindings[0].effectivePath == "<Keyboard>/tab" &&
-            Keyboard.current != null && Keyboard.current.tabKey.wasPressedThisFrame;
+        return manager.WasPressedThisFrame(GJInputAction.Scoreboard);
     }
 
     private bool CanOpen()

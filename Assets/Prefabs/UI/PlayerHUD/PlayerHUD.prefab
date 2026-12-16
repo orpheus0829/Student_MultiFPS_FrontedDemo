@@ -8727,7 +8727,7 @@ MonoBehaviour:
   _healthTrack: {fileID: 8362766434490659904}
   _healthFill: {fileID: 7538795220478020769}
   _healthText: {fileID: 9145792959138299609}
-  _portraitCatalogId: ui.match.replay.portrait_catalog
+  _portraitCatalogId: profile.avatar.catalog
 --- !u!114 &4171474819733625810
 MonoBehaviour:
   m_ObjectHideFlags: 0

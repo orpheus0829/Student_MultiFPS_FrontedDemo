@@ -358,7 +358,7 @@ public sealed class MyProfileMenuUI : MonoBehaviour
             row.Bind(i + 1, displayName, player.Kills, player.Deaths, player.Assists, player.Score,
                 player.Team == record.LocalTeam, player.Slot == record.LocalSlot, true, false, false);
             row.SetIdentityVisuals(null, null, false);
-            _ = LoadDetailIdentityAsync(row, player, record.LocalSlot,
+            _ = LoadDetailIdentityAsync(row, player,
                 record.ShowsPrimaryWeaponSilhouette, _openVersion, detailVersion);
         }
     }
@@ -1001,7 +1001,7 @@ public sealed class MyProfileMenuUI : MonoBehaviour
     }
 
     private async Task LoadDetailIdentityAsync(ScoreboardPlayerRowUI row, MatchHistoryPlayerRecord player,
-        int localSlot, bool showWeapon, int version, int detailVersion)
+        bool showWeapon, int version, int detailVersion)
     {
         try
         {
@@ -1010,17 +1010,8 @@ public sealed class MyProfileMenuUI : MonoBehaviour
             {
                 return;
             }
-            Sprite portrait = null;
-            if (!player.IsAI && player.Slot == localSlot &&
-                PlayerAvatarLocalImage.IsImportedAvatar(player.AvatarId))
-            {
-                portrait = LoadImportedAvatarSprite();
-            }
-            if (!portrait)
-            {
-                portrait = await LoadSpriteAsync(catalog.FindResourceId(
-                    player.AvatarId, player.ModelId, player.IsAI));
-            }
+            Sprite portrait = await LoadSpriteAsync(
+                catalog.FindCharacterResourceId(player.ModelId));
             Sprite weapon = null;
             string weaponId = player.SelectedPrimaryWeaponResourceId;
             if (showWeapon && !string.IsNullOrWhiteSpace(weaponId) && IsCurrent(version))
@@ -1366,9 +1357,18 @@ public sealed class MyProfileMenuUI : MonoBehaviour
             {
                 return;
             }
-            Sprite portrait = catalog
-                ? await LoadSpriteAsync(catalog.FindResourceId(string.Empty, record.ModelId, true))
-                : null;
+            Sprite portrait = null;
+            if (PlayerAvatarLocalImage.IsImportedAvatar(_account.AvatarId))
+            {
+                portrait = LoadImportedAvatarSprite();
+            }
+            if (!portrait && catalog)
+            {
+                string portraitId = catalog.FindResourceId(_account.AvatarId,
+                    _account.LastModelId);
+                if (!string.IsNullOrWhiteSpace(portraitId))
+                    portrait = await LoadSpriteAsync(portraitId);
+            }
             Sprite preview = await mapTask;
             if (IsCurrent(version) && card)
             {
