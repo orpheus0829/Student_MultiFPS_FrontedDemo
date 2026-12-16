@@ -17,6 +17,69 @@ namespace GunDemo.Tests
         private const string ReplayTracerPath =
             "Assets/Prefabs/Effects/Weapons/HovlBulletTracer.prefab";
 
+        [TestCase(true, 160L, 200L)]
+        [TestCase(false, 160L, 160L)]
+        public void SummaryUsesSavedExperienceDeltaInsteadOfRecalculatingRewards(bool saved, long previous, long expected)
+        {
+            Type recordType = Type.GetType("MatchHistoryRecord, Assembly-CSharp", true);
+            Type weaponType = Type.GetType("AccountWeaponProficiency, Assembly-CSharp", true);
+            Type summaryType = Type.GetType("MatchPostGameSummary, Assembly-CSharp", true);
+            string json = "{\"_localSlot\":1,\"_players\":[{\"_slot\":1,\"_kills\":8,\"_deaths\":3,\"_assists\":2,\"_weaponStatistics\":[{\"WeaponId\":\"weapon.ak.data\",\"Kills\":8},{\"WeaponId\":\"weapon.kolibri.data\",\"Kills\":2}]}]}";
+            object record = JsonUtility.FromJson(json, recordType);
+            Array before = Array.CreateInstance(weaponType, 1);
+            Array after = Array.CreateInstance(weaponType, 1);
+            before.SetValue(JsonUtility.FromJson("{\"WeaponId\":\"weapon.ak.data\",\"Experience\":" + previous + "}", weaponType), 0);
+            after.SetValue(JsonUtility.FromJson("{\"WeaponId\":\"weapon.ak.data\",\"Experience\":200}", weaponType), 0);
+            object summary = Activator.CreateInstance(summaryType, new object[] { "preview", record, before, after, saved });
+            object[] rewards = ((IEnumerable)summaryType.GetProperty("Weapons").GetValue(summary)).Cast<object>().ToArray();
+            Assert.That(rewards.Length, Is.EqualTo(1));
+            Assert.That(rewards[0].GetType().GetProperty("PreviousExperience").GetValue(rewards[0]), Is.EqualTo(previous));
+            Assert.That(rewards[0].GetType().GetProperty("CurrentExperience").GetValue(rewards[0]), Is.EqualTo(expected));
+            Assert.That(rewards[0].GetType().GetProperty("GainedExperience").GetValue(rewards[0]), Is.EqualTo(expected - previous));
+            Assert.That(summaryType.GetProperty("Kills").GetValue(summary), Is.EqualTo(8));
+            Assert.That(summaryType.GetProperty("Deaths").GetValue(summary), Is.EqualTo(3));
+            Assert.That(summaryType.GetProperty("Assists").GetValue(summary), Is.EqualTo(2));
+        }
+
+        [Test]
+        public void PostMatchScoreboardStartsHiddenRespondsToCommandsAndRestoresItsParent()
+        {
+            Type boardType = Type.GetType("ScoreboardUI, Assembly-CSharp", true);
+            Type commandType = Type.GetType("PlayerInputCommand, Assembly-CSharp", true);
+            Type actionType = Type.GetType("GJInputAction, Assembly-CSharp", true);
+            Type phaseType = Type.GetType("PlayerInputPhase, Assembly-CSharp", true);
+            GameObject root = new GameObject("PostMatchScoreboardTest");
+            root.SetActive(false);
+            try
+            {
+                Component board = root.AddComponent(boardType);
+                GameObject panel = new GameObject("Panel", typeof(RectTransform));
+                panel.transform.SetParent(root.transform, false);
+                GameObject destination = new GameObject("Result", typeof(RectTransform));
+                destination.transform.SetParent(root.transform, false);
+                BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
+                boardType.GetField("_panel", flags).SetValue(board, panel);
+                MethodInfo command = boardType.GetMethod("HandleCommand", flags);
+                object started = Activator.CreateInstance(commandType, new object[]
+                    { Enum.Parse(actionType, "Scoreboard"), Enum.Parse(phaseType, "Started"), Vector2.zero });
+                object canceled = Activator.CreateInstance(commandType, new object[]
+                    { Enum.Parse(actionType, "Scoreboard"), Enum.Parse(phaseType, "Canceled"), Vector2.zero });
+                boardType.GetMethod("SetPostMatchCinematic").Invoke(board, new object[] { true });
+                command.Invoke(board, new[] { started });
+                Assert.That(panel.activeSelf, Is.False);
+                boardType.GetMethod("EnablePostMatchScoreboard").Invoke(board, new object[] { destination.transform });
+                Assert.That(panel.activeSelf, Is.False);
+                Assert.That(panel.transform.parent, Is.EqualTo(destination.transform));
+                command.Invoke(board, new[] { started });
+                Assert.That(panel.activeSelf, Is.True);
+                command.Invoke(board, new[] { canceled });
+                Assert.That(panel.activeSelf, Is.False);
+                boardType.GetMethod("SetPostMatchVisible").Invoke(board, new object[] { false });
+                Assert.That(panel.transform.parent, Is.EqualTo(root.transform));
+            }
+            finally { Object.DestroyImmediate(root); }
+        }
+
         [Test]
         public void VictoryTitleDoesNotStartBuildingTheReplayWorld()
         {

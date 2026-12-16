@@ -149,6 +149,67 @@ namespace GunDemo.Tests
         }
 
         [Test]
+        public void PostMatchReplaySelection_MarksTheBestPersonalReplayEvenWithoutKills()
+        {
+            object first = CreateParticipant(0, "第一位");
+            object second = CreateParticipant(1, "第二位");
+            second.GetType().GetField("_score", BindingFlags.Instance | BindingFlags.NonPublic)
+                .SetValue(second, 50);
+            object config = Activator.CreateInstance(GetRuntimeType("MatchHighlightConfig"),
+                new object[] { null });
+            object recorder = Activator.CreateInstance(GetRuntimeType("MatchReplayRecorder"),
+                new[] { config });
+            Type recorderType = recorder.GetType();
+            BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
+            try
+            {
+                SeedInputRecorder(recorder, 0, 20d);
+                IList bootstraps = (IList)recorderType.GetField("_bootstraps", flags).GetValue(recorder);
+                IList actors = (IList)bootstraps[0].GetType().GetField("Actors").GetValue(bootstraps[0]);
+                IList instructions = (IList)recorderType.GetField("_instructions", flags).GetValue(recorder);
+                instructions.Clear();
+                instructions.Add(CreateOperationInstruction(0, 0d, 0L, "Input"));
+                instructions.Add(CreateOperationInstruction(0, 8d, 1L, "Input"));
+                instructions.Add(CreateOperationInstruction(1, 20d, 2L, "Input"));
+                for (int slot = 0; slot < 2; slot++)
+                {
+                    object actor = Activator.CreateInstance(GetRuntimeType("MatchReplayActorBootstrap"));
+                    actor.GetType().GetField("Slot").SetValue(actor, slot);
+                    actors.Add(actor);
+                }
+
+                IList roster = (IList)Activator.CreateInstance(typeof(List<>).MakeGenericType(
+                    GetRuntimeType("MatchParticipant")));
+                roster.Add(first);
+                roster.Add(second);
+                IDictionary clips = (IDictionary)recorderType.GetMethod("BuildPersonalClips")
+                    .Invoke(recorder, new object[] { null, roster });
+                MethodInfo select = GetRuntimeType("MatchManager").GetMethod(
+                    "SelectAndMarkPostMatchBestReplayClip", BindingFlags.Static | BindingFlags.NonPublic);
+
+                object selected = select.Invoke(null, new object[] { null, clips, roster });
+                Assert.That(GetProperty<int>(first, "Kills"), Is.Zero);
+                Assert.That(GetProperty<int>(second, "Kills"), Is.Zero);
+                Assert.That(clips.Count, Is.EqualTo(2));
+                Assert.That(selected, Is.SameAs(clips[1]));
+                Assert.That(GetProperty<string>(clips[0], "Title"), Is.EqualTo("亮眼表现"));
+                Assert.That(GetProperty<string>(clips[1], "Title"), Is.EqualTo("全场最佳"));
+
+                object bestPeak = Activator.CreateInstance(
+                    GetRuntimeType("MatchHighlightPeak"),
+                    new object[] { first, 100f, 18d, 17d, 1, 0, "weapon.test", false, null });
+                selected = select.Invoke(null, new[] { bestPeak, clips, roster });
+                Assert.That(selected, Is.SameAs(clips[0]));
+                Assert.That(GetProperty<string>(clips[0], "Title"), Is.EqualTo("全场最佳"));
+                Assert.That(GetProperty<string>(clips[1], "Title"), Is.EqualTo("亮眼表现"));
+            }
+            finally
+            {
+                recorderType.GetMethod("Reset").Invoke(recorder, null);
+            }
+        }
+
+        [Test]
         public void PersonalReplayBootstrapPruning_PreservesEverySelectedRound()
         {
             object config = Activator.CreateInstance(GetRuntimeType("MatchHighlightConfig"),
@@ -347,6 +408,10 @@ namespace GunDemo.Tests
                     Is.EqualTo(1));
                 Assert.That(clip.GetType().GetField("HighlightOwnerSlot").GetValue(clip),
                     Is.EqualTo(0));
+                Assert.That(clip.GetType().GetField("HighlightPlayerName").GetValue(clip),
+                    Is.EqualTo("本地玩家"));
+                Assert.That(clip.GetType().GetField("Kind").GetValue(clip).ToString(),
+                    Is.EqualTo("MatchBest"));
                 Assert.That(clip.GetType().GetField("FinalKills").GetValue(clip),
                     Is.EqualTo(1));
                 Assert.That(GetProperty<bool>(clip, "IsValid"), Is.True);

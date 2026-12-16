@@ -121,6 +121,50 @@ namespace GunDemo.Tests
         }
 
         [Test]
+        public void PossessedWeaponProgressIsRecordedOnController()
+        {
+            Component ownerInfo = CreatePlayer("Controller", out Component ownerScore, out Component ownerHealth);
+            Component actorInfo = CreatePlayer("Possessed AI", out Component actorScore, out Component actorHealth);
+            CreatePlayer("Victim", out Component unusedVictimScore, out Component victimHealth);
+            object owner = CreateMatchParticipant(0, 0, "Controller", false, true,
+                ownerInfo, ownerHealth);
+            object actor = CreateMatchParticipant(1, 0, "Possessed AI", true, false,
+                actorInfo, actorHealth);
+            object request = CreateDamageRequest(victimHealth, 200f);
+            SetProperty(request, "Instigator", actorInfo);
+            SetProperty(request, "SourceId", "weapon.test.rifle");
+            SetProperty(request, "SourceName", "测试步枪");
+            SetProperty(request, "SourceIconId", "weapon.test.rifle.silhouette");
+            SetProperty(request, "SourceWeaponCategory",
+                Enum.Parse(GetRuntimeType("WeaponCategory"), "AssaultRifle"));
+            SetProperty(request, "KillReasons",
+                Enum.Parse(GetRuntimeType("DamageKillReason"), "Headshot"));
+            SetProperty(request, "BaseHitScore", 20f);
+            SetProperty(request, "KillBonus", 100f);
+
+            object result = ApplyDamage(request);
+            Assert.That(GetProperty(result, "Outcome").ToString(), Is.EqualTo("Kill"));
+
+            MethodInfo recordProgress = GetRuntimeType("MatchManager").GetMethod(
+                "RecordPossessedWeaponProgress", BindingFlags.Static | BindingFlags.NonPublic);
+            Assert.That(recordProgress, Is.Not.Null);
+            recordProgress.Invoke(null, new[] { owner, actor, result, (object)140, true });
+
+            System.Collections.IList statistics = (System.Collections.IList)Invoke(
+                ownerScore, "CaptureWeaponStatistics");
+            Assert.That(statistics.Count, Is.EqualTo(1));
+            object weapon = statistics[0];
+            Assert.That(weapon.GetType().GetField("WeaponId").GetValue(weapon),
+                Is.EqualTo("weapon.test.rifle"));
+            Assert.That((int)weapon.GetType().GetField("Score").GetValue(weapon),
+                Is.EqualTo(GetProperty<int>(result, "AwardedScore") + 140));
+            Assert.That((int)weapon.GetType().GetField("Kills").GetValue(weapon), Is.EqualTo(1));
+            MethodInfo getKillReasonCount = weapon.GetType().GetMethod("GetKillReasonCount");
+            object headshot = Enum.Parse(GetRuntimeType("DamageKillReason"), "Headshot");
+            Assert.That((int)getKillReasonCount.Invoke(weapon, new[] { headshot }), Is.EqualTo(1));
+        }
+
+        [Test]
         public void EmptyInstigatorCanKillWithoutAwardingScore()
         {
             CreatePlayer("Victim", out Component victimScore, out Component victimHealth);
@@ -320,6 +364,31 @@ namespace GunDemo.Tests
             health = AddComponent(player, "CharacterHealth");
             InvokeNonPublic(health, "Awake");
             return player;
+        }
+
+        private object CreateMatchParticipant(int slot, int team, string playerName,
+            bool isAI, bool isLocalPlayer, Component info, Component health)
+        {
+            Type slotType = GetRuntimeType("MatchSlotConfig");
+            object difficulty = Enum.Parse(GetRuntimeType("AIDifficulty"), "Normal");
+            object slotConfig = Activator.CreateInstance(slotType, new object[]
+            {
+                slot, team, playerName, isAI, isLocalPlayer, string.Empty,
+                difficulty, string.Empty, null
+            });
+            Type participantType = GetRuntimeType("MatchParticipant");
+            ConstructorInfo constructor = participantType.GetConstructor(
+                BindingFlags.Instance | BindingFlags.NonPublic,
+                null,
+                new[] { slotType },
+                null);
+            Assert.That(constructor, Is.Not.Null);
+            object participant = constructor.Invoke(new[] { slotConfig });
+            MethodInfo bind = participantType.GetMethod(
+                "Bind", BindingFlags.Instance | BindingFlags.NonPublic);
+            Assert.That(bind, Is.Not.Null);
+            bind.Invoke(participant, new object[] { info, health });
+            return participant;
         }
 
         private GameObject CreateObject(string objectName)

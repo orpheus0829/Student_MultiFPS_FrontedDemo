@@ -533,35 +533,8 @@ public static class MatchPostGameContentBuilder
         killFeedback.outlineColor = Color.black;
         killFeedback.outlineWidth = 0.25f;
 
-        GameObject resultRoot = UiChild(canvasObject.transform, "最终结算");
-        RectTransform resultRect = resultRoot.GetComponent<RectTransform>();
-        Stretch(resultRect);
-        Image resultBackground = resultRoot.AddComponent<Image>();
-        resultBackground.color = new Color(0.018f, 0.02f, 0.025f, 1f);
-        TMP_Text resultTitle = CreateText(resultRect, "结算标题", 34f, TextAlignmentOptions.Center);
-        resultTitle.text = "比赛总结";
-        resultTitle.rectTransform.anchorMin = new Vector2(0f, 1f);
-        resultTitle.rectTransform.anchorMax = new Vector2(1f, 1f);
-        resultTitle.rectTransform.pivot = new Vector2(0.5f, 1f);
-        resultTitle.rectTransform.anchoredPosition = new Vector2(0f, -34f);
-        resultTitle.rectTransform.sizeDelta = new Vector2(0f, 64f);
-
-        GameObject buttonLayer = UiChild(resultRect, "结算按钮层");
-        Stretch(buttonLayer.GetComponent<RectTransform>());
-        Canvas buttonCanvas = buttonLayer.AddComponent<Canvas>();
-        buttonCanvas.overrideSorting = true;
-        buttonCanvas.sortingOrder = 7200;
-        buttonLayer.AddComponent<GraphicRaycaster>();
-        Button returnButton = CreateButton(
-            buttonLayer.transform,
-            "确认返回大厅",
-            new Color(0.95f, 0.72f, 0.08f, 1f));
-        RectTransform returnRect = returnButton.GetComponent<RectTransform>();
-        returnRect.anchorMin = new Vector2(0.5f, 0f);
-        returnRect.anchorMax = new Vector2(0.5f, 0f);
-        returnRect.pivot = new Vector2(0.5f, 0f);
-        returnRect.anchoredPosition = new Vector2(0f, 40f);
-        returnRect.sizeDelta = new Vector2(400f, 82f);
+        GameObject resultRoot = CreateResultSummary(ui, canvasObject.transform);
+        Button returnButton = resultRoot.transform.Find("结算按钮层/确认返回大厅").GetComponent<Button>();
 
         black.transform.SetAsLastSibling();
         white.transform.SetAsLastSibling();
@@ -595,6 +568,200 @@ public static class MatchPostGameContentBuilder
         serialized.FindProperty("_returnButton").objectReferenceValue = returnButton;
         serialized.ApplyModifiedPropertiesWithoutUndo();
         return ui;
+    }
+
+    [MenuItem("工具/Gun Demo/对局/更新赛后总结面板")]
+    public static void UpdateResultSummary()
+    {
+        GameObject root = PrefabUtility.LoadPrefabContents(StagePrefabPath);
+        try
+        {
+            MatchPostGameUI ui = root.GetComponentInChildren<MatchPostGameUI>(true);
+            SerializedObject serialized = new SerializedObject(ui);
+            GameObject oldResult = serialized.FindProperty("_resultRoot").objectReferenceValue as GameObject;
+            if (oldResult) UnityEngine.Object.DestroyImmediate(oldResult);
+            CreateResultSummary(ui, ui.transform);
+            PrefabUtility.SaveAsPrefabAsset(root, StagePrefabPath);
+        }
+        finally { PrefabUtility.UnloadPrefabContents(root); }
+    }
+
+    private static GameObject CreateResultSummary(MatchPostGameUI ui, Transform parent)
+    {
+        Color background = new Color32(19, 20, 22, 255);
+        Color cardColor = new Color32(31, 32, 36, 255);
+        Color rowColor = new Color32(48, 48, 52, 255);
+        Color muted = new Color32(184, 187, 194, 255);
+        Color accent = new Color32(244, 192, 72, 255);
+        GameObject root = UiChild(parent, "最终结算");
+        Stretch(root.GetComponent<RectTransform>());
+        root.AddComponent<Image>().color = background;
+        RectTransform card = UiChild(root.transform, "比赛总结面板").GetComponent<RectTransform>();
+        card.anchorMin = card.anchorMax = new Vector2(0.5f, 0.5f);
+        card.anchoredPosition = new Vector2(0f, 24f);
+        card.sizeDelta = new Vector2(1560f, 900f);
+        RoundedRectGraphic cardGraphic = card.gameObject.AddComponent<RoundedRectGraphic>();
+        cardGraphic.Radius = 24f;
+        cardGraphic.color = cardColor;
+
+        RectTransform avatar = ResultBox(card, "玩家头像边框", 48f, 40f, 88f, 88f, 20f, rowColor);
+        avatar.gameObject.AddComponent<Mask>().showMaskGraphic = true;
+        Image portrait = CreateImage(avatar, "玩家头像", Color.white);
+        Stretch(portrait.rectTransform);
+        portrait.preserveAspect = true;
+        portrait.raycastTarget = false;
+        TMP_Text fallback = ResultText(avatar, "头像占位", "?", 36f, 0f, 0f, 88f, 88f, Color.white);
+        fallback.alignment = TextAlignmentOptions.Center;
+        TMP_Text name = ResultText(card, "玩家名字", "玩家", 34f, 160f, 56f, 300f, 50f, Color.white);
+        name.fontStyle = FontStyles.Bold;
+        TMP_Text title = ResultText(card, "结算标题", "比赛总结", 54f, 480f, 42f, 600f, 82f, accent);
+        title.alignment = TextAlignmentOptions.Center;
+        title.fontStyle = FontStyles.Bold;
+        ResultBox(card, "页眉分界线", 48f, 151f, 1464f, 2f, 1f, rowColor);
+        ResultText(card, "熟练度标题", "枪械熟练度", 27f, 48f, 176f, 600f, 42f, Color.white).fontStyle = FontStyles.Bold;
+
+        RectTransform viewport = UiChild(card, "熟练度滚动视口").GetComponent<RectTransform>();
+        ResultRect(viewport, 48f, 232f, 1464f, 358f);
+        viewport.gameObject.AddComponent<RectMask2D>();
+        Image scrollHit = viewport.gameObject.AddComponent<Image>();
+        scrollHit.color = Color.clear;
+        ScrollRect scroll = viewport.gameObject.AddComponent<ScrollRect>();
+        scroll.horizontal = false;
+        scroll.movementType = ScrollRect.MovementType.Clamped;
+        scroll.scrollSensitivity = 38f;
+        scroll.viewport = viewport;
+        RectTransform content = UiChild(viewport, "枪械奖励列表").GetComponent<RectTransform>();
+        content.anchorMin = new Vector2(0f, 1f);
+        content.anchorMax = new Vector2(1f, 1f);
+        content.pivot = new Vector2(0.5f, 1f);
+        content.sizeDelta = Vector2.zero;
+        VerticalLayoutGroup layout = content.gameObject.AddComponent<VerticalLayoutGroup>();
+        layout.spacing = 12f;
+        layout.childControlWidth = true;
+        layout.childControlHeight = true;
+        layout.childForceExpandWidth = true;
+        layout.childForceExpandHeight = false;
+        content.gameObject.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+        scroll.content = content;
+        RectTransform template = ResultBox(content, "枪械熟练度行模板", 0f, 0f, 1464f, 108f, 14f, rowColor);
+        LayoutElement rowLayout = template.gameObject.AddComponent<LayoutElement>();
+        rowLayout.minHeight = rowLayout.preferredHeight = 108f;
+        Image icon = CreateImage(template, "枪械剪影", Color.white);
+        ResultRect(icon.rectTransform, 24f, 22f, 184f, 64f);
+        icon.preserveAspect = true;
+        icon.raycastTarget = false;
+        ResultText(template, "枪械名称", "枪械", 26f, 246f, 12f, 770f, 40f, Color.white);
+        ResultText(template, "熟练度等级", "Lv.1", 24f, 1078f, 12f, 120f, 40f, Color.white);
+        TMP_Text rewardGain = ResultText(template, "本局经验", "+0  XP", 25f, 1200f, 12f, 240f, 40f, accent);
+        rewardGain.alignment = TextAlignmentOptions.Right;
+        rewardGain.rectTransform.pivot = new Vector2(0.5f, 0.5f);
+        rewardGain.rectTransform.anchoredPosition = new Vector2(1320f, -32f);
+        RectTransform track = ResultBox(template, "熟练度进度", 246f, 68f, 1012f, 12f, 6f, new Color32(25, 26, 29, 255));
+        Slider progress = track.gameObject.AddComponent<Slider>();
+        progress.interactable = false;
+        progress.transition = Selectable.Transition.None;
+        progress.navigation = new Navigation { mode = Navigation.Mode.None };
+        RectTransform fill = UiChild(track, "填充").GetComponent<RectTransform>();
+        Stretch(fill);
+        RoundedRectGraphic fillGraphic = fill.gameObject.AddComponent<RoundedRectGraphic>();
+        fillGraphic.Radius = 6f;
+        fillGraphic.color = accent;
+        fillGraphic.raycastTarget = false;
+        progress.fillRect = fill;
+        progress.targetGraphic = fillGraphic;
+        progress.minValue = 0f;
+        progress.maxValue = 1f;
+        ResultText(template, "等级经验", "0 / 80", 18f, 1276f, 55f, 164f, 38f, Color.white).alignment = TextAlignmentOptions.Right;
+        template.gameObject.SetActive(false);
+        TMP_Text empty = ResultText(viewport, "无枪械经验", "本局暂无枪械熟练度收益", 24f, 0f, 90f, 1464f, 80f, Color.white);
+        empty.alignment = TextAlignmentOptions.Center;
+
+        ResultBox(card, "数据分界线", 48f, 620f, 1464f, 2f, 1f, rowColor);
+        TMP_Text[] values = new TMP_Text[3];
+        string[] captions = { "击杀", "死亡", "助攻" };
+        for (int i = 0; i < 3; i++)
+        {
+            float x = 48f + i * 496f;
+            RectTransform stat = UiChild(card, captions[i] + "统计").GetComponent<RectTransform>();
+            ResultRect(stat, x, 650f, 472f, 190f);
+            TMP_Text statLabel = ResultText(stat, "名称", captions[i], 26f, 0f, 20f, 472f, 38f, Color.white);
+            statLabel.alignment = TextAlignmentOptions.Center;
+            values[i] = ResultText(stat, "数值", "0", 78f, 0f, 64f, 472f, 110f, i == 0 ? accent : Color.white);
+            values[i].alignment = TextAlignmentOptions.Center;
+            values[i].fontStyle = FontStyles.Bold;
+        }
+        GameObject buttonLayer = UiChild(root.transform, "结算按钮层");
+        Stretch(buttonLayer.GetComponent<RectTransform>());
+        Canvas buttonCanvas = buttonLayer.AddComponent<Canvas>();
+        buttonCanvas.overrideSorting = true;
+        buttonCanvas.sortingOrder = 7200;
+        buttonLayer.AddComponent<GraphicRaycaster>();
+        Button returnButton = CreateButton(buttonLayer.transform, "确认返回大厅", accent);
+        RectTransform returnRect = returnButton.GetComponent<RectTransform>();
+        returnRect.anchorMin = returnRect.anchorMax = new Vector2(1f, 0f);
+        returnRect.pivot = new Vector2(1f, 0f);
+        returnRect.anchoredPosition = new Vector2(-180f, 24f);
+        returnRect.sizeDelta = new Vector2(300f, 62f);
+        UnityEngine.Object.DestroyImmediate(returnButton.GetComponent<Image>());
+        RoundedRectGraphic buttonGraphic = returnButton.gameObject.AddComponent<RoundedRectGraphic>();
+        buttonGraphic.Radius = 12f;
+        buttonGraphic.color = accent;
+        returnButton.targetGraphic = buttonGraphic;
+        TMP_Text buttonLabel = returnButton.GetComponentInChildren<TMP_Text>();
+        buttonLabel.fontSize = 24f;
+        buttonLabel.color = new Color32(27, 25, 20, 255);
+        buttonLabel.transform.SetAsLastSibling();
+        TMP_Text prompt = ResultText(buttonLayer.transform, "战绩按键提示", "战绩按键 · 查看对局战绩", 21f, 180f, 0f, 950f, 62f, muted);
+        prompt.rectTransform.anchorMin = prompt.rectTransform.anchorMax = new Vector2(0f, 0f);
+        prompt.rectTransform.pivot = Vector2.zero;
+        prompt.rectTransform.anchoredPosition = new Vector2(180f, 24f);
+        RectTransform scoreboard = UiChild(root.transform, "赛后战绩层").GetComponent<RectTransform>();
+        Stretch(scoreboard);
+        Canvas scoreboardCanvas = scoreboard.gameObject.AddComponent<Canvas>();
+        scoreboardCanvas.overrideSorting = true;
+        scoreboardCanvas.sortingOrder = 7100;
+        scoreboard.gameObject.AddComponent<GraphicRaycaster>();
+
+        SerializedObject serialized = new SerializedObject(ui);
+        string[] fields = { "_resultRoot", "_returnButton", "_scoreboardRoot", "_resultPortrait", "_resultPortraitFallback", "_resultPlayerName", "_resultKills", "_resultDeaths", "_resultAssists", "_scoreboardPrompt", "_weaponRewardContent", "_weaponRewardTemplate", "_emptyWeaponRewards", "_weaponRewardScroll" };
+        UnityEngine.Object[] objects = { root, returnButton, scoreboard, portrait, fallback, name, values[0], values[1], values[2], prompt, content, template, empty.gameObject, scroll };
+        for (int i = 0; i < fields.Length; i++) serialized.FindProperty(fields[i]).objectReferenceValue = objects[i];
+        serialized.ApplyModifiedPropertiesWithoutUndo();
+        root.SetActive(false);
+        return root;
+    }
+
+    private static void ResultRect(RectTransform rect, float x, float y, float width, float height)
+    {
+        rect.anchorMin = rect.anchorMax = new Vector2(0f, 1f);
+        rect.pivot = new Vector2(0f, 1f);
+        rect.anchoredPosition = new Vector2(x, -y);
+        rect.sizeDelta = new Vector2(width, height);
+    }
+
+    private static RectTransform ResultBox(Transform parent, string name, float x, float y,
+        float width, float height, float radius, Color color)
+    {
+        RectTransform rect = UiChild(parent, name).GetComponent<RectTransform>();
+        ResultRect(rect, x, y, width, height);
+        RoundedRectGraphic graphic = rect.gameObject.AddComponent<RoundedRectGraphic>();
+        graphic.Radius = radius;
+        graphic.color = color;
+        graphic.raycastTarget = false;
+        return rect;
+    }
+
+    private static TMP_Text ResultText(Transform parent, string name, string value, float fontSize,
+        float x, float y, float width, float height, Color color)
+    {
+        TMP_Text text = CreateText(parent, name, fontSize, TextAlignmentOptions.MidlineLeft);
+        ResultRect(text.rectTransform, x, y, width, height);
+        text.text = value;
+        text.color = color;
+        text.raycastTarget = false;
+        text.textWrappingMode = TextWrappingModes.NoWrap;
+        text.overflowMode = TextOverflowModes.Ellipsis;
+        return text;
     }
 
     private static GameObject CreateReplayPlayerCard(

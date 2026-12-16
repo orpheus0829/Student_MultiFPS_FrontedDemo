@@ -119,6 +119,11 @@ public sealed class CombatScore : MonoBehaviour
         ScoreChanged?.Invoke(0, _totalScore);
     }
 
+    public void ResetWeaponKillStreak()
+    {
+        _currentKillStreak = 0;
+    }
+
     private void ReceiveDamageResult(DamageResult result)
     {
         if (result == null || !_playerInfo) return;

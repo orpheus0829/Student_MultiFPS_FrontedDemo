@@ -446,9 +446,19 @@ public sealed class MatchPostGameStage : MonoBehaviour
         GameplayEventSystemUtility.Ensure();
         _resultModal = new GameplayModalSession(this, resultPlayer);
         _resultModal.Acquire();
+        Task settlement = _match ? _match.MatchHistorySaveTask : null;
+        while (settlement != null && !settlement.IsCompleted) yield return null;
+        if (_ui && _match && _match.LocalMatchSummary != null)
+        {
+            Task prepare = _ui.PrepareSummaryAsync(_match.LocalMatchSummary);
+            while (!prepare.IsCompleted) yield return null;
+            if (prepare.IsFaulted) Debug.LogWarning("赛后总结图片读取失败：" + prepare.Exception.GetBaseException().Message);
+        }
         _ui?.SetResultVisible(true);
-        ShowFinalScoreboard();
+        EnableFinalScoreboard();
         yield return FadeBlack(0f, _fastRevealDuration);
+        if (_match && _match.LocalMatchSummary != null && !_match.LocalMatchSummary.RewardsSaved)
+            WordNote.ShowTransient("本场战绩与熟练度保存失败", 3f);
         if (!string.IsNullOrEmpty(_replayFailureNotice))
         {
             WordNote.ShowTransient(_replayFailureNotice, 3f);
@@ -1379,15 +1389,13 @@ public sealed class MatchPostGameStage : MonoBehaviour
         _cameraStates.Clear();
     }
 
-    private void ShowFinalScoreboard()
+    private void EnableFinalScoreboard()
     {
         ScoreboardUI scoreboard = _scoreboard ? _scoreboard :
             FindFirstObjectByType<ScoreboardUI>(FindObjectsInactive.Include);
         if (scoreboard)
         {
-            scoreboard.SetPostMatchCinematic(true);
-            scoreboard.SetPostMatchParent(_ui ? _ui.ResultRoot : null);
-            scoreboard.SetPostMatchVisible(true);
+            scoreboard.EnablePostMatchScoreboard(_ui ? _ui.ScoreboardRoot : null);
         }
     }
 

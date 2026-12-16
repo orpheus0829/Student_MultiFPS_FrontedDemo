@@ -174,6 +174,7 @@ public sealed class MatchManager : BaseMgr<MatchManager>
         get { return _personalReplayClips; }
     }
     public Task MatchHistorySaveTask { get { return _matchHistorySaveTask; } }
+    public MatchPostGameSummary LocalMatchSummary { get; private set; }
     public MatchParticipant LocalParticipant
     {
         get
@@ -376,6 +377,7 @@ public sealed class MatchManager : BaseMgr<MatchManager>
         LocalChatService.Clear("Match");
         _matchSceneHandle = SceneManager.GetActiveScene().handle;
         _matchHistorySaveTask = null;
+        LocalMatchSummary = null;
         _localMatchSettled = false;
         _config = config;
         _historyAccountId = AccountDataService.ActiveAccountId;
@@ -583,10 +585,59 @@ public sealed class MatchManager : BaseMgr<MatchManager>
             _personalReplayClips.Add(entry.Key, entry.Value);
         }
 
-        MatchHighlightPeak best = BestHighlight;
-        _bestReplayClip = best != null &&
-            _personalReplayClips.TryGetValue(best.ParticipantSlot, out MatchReplayClip winner)
-            ? winner : null;
+        _bestReplayClip = SelectAndMarkPostMatchBestReplayClip(
+            BestHighlight, _personalReplayClips, _roster);
+    }
+
+    internal static MatchReplayClip SelectAndMarkPostMatchBestReplayClip(
+        MatchHighlightPeak best,
+        IReadOnlyDictionary<int, MatchReplayClip> personalClips,
+        IReadOnlyList<MatchParticipant> roster)
+    {
+        MatchReplayClip bestClip = null;
+        MatchParticipant bestParticipant = null;
+        if (personalClips != null && best != null &&
+            personalClips.TryGetValue(best.ParticipantSlot, out MatchReplayClip peakClip) &&
+            peakClip != null && peakClip.IsValid)
+        {
+            bestClip = peakClip;
+        }
+        else if (personalClips != null && roster != null)
+        {
+            for (int i = 0; i < roster.Count; i++)
+            {
+                MatchParticipant participant = roster[i];
+                if (participant == null ||
+                    !personalClips.TryGetValue(participant.Slot, out MatchReplayClip candidate) ||
+                    candidate == null || !candidate.IsValid)
+                {
+                    continue;
+                }
+
+                if (bestClip == null || candidate.HighlightScore > bestClip.HighlightScore ||
+                    (Mathf.Approximately(candidate.HighlightScore, bestClip.HighlightScore) &&
+                        IsRankedAhead(participant, bestParticipant)))
+                {
+                    bestClip = candidate;
+                    bestParticipant = participant;
+                }
+            }
+        }
+
+        if (personalClips != null)
+        {
+            foreach (MatchReplayClip clip in personalClips.Values)
+            {
+                if (clip != null)
+                {
+                    clip.Kind = clip == bestClip
+                        ? MatchReplayKind.MatchBest
+                        : MatchReplayKind.PersonalBest;
+                }
+            }
+        }
+
+        return bestClip;
     }
 
     public MatchReplayClip CreateReplayPreview()
@@ -803,21 +854,25 @@ public sealed class MatchManager : BaseMgr<MatchManager>
         return local.Team == int.MaxValue ? local.Team - 1 : local.Team + 1;
     }
 
-    private static async System.Threading.Tasks.Task SettleLocalMatchAsync(
+    private async System.Threading.Tasks.Task SettleLocalMatchAsync(
         string accountId,
         MatchHistoryRecord record)
     {
+        AccountDataService account = AccountDataService.ForAccount(accountId);
+        IReadOnlyList<AccountWeaponProficiency> before = account.WeaponProficiencies;
+        bool saved = false;
         try
         {
-            if (!await MatchHistoryService.SettleMatchAsync(accountId, record))
-            {
+            saved = await MatchHistoryService.SettleMatchAsync(accountId, record);
+            if (!saved)
                 Debug.LogError("记录本场战绩失败：本地账户数据未成功写入。");
-            }
         }
         catch (Exception exception)
         {
             Debug.LogWarning("记录本场战绩失败：" + exception.Message);
         }
+        LocalMatchSummary = new MatchPostGameSummary(accountId, record,
+            before, account.WeaponProficiencies, saved);
     }
 
     public bool BindParticipant(int slot, CharacterHealth actor)
@@ -1241,6 +1296,20 @@ public sealed class MatchManager : BaseMgr<MatchManager>
         MatchParticipant attackerActor = GetParticipant(result.Instigator);
         MatchParticipant attackerOwner = GetStatOwner(attackerActor);
         MatchParticipant victimOwner = GetStatOwner(victimActor);
+        bool validEnemyKill = result.WasKill && attackerActor != null &&
+            attackerActor != victimActor &&
+            !IsFriendly(attackerActor.Info, victimActor.Info);
+        int attributedKillScore = 0;
+        if (validEnemyKill)
+        {
+            int killScore = _config.Registry.GetInt("score.kill", 100);
+            int reasonBonus = KillReasonRegistry.GetScoreBonus(result.KillReasons,
+                (key, fallback) => _config.Registry.GetInt(key, fallback));
+            attributedKillScore = killScore + reasonBonus;
+        }
+
+        RecordPossessedWeaponProgress(attackerOwner, attackerActor, result,
+            attributedKillScore, validEnemyKill);
         if (attackerActor != null && attackerActor != victimActor)
         {
             _assistTracker.RecordDamage(
@@ -1260,19 +1329,18 @@ public sealed class MatchManager : BaseMgr<MatchManager>
         ParticipantStatChanged?.Invoke(victimOwner);
         if (victimOwner != victimActor)
         {
+            if (victimOwner.Info &&
+                victimOwner.Info.TryGetComponent(out CombatScore victimScore))
+            {
+                victimScore.ResetWeaponKillStreak();
+            }
             ParticipantStatChanged?.Invoke(victimActor);
         }
-        bool validEnemyKill = attackerActor != null &&
-            attackerActor != victimActor &&
-            !IsFriendly(attackerActor.Info, victimActor.Info);
         if (validEnemyKill)
         {
-            int killScore = _config.Registry.GetInt("score.kill", 100);
-            int reasonBonus = KillReasonRegistry.GetScoreBonus(result.KillReasons,
-                (key, fallback) => _config.Registry.GetInt(key, fallback));
-            int attributedKillScore = killScore + reasonBonus;
             attackerOwner.RecordKill(attributedKillScore, result.WasHeadshot);
-            if (attackerActor.Info && attackerActor.Info.TryGetComponent(out CombatScore combatScore))
+            if (attackerOwner == attackerActor && attackerOwner.Info &&
+                attackerOwner.Info.TryGetComponent(out CombatScore combatScore))
             {
                 combatScore.AddScore(attributedKillScore, result);
                 combatScore.RecordWeaponKill(result);
@@ -1318,6 +1386,24 @@ public sealed class MatchManager : BaseMgr<MatchManager>
         KillAwarded?.Invoke(killEvent);
         _possessionRegistry.ReleaseByActor(victimActor);
         TryFinishRoundFromRules();
+    }
+
+    internal static void RecordPossessedWeaponProgress(
+        MatchParticipant statOwner, MatchParticipant actor, DamageResult result,
+        int attributedKillScore, bool validEnemyKill)
+    {
+        if (statOwner == null || actor == null || statOwner == actor || result == null ||
+            !statOwner.Info || !statOwner.Info.TryGetComponent(out CombatScore combatScore))
+        {
+            return;
+        }
+
+        combatScore.AddScore(result.AwardedScore, result);
+        if (validEnemyKill && result.WasKill)
+        {
+            combatScore.AddScore(attributedKillScore, result);
+            combatScore.RecordWeaponKill(result);
+        }
     }
 
     private void TickMatchTimeline()

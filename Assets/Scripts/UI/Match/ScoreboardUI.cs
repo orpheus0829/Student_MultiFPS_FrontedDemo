@@ -39,6 +39,7 @@ public sealed class ScoreboardUI : MonoBehaviour
     private float _nextTopRefreshTime;
     private bool _postMatchForcedVisible;
     private bool _postMatchCinematic;
+    private bool _postMatchInteractive;
     private bool _replayOverride;
     private Transform _panelHome;
     private int _panelHomeSibling;
@@ -179,7 +180,7 @@ public sealed class ScoreboardUI : MonoBehaviour
 
     private void HandleCommand(PlayerInputCommand command)
     {
-        if (_postMatchForcedVisible) return;
+        if (_postMatchForcedVisible || _postMatchCinematic && !_postMatchInteractive) return;
         if (command.Action != GJInputAction.Scoreboard) return;
         if (command.Phase == PlayerInputPhase.Started) SetVisible(true);
         else if (command.Phase == PlayerInputPhase.Canceled) SetVisible(false);
@@ -187,9 +188,18 @@ public sealed class ScoreboardUI : MonoBehaviour
 
     public void SetPostMatchVisible(bool visible)
     {
+        _postMatchInteractive = false;
         _postMatchForcedVisible = visible;
         if (!visible) RestorePostMatchParent();
         SetVisible(visible);
+    }
+
+    public void EnablePostMatchScoreboard(Transform parent)
+    {
+        SetPostMatchVisible(false);
+        SetPostMatchCinematic(true);
+        SetPostMatchParent(parent);
+        _postMatchInteractive = true;
     }
 
     public void SetPostMatchParent(Transform resultRoot)
@@ -214,6 +224,7 @@ public sealed class ScoreboardUI : MonoBehaviour
     public void SetPostMatchCinematic(bool cinematic)
     {
         _postMatchCinematic = cinematic;
+        _postMatchInteractive = false;
         if (cinematic)
         {
             if (_topScorePanel) _topScorePanel.SetActive(false);
