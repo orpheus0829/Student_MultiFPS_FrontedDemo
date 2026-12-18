@@ -1,516 +1,619 @@
-using System;
 using System.Collections.Generic;
 using UnityEditor;
-using UnityEditor.AddressableAssets;
-using UnityEditor.AddressableAssets.Settings;
-using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.Animations;
 using UnityEngine.Playables;
-using UnityEngine.Timeline;
 
-public sealed class LobbyLeisureAnimationDebugWindow : EditorWindow
+public sealed partial class LobbyLeisureAnimationDebugWindow : EditorWindow
 {
     private const string PlayerPrefabPath = "Assets/Prefabs/Characters/Player.prefab";
-    private const string TeamTimelinePath =
-        "Assets/Timelines/PostGame/VictoryTeamPresentation.playable";
-    private const string PoseCatalogPath =
-        "Assets/SO/PostGame/CharacterPostGamePoseCatalog.asset";
-    private const string DebugRootName = "赛后Pose调试";
-
-    private enum PoseMode { Personal, Team }
-
-    private sealed class ModelEntry
+    private const string ModelPrefabPath = "Assets/Prefabs/Characters/Models/Anbi.prefab";
+    private const int PreviewLayer = 30;
+    private const float ClosePreviewDuration = 0.8938854f;
+    private const string ClipAssetPath = "Assets/Resource/Animations/ThirdPerson/Rifle/Clips/RifleAnimsetPro.fbx";
+    private static readonly string[] ClipNames = { "Rifle_Grenade_Throw_Single", "Rifle_Grenade_Throw_Close", "Rifle_Grenade_Throw_Far" };
+    private static readonly string[] BoneNames =
     {
-        public string Id;
-        public string Name;
-        public string BodyResourceId;
-    }
+        "pelvis", "spine_01", "spine_02", "spine_03", "neck_01", "head",
+        "clavicle_l", "upperarm_l", "lowerarm_l", "hand_l",
+        "clavicle_r", "upperarm_r", "lowerarm_r", "hand_r",
+        "thigh_l", "calf_l", "foot_l", "ball_l",
+        "thigh_r", "calf_r", "foot_r", "ball_r"
+    };
 
-    private sealed class CameraTrackParts
+    private static readonly string[] HumanBoneNames =
     {
-        public Camera Camera;
-        public TimelineCamRig Rig;
-    }
+        "Hips", "Spine", "Chest", "UpperChest", "Neck", "Head",
+        "LeftShoulder", "LeftUpperArm", "LeftLowerArm", "LeftHand",
+        "RightShoulder", "RightUpperArm", "RightLowerArm", "RightHand",
+        "LeftUpperLeg", "LeftLowerLeg", "LeftFoot", "LeftToes",
+        "RightUpperLeg", "RightLowerLeg", "RightFoot", "RightToes"
+    };
 
-    private readonly List<ModelEntry> _models = new List<ModelEntry>();
-    private readonly int[] _teamModels = new int[5];
-    private PoseMode _mode;
-    private int _personalModel;
-    private PlayableAsset _personalTimeline;
-    private PlayableAsset _teamTimeline;
-    private Vector2 _scroll;
+    private readonly List<Camera> _restoredCameras = new List<Camera>();
+    private readonly AnimationClip[] _clips = new AnimationClip[3];
+    private GameObject _previewRoot;
+    private Animator _armsAnimator;
+    private Animator _bodyAnimator;
+    private Camera _gamePreviewCamera;
+    private GameObject _previewCameraObject;
+    private AnimationClip _activeClip;
+    private PlayableGraph _previewGraph;
+    private AnimationClipPlayable _clipPlayable;
+    private Avatar _previewAvatar;
+    private float _time;
+    private bool _playing;
+    private bool _isGamePreview;
+    private double _lastTime;
+    [SerializeField] private Vector3 _armsPositionOffset;
+    [SerializeField] private Vector3 _armsRotationOffset;
+    private Vector3 _armsBasePosition;
+    private Quaternion _armsBaseRotation;
+    private bool _armsPoseReady;
+    private Vector2 _scrollPosition;
+    [SerializeField] private bool _showLeftArm = true;
+    [SerializeField] private bool _showRightArm = true;
+    private readonly Dictionary<SkinnedMeshRenderer, Mesh> _originalArmsMeshes =
+        new Dictionary<SkinnedMeshRenderer, Mesh>();
+    private readonly List<Mesh> _filteredArmsMeshes = new List<Mesh>();
 
+    [MenuItem("工具/Gun Demo/投掷动作预览", priority = 221)]
     [MenuItem("工具/Gun Demo/休闲大厅动作调试")]
     [MenuItem("工具/Gun Demo/赛后 Pose 调试", priority = 220)]
     private static void Open()
     {
-        GetWindow<LobbyLeisureAnimationDebugWindow>("赛后 Pose");
+        GetWindow<LobbyLeisureAnimationDebugWindow>("投掷动作预览");
     }
 
     private void OnEnable()
     {
-        RefreshCatalog();
+        LoadClips();
+        EditorApplication.update += UpdatePreview;
+        SceneView.duringSceneGui += DrawAttachmentHandles;
+        EditorApplication.playModeStateChanged += OnPlayModeStateChanged;
+    }
+
+    private void OnDisable()
+    {
+        EditorApplication.update -= UpdatePreview;
+        SceneView.duringSceneGui -= DrawAttachmentHandles;
+        EditorApplication.playModeStateChanged -= OnPlayModeStateChanged;
+        StopPreview();
     }
 
     private void OnGUI()
     {
-        EditorGUILayout.HelpBox(
-            "在当前实验场景中搭建可直接编辑的赛后 Pose 层级。角色、站位、相机、" +
-            "PlayableDirector、Camera Track、TimelineCamRig 和角色动画轨绑定都会保留在 Hierarchy 中；" +
-            "预览人偶仅保留模型、渲染器与 Animator，不携带玩法组件。",
-            MessageType.Info);
-        using (new EditorGUILayout.HorizontalScope())
-        {
-            if (GUILayout.Toggle(_mode == PoseMode.Personal, "个人 Pose", "Button"))
-                _mode = PoseMode.Personal;
-            if (GUILayout.Toggle(_mode == PoseMode.Team, "队伍 Pose", "Button"))
-                _mode = PoseMode.Team;
-        }
-
-        _scroll = EditorGUILayout.BeginScrollView(_scroll);
-        if (_models.Count == 0)
-        {
-            EditorGUILayout.HelpBox("玩家 Prefab 中没有可用角色目录。", MessageType.Error);
-        }
-        else if (_mode == PoseMode.Personal) DrawPersonalMode();
-        else DrawTeamMode();
+        _scrollPosition = EditorGUILayout.BeginScrollView(_scrollPosition);
+        DrawPreviewGUI();
         EditorGUILayout.EndScrollView();
+    }
 
-        EditorGUILayout.Space(8f);
+    private void DrawPreviewGUI()
+    {
+        if (EditorApplication.isPlayingOrWillChangePlaymode)
+        {
+            EditorGUILayout.HelpBox("请退出运行模式后使用动作预览。", MessageType.Info);
+            return;
+        }
+        EditorGUILayout.HelpBox("Close 投掷动作，可预览安比全身或第一人称手臂。", MessageType.Info);
         using (new EditorGUILayout.HorizontalScope())
         {
-            if (GUILayout.Button("刷新角色与 Timeline", GUILayout.Height(30f))) RefreshCatalog();
-            if (GUILayout.Button("删除当前调试层级", GUILayout.Height(30f))) DeleteDebugRoot();
+            DrawClipButton(1, "Close");
         }
-    }
-
-    private void DrawPersonalMode()
-    {
-        EditorGUI.BeginChangeCheck();
-        _personalModel = EditorGUILayout.Popup(
-            "角色",
-            Mathf.Clamp(_personalModel, 0, _models.Count - 1),
-            GetModelNames());
-        if (EditorGUI.EndChangeCheck())
-            _personalTimeline = FindPersonalTimeline(_models[_personalModel].Id);
-        _personalTimeline = (PlayableAsset)EditorGUILayout.ObjectField(
-            "个人 Pose Timeline", _personalTimeline, typeof(PlayableAsset), false);
-        EditorGUILayout.Space(6f);
-        using (new EditorGUI.DisabledScope(!_personalTimeline))
-        {
-            if (GUILayout.Button("一键搭建个人 Pose 调试场景", GUILayout.Height(42f)))
-                BuildPersonalPose();
-        }
-    }
-
-    private void DrawTeamMode()
-    {
-        _teamTimeline = (PlayableAsset)EditorGUILayout.ObjectField(
-            "队伍 Pose Timeline", _teamTimeline, typeof(PlayableAsset), false);
-        EditorGUILayout.LabelField("五人角色", EditorStyles.boldLabel);
-        string[] names = GetModelNames();
-        for (int i = 0; i < _teamModels.Length; i++)
-        {
-            _teamModels[i] = EditorGUILayout.Popup(
-                "站位 " + (i + 1),
-                Mathf.Clamp(_teamModels[i], 0, _models.Count - 1),
-                names);
-        }
-        EditorGUILayout.Space(6f);
-        using (new EditorGUI.DisabledScope(!_teamTimeline))
-        {
-            if (GUILayout.Button("一键搭建队伍 Pose 调试场景", GUILayout.Height(42f)))
-                BuildTeamPose();
-        }
-    }
-
-    public void RefreshCatalog()
-    {
-        _models.Clear();
-        GameObject player = AssetDatabase.LoadAssetAtPath<GameObject>(PlayerPrefabPath);
-        PlayerCharacterModelCtrl modelCtrl = player
-            ? player.GetComponent<PlayerCharacterModelCtrl>()
-            : null;
-        if (modelCtrl)
-        {
-            SerializedObject serialized = new SerializedObject(modelCtrl);
-            SerializedProperty entries = serialized.FindProperty("_models");
-            for (int i = 0; i < entries.arraySize; i++)
-            {
-                SerializedProperty entry = entries.GetArrayElementAtIndex(i);
-                _models.Add(new ModelEntry
-                {
-                    Id = entry.FindPropertyRelative("_modelId").stringValue,
-                    Name = entry.FindPropertyRelative("_displayName").stringValue,
-                    BodyResourceId = entry.FindPropertyRelative("_bodyResourceId").stringValue
-                });
-            }
-        }
-        _personalModel = Mathf.Clamp(_personalModel, 0, Mathf.Max(0, _models.Count - 1));
-        for (int i = 0; i < _teamModels.Length; i++)
-            _teamModels[i] = _models.Count > 0 ? i % _models.Count : 0;
-        _teamTimeline = AssetDatabase.LoadAssetAtPath<PlayableAsset>(TeamTimelinePath);
-        _personalTimeline = _models.Count > 0
-            ? FindPersonalTimeline(_models[_personalModel].Id)
-            : null;
-        Repaint();
-    }
-
-    public void BuildPersonalPose()
-    {
-        DeleteDebugRoot();
-        GameObject root = CreateRoot("个人Pose");
-        Transform stage = CreateChild(root.transform, "个人Pose舞台");
-        Transform actorAnchor = CreateChild(stage, "最佳角色固定站位");
-        Transform actorRoot = CreateChild(stage, "最佳角色实例");
-        CameraTrackParts cameraRig = CreateCameraTrackRig(
-            stage,
-            "个人Pose镜头",
-            actorAnchor,
-            new Vector3(-0.7f, 1.72f, -4.7f));
-        Camera camera = cameraRig.Camera;
-        Transform placementRoot = CreateChild(actorRoot, "个人Pose站位根");
-        placementRoot.SetPositionAndRotation(actorAnchor.position, actorAnchor.rotation);
-        FaceCamera(placementRoot, camera.transform);
-        Transform animationRoot = CreateChild(placementRoot, "角色动画容器");
-        GameObject actor = CreateActor(_models[_personalModel], animationRoot, "个人Pose角色");
-        if (actor)
-        {
-            actor.transform.SetLocalPositionAndRotation(Vector3.zero, Quaternion.identity);
-        }
-        PlayableDirector director = CreateTimelineDirector(
-            root.transform,
-            "个人Pose_Timeline控制器",
-            _personalTimeline);
-        BindCameraTrack(director, cameraRig.Rig);
-        BindFirstTrackContaining(director, "角色", actor);
-        FinishBuild(root, director);
-    }
-
-    public void BuildTeamPose()
-    {
-        DeleteDebugRoot();
-        GameObject root = CreateRoot("队伍Pose");
-        Transform stage = CreateChild(root.transform, "队伍Pose舞台");
-        Transform cameraTarget = CreateChild(stage, "队伍中心运镜锚点");
-        CameraTrackParts cameraRig = CreateCameraTrackRig(
-            stage,
-            "队伍Pose镜头",
-            cameraTarget,
-            new Vector3(0f, 1.65f, -6.4f));
-        Camera camera = cameraRig.Camera;
-        Transform arc = CreateChild(stage, "五人90度弧形站位");
-        Transform actors = CreateChild(stage, "胜利角色实例");
-        float[] x = { -2.5f, -1.25f, 0f, 1.25f, 2.5f };
-        float[] z = { 0.75f, 0.2f, 0f, 0.2f, 0.75f };
-        GameObject[] actorObjects = new GameObject[5];
-        for (int i = 0; i < actorObjects.Length; i++)
-        {
-            Transform slot = CreateChild(arc, "站位_" + (i + 1));
-            slot.localPosition = new Vector3(x[i], 0f, z[i]);
-            Transform placementRoot = CreateChild(actors, "胜利角色_" + (i + 1) + "_站位根");
-            placementRoot.SetPositionAndRotation(slot.position, slot.rotation);
-            FaceCamera(placementRoot, camera.transform);
-            Transform animationRoot = CreateChild(placementRoot, "角色动画容器");
-            actorObjects[i] = CreateActor(
-                _models[_teamModels[i]], animationRoot, "胜利角色_" + (i + 1));
-            if (actorObjects[i])
-            {
-                actorObjects[i].transform.SetLocalPositionAndRotation(
-                    Vector3.zero,
-                    Quaternion.identity);
-            }
-        }
-        PlayableDirector director = CreateTimelineDirector(
-            root.transform,
-            "队伍Pose_Timeline控制器",
-            _teamTimeline);
-        BindCameraTrack(director, cameraRig.Rig);
-        for (int i = 0; i < actorObjects.Length; i++)
-            BindNamedTrack(director, "胜利角色" + (i + 1) + "动作轨道", actorObjects[i]);
-        FinishBuild(root, director);
-    }
-
-    private static GameObject CreateRoot(string modeName)
-    {
-        GameObject root = new GameObject(DebugRootName);
-        Undo.RegisterCreatedObjectUndo(root, "搭建" + modeName + "调试层级");
-        GameObject marker = new GameObject(modeName + "_可在Timeline窗口直接编辑");
-        Undo.RegisterCreatedObjectUndo(marker, "创建 Pose 标记");
-        marker.transform.SetParent(root.transform, false);
-        return root;
-    }
-
-    private static Transform CreateChild(Transform parent, string name)
-    {
-        GameObject child = new GameObject(name);
-        Undo.RegisterCreatedObjectUndo(child, "创建 " + name);
-        child.transform.SetParent(parent, false);
-        return child.transform;
-    }
-
-    private static Camera CreateCamera(Transform parent, string name)
-    {
-        GameObject cameraObject = new GameObject(name, typeof(Camera));
-        Undo.RegisterCreatedObjectUndo(cameraObject, "创建 Pose 相机");
-        cameraObject.transform.SetParent(parent, false);
-        Camera camera = cameraObject.GetComponent<Camera>();
-        camera.fieldOfView = 46f;
-        camera.nearClipPlane = 0.03f;
-        return camera;
-    }
-
-    private static CameraTrackParts CreateCameraTrackRig(
-        Transform parent,
-        string cameraName,
-        Transform target,
-        Vector3 localPosition)
-    {
-        Camera camera = CreateCamera(parent, cameraName);
-        camera.transform.localPosition = localPosition;
-        TimelineCamRig rig = Undo.AddComponent<TimelineCamRig>(camera.gameObject);
-        rig.target = target;
-        rig.autoFollow = true;
-        rig.distance = new Vector2(localPosition.x, localPosition.z).magnitude;
-        rig.height = localPosition.y;
-        rig.lookHeight = 1.2f;
-        rig.SyncParamsFromCamera();
-        Vector3 lookTarget = target.position + Vector3.up * rig.lookHeight;
-        camera.transform.rotation = Quaternion.LookRotation(
-            lookTarget - camera.transform.position,
-            Vector3.up);
-        return new CameraTrackParts
-        {
-            Camera = camera,
-            Rig = rig
-        };
-    }
-
-    private static PlayableDirector CreateTimelineDirector(
-        Transform parent,
-        string name,
-        PlayableAsset timeline)
-    {
-        Transform controller = CreateChild(parent, name);
-        PlayableDirector director = Undo.AddComponent<PlayableDirector>(controller.gameObject);
-        director.playableAsset = timeline;
-        director.playOnAwake = false;
-        director.timeUpdateMode = DirectorUpdateMode.GameTime;
-        director.extrapolationMode = DirectorWrapMode.Hold;
-        return director;
-    }
-
-    private static void FaceCamera(Transform actor, Transform camera)
-    {
-        Vector3 direction = camera.position - actor.position;
-        direction.y = 0f;
-        if (direction.sqrMagnitude > 0.0001f)
-            actor.rotation = Quaternion.LookRotation(direction.normalized, Vector3.up);
-    }
-
-    private GameObject CreateActor(ModelEntry entry, Transform parent, string name)
-    {
-        GameObject source = ResolveModelPrefab(entry);
-        if (!source)
-        {
-            Debug.LogError("无法解析角色模型：" + entry.Name + " / " + entry.BodyResourceId);
-            return null;
-        }
-        GameObject actor = source.transform.parent
-            ? Instantiate(source)
-            : (GameObject)PrefabUtility.InstantiatePrefab(source);
-        if (!actor) actor = Instantiate(source);
-        Undo.RegisterCreatedObjectUndo(actor, "创建 Pose 角色");
-        actor.name = name + "_" + entry.Name;
-        actor.transform.SetParent(parent, false);
-        actor.transform.localPosition = Vector3.zero;
-        actor.transform.localRotation = Quaternion.identity;
-        actor.transform.localScale = Vector3.one;
-        if (PrefabUtility.IsPartOfPrefabInstance(actor))
-        {
-            PrefabUtility.UnpackPrefabInstance(
-                actor,
-                PrefabUnpackMode.Completely,
-                InteractionMode.AutomatedAction);
-        }
-        if (string.IsNullOrWhiteSpace(entry.BodyResourceId))
-            KeepDefaultThirdPersonBodyOnly(actor);
-        StripPreviewGameplay(actor);
-        Animator animator = actor.GetComponentInChildren<Animator>(true);
-        if (animator)
-        {
-            animator.applyRootMotion = false;
-            animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
-            if (!animator.runtimeAnimatorController)
-                animator.runtimeAnimatorController = GetDefaultBodyController();
-        }
-        return actor;
-    }
-
-    private static GameObject ResolveModelPrefab(ModelEntry entry)
-    {
-        if (string.IsNullOrWhiteSpace(entry.BodyResourceId))
-        {
-            return AssetDatabase.LoadAssetAtPath<GameObject>(PlayerPrefabPath);
-        }
-        string path = FindAddressablePath(entry.BodyResourceId);
-        return string.IsNullOrEmpty(path) ? null : AssetDatabase.LoadAssetAtPath<GameObject>(path);
-    }
-
-    private static RuntimeAnimatorController GetDefaultBodyController()
-    {
-        GameObject player = AssetDatabase.LoadAssetAtPath<GameObject>(PlayerPrefabPath);
-        PlayerCharacterModelCtrl models = player
-            ? player.GetComponent<PlayerCharacterModelCtrl>()
-            : null;
-        return models && models.CurrentBodyAnimator
-            ? models.CurrentBodyAnimator.runtimeAnimatorController
-            : null;
-    }
-
-    private static string FindAddressablePath(string address)
-    {
-        AddressableAssetSettings settings = AddressableAssetSettingsDefaultObject.Settings;
-        if (!settings) return string.Empty;
-        for (int i = 0; i < settings.groups.Count; i++)
-        {
-            AddressableAssetGroup group = settings.groups[i];
-            if (!group) continue;
-            foreach (AddressableAssetEntry entry in group.entries)
-                if (entry != null && string.Equals(entry.address, address, StringComparison.Ordinal))
-                    return AssetDatabase.GUIDToAssetPath(entry.guid);
-        }
-        return string.Empty;
-    }
-
-    private static void StripPreviewGameplay(GameObject actor)
-    {
-        MonoBehaviour[] behaviours = actor.GetComponentsInChildren<MonoBehaviour>(true);
-        for (int i = behaviours.Length - 1; i >= 0; i--)
-            if (behaviours[i]) Undo.DestroyObjectImmediate(behaviours[i]);
-        Collider[] colliders = actor.GetComponentsInChildren<Collider>(true);
-        for (int i = colliders.Length - 1; i >= 0; i--)
-            if (colliders[i]) Undo.DestroyObjectImmediate(colliders[i]);
-        Joint[] joints = actor.GetComponentsInChildren<Joint>(true);
-        for (int i = joints.Length - 1; i >= 0; i--)
-            if (joints[i]) Undo.DestroyObjectImmediate(joints[i]);
-        Rigidbody[] bodies = actor.GetComponentsInChildren<Rigidbody>(true);
-        for (int i = bodies.Length - 1; i >= 0; i--)
-            if (bodies[i]) Undo.DestroyObjectImmediate(bodies[i]);
-        CharacterController[] controllers =
-            actor.GetComponentsInChildren<CharacterController>(true);
-        for (int i = controllers.Length - 1; i >= 0; i--)
-            if (controllers[i]) Undo.DestroyObjectImmediate(controllers[i]);
-        Camera[] cameras = actor.GetComponentsInChildren<Camera>(true);
-        for (int i = cameras.Length - 1; i >= 0; i--)
-            if (cameras[i]) Undo.DestroyObjectImmediate(cameras[i]);
-        AudioListener[] listeners = actor.GetComponentsInChildren<AudioListener>(true);
-        for (int i = listeners.Length - 1; i >= 0; i--)
-            if (listeners[i]) Undo.DestroyObjectImmediate(listeners[i]);
-        AudioSource[] audioSources = actor.GetComponentsInChildren<AudioSource>(true);
-        for (int i = audioSources.Length - 1; i >= 0; i--)
-            if (audioSources[i]) Undo.DestroyObjectImmediate(audioSources[i]);
-    }
-
-    private static void KeepDefaultThirdPersonBodyOnly(GameObject actor)
-    {
-        for (int i = actor.transform.childCount - 1; i >= 0; i--)
-        {
-            Transform child = actor.transform.GetChild(i);
-            if (child.name == "233.!Root" || child.name == "U_Char")
-            {
-                continue;
-            }
-            Undo.DestroyObjectImmediate(child.gameObject);
-        }
-        Renderer[] renderers = actor.GetComponentsInChildren<Renderer>(true);
-        for (int i = 0; i < renderers.Length; i++)
-        {
-            renderers[i].enabled = true;
-            renderers[i].forceRenderingOff = false;
-        }
-    }
-
-    private static void BindNamedTrack(
-        PlayableDirector director,
-        string trackName,
-        GameObject actor)
-    {
-        if (!director || !director.playableAsset || !actor) return;
-        Animator animator = actor.GetComponentInChildren<Animator>(true);
-        foreach (PlayableBinding output in director.playableAsset.outputs)
-            if (output.sourceObject is AnimationTrack track && track.name == trackName)
-                director.SetGenericBinding(track, animator ? animator : actor);
-    }
-
-    private static void BindFirstTrackContaining(
-        PlayableDirector director,
-        string keyword,
-        UnityEngine.Object target)
-    {
-        if (!director || !director.playableAsset || !target) return;
-        foreach (PlayableBinding output in director.playableAsset.outputs)
-        {
-            if (output.sourceObject is AnimationTrack track &&
-                track.name.IndexOf(keyword, StringComparison.OrdinalIgnoreCase) >= 0)
-            {
-                director.SetGenericBinding(track, target);
-                return;
-            }
-        }
-    }
-
-    private static void BindCameraTrack(
-        PlayableDirector director,
-        TimelineCamRig rig)
-    {
-        if (!director || !rig || !(director.playableAsset is TimelineAsset timeline))
+        if (!_activeClip)
         {
             return;
         }
-
-        foreach (TrackAsset track in timeline.GetOutputTracks())
+        EditorGUILayout.Space(6f);
+        EditorGUILayout.LabelField("当前动作", _activeClip.name);
+        EditorGUILayout.LabelField("预览时长", GetPreviewDuration().ToString("F7") + " 秒");
+        float time = EditorGUILayout.Slider("时间", _time, 0f, GetTimelineDuration());
+        if (!Mathf.Approximately(time, _time))
         {
-            if (track is CameraTimelineTrack cameraTrack)
+            _playing = false;
+            _time = time;
+            SampleClip();
+        }
+        using (new EditorGUILayout.HorizontalScope())
+        {
+            if (GUILayout.Button(_playing ? "暂停" : "播放"))
             {
-                director.SetGenericBinding(cameraTrack, rig);
-                EditorUtility.SetDirty(director);
-                return;
+                _playing = !_playing;
+                _lastTime = EditorApplication.timeSinceStartup;
+            }
+            if (GUILayout.Button("停止"))
+            {
+                StopPreview();
             }
         }
-
-        Debug.LogWarning(
-            "当前 Timeline 没有 CameraTimelineTrack；调试层级已创建，但生成器不会修改或新增 Timeline 内容。",
-            director);
+        using (new EditorGUILayout.HorizontalScope())
+        {
+            if (GUILayout.Button("Scene 全身预览", GUILayout.Height(34f)))
+            {
+                StartScenePreview(_activeClip);
+            }
+            if (GUILayout.Button("Game 第一人称预览", GUILayout.Height(34f)))
+            {
+                StartGamePreview(_activeClip);
+            }
+        }
+        if (_isGamePreview)
+        {
+            DrawArmsPoseControls();
+        }
+        DrawThrowableControls();
     }
 
-    private void FinishBuild(GameObject root, PlayableDirector director)
+    private void DrawArmsPoseControls()
     {
-        Selection.activeGameObject = director.gameObject;
-        EditorGUIUtility.PingObject(director.playableAsset);
-        EditorSceneManager.MarkSceneDirty(root.scene);
+        EditorGUI.BeginChangeCheck();
+        using (new EditorGUILayout.HorizontalScope())
+        {
+            _showLeftArm = EditorGUILayout.ToggleLeft("显示左手", _showLeftArm);
+            _showRightArm = EditorGUILayout.ToggleLeft("显示右手", _showRightArm);
+        }
+        if (EditorGUI.EndChangeCheck())
+        {
+            RefreshArmsVisibility();
+            SampleClip();
+        }
+        EditorGUILayout.Space(6f);
+        EditorGUILayout.LabelField("手臂位置（米）", EditorStyles.boldLabel);
+        EditorGUI.BeginChangeCheck();
+        _armsPositionOffset.x = EditorGUILayout.Slider("左右（右为正）", _armsPositionOffset.x, -2f, 2f);
+        _armsPositionOffset.y = EditorGUILayout.Slider("上下（上为正）", _armsPositionOffset.y, -2f, 2f);
+        _armsPositionOffset.z = EditorGUILayout.Slider("前后（前为正）", _armsPositionOffset.z, -2f, 2f);
+        if (GUILayout.Button("重置位置"))
+        {
+            _armsPositionOffset = Vector3.zero;
+            GUI.changed = true;
+        }
+        EditorGUILayout.Space(6f);
+        EditorGUILayout.LabelField("手臂旋转（度）", EditorStyles.boldLabel);
+        _armsRotationOffset.x = EditorGUILayout.Slider("俯仰 X", _armsRotationOffset.x, -180f, 180f);
+        _armsRotationOffset.y = EditorGUILayout.Slider("转向 Y", _armsRotationOffset.y, -180f, 180f);
+        _armsRotationOffset.z = EditorGUILayout.Slider("倾斜 Z", _armsRotationOffset.z, -180f, 180f);
+        if (GUILayout.Button("重置旋转"))
+        {
+            _armsRotationOffset = Vector3.zero;
+            GUI.changed = true;
+        }
+        if (EditorGUI.EndChangeCheck())
+        {
+            ResetProjectilePreview();
+            SampleClip();
+        }
+    }
+
+    private void RefreshArmsVisibility()
+    {
+        foreach (KeyValuePair<SkinnedMeshRenderer, Mesh> pair in _originalArmsMeshes)
+        {
+            pair.Key.sharedMesh = pair.Value;
+            pair.Key.enabled = _showLeftArm || _showRightArm;
+        }
+        for (int index = 0; index < _filteredArmsMeshes.Count; index++)
+        {
+            DestroyImmediate(_filteredArmsMeshes[index]);
+        }
+        _filteredArmsMeshes.Clear();
+        if (_showLeftArm == _showRightArm)
+        {
+            return;
+        }
+        Transform leftShoulder = _armsAnimator.GetBoneTransform(HumanBodyBones.LeftShoulder);
+        Transform rightShoulder = _armsAnimator.GetBoneTransform(HumanBodyBones.RightShoulder);
+        foreach (KeyValuePair<SkinnedMeshRenderer, Mesh> pair in _originalArmsMeshes)
+        {
+            Mesh original = pair.Value;
+            Transform[] bones = pair.Key.bones;
+            float[] boneSides = new float[bones.Length];
+            for (int index = 0; index < bones.Length; index++)
+            {
+                Transform bone = bones[index];
+                if (bone && (bone == leftShoulder || bone.IsChildOf(leftShoulder)))
+                {
+                    boneSides[index] = -1f;
+                }
+                else if (bone && (bone == rightShoulder || bone.IsChildOf(rightShoulder)))
+                {
+                    boneSides[index] = 1f;
+                }
+            }
+            BoneWeight[] weights = original.boneWeights;
+            bool[] hidden = new bool[original.vertexCount];
+            for (int index = 0; index < weights.Length; index++)
+            {
+                BoneWeight weight = weights[index];
+                float side = boneSides[weight.boneIndex0] * weight.weight0 +
+                    boneSides[weight.boneIndex1] * weight.weight1 +
+                    boneSides[weight.boneIndex2] * weight.weight2 +
+                    boneSides[weight.boneIndex3] * weight.weight3;
+                hidden[index] = side < 0f ? !_showLeftArm : !_showRightArm;
+            }
+            Mesh filtered = Instantiate(original);
+            filtered.name = original.name + "_投掷预览";
+            filtered.hideFlags = HideFlags.HideAndDontSave;
+            for (int subMesh = 0; subMesh < original.subMeshCount; subMesh++)
+            {
+                int[] triangles = original.GetTriangles(subMesh);
+                List<int> visible = new List<int>(triangles.Length);
+                for (int index = 0; index < triangles.Length; index += 3)
+                {
+                    if (hidden[triangles[index]] || hidden[triangles[index + 1]] ||
+                        hidden[triangles[index + 2]])
+                    {
+                        continue;
+                    }
+                    visible.Add(triangles[index]);
+                    visible.Add(triangles[index + 1]);
+                    visible.Add(triangles[index + 2]);
+                }
+                filtered.SetTriangles(visible, subMesh, false);
+            }
+            pair.Key.sharedMesh = filtered;
+            _filteredArmsMeshes.Add(filtered);
+        }
+    }
+
+    private void ApplyArmsPose()
+    {
+        Quaternion cameraRotation = _gamePreviewCamera.transform.rotation;
+        _armsAnimator.transform.SetPositionAndRotation(
+            _armsBasePosition + cameraRotation * _armsPositionOffset,
+            cameraRotation * Quaternion.Euler(_armsRotationOffset) *
+            Quaternion.Inverse(cameraRotation) * _armsBaseRotation);
+    }
+
+    private void DrawClipButton(int index, string label)
+    {
+        using (new EditorGUI.DisabledScope(!_clips[index]))
+        {
+            if (GUILayout.Button(label, GUILayout.Height(32f)))
+            {
+                if (_isGamePreview)
+                {
+                    StartGamePreview(_clips[index]);
+                }
+                else
+                {
+                    StartScenePreview(_clips[index]);
+                }
+            }
+        }
+    }
+
+    private void LoadClips()
+    {
+        Object[] assets = AssetDatabase.LoadAllAssetsAtPath(ClipAssetPath);
+        for (int index = 0; index < ClipNames.Length; index++)
+        {
+            _clips[index] = null;
+            for (int assetIndex = 0; assetIndex < assets.Length; assetIndex++)
+            {
+                AnimationClip clip = assets[assetIndex] as AnimationClip;
+                if (clip && clip.name == ClipNames[index])
+                {
+                    _clips[index] = clip;
+                    break;
+                }
+            }
+        }
+    }
+
+    private bool CreatePreview(string prefabPath, string previewName)
+    {
+        StopPreview();
+        GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(prefabPath);
+        if (!prefab)
+        {
+            Debug.LogError("找不到预览 Prefab：" + prefabPath);
+            return false;
+        }
+        _previewRoot = Instantiate(prefab);
+        _previewRoot.name = previewName;
+        _previewRoot.hideFlags = HideFlags.HideAndDontSave;
+        _previewRoot.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
+        Behaviour[] behaviours = _previewRoot.GetComponentsInChildren<Behaviour>(true);
+        for (int index = 0; index < behaviours.Length; index++)
+        {
+            if (behaviours[index] && !(behaviours[index] is Animator))
+            {
+                behaviours[index].enabled = false;
+            }
+        }
+        return true;
+    }
+
+    private void StartScenePreview(AnimationClip clip)
+    {
+        if (!clip || !CreatePreview(ModelPrefabPath, "投掷动作预览_安比"))
+        {
+            return;
+        }
+        _bodyAnimator = _previewRoot.GetComponentInChildren<Animator>(true);
+        if (!_bodyAnimator || !_bodyAnimator.avatar || !_bodyAnimator.avatar.isHuman)
+        {
+            Debug.LogError("安比模型缺少人形 Animator。", _previewRoot);
+            StopPreview();
+            return;
+        }
+        SetActiveClip(clip, false);
+        SetupThrowablePreview();
+        Selection.activeGameObject = _previewRoot;
         SceneView.lastActiveSceneView?.FrameSelected();
-        Debug.Log("已在当前场景创建可编辑的赛后 Pose 调试层级：" + root.name);
     }
 
-    private static void DeleteDebugRoot()
+    private void StartGamePreview(AnimationClip clip)
     {
-        GameObject existing = GameObject.Find(DebugRootName);
-        if (existing) Undo.DestroyObjectImmediate(existing);
+        if (!clip || !CreatePreview(PlayerPrefabPath, "第一人称投掷动作预览_安比"))
+        {
+            return;
+        }
+        PlayerCharacterModelCtrl models = _previewRoot.GetComponent<PlayerCharacterModelCtrl>();
+        _armsAnimator = models ? models.FirstPersonAnimator : null;
+        _bodyAnimator = models ? models.CurrentBodyAnimator : null;
+        if (!_armsAnimator || !_bodyAnimator)
+        {
+            Debug.LogError("玩家 Prefab 缺少第一人称手臂或角色 Animator。", _previewRoot);
+            StopPreview();
+            return;
+        }
+        Animator[] animators = _previewRoot.GetComponentsInChildren<Animator>(true);
+        for (int index = 0; index < animators.Length; index++)
+        {
+            animators[index].enabled = animators[index] == _armsAnimator;
+        }
+        if (!BuildArmsRetarget())
+        {
+            StopPreview();
+            return;
+        }
+        SkinnedMeshRenderer armsRenderer = models.GetCurrentArmsRenderer();
+        SkinnedMeshRenderer sleeveRenderer = models.GetCurrentSleeveRenderer();
+        if (!armsRenderer || !sleeveRenderer)
+        {
+            Debug.LogError("玩家 Prefab 缺少第一人称手臂或袖口网格。", _previewRoot);
+            StopPreview();
+            return;
+        }
+        Renderer[] previewRenderers = _previewRoot.GetComponentsInChildren<Renderer>(true);
+        for (int index = 0; index < previewRenderers.Length; index++)
+        {
+            Renderer renderer = previewRenderers[index];
+            if (renderer && renderer != armsRenderer && renderer != sleeveRenderer)
+            {
+                renderer.enabled = false;
+            }
+        }
+        _originalArmsMeshes.Add(armsRenderer, armsRenderer.sharedMesh);
+        _originalArmsMeshes.Add(sleeveRenderer, sleeveRenderer.sharedMesh);
+        Transform[] previewTransforms = _previewRoot.GetComponentsInChildren<Transform>(true);
+        for (int index = 0; index < previewTransforms.Length; index++)
+        {
+            previewTransforms[index].gameObject.layer = PreviewLayer;
+        }
+        _previewCameraObject = new GameObject("第一人称手臂预览相机");
+        _previewCameraObject.hideFlags = HideFlags.HideAndDontSave;
+        _gamePreviewCamera = _previewCameraObject.AddComponent<Camera>();
+        _gamePreviewCamera.clearFlags = CameraClearFlags.Skybox;
+        _gamePreviewCamera.enabled = true;
+        _gamePreviewCamera.fieldOfView = 70f;
+        _gamePreviewCamera.nearClipPlane = 0.01f;
+        _gamePreviewCamera.farClipPlane = 100f;
+        _gamePreviewCamera.depth = 100f;
+        _gamePreviewCamera.cullingMask = 1 << PreviewLayer;
+        Camera playerCamera = _previewRoot.GetComponentInChildren<Camera>(true);
+        _gamePreviewCamera.transform.SetPositionAndRotation(
+            playerCamera.transform.position,
+            playerCamera.transform.rotation);
+        Camera[] sceneCameras = FindObjectsByType<Camera>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+        for (int index = 0; index < sceneCameras.Length; index++)
+        {
+            Camera camera = sceneCameras[index];
+            if (camera && camera != _gamePreviewCamera && camera.enabled)
+            {
+                _restoredCameras.Add(camera);
+                camera.enabled = false;
+            }
+        }
+        SetActiveClip(clip, true);
+        Transform head = _armsAnimator.GetBoneTransform(HumanBodyBones.Head);
+        _armsAnimator.transform.position += _gamePreviewCamera.transform.position - head.position +
+            _gamePreviewCamera.transform.forward * 0.7f +
+            _gamePreviewCamera.transform.up * 0.28f -
+            _gamePreviewCamera.transform.right * 0.15f;
+        _armsBasePosition = _armsAnimator.transform.position;
+        _armsBaseRotation = _armsAnimator.transform.rotation;
+        _armsPoseReady = true;
+        RefreshArmsVisibility();
+        SetupThrowablePreview();
+        SampleClip();
+        System.Type gameViewType = typeof(EditorWindow).Assembly.GetType("UnityEditor.GameView");
+        GetWindow(gameViewType).Show();
     }
 
-    private PlayableAsset FindPersonalTimeline(string modelId)
+    private bool BuildArmsRetarget()
     {
-        CharacterPostGamePoseCatalogSO catalog =
-            AssetDatabase.LoadAssetAtPath<CharacterPostGamePoseCatalogSO>(PoseCatalogPath);
-        return catalog ? catalog.Find(modelId) : null;
+        Transform[] transforms = _armsAnimator.GetComponentsInChildren<Transform>(true);
+        Dictionary<string, Transform> bones = new Dictionary<string, Transform>();
+        SkeletonBone[] skeleton = new SkeletonBone[transforms.Length];
+        for (int index = 0; index < transforms.Length; index++)
+        {
+            Transform bone = transforms[index];
+            bones[bone.name] = bone;
+            skeleton[index] = new SkeletonBone
+            {
+                name = bone.name,
+                position = bone.localPosition,
+                rotation = bone.localRotation,
+                scale = bone.localScale
+            };
+        }
+        HumanBone[] human = new HumanBone[BoneNames.Length];
+        for (int index = 0; index < BoneNames.Length; index++)
+        {
+            if (!bones.ContainsKey(BoneNames[index]))
+            {
+                Debug.LogError("手臂模型缺少预览骨骼：" + BoneNames[index], _previewRoot);
+                return false;
+            }
+            human[index] = new HumanBone
+            {
+                humanName = HumanBoneNames[index],
+                boneName = BoneNames[index],
+                limit = new HumanLimit { useDefaultValues = true }
+            };
+        }
+        HumanDescription description = new HumanDescription
+        {
+            human = human,
+            skeleton = skeleton,
+            upperArmTwist = 0.5f,
+            lowerArmTwist = 0.5f,
+            upperLegTwist = 0.5f,
+            lowerLegTwist = 0.5f
+        };
+        _armsAnimator.runtimeAnimatorController = null;
+        _previewAvatar = AvatarBuilder.BuildHumanAvatar(_armsAnimator.gameObject, description);
+        _previewAvatar.hideFlags = HideFlags.HideAndDontSave;
+        if (!_previewAvatar.isValid || !_previewAvatar.isHuman)
+        {
+            Debug.LogError("无法建立手臂动作预览 Avatar。", _previewRoot);
+            return false;
+        }
+        _armsAnimator.avatar = _previewAvatar;
+        return true;
     }
 
-    private string[] GetModelNames()
+    private void SetActiveClip(AnimationClip clip, bool gamePreview)
     {
-        string[] names = new string[_models.Count];
-        for (int i = 0; i < names.Length; i++)
-            names[i] = _models[i].Name + "  (" + _models[i].Id + ")";
-        return names;
+        _activeClip = clip;
+        _isGamePreview = gamePreview;
+        _time = 0f;
+        _playing = true;
+        _lastTime = EditorApplication.timeSinceStartup;
+        Animator animator = gamePreview ? _armsAnimator : _bodyAnimator;
+        animator.enabled = true;
+        animator.runtimeAnimatorController = null;
+        animator.applyRootMotion = false;
+        animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+        animator.Rebind();
+        _previewGraph = PlayableGraph.Create("投掷动作预览");
+        _previewGraph.SetTimeUpdateMode(DirectorUpdateMode.Manual);
+        _clipPlayable = AnimationClipPlayable.Create(_previewGraph, clip);
+        _clipPlayable.SetApplyFootIK(false);
+        _clipPlayable.SetApplyPlayableIK(false);
+        _clipPlayable.SetSpeed(0d);
+        AnimationPlayableOutput output = AnimationPlayableOutput.Create(_previewGraph, "角色动作", animator);
+        output.SetSourcePlayable(_clipPlayable);
+        _previewGraph.Play();
+        SampleClip();
+    }
+
+    private void StopPreview()
+    {
+        _playing = false;
+        CleanupThrowablePreview();
+        if (_previewGraph.IsValid())
+        {
+            _previewGraph.Destroy();
+        }
+        for (int index = 0; index < _restoredCameras.Count; index++)
+        {
+            if (_restoredCameras[index])
+            {
+                _restoredCameras[index].enabled = true;
+            }
+        }
+        _restoredCameras.Clear();
+        _originalArmsMeshes.Clear();
+        for (int index = 0; index < _filteredArmsMeshes.Count; index++)
+        {
+            DestroyImmediate(_filteredArmsMeshes[index]);
+        }
+        _filteredArmsMeshes.Clear();
+        if (_previewRoot)
+        {
+            DestroyImmediate(_previewRoot);
+        }
+        _previewRoot = null;
+        if (_previewCameraObject)
+        {
+            DestroyImmediate(_previewCameraObject);
+        }
+        _previewCameraObject = null;
+        _armsAnimator = null;
+        _bodyAnimator = null;
+        _gamePreviewCamera = null;
+        _activeClip = null;
+        if (_previewAvatar)
+        {
+            DestroyImmediate(_previewAvatar);
+        }
+        _previewAvatar = null;
+        _isGamePreview = false;
+        _armsPoseReady = false;
+        _time = 0f;
+        EditorApplication.QueuePlayerLoopUpdate();
+        Repaint();
+        SceneView.RepaintAll();
+    }
+
+    private void OnPlayModeStateChanged(PlayModeStateChange state)
+    {
+        if (state == PlayModeStateChange.ExitingEditMode)
+        {
+            StopPreview();
+        }
+    }
+
+    private void UpdatePreview()
+    {
+        if (!_playing || !_activeClip || !_previewRoot)
+        {
+            return;
+        }
+        double now = EditorApplication.timeSinceStartup;
+        _time = (_time + (float)(now - _lastTime)) % GetTimelineDuration();
+        _lastTime = now;
+        SampleClip();
+    }
+
+    private float GetPreviewDuration()
+    {
+        if (!_activeClip)
+        {
+            return 0.01f;
+        }
+        if (_activeClip.name == ClipNames[1])
+        {
+            return Mathf.Min(_activeClip.length, ClosePreviewDuration);
+        }
+        return Mathf.Max(0.01f, _activeClip.length);
+    }
+
+    private void EvaluatePreviewPose(float time)
+    {
+        _clipPlayable.SetTime(Mathf.Min(time, GetPreviewDuration()));
+        _previewGraph.Evaluate(0f);
+        if (_isGamePreview && _armsPoseReady)
+        {
+            ApplyArmsPose();
+        }
+    }
+
+    private void SampleClip()
+    {
+        if (!_activeClip || !_previewRoot || !_previewGraph.IsValid())
+        {
+            return;
+        }
+        _time = Mathf.Clamp(_time, 0f, GetTimelineDuration());
+        EvaluatePreviewPose(_time);
+        UpdateThrowablePreview();
+        EditorApplication.QueuePlayerLoopUpdate();
+        Repaint();
+        SceneView.RepaintAll();
     }
 }

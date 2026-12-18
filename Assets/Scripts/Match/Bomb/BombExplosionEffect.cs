@@ -63,7 +63,7 @@ public sealed class BombExplosionEffect : MonoBehaviour
         root.transform.position = worldPosition + Vector3.up * 0.3f;
         BombExplosionEffect effect = root.AddComponent<BombExplosionEffect>();
         effect._expiresAt = GameplaySimulation.Time(effect) + 6f;
-        effect.Build(Mathf.Max(1f, scale));
+        effect.Build(Mathf.Max(0.01f, scale));
         if (owner)
         {
             GameplaySimulation.RegisterSpawn(owner, root, "bomb_explosion");
@@ -197,6 +197,7 @@ public sealed class BombExplosionEffect : MonoBehaviour
         GameObject child = new GameObject(objectName);
         child.transform.SetParent(transform, false);
         ParticleSystem particles = child.AddComponent<ParticleSystem>();
+        particles.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
         ParticleSystem.MainModule main = particles.main;
         main.loop = false;
         main.playOnAwake = false;
@@ -305,3 +306,6 @@ public sealed class BombExplosionEffect : MonoBehaviour
         return texture;
     }
 }
+
+
+

@@ -108,6 +108,7 @@ public static class GunDemoAddressableConfigurator
         RemoveEntriesByAddressPrefix(settings, "ui.character_select.arrow.", null);
         RemoveEntriesByAddressPrefix(settings, "ui.character_select.button.apply", null);
         RemoveEntriesByAddressPrefix(settings, "ui.kill.skull.", null);
+        ConfigureThrowables(settings, groups[WeaponsGroup], configuredGuids, report);
         ConfigureSharedEffects(settings, groups[EffectsGroup], configuredGuids, report);
         ConfigureSignals(settings, groups[LocalCommonGroup], configuredGuids, report);
         ConfigureAccessories(settings, groups[CharactersGroup], groups[WeaponUiGroup], configuredGuids, report);
@@ -338,6 +339,30 @@ public static class GunDemoAddressableConfigurator
         return report;
     }
 
+    private static void ConfigureThrowables(AddressableAssetSettings settings, AddressableAssetGroup group,
+        Dictionary<string, string> configuredGuids, GunDemoAddressableConfigureReport report)
+    {
+        string[] names = { "FragmentationGrenade", "IncendiaryBottle", "FlashDevice", "StunDevice" };
+        string[] ids = { "fragmentation", "incendiary", "flash", "stun" };
+        for (int index = 0; index < names.Length; index++)
+        {
+            string prefix = "weapon.throwable." + ids[index];
+            Register(settings, group, "Assets/SO/Weapons/Throwables/" + names[index] + ".asset",
+                prefix + ".data", new[] { "type.data", "weapon.throwable" }, configuredGuids, report);
+            Register(settings, group, "Assets/Prefabs/Gameplay/Throwables/" + names[index] + ".prefab",
+                prefix + ".prefab", new[] { "type.prefab", "weapon.throwable" }, configuredGuids, report);
+            Register(settings, group, "Assets/Resource/Weapons/Throwables/Models/" + names[index] + ".fbx",
+                prefix + ".model", new[] { "type.model", "weapon.throwable" }, configuredGuids, report);
+        }
+        Register(settings, group, LobbyLeisureAnimationDebugWindow.RuntimeThrowDataPath,
+            "weapon.throwable.animation.data", new[] { "type.data", "weapon.throwable" }, configuredGuids, report);
+        Register(settings, group, LobbyLeisureAnimationDebugWindow.RuntimeThrowRigPath,
+            "weapon.throwable.animation.arms", new[] { "type.prefab", "weapon.throwable" }, configuredGuids, report);
+        Register(settings, group, LobbyLeisureAnimationDebugWindow.RuntimeFirstPersonClipPath,
+            "weapon.throwable.animation.first_person", new[] { "type.animation", "weapon.throwable" }, configuredGuids, report);
+        Register(settings, group, LobbyLeisureAnimationDebugWindow.RuntimeThirdPersonClipPath,
+            "weapon.throwable.animation.third_person", new[] { "type.animation", "weapon.throwable" }, configuredGuids, report);
+    }
     private static void ConfigureGloves(AddressableAssetSettings settings, AddressableAssetGroup group,
         Dictionary<string, string> configuredGuids, GunDemoAddressableConfigureReport report)
     {
@@ -1406,3 +1431,4 @@ public sealed class GunDemoAddressableConfigureReport
     public int MigratedFieldCount { get; set; }
     public List<string> Problems { get; set; } = new List<string>();
 }
+

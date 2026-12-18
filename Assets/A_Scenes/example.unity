@@ -4245,23 +4245,23 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 1942660574578620649, guid: 809848eefcc98f14091876e28cee069c, type: 3}
       propertyPath: _aiDefinitions.Array.size
-      value: 0
+      value: 4
       objectReference: {fileID: 0}
     - target: {fileID: 1942660574578620649, guid: 809848eefcc98f14091876e28cee069c, type: 3}
       propertyPath: _aiDefinitions.Array.data[0]._difficulty
-      value: 2
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 1942660574578620649, guid: 809848eefcc98f14091876e28cee069c, type: 3}
       propertyPath: _aiDefinitions.Array.data[1]._difficulty
-      value: 2
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 1942660574578620649, guid: 809848eefcc98f14091876e28cee069c, type: 3}
       propertyPath: _aiDefinitions.Array.data[2]._difficulty
-      value: 2
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 1942660574578620649, guid: 809848eefcc98f14091876e28cee069c, type: 3}
       propertyPath: _aiDefinitions.Array.data[3]._difficulty
-      value: 2
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 1942660574578620649, guid: 809848eefcc98f14091876e28cee069c, type: 3}
       propertyPath: _aiDefinitions.Array.data[4]._difficulty
@@ -38276,6 +38276,10 @@ PrefabInstance:
     - target: {fileID: 1037288004731990447, guid: ebcd729811b8c3843b52a280533834c4, type: 3}
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8341468224958913311, guid: ebcd729811b8c3843b52a280533834c4, type: 3}
+      propertyPath: _tacticalThrowableResourceId
+      value: weapon.throwable.stun.data
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []

@@ -25,6 +25,8 @@ public sealed class PlayerGloveSkinCtrl : MonoBehaviour
         get { return GloveSkinDefinitionSO.NormalizeResourceId(_requestedId); }
     }
 
+    public event Action SkinApplied;
+
     public Task PreparationTask { get; private set; } = Task.CompletedTask;
 
     public string OwnerAccountId
@@ -146,7 +148,9 @@ public sealed class PlayerGloveSkinCtrl : MonoBehaviour
             {
                 materials[_materialIndex] = _material;
                 _renderer.sharedMaterials = materials;
+                SkinApplied?.Invoke();
             }
         }
     }
 }
+

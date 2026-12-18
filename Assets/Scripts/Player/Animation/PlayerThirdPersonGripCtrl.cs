@@ -49,6 +49,7 @@ public sealed class PlayerThirdPersonGripCtrl : MonoBehaviour
     [SerializeField, Range(0f, 1f), InspectorName("支撑手贴合程度")]
     private float _gripWeight = 1f;
 
+    private PlayerThrowableCtrl _throwable;
     private PlayerAnimationCtrl _animationCtrl;
     private PlayerWeaponViewCtrl _weaponView;
     private PlayerWeaponInventoryCtrl _weaponInventory;
@@ -98,6 +99,7 @@ public sealed class PlayerThirdPersonGripCtrl : MonoBehaviour
 
     private void Awake()
     {
+        TryGetComponent(out _throwable);
         TryGetComponent(out _animationCtrl);
         TryGetComponent(out _weaponView);
         TryGetComponent(out _weaponInventory);
@@ -170,7 +172,7 @@ public sealed class PlayerThirdPersonGripCtrl : MonoBehaviour
         {
             return;
         }
-        if (_weaponInventory && _weaponInventory.IsBombSelected)
+        if (_throwable && _throwable.IsThrowing || _weaponInventory && _weaponInventory.IsBombSelected)
         {
             _resumeFromAnimationTakeover = true;
             return;
@@ -949,3 +951,4 @@ public sealed class PlayerThirdPersonGripCtrl : MonoBehaviour
         return Quaternion.Inverse(hand.rotation) * Quaternion.LookRotation(forward, up);
     }
 }
+

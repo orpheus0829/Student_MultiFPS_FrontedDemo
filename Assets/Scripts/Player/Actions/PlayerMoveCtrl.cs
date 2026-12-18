@@ -78,6 +78,7 @@ public sealed class PlayerMoveCtrl : MonoBehaviour
     private Vector3 _vaultTargetPosition;
     private Vector3 _slideDirection;
     private bool _sprintRequested;
+    private bool _throwSprintBlocked;
     private bool _isSprinting;
     private bool _isVaulting;
     private bool _isSliding;
@@ -496,6 +497,13 @@ public sealed class PlayerMoveCtrl : MonoBehaviour
         _queuedDisplacement += worldDisplacement;
     }
 
+    public void SetThrowSprintBlocked(bool blocked)
+    {
+        _throwSprintBlocked = blocked;
+        _airSprintCarryRemaining = 0f;
+        RefreshSprintState();
+    }
+
     public void SetExternalSpeedMultiplier(float multiplier)
     {
         _externalSpeedMultiplier = Mathf.Max(0f, multiplier);
@@ -851,7 +859,7 @@ public sealed class PlayerMoveCtrl : MonoBehaviour
     private void RefreshSprintState()
     {
         bool wasSprinting = _isSprinting;
-        _isSprinting = !_isVaulting && !_isSliding &&
+        _isSprinting = !_throwSprintBlocked && !_isVaulting && !_isSliding &&
             _sprintRequested &&
             (!_aimCtrl || !_aimCtrl.IsAimRequested) &&
             (_moveInput.y >= -InputThreshold ||
@@ -940,3 +948,4 @@ public sealed class PlayerMoveCtrl : MonoBehaviour
         _gameplaySpeedMultiplier = 1f;
     }
 }
+

@@ -30,6 +30,10 @@ public class PlayerDataSO : ScriptableObject
     [SerializeField, Min(0.1f), InspectorName("死亡后复活间隔（秒）")]
     private float _respawnDelay = 5f;
 
+    [Header("投掷物")]
+    [SerializeField, Min(0f), InspectorName("投掷力度")] private float _throwForce = 12f;
+    [SerializeField, Range(0f, 80f), InspectorName("投掷弧度角")] private float _throwArcAngle = 35f;
+
     [Header("受伤回血")]
     [SerializeField, Min(0f), InspectorName("受伤后回血冷却（秒）")]
     private float _healthRecoveryDelay = 5f;
@@ -164,6 +168,21 @@ public class PlayerDataSO : ScriptableObject
         }
     }
 
+    public float ThrowForce
+    {
+        get
+        {
+            return _throwForce;
+        }
+    }
+
+    public float ThrowArcAngle
+    {
+        get
+        {
+            return _throwArcAngle;
+        }
+    }
     public float HealthRecoveryDelay
     {
         get

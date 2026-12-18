@@ -13,7 +13,8 @@ public enum WeaponCategory
     [InspectorName("狙击步枪")] SniperRifle = 6,
     [InspectorName("手枪")] Pistol = 7,
     [InspectorName("左轮手枪")] Revolver = 8,
-    [InspectorName("近战武器")] Melee = 9
+    [InspectorName("近战武器")] Melee = 9,
+    [InspectorName("投掷物")] Throwable = 10
 }
 
 [Serializable]

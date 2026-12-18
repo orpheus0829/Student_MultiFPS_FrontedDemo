@@ -30,5 +30,7 @@ MonoBehaviour:
   _minPitch: -85
   _maxPitch: 85
   _respawnDelay: 10
+  _throwForce: 18
+  _throwArcAngle: 35
   _healthRecoveryDelay: 5
   _healthRecoveryDuration: 6

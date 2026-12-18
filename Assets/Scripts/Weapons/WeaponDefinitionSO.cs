@@ -1,9 +1,8 @@
 using UnityEngine;
 
 [CreateAssetMenu(fileName = "Weapon", menuName = "Gun Demo/枪械/枪械数据")]
-public sealed class WeaponDefinitionSO : ScriptableObject
+public sealed class WeaponDefinitionSO : WeaponDataSO
 {
-    [SerializeField] private WeaponBasicData _basic = new WeaponBasicData();
     [SerializeField] private WeaponFireData _fire = new WeaponFireData();
     [SerializeField] private WeaponDamageData _damage = new WeaponDamageData();
     [SerializeField] private WeaponMeleeData _melee = new WeaponMeleeData();
@@ -21,7 +20,6 @@ public sealed class WeaponDefinitionSO : ScriptableObject
     [SerializeField] private WeaponOriginalRecoilData _originalRecoil = new WeaponOriginalRecoilData();
     [SerializeField] private WeaponSpecialData _special = new WeaponSpecialData();
 
-    public WeaponBasicData Basic { get { return _basic; } }
     public WeaponFireData Fire { get { return _fire; } }
     public WeaponDamageData Damage { get { return _damage; } }
     public WeaponMeleeData Melee { get { return _melee; } }

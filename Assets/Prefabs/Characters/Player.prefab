@@ -1131,7 +1131,7 @@ Camera:
   field of view: 60
   orthographic: 0
   orthographic size: 5
-  m_Depth: -1
+  m_Depth: 0
   m_CullingMask:
     serializedVersion: 2
     m_Bits: 4294967039
@@ -2320,6 +2320,15 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 5968208c8dd0b9449a2b08163d12a4fa, type: 3}
       insertIndex: -1
       addedObject: {fileID: 941321031380937653}
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 5968208c8dd0b9449a2b08163d12a4fa, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 8341468224958913311}
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 5968208c8dd0b9449a2b08163d12a4fa, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 4701099742143767733}
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 5968208c8dd0b9449a2b08163d12a4fa, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 2686034479692196106}
   m_SourcePrefab: {fileID: 100100000, guid: 5968208c8dd0b9449a2b08163d12a4fa, type: 3}
 --- !u!1 &373516595380792085 stripped
 GameObject:
@@ -2358,6 +2367,7 @@ MonoBehaviour:
   _weaponActionCtrl: {fileID: 111100003}
   _weaponCombatCtrl: {fileID: 111100004}
   _meleeCombatCtrl: {fileID: 0}
+  _throwableCtrl: {fileID: 0}
   _cameraMotionCtrl: {fileID: 111100005}
 --- !u!143 &7719599799276837693
 CharacterController:
@@ -3014,6 +3024,47 @@ MonoBehaviour:
   _defaultMaterial: {fileID: 2100000, guid: a8c08676a0d3fa84db7c5b6aa8f7a096, type: 2}
   _materialIndex: 0
   _useLocalAccount: 1
+--- !u!114 &8341468224958913311
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 373516595380792085}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 49af32b5b7a38a546880dd0051095991, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PlayerThrowableCtrl
+  _tacticalThrowableResourceId: weapon.throwable.flash.data
+  _damageThrowableResourceId: weapon.throwable.fragmentation.data
+  _tacticalCount: 2
+  _damageCount: 2
+  _animationResourceId: weapon.throwable.animation.data
+--- !u!114 &4701099742143767733
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 373516595380792085}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 69ecd54f6ea87ea40bcc74a3bb2a0ded, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PlayerThrowableStatusCtrl
+--- !u!114 &2686034479692196106
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 373516595380792085}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f72cb7b4382944f4997e7bde777442ac, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PlayerThrowableAnimationCtrl
 --- !u!4 &1037288004731990447 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: 5968208c8dd0b9449a2b08163d12a4fa, type: 3}

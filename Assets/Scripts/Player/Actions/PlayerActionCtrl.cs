@@ -15,6 +15,7 @@ public class PlayerActionCtrl : MonoBehaviour
     [SerializeField, InspectorName("枪械动作")] private WeaponActionCtrl _weaponActionCtrl;
     [SerializeField, InspectorName("枪械战斗")] private WeaponCombatCtrl _weaponCombatCtrl;
     [SerializeField, InspectorName("近战战斗")] private PlayerMeleeCombatCtrl _meleeCombatCtrl;
+    [SerializeField, InspectorName("投掷物动作")] private PlayerThrowableCtrl _throwableCtrl;
 
     [Header("第一人称反馈")]
     [SerializeField, InspectorName("镜头运动反馈")] private FirstPersonCameraMotionCtrl _cameraMotionCtrl;
@@ -25,6 +26,7 @@ public class PlayerActionCtrl : MonoBehaviour
     private bool _weaponActionBlockedAim;
     private bool _wasAirborne;
     private bool _isPunching;
+    private PlayerThrowableStatusCtrl _throwableStatus;
 
     public event Action<PlayerInputCommand> CommandReceived;
     public event Action<bool> OperationLockChanged;
@@ -101,6 +103,7 @@ public class PlayerActionCtrl : MonoBehaviour
 
     private void Awake()
     {
+        TryGetComponent(out _throwableStatus);
         if (!_moveCtrl)
         {
             TryGetComponent(out _moveCtrl);
@@ -124,6 +127,10 @@ public class PlayerActionCtrl : MonoBehaviour
         if (!_meleeCombatCtrl)
         {
             TryGetComponent(out _meleeCombatCtrl);
+        }
+        if (!_throwableCtrl)
+        {
+            TryGetComponent(out _throwableCtrl);
         }
         if (!_meleeCombatCtrl)
         {
@@ -274,8 +281,28 @@ public class PlayerActionCtrl : MonoBehaviour
             return;
         }
 
+        if (command.Action == GJInputAction.ThrowTactical ||
+            command.Action == GJInputAction.ThrowDamage)
+        {
+            if (command.Phase == PlayerInputPhase.Started &&
+                _throwableCtrl && _throwableCtrl.TryThrow(command.Action))
+            {
+                CommandReceived?.Invoke(command);
+            }
+            return;
+        }
+
         if (HandleMovementCommand(command))
         {
+            return;
+        }
+
+        if (_throwableCtrl && _throwableCtrl.IsThrowing)
+        {
+            if (command.Action == GJInputAction.Aim && command.Phase == PlayerInputPhase.Canceled)
+            {
+                _aimCtrl.ReceiveAimInput(PlayerInputPhase.Canceled);
+            }
             return;
         }
 
@@ -371,6 +398,21 @@ public class PlayerActionCtrl : MonoBehaviour
         CommandReceived?.Invoke(command);
     }
 
+    public void BeginThrowableAction()
+    {
+        _isFiring = false;
+        _weaponCombatCtrl.ReceiveFireInput(PlayerInputPhase.Canceled);
+        _weaponActionCtrl.CancelCurrentAction(WeaponActionCancelReason.Manual, true);
+        _aimCtrl.BeginMeleeAction();
+        _moveCtrl.SetThrowSprintBlocked(true);
+    }
+
+    public void EndThrowableAction()
+    {
+        _aimCtrl.EndMeleeAction();
+        _moveCtrl.SetThrowSprintBlocked(false);
+    }
+
     public void RestoreSimulationFireInput(bool held)
     {
         _isFiring = held;
@@ -419,7 +461,8 @@ public class PlayerActionCtrl : MonoBehaviour
                 }
                 return true;
             case GJInputAction.JumpVault:
-                if (command.Phase == PlayerInputPhase.Started && !IsOperationLocked)
+                if (command.Phase == PlayerInputPhase.Started && !IsOperationLocked &&
+                    (!_throwableCtrl || !_throwableCtrl.IsThrowing))
                 {
                     _moveCtrl.TryJumpOrVault();
                     CommandReceived?.Invoke(command);
@@ -761,7 +804,7 @@ public class PlayerActionCtrl : MonoBehaviour
         float actionMultiplier = _weaponActionCtrl.AllowsMovement
             ? _weaponActionCtrl.MovementSpeedMultiplier
             : 0f;
-        float speedMultiplier = weaponMultiplier *
+        float speedMultiplier = (_throwableStatus ? _throwableStatus.MoveMultiplier : 1f) * weaponMultiplier *
             _aimCtrl.MovementSpeedMultiplier *
             actionMultiplier;
         _moveCtrl.SetExternalSpeedMultiplier(speedMultiplier);
@@ -813,3 +856,4 @@ public class PlayerActionCtrl : MonoBehaviour
     }
 
 }
+

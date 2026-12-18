@@ -73,6 +73,8 @@ public class FirstPersonCameraCtrl : MonoBehaviour
     }
     public event Action<bool> ViewChanged;
 
+    private PlayerThrowableStatusCtrl _throwableStatus;
+
     private void Awake()
     {
         if (!_yawRoot)
@@ -102,10 +104,12 @@ public class FirstPersonCameraCtrl : MonoBehaviour
         _motionCtrl = GetComponent<FirstPersonCameraMotionCtrl>();
         _moveCtrl = GetComponentInParent<PlayerMoveCtrl>();
         _actionCtrl = GetComponentInParent<PlayerActionCtrl>();
+        _throwableStatus = GetComponentInParent<PlayerThrowableStatusCtrl>();
         _viewEndpoint = GetComponentInParent<PlayerViewEndpoint>();
         _pitchPivotBasePosition = _pitchPivot.localPosition;
         if (_viewCamera)
         {
+            _viewCamera.depth = Mathf.Max(0f, _viewCamera.depth);
             _firstPersonCullingMask = _viewCamera.cullingMask;
             _firstPersonCullingMask |= 1 << ThirdPersonLayer;
             _firstPersonCullingMask |= 1 << FirstPersonLayer;
@@ -221,6 +225,7 @@ public class FirstPersonCameraCtrl : MonoBehaviour
         {
             sensitivity *= _aimCtrl.LookSensitivityMultiplier;
         }
+        sensitivity *= _throwableStatus ? _throwableStatus.LookMultiplier : 1f;
         sensitivity *= GameplaySimulation.TimeScale(this);
         float minPitch = _playerData ? _playerData.MinPitch : -85f;
         float maxPitch = _playerData ? _playerData.MaxPitch : 85f;
@@ -740,3 +745,5 @@ public class FirstPersonCameraCtrl : MonoBehaviour
         _slideCameraSpeed = Mathf.Max(0f, _slideCameraSpeed);
     }
 }
+
+

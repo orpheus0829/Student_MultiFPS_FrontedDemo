@@ -26,5 +26,7 @@ public enum GJInputAction
     Chat = 24,
     Signal = 26,
     QuickSignal = 27,
-    LobbyAccessories = 28
+    LobbyAccessories = 28,
+    ThrowTactical = 29,
+    ThrowDamage = 30
 }

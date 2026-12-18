@@ -174,6 +174,8 @@ MonoBehaviour:
     - profile.avatar
     - audio.footstep
     - audio.music
+    - weapon.throwable
+    - type.model
   m_SchemaTemplates: []
   m_GroupTemplateObjects:
   - {fileID: 11400000, guid: 091ee3b7ecf690147a371c94278d3774, type: 2}

@@ -567,6 +567,10 @@ public class InputBindingEditorWindow : EditorWindow
                 return "信号轮盘（长按）";
             case GJInputAction.QuickSignal:
                 return "快捷标记";
+            case GJInputAction.ThrowTactical:
+                return "投掷战术道具";
+            case GJInputAction.ThrowDamage:
+                return "投掷伤害道具";
             default:
                 return "操作";
         }
