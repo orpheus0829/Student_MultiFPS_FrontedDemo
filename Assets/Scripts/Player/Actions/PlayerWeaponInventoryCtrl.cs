@@ -470,6 +470,35 @@ public sealed class PlayerWeaponInventoryCtrl : MonoBehaviour
         return true;
     }
 
+    public async Task<bool> RemovePrimaryForElectrocutionAsync()
+    {
+        if (!IsIndexUsable(PrimarySlot) || !IsIndexUsable(SidearmSlot) ||
+            _isSwitching || !_weaponActionCtrl)
+        {
+            return false;
+        }
+        string primary = _weaponResourceIds[PrimarySlot];
+        string sidearm = _weaponResourceIds[SidearmSlot];
+        _weaponResourceIds[PrimarySlot] = string.Empty;
+        _switchVersion++;
+        ReleasePreparedData();
+        FinishSwitch(false);
+        bool loaded = await GameplaySimulation.AwaitAsync(this,
+            _weaponActionCtrl.LoadWeaponAsync(sidearm), "PlayerWeaponInventoryCtrl.await.electrocution");
+        if (!this || !loaded)
+        {
+            if (this)
+            {
+                _weaponResourceIds[PrimarySlot] = primary;
+            }
+            return false;
+        }
+        _currentIndex = SidearmSlot;
+        _weaponViewCtrl?.SetWeaponModelsVisible(true);
+        BombSelectionChanged?.Invoke(false);
+        ActiveSlotChanged?.Invoke(_currentIndex, sidearm);
+        return true;
+    }
     public async Task<bool> RemoveCurrentWeaponAsync()
     {
         if (IsBombSelected || !IsIndexUsable(_currentIndex) ||
@@ -950,3 +979,4 @@ public sealed class PlayerWeaponInventoryCtrl : MonoBehaviour
         TrimSlots();
     }
 }
+

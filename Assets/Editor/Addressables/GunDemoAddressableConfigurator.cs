@@ -342,8 +342,8 @@ public static class GunDemoAddressableConfigurator
     private static void ConfigureThrowables(AddressableAssetSettings settings, AddressableAssetGroup group,
         Dictionary<string, string> configuredGuids, GunDemoAddressableConfigureReport report)
     {
-        string[] names = { "FragmentationGrenade", "IncendiaryBottle", "FlashDevice", "StunDevice" };
-        string[] ids = { "fragmentation", "incendiary", "flash", "stun" };
+        string[] names = { "FragmentationGrenade", "IncendiaryBottle", "FlashDevice", "StunDevice", "ImpactGrenade", "ElectricPulse" };
+        string[] ids = { "fragmentation", "incendiary", "flash", "stun", "impact", "electric_pulse" };
         for (int index = 0; index < names.Length; index++)
         {
             string prefix = "weapon.throwable." + ids[index];
@@ -1431,4 +1431,7 @@ public sealed class GunDemoAddressableConfigureReport
     public int MigratedFieldCount { get; set; }
     public List<string> Problems { get; set; } = new List<string>();
 }
+
+
+
 

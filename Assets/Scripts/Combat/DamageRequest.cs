@@ -23,6 +23,7 @@ public sealed class DamageRequest
     private bool _hasHitPoint;
     private Vector3 _hitDirection;
     private bool _bypassArmor;
+    private bool _allowFriendlyFire;
 
     public CharacterHealth Target
     {
@@ -246,6 +247,12 @@ public sealed class DamageRequest
         set { _bypassArmor = value; }
     }
 
+    public bool AllowFriendlyFire
+    {
+        get { return _allowFriendlyFire; }
+        set { _allowFriendlyFire = value; }
+    }
+
     public DamageRequest(CharacterHealth target, float baseDamage)
     {
         _target = target;
@@ -267,6 +274,7 @@ public sealed class DamageRequest
         _hitPoint = Vector3.zero;
         _hitDirection = Vector3.zero;
         _bypassArmor = false;
+        _allowFriendlyFire = false;
     }
 
     public DamageRequest(DamageRequest source)
@@ -292,6 +300,7 @@ public sealed class DamageRequest
             _hitPoint = Vector3.zero;
             _hitDirection = Vector3.zero;
             _bypassArmor = false;
+            _allowFriendlyFire = false;
             return;
         }
 
@@ -316,5 +325,6 @@ public sealed class DamageRequest
         _hasHitPoint = source.HasHitPoint;
         _hitDirection = source.HitDirection;
         _bypassArmor = source.BypassArmor;
+        _allowFriendlyFire = source.AllowFriendlyFire;
     }
 }

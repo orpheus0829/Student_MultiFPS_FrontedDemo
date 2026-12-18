@@ -178,6 +178,17 @@ public sealed class WeaponCombatCtrl : MonoBehaviour
         }
     }
 
+    public void UnloadCurrentMagazineToReserve()
+    {
+        if (_ammoState == null || !_weaponData)
+        {
+            return;
+        }
+        _ammoState.ReserveAmmo += _ammoState.MagazineAmmo;
+        _ammoState.MagazineAmmo = 0;
+        NotifyAmmoChanged();
+    }
+
     public void SetCurrentAmmo(int magazineAmmo, int reserveAmmo)
     {
         if (_ammoState == null || !_weaponData)
@@ -1054,3 +1065,6 @@ public sealed class WeaponCombatCtrl : MonoBehaviour
         }
     }
 }
+
+
+

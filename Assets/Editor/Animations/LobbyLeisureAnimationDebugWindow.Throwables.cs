@@ -16,10 +16,10 @@ public sealed partial class LobbyLeisureAnimationDebugWindow
         public float scale = 0.35f;
     }
 
-    private static readonly string[] ThrowableNames = { "手榴弹", "燃烧瓶", "闪光弹", "震撼弹" };
+    private static readonly string[] ThrowableNames = { "手榴弹", "燃烧瓶", "闪光弹", "震撼弹", "冲击手雷", "电能弹" };
     private static readonly string[] ThrowablePrefabNames =
     {
-        "FragmentationGrenade", "IncendiaryBottle", "FlashDevice", "StunDevice"
+        "FragmentationGrenade", "IncendiaryBottle", "FlashDevice", "StunDevice", "ImpactGrenade", "ElectricPulse"
     };
 
     [SerializeField] private int _throwableIndex;
@@ -46,6 +46,25 @@ public sealed partial class LobbyLeisureAnimationDebugWindow
     private Scene _projectilePhysicsScene;
     private float _simulatedFlightTime;
 
+    private void EnsureThrowableGripSettings()
+    {
+        if (_gripSettings == null)
+        {
+            _gripSettings = Array.Empty<ThrowableGripSettings>();
+        }
+        if (_gripSettings.Length < ThrowableNames.Length)
+        {
+            Array.Resize(ref _gripSettings, ThrowableNames.Length);
+        }
+        for (int index = 0; index < _gripSettings.Length; index++)
+        {
+            if (_gripSettings[index] == null)
+            {
+                _gripSettings[index] = new ThrowableGripSettings();
+            }
+        }
+        _throwableIndex = Mathf.Clamp(_throwableIndex, 0, ThrowableNames.Length - 1);
+    }
     private void DrawThrowableControls()
     {
         EditorGUILayout.Space(10f);
@@ -382,4 +401,5 @@ public sealed partial class LobbyLeisureAnimationDebugWindow
         }
     }
 }
+
 

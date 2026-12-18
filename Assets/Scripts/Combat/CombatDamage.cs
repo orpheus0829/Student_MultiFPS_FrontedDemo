@@ -20,6 +20,13 @@ public static class CombatDamage
             (!target.TryGetComponent(out PlayerSpawnProtectionCtrl protection) || !protection.IsProtected);
     }
 
+    public static bool CanDamageAllowingFriendlyFire(CharacterHealth target, PlayerInfo instigator)
+    {
+        return target && target.isActiveAndEnabled && !target.IsDead &&
+            (!instigator || GameplaySimulation.SameWorld(instigator, target)) &&
+            (!target.TryGetComponent(out PlayerSpawnProtectionCtrl protection) || !protection.IsProtected);
+    }
+
     private static bool AllowsDamage(PlayerInfo instigator, PlayerInfo victim)
     {
         if (instigator && victim && !GameplaySimulation.SameWorld(instigator, victim))
@@ -109,7 +116,7 @@ public static class CombatDamage
     private static DamageResult Resolve(DamageRequest request, CharacterHealth target)
     {
         PlayerInfo victim = target.PlayerInfo;
-        if (!AllowsDamage(request.Instigator, victim))
+        if (!request.AllowFriendlyFire && !AllowsDamage(request.Instigator, victim))
         {
             return CreateIgnoredResult(request);
         }
@@ -192,6 +199,7 @@ public static class CombatDamage
                     SourceId = result.SourceId,
                     SourceName = result.SourceName,
                     SourceIconId = result.SourceIconId,
+                    AllowFriendlyFire = result.AllowFriendlyFire,
                     HasWeaponCategory = result.SourceWeaponCategory.HasValue,
                     WeaponCategory = result.SourceWeaponCategory.GetValueOrDefault(),
                     KillReasons = result.KillReasons,
@@ -237,6 +245,7 @@ public static class CombatDamage
                 SourceId = state.SourceId,
                 SourceName = state.SourceName,
                 SourceIconId = state.SourceIconId,
+                AllowFriendlyFire = state.AllowFriendlyFire,
                 SourceWeaponCategory = state.HasWeaponCategory ? (WeaponCategory?)state.WeaponCategory : null,
                 KillReasons = state.KillReasons,
                 BodyPart = state.BodyPart,

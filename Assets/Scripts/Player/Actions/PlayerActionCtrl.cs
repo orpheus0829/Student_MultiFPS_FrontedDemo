@@ -470,6 +470,7 @@ public class PlayerActionCtrl : MonoBehaviour
                 return true;
             case GJInputAction.Slide:
                 if (command.Phase == PlayerInputPhase.Started && !IsOperationLocked &&
+                    (!_throwableCtrl || !_throwableCtrl.IsThrowing) &&
                     _moveCtrl.TryStartSlide())
                 {
                     CommandReceived?.Invoke(command);
@@ -856,4 +857,7 @@ public class PlayerActionCtrl : MonoBehaviour
     }
 
 }
+
+
+
 

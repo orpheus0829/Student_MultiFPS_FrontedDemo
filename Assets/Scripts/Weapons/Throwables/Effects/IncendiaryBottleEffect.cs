@@ -37,7 +37,12 @@ public sealed class IncendiaryBottleEffect : ThrowableEffectBase
         Collider collider = area.GetComponent<Collider>();
         collider.enabled = false;
         Destroy(collider);
-        _areaMaterial = new Material(Shader.Find("Universal Render Pipeline/Unlit"));
+        Shader shader = Shader.Find("Universal Render Pipeline/Unlit");
+        if (!shader)
+        {
+            shader = Shader.Find("Sprites/Default");
+        }
+        _areaMaterial = new Material(shader);
         _areaMaterial.SetColor("_BaseColor", new Color(1f, 0.025f, 0.015f, 1f));
         area.GetComponent<Renderer>().sharedMaterial = _areaMaterial;
     }
@@ -59,3 +64,4 @@ public sealed class IncendiaryBottleEffect : ThrowableEffectBase
         Destroy(gameObject);
     }
 }
+

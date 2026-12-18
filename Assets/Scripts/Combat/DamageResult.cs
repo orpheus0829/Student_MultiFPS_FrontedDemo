@@ -21,6 +21,7 @@ public sealed class DamageResult
     private readonly Vector3 _hitDirection;
     private readonly int _hitScore;
     private readonly int _killScore;
+    private readonly bool _allowFriendlyFire;
 
     public DamageOutcome Outcome
     {
@@ -202,6 +203,11 @@ public sealed class DamageResult
         }
     }
 
+    public bool AllowFriendlyFire
+    {
+        get { return _allowFriendlyFire; }
+    }
+
     internal DamageResult(
         DamageOutcome outcome,
         DamageRequest request,
@@ -232,5 +238,6 @@ public sealed class DamageResult
         _hitDirection = request != null ? request.HitDirection : Vector3.zero;
         _hitScore = hitScore;
         _killScore = killScore;
+        _allowFriendlyFire = request != null && request.AllowFriendlyFire;
     }
 }

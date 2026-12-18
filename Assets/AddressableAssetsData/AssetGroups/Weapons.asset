@@ -293,6 +293,13 @@ MonoBehaviour:
     - type.data
     - weapon.throwable
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 2f257f0cd6067fb4e830e69e7863f2f3
+    m_Address: weapon.throwable.electric_pulse.model
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - type.model
+    - weapon.throwable
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 2f936c372d836df40a1de7c6a2933ea9
     m_Address: weapon.throwable.animation.data
     m_ReadOnly: 0
@@ -360,6 +367,13 @@ MonoBehaviour:
     - type.weapon_action
     - weapon.m1911
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 64567b86d809caf49b4bb9fcfda7722d
+    m_Address: weapon.throwable.impact.data
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - type.data
+    - weapon.throwable
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 6718cc0cda492204881dcdf2f9b1cbfe
     m_Address: weapon.viper-357.animator.first_person_weapon
     m_ReadOnly: 0
@@ -387,6 +401,13 @@ MonoBehaviour:
     m_SerializedLabels:
     - type.prefab
     - weapon.l96x
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 7997257ec11e1424c9598f8e8e0ad536
+    m_Address: weapon.throwable.electric_pulse.data
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - type.data
+    - weapon.throwable
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 7b1b58d312a9db242ac13d4bab2031e5
     m_Address: weapon.svd.actions
@@ -469,6 +490,13 @@ MonoBehaviour:
     - type.data
     - type.weapon_action
     - weapon.g3
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: a30ba0db17860a646bddda42be1275f8
+    m_Address: weapon.throwable.impact.prefab
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - type.prefab
+    - weapon.throwable
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: a4810ee9c375ad8419947439cbb9d6ea
     m_Address: weapon.x18.actions
@@ -555,6 +583,13 @@ MonoBehaviour:
     m_ReadOnly: 0
     m_SerializedLabels:
     - type.prefab
+    - weapon.throwable
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: cd523b150bdf1ce4b9048eaf8769ac8b
+    m_Address: weapon.throwable.impact.model
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - type.model
     - weapon.throwable
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: d02524a9b2e2a9e43b0e18ef3831e6f4
@@ -694,6 +729,13 @@ MonoBehaviour:
     m_SerializedLabels:
     - type.prefab
     - weapon.m1911
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: f76b2d8623ef2294e9400cfe47aad8da
+    m_Address: weapon.throwable.electric_pulse.prefab
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - type.prefab
+    - weapon.throwable
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: fb04f84044689c845a7a4f81ede00c8c
     m_Address: weapon.kolibri.prefab.first_person

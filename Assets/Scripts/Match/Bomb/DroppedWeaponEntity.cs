@@ -166,7 +166,7 @@ public sealed class DroppedWeaponEntity : MonoBehaviour, IWorldInteraction
     {
         return !_isBeingPickedUp && interactor && interactor.scene == gameObject.scene &&
             interactor.TryGetComponent(out PlayerWeaponWorldInteractionCtrl interactionCtrl) &&
-            !interactionCtrl.IsBusy;
+            !interactionCtrl.IsBusy && !interactionCtrl.IsWeaponPickupLocked;
     }
 
     public async void Interact(GameObject interactor)
@@ -182,7 +182,7 @@ public sealed class DroppedWeaponEntity : MonoBehaviour, IWorldInteraction
         try
         {
             acquired = await GameplaySimulation.AwaitAsync(this,
-                interactionCtrl.TryAcquireWeaponAsync(_weaponResourceId, _magazineAmmo, _reserveAmmo),
+                interactionCtrl.TryAcquireDroppedWeaponAsync(_weaponResourceId, _magazineAmmo, _reserveAmmo),
                 "dropped_weapon.pickup");
         }
         catch (OperationCanceledException)

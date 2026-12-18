@@ -11,7 +11,8 @@ public enum ThrowableEffectType
     [InspectorName("破片手雷")] Fragmentation = 0,
     [InspectorName("燃烧瓶")] Incendiary = 1,
     [InspectorName("闪光弹")] Flash = 2,
-    [InspectorName("震撼弹")] Stun = 3
+    [InspectorName("震撼弹")] Stun = 3,
+    [InspectorName("电能弹")] ElectricPulse = 4
 }
 
 [CreateAssetMenu(fileName = "ThrowableWeapon", menuName = "Gun Demo/武器/投掷物数据")]
@@ -108,5 +109,8 @@ public class ThrowableWeaponDefinitionSO : WeaponDataSO
         }
     }
 }
+
+
+
 
 

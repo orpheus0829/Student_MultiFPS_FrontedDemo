@@ -70,6 +70,7 @@ public sealed class CombatDamageSimulationState
     public string SourceId;
     public string SourceName;
     public string SourceIconId;
+    public bool AllowFriendlyFire;
     public bool HasWeaponCategory;
     public WeaponCategory WeaponCategory;
     public DamageKillReason KillReasons;

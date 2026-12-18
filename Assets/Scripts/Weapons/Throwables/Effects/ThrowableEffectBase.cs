@@ -9,6 +9,7 @@ public abstract class ThrowableEffectBase : MonoBehaviour, IThrowableEffect
     [SerializeField] private Collider[] _colliders;
 
     protected ThrowableWeaponDefinitionSO Definition { get { return _definition; } }
+    protected PlayerInfo Instigator { get { return _instigator; } }
     private ThrowableWeaponDefinitionSO _definition;
     private PlayerInfo _instigator;
     private bool _hasDetonated;
@@ -53,11 +54,12 @@ public abstract class ThrowableEffectBase : MonoBehaviour, IThrowableEffect
             return;
         }
 
+        bool allowFriendlyFire = ShouldAffectTeammates(_definition.EffectRadius);
         IReadOnlyList<CharacterHealth> actors = CharacterHealth.Actors;
         for (int index = 0; index < actors.Count; index++)
         {
             CharacterHealth target = actors[index];
-            if (!CombatDamage.CanDamage(target, _instigator))
+            if (!CanAffectTarget(target, allowFriendlyFire))
             {
                 continue;
             }
@@ -72,6 +74,7 @@ public abstract class ThrowableEffectBase : MonoBehaviour, IThrowableEffect
             DamageRequest request = new DamageRequest(target, _definition.Damage * falloff * damageScale)
             {
                 Instigator = _instigator,
+                AllowFriendlyFire = allowFriendlyFire,
                 SourceId = _definition.Basic.WeaponId,
                 SourceName = _definition.Basic.WeaponName,
                 SourceWeaponCategory = WeaponCategory.Throwable,
@@ -87,13 +90,18 @@ public abstract class ThrowableEffectBase : MonoBehaviour, IThrowableEffect
 
     protected void ApplyExposure(float holdDuration, float moveMultiplier = 1f, float lookMultiplier = 1f, float initialOpacity = 1f)
     {
+        if (!_definition)
+        {
+            return;
+        }
+
+        bool allowFriendlyFire = ShouldAffectTeammates(_definition.EffectRadius);
         IReadOnlyList<CharacterHealth> actors = CharacterHealth.Actors;
         for (int index = 0; index < actors.Count; index++)
         {
             CharacterHealth target = actors[index];
-            if (!target || !target.isActiveAndEnabled || target.IsDead ||
-                _instigator && !GameplaySimulation.SameWorld(_instigator, target) ||
-                Vector3.Distance(transform.position, target.transform.position) > _definition.EffectRadius)
+            if (Vector3.Distance(transform.position, target ? target.transform.position : Vector3.zero) > _definition.EffectRadius ||
+                !CanAffectTarget(target, allowFriendlyFire))
             {
                 continue;
             }
@@ -102,6 +110,24 @@ public abstract class ThrowableEffectBase : MonoBehaviour, IThrowableEffect
                 status.Apply(_definition.StatusDuration, holdDuration, moveMultiplier, lookMultiplier, initialOpacity);
             }
         }
+    }
+
+    protected bool CanAffectTarget(CharacterHealth target, bool allowFriendlyFire)
+    {
+        return allowFriendlyFire
+            ? CombatDamage.CanDamageAllowingFriendlyFire(target, _instigator)
+            : CombatDamage.CanDamage(target, _instigator);
+    }
+
+    protected bool ShouldAffectTeammates(float radius)
+    {
+        if (!_instigator || !_instigator.TryGetComponent(out CharacterHealth owner))
+        {
+            return true;
+        }
+
+        return Vector3.Distance(transform.position, owner.transform.position) <= radius &&
+            CombatDamage.CanDamage(owner, _instigator);
     }
 
     protected void HideProjectile()
@@ -125,18 +151,31 @@ public abstract class ThrowableEffectBase : MonoBehaviour, IThrowableEffect
         Destroy(gameObject, Mathf.Max(0.1f, duration));
     }
 
+    protected void DetonateNow()
+    {
+        if (_hasDetonated || !_definition)
+        {
+            return;
+        }
+        _hasDetonated = true;
+        Detonate();
+    }
+
+    protected virtual void OnCollisionEnter(Collision collision)
+    {
+    }
+
+    protected virtual float GetFuseDuration()
+    {
+        return _definition ? _definition.FuseDuration : 0f;
+    }
+
     protected abstract void Detonate();
 
     private IEnumerator DetonateAfterFuse()
     {
-        yield return new WaitForSeconds(_definition.FuseDuration);
-        if (_hasDetonated)
-        {
-            yield break;
-        }
-
-        _hasDetonated = true;
-        Detonate();
+        yield return new WaitForSeconds(GetFuseDuration());
+        DetonateNow();
     }
 
     private void IgnoreInstigatorCollisions()
@@ -167,5 +206,10 @@ public abstract class ThrowableEffectBase : MonoBehaviour, IThrowableEffect
     }
 
 }
+
+
+
+
+
 
 

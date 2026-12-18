@@ -185,7 +185,7 @@ public sealed class PlayerInteractionCtrl : MonoBehaviour
         for (int i = 0; i < items.Count; i++)
         {
             WorldInteractable item = items[i];
-            if (!IsStillValid(item))
+            if (!IsPromptCandidate(item))
             {
                 continue;
             }
@@ -216,17 +216,21 @@ public sealed class PlayerInteractionCtrl : MonoBehaviour
         return closestToCrosshair;
     }
 
-    private bool IsStillValid(WorldInteractable interactable)
+    private bool IsPromptCandidate(WorldInteractable interactable)
     {
         if (!interactable || !interactable.isActiveAndEnabled ||
             interactable.GetDistance(transform.position) >
-                Mathf.Min(interactable.InteractionRadius, _maximumDistance) ||
-            !interactable.CanInteract(gameObject))
+                Mathf.Min(interactable.InteractionRadius, _maximumDistance))
         {
             return false;
         }
 
         return !_camera || HasLineOfSight(interactable);
+    }
+
+    private bool IsStillValid(WorldInteractable interactable)
+    {
+        return IsPromptCandidate(interactable) && interactable.CanInteract(gameObject);
     }
 
     private bool HasLineOfSight(WorldInteractable interactable)
@@ -294,6 +298,7 @@ public sealed class PlayerInteractionCtrl : MonoBehaviour
         }
 
         SetPromptVisible(true);
+        _promptGroup.alpha = _promptTarget.CanInteract(gameObject) ? 1f : 0.42f;
         Vector3 worldPosition = _promptTarget.GetPromptPosition(_camera.transform.position);
         Vector3 viewportPosition = _camera.WorldToViewportPoint(worldPosition);
         RectTransform canvasRect = (RectTransform)_promptCanvas.transform;

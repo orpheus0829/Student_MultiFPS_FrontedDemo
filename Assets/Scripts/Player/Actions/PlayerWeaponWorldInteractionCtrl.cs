@@ -22,6 +22,7 @@ public sealed class PlayerWeaponWorldInteractionCtrl : MonoBehaviour
     private PlayerLifeCtrl _life;
     private bool _transactionBusy;
     private bool _deathDropPending;
+    private float _weaponPickupLockedUntil;
 
     public bool IsBusy { get { return _transactionBusy || _deathDropPending; } }
 
@@ -65,6 +66,23 @@ public sealed class PlayerWeaponWorldInteractionCtrl : MonoBehaviour
         _preventSidearmDrop = true;
         _dropForwardSpeed = Mathf.Max(0f, dropForwardSpeed);
         _dropUpSpeed = Mathf.Max(0f, dropUpSpeed);
+    }
+
+    public bool IsWeaponPickupLocked
+    {
+        get { return Time.time < _weaponPickupLockedUntil; }
+    }
+
+    public Task<bool> TryAcquireDroppedWeaponAsync(
+        string weaponResourceId,
+        int magazineAmmo = -1,
+        int reserveAmmo = -1)
+    {
+        if (IsWeaponPickupLocked)
+        {
+            return Task.FromResult(false);
+        }
+        return TryAcquireWeaponAsync(weaponResourceId, magazineAmmo, reserveAmmo);
     }
 
     public async Task<bool> TryAcquireWeaponAsync(
@@ -208,6 +226,56 @@ public sealed class PlayerWeaponWorldInteractionCtrl : MonoBehaviour
         }
     }
 
+    public async Task<bool> TryDropPrimaryForElectrocutionAsync(float pickupLockDuration)
+    {
+        _weaponPickupLockedUntil = Mathf.Max(_weaponPickupLockedUntil,
+            Time.time + Mathf.Max(0f, pickupLockDuration));
+        if (IsBusy || !_inventory || !_combat || !_view)
+        {
+            return false;
+        }
+        string resourceId = _inventory.PrimaryWeaponResourceId;
+        if (string.IsNullOrWhiteSpace(resourceId))
+        {
+            return false;
+        }
+        _transactionBusy = true;
+        DroppedWeaponEntity dropped = null;
+        try
+        {
+            dropped = await GameplaySimulation.AwaitAsync(this, PrepareWeaponDropAsync(resourceId,
+                GetWeaponDropPlacement(WorldDropMode.Throw, GetDropPosition())),
+                "PlayerWeaponWorldInteractionCtrl.await.electrocution", DiscardPreparedDrop);
+            if (!this || !dropped || _inventory.PrimaryWeaponResourceId != resourceId)
+            {
+                DiscardPreparedDrop(dropped);
+                return false;
+            }
+            bool removed = await GameplaySimulation.AwaitAsync(this,
+                _inventory.RemovePrimaryForElectrocutionAsync(),
+                "PlayerWeaponWorldInteractionCtrl.await.electrocution.remove");
+            if (!this || !removed)
+            {
+                DiscardPreparedDrop(dropped);
+                return false;
+            }
+            dropped.Publish();
+            return true;
+        }
+        catch (Exception exception)
+        {
+            DiscardPreparedDrop(dropped);
+            if (!(exception is OperationCanceledException))
+            {
+                Debug.LogWarning($"电击缴械主武器失败：{exception.Message}", this);
+            }
+            return false;
+        }
+        finally
+        {
+            _transactionBusy = false;
+        }
+    }
     private async Task TryDropCurrentAsync()
     {
         if (_inventory.IsBombSelected || _weaponAction.IsBusy ||
@@ -331,3 +399,5 @@ public sealed class PlayerWeaponWorldInteractionCtrl : MonoBehaviour
         return category == WeaponCategory.Pistol || category == WeaponCategory.Revolver;
     }
 }
+
+
