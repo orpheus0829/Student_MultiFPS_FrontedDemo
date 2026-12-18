@@ -21,6 +21,7 @@ public class ThrowableWeaponDefinitionSO : WeaponDataSO
     [Header("投掷物")]
     [SerializeField] private ThrowableCategory _category;
     [SerializeField] private ThrowableEffectType _effectType;
+    [SerializeField, Min(0), InspectorName("最大携带数量")] private int _carryCount = 2;
     [SerializeField, ResourceId(typeof(GameObject)), InspectorName("投掷物模型资源 ID")]
     private string _modelResourceId;
     [SerializeField, ResourceId(typeof(GameObject)), InspectorName("投掷物预制体资源 ID")]
@@ -45,6 +46,11 @@ public class ThrowableWeaponDefinitionSO : WeaponDataSO
     public Vector3 ThirdPersonGripPosition { get { return _thirdPersonGripPosition; } }
     public Vector3 ThirdPersonGripRotation { get { return _thirdPersonGripRotation; } }
     public float ModelScale { get { return _modelScale; } }
+    public int CarryCount
+    {
+        get { return _carryCount; }
+    }
+
     public ThrowableCategory Category
     {
         get

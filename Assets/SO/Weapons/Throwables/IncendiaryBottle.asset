@@ -21,6 +21,7 @@ MonoBehaviour:
     _silhouetteResourceId: 
   _category: 1
   _effectType: 1
+  _carryCount: 2
   _modelResourceId: weapon.throwable.incendiary.model
   _projectilePrefabResourceId: weapon.throwable.incendiary.prefab
   _fuseDuration: 1.8

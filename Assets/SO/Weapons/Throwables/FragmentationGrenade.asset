@@ -21,6 +21,7 @@ MonoBehaviour:
     _silhouetteResourceId: 
   _category: 1
   _effectType: 0
+  _carryCount: 2
   _modelResourceId: weapon.throwable.fragmentation.model
   _projectilePrefabResourceId: weapon.throwable.fragmentation.prefab
   _fuseDuration: 2.5

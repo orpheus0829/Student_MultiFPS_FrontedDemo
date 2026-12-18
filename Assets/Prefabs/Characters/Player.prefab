@@ -3038,8 +3038,6 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::PlayerThrowableCtrl
   _tacticalThrowableResourceId: weapon.throwable.flash.data
   _damageThrowableResourceId: weapon.throwable.fragmentation.data
-  _tacticalCount: 2
-  _damageCount: 2
   _animationResourceId: weapon.throwable.animation.data
 --- !u!114 &4701099742143767733
 MonoBehaviour:

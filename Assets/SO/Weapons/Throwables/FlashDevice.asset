@@ -21,6 +21,7 @@ MonoBehaviour:
     _silhouetteResourceId: 
   _category: 0
   _effectType: 2
+  _carryCount: 2
   _modelResourceId: weapon.throwable.flash.model
   _projectilePrefabResourceId: weapon.throwable.flash.prefab
   _fuseDuration: 1.5

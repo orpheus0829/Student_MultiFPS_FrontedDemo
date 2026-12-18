@@ -38278,8 +38278,12 @@ PrefabInstance:
       value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 8341468224958913311, guid: ebcd729811b8c3843b52a280533834c4, type: 3}
+      propertyPath: _damageThrowableResourceId
+      value: weapon.throwable.impact.data
+      objectReference: {fileID: 0}
+    - target: {fileID: 8341468224958913311, guid: ebcd729811b8c3843b52a280533834c4, type: 3}
       propertyPath: _tacticalThrowableResourceId
-      value: weapon.throwable.stun.data
+      value: weapon.throwable.electric_pulse.data
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []

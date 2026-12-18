@@ -21,6 +21,7 @@ MonoBehaviour:
     _silhouetteResourceId: 
   _category: 0
   _effectType: 4
+  _carryCount: 2
   _modelResourceId: weapon.throwable.electric_pulse.model
   _projectilePrefabResourceId: weapon.throwable.electric_pulse.prefab
   _fuseDuration: 1.3

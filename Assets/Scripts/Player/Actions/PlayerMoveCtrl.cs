@@ -141,6 +141,14 @@ public sealed class PlayerMoveCtrl : MonoBehaviour
         }
     }
 
+    public Vector3 WorldVelocity
+    {
+        get
+        {
+            return _horizontalVelocity + Vector3.up * _verticalSpeed;
+        }
+    }
+
     public bool IsMoving
     {
         get

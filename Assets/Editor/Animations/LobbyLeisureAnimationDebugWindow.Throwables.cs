@@ -31,7 +31,7 @@ public sealed partial class LobbyLeisureAnimationDebugWindow
         new ThrowableGripSettings()
     };
     [SerializeField] private float _releaseTime = 0.55f;
-    [SerializeField] private float _previewThrowSpeed = 12f;
+    [SerializeField] private float _previewThrowSpeed = 18f;
     [SerializeField] private float _previewThrowPitch;
     [SerializeField] private float _flightObservationTime = 1f;
     [SerializeField] private bool _previewRelease = true;
