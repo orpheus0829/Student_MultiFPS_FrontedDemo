@@ -163,6 +163,8 @@ public sealed class WeaponProjectileSimulationState
     public float UpperBodyMultiplier;
     public float LowerBodyMultiplier;
     public float BaseHitScore;
+    public float RagdollImpulse = 21f;
+    public bool HasRagdollImpulse;
     public float DamageScorePerHealth;
     public float WeaponScoreFactor;
     public float CloseDistanceScoreFactor;

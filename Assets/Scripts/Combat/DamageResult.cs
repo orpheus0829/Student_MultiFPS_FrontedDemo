@@ -14,6 +14,7 @@ public sealed class DamageResult
     private readonly BodyPart _bodyPart;
     private readonly float _requestedDamage;
     private readonly float _appliedDamage;
+    private readonly float _ragdollImpulse;
     private readonly float _remainingHealth;
     private readonly float _hitDistance;
     private readonly Vector3 _hitPoint;
@@ -50,6 +51,11 @@ public sealed class DamageResult
         {
             return _outcome == DamageOutcome.Kill;
         }
+    }
+
+    public bool IsCreditedKill
+    {
+        get { return WasKill && CombatDamage.CanCreditKill(_instigator, _victim); }
     }
 
     public bool WasHeadshot
@@ -142,6 +148,11 @@ public sealed class DamageResult
         }
     }
 
+    public float RagdollImpulse
+    {
+        get { return _ragdollImpulse; }
+    }
+
     public float RemainingHealth
     {
         get
@@ -231,6 +242,19 @@ public sealed class DamageResult
             KillReasonRegistry.EvaluateImpact(_bodyPart);
         _requestedDamage = requestedDamage;
         _appliedDamage = appliedDamage;
+        if (request == null || request.RagdollImpulseFinalized)
+        {
+            _ragdollImpulse = request != null ? request.RagdollImpulse : 21f;
+        }
+        else if (request.SourceWeaponCategory == WeaponCategory.Throwable)
+        {
+            _ragdollImpulse = request.RagdollImpulse;
+        }
+        else
+        {
+            _ragdollImpulse = request.RagdollImpulse *
+                Mathf.Clamp(appliedDamage / 35f, 0.45f, 1.5f);
+        }
         _remainingHealth = remainingHealth;
         _hitDistance = request != null ? request.HitDistance : 0f;
         _hitPoint = request != null ? request.HitPoint : Vector3.zero;

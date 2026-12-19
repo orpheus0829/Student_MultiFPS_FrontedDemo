@@ -19,6 +19,7 @@ MonoBehaviour:
     _tags: 70
     _iconResourceId: weapon.mgx5.silhouette
     _silhouetteResourceId: weapon.mgx5.silhouette
+    _ragdollImpulse: 21
   _fire:
     _allowedModes: 3
     _defaultMode: 1

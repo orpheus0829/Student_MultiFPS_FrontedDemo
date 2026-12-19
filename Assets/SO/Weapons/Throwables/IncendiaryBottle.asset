@@ -14,25 +14,48 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::IncendiaryBottleDefinitionSO
   _basic:
     _weaponId: weapon.throwable.incendiary
-    _weaponName: IncendiaryBottle
+    _weaponName: "\u71C3\u70E7\u74F6"
     _category: 10
     _tags: 0
     _iconResourceId: 
-    _silhouetteResourceId: 
+    _silhouetteResourceId: ui.throwable.incendiary.silhouette
+    _ragdollImpulse: 45
   _category: 1
   _effectType: 1
   _carryCount: 2
   _modelResourceId: weapon.throwable.incendiary.model
   _projectilePrefabResourceId: weapon.throwable.incendiary.prefab
+  _warningIconResourceId: ui.throwable.incendiary.warning
   _fuseDuration: 1.8
   _damage: 35
   _effectRadius: 3.5
   _statusDuration: 4
+  _elasticity: 0.08
+  _audio:
+    _effectSoundResourceIds: []
+    _audioBus: 2
+    _pitchRange: {x: 1, y: 1}
+    _volumeRange: {x: 1, y: 1}
+    _minAudibleDistance: 2
+    _maxAudibleDistance: 34
+  _burstLightIntensity: 18
+  _burstLightRange: 5
+  _burstLightDuration: 0.08
+  _burstLightColor: {r: 1, g: 1, b: 1, a: 1}
   _firstPersonGripPosition: {x: -0.05, y: 0.06, z: 0}
   _firstPersonGripRotation: {x: 0, y: 0, z: -102.26}
   _thirdPersonGripPosition: {x: 0, y: 0, z: 0}
   _thirdPersonGripRotation: {x: 0, y: 0, z: 0}
   _modelScale: 0.5
   _burnDuration: 4
-  _tickInterval: 0.5
+  _tickInterval: 0.1
   _tickDamageMultiplier: 0.18
+  _flameVisualResourceId: effect.throwable.incendiary.flame
+  _flameSpreadSpeed: 15
+  _flameGrowthSpeed: 7
+  _flameShrinkSpeed: 4
+  _flameHeightTolerance: 0.8
+  _flameSpawnIntervalRange: {x: 0.02, y: 0.02}
+  _flameDensity: 1.6
+  _flameRandomSeed: 1729
+  _maximumFlames: 400

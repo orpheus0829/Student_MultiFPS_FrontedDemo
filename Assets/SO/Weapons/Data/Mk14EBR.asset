@@ -19,6 +19,7 @@ MonoBehaviour:
     _tags: 7
     _iconResourceId: weapon.mk14-ebr.silhouette
     _silhouetteResourceId: weapon.mk14-ebr.silhouette
+    _ragdollImpulse: 21
   _fire:
     _allowedModes: 3
     _defaultMode: 0

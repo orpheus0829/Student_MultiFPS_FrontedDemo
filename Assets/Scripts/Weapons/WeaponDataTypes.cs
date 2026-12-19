@@ -143,6 +143,7 @@ public class WeaponBasicData
     [SerializeField] private WeaponTag _tags;
     [SerializeField, ResourceId(typeof(Sprite))] private string _iconResourceId;
     [SerializeField, ResourceId(typeof(Sprite))] private string _silhouetteResourceId;
+    [SerializeField, Min(0f), InspectorName("布娃娃冲击力")] private float _ragdollImpulse = 21f;
 
     public string WeaponId { get { return _weaponId; } }
     public string WeaponName { get { return _weaponName; } }
@@ -150,6 +151,7 @@ public class WeaponBasicData
     public WeaponTag Tags { get { return _tags; } }
     public string IconResourceId { get { return _iconResourceId; } }
     public string SilhouetteResourceId { get { return _silhouetteResourceId; } }
+    public float RagdollImpulse { get { return _ragdollImpulse; } }
 }
 
 [Serializable]

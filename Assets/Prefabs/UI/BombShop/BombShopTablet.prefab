@@ -9056,6 +9056,7 @@ MonoBehaviour:
   _protectionSlots:
   - {fileID: 2110624846700856158}
   - {fileID: 8633136244162208128}
+  _throwableSlots:
   - {fileID: 3875570920527566377}
   - {fileID: 2704601207428855719}
   - {fileID: 484701852603054964}

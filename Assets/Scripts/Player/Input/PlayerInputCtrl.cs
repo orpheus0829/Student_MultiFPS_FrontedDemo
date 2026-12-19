@@ -115,7 +115,11 @@ public class PlayerInputCtrl : MonoBehaviour
 
     private void EmitButton(GJInputAction action)
     {
-        InputActivationMode activationMode = InputMgr.instance.GetActivationMode(action);
+        bool throwableAction = action == GJInputAction.ThrowTactical ||
+            action == GJInputAction.ThrowDamage;
+        InputActivationMode activationMode = throwableAction
+            ? InputActivationMode.Hold
+            : InputMgr.instance.GetActivationMode(action);
         if (activationMode == InputActivationMode.Toggle)
         {
             EmitToggle(action);

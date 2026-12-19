@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using UnityEngine;
 
 public sealed class ElectricPulseEffect : ThrowableEffectBase
@@ -7,49 +6,34 @@ public sealed class ElectricPulseEffect : ThrowableEffectBase
     {
         ElectricPulseDefinitionSO data = Definition as ElectricPulseDefinitionSO;
         float radius = data ? data.PulseRadius : Definition.EffectRadius;
-        bool allowFriendlyFire = ShouldAffectTeammates(radius);
-        IReadOnlyList<CharacterHealth> actors = CharacterHealth.Actors;
-        for (int i = 0; i < actors.Count; i++)
+        ApplyEffectToVisibleTargets(radius, target =>
         {
-            CharacterHealth target = actors[i];
-            if (Vector3.Distance(transform.position, target ? target.transform.position : Vector3.zero) > radius ||
-                !CanAffectTarget(target, allowFriendlyFire))
-            {
-                continue;
-            }
             PlayerWeaponWorldInteractionCtrl weapons = target.GetComponent<PlayerWeaponWorldInteractionCtrl>();
-            if (weapons)
+            if (!weapons)
             {
-                _ = weapons.TryDropPrimaryForElectrocutionAsync(3f);
+                return false;
             }
-        }
-        CreatePulseVisual(data ? data.VisualDuration : 0.8f, radius);
+
+            _ = weapons.TryDropPrimaryForElectrocutionAsync(3f);
+            return true;
+        });
+        CreatePulseVisual(data, radius);
         Destroy(gameObject);
     }
 
-    private void CreatePulseVisual(float duration, float radius)
+    private void CreatePulseVisual(ElectricPulseDefinitionSO data, float radius)
     {
-        GameObject pulse = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-        pulse.name = "电能脉冲范围";
-        pulse.transform.position = transform.position;
-        pulse.transform.localScale = Vector3.one * (radius * 2f);
-        Collider collider = pulse.GetComponent<Collider>();
-        collider.enabled = false;
-        Destroy(collider);
-        Renderer renderer = pulse.GetComponent<Renderer>();
-        Shader shader = Shader.Find("Universal Render Pipeline/Unlit");
-        if (!shader)
+        GameObject visualRoot = new GameObject("电能闪电特效");
+        visualRoot.transform.SetPositionAndRotation(transform.position, Quaternion.identity);
+        ElectricPulseVisual visual = visualRoot.AddComponent<ElectricPulseVisual>();
+        if (data)
         {
-            shader = Shader.Find("Sprites/Default");
+            visual.Initialize(data, this);
         }
-        Material material = new Material(shader);
-        material.SetColor("_BaseColor", new Color(0.1f, 0.65f, 1f, 0.28f));
-        renderer.sharedMaterial = material;
-        Destroy(material, duration);
-        Destroy(pulse, duration);
+        else
+        {
+            Destroy(visualRoot, 0.8f);
+        }
     }
-
 }
-
-
 

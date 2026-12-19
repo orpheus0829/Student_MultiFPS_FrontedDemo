@@ -38,6 +38,7 @@ public class FirstPersonCameraCtrl : MonoBehaviour
     private FirstPersonCameraMotionCtrl _motionCtrl;
     private PlayerMoveCtrl _moveCtrl;
     private PlayerActionCtrl _actionCtrl;
+    private PlayerThrowableCtrl _throwableCtrl;
     private PlayerAnimationCtrl _animationCtrl;
     private PlayerCharacterModelCtrl _characterModelCtrl;
     private PlayerWeaponViewCtrl _weaponViewCtrl;
@@ -104,6 +105,7 @@ public class FirstPersonCameraCtrl : MonoBehaviour
         _motionCtrl = GetComponent<FirstPersonCameraMotionCtrl>();
         _moveCtrl = GetComponentInParent<PlayerMoveCtrl>();
         _actionCtrl = GetComponentInParent<PlayerActionCtrl>();
+        _throwableCtrl = GetComponentInParent<PlayerThrowableCtrl>();
         _throwableStatus = GetComponentInParent<PlayerThrowableStatusCtrl>();
         _viewEndpoint = GetComponentInParent<PlayerViewEndpoint>();
         _pitchPivotBasePosition = _pitchPivot.localPosition;
@@ -250,7 +252,7 @@ public class FirstPersonCameraCtrl : MonoBehaviour
             _pitch = Mathf.Clamp(_pitch - _lookInput.y * sensitivity, minPitch, maxPitch);
         }
         if (!_isThirdPerson || (_aimCtrl && _aimCtrl.IsAimRequested) ||
-            (_actionCtrl && _actionCtrl.IsFiring))
+            (_actionCtrl && _actionCtrl.IsFiring) || (_throwableCtrl && _throwableCtrl.IsThrowing))
         {
             FaceAimDirection();
         }

@@ -7,7 +7,9 @@ public enum BombShopItemKind
     [InspectorName("手枪")] Sidearm = 0,
     [InspectorName("长枪")] Primary = 1,
     [InspectorName("胸甲")] Armor = 2,
-    [InspectorName("头盔")] Helmet = 3
+    [InspectorName("头盔")] Helmet = 3,
+    [InspectorName("战术道具")] TacticalThrowable = 4,
+    [InspectorName("伤害道具")] DamageThrowable = 5
 }
 
 public enum BombShopColumn
@@ -16,7 +18,8 @@ public enum BombShopColumn
     [InspectorName("轻型武器")] Light = 1,
     [InspectorName("中型武器")] Medium = 2,
     [InspectorName("重型武器")] Heavy = 3,
-    [InspectorName("防护装备")] Protection = 4
+    [InspectorName("防护装备")] Protection = 4,
+    [InspectorName("投掷物")] Throwable = 5
 }
 
 [Serializable]

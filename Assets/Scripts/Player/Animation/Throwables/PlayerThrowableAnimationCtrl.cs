@@ -14,6 +14,7 @@ public sealed class PlayerThrowableAnimationCtrl : MonoBehaviour
     private PlayerAnimationCtrl _animation;
     private PlayerWeaponViewCtrl _weaponView;
     private FirstPersonCameraCtrl _camera;
+    private PlayerViewEndpoint _viewEndpoint;
     private PlayerCharacterModelCtrl _models;
     private ThrowableAnimationSO _settings;
     private ThrowableWeaponDefinitionSO _definition;
@@ -39,6 +40,24 @@ public sealed class PlayerThrowableAnimationCtrl : MonoBehaviour
     private Renderer[] _firstHeldRenderers;
     private Renderer[] _thirdHeldRenderers;
 
+    private Camera ViewCamera
+    {
+        get
+        {
+            if (_camera && _camera.ViewCamera) return _camera.ViewCamera;
+            if (_viewEndpoint && _viewEndpoint.ViewCamera) return _viewEndpoint.ViewCamera;
+            return PlayerViewEndpoint.ActiveViewCamera;
+        }
+    }
+
+    private bool IsThirdPersonView
+    {
+        get
+        {
+            if (_viewEndpoint) return _viewEndpoint.IsThirdPerson;
+            return _camera && _camera.IsThirdPerson;
+        }
+    }
     public bool IsActive { get { return _active; } }
     public bool HasReleased { get { return _released; } }
 
@@ -49,6 +68,7 @@ public sealed class PlayerThrowableAnimationCtrl : MonoBehaviour
         TryGetComponent(out _weaponView);
         TryGetComponent(out _models);
         _camera = GetComponentInChildren<FirstPersonCameraCtrl>(true);
+        TryGetComponent(out _viewEndpoint);
     }
 
     private void OnEnable()
@@ -80,7 +100,7 @@ public sealed class PlayerThrowableAnimationCtrl : MonoBehaviour
     public bool Begin(ThrowableAnimationSO settings, AnimationClip clip, GameObject rigPrefab,
         ThrowableWeaponDefinitionSO definition, GameObject projectile)
     {
-        if (_active || !_animation || !_camera || !settings || !clip || !rigPrefab || !projectile)
+        if (_active || !_animation || !ViewCamera || !settings || !clip || !rigPrefab || !projectile)
         {
             return false;
         }
@@ -93,7 +113,7 @@ public sealed class PlayerThrowableAnimationCtrl : MonoBehaviour
         _normalPosition = _normalRoot.localPosition;
         _body = _models ? _models.CurrentBodyAnimator : _animation.ThirdPersonView.CharacterAnimator;
         _layer = _body ? _body.GetLayerIndex(LayerName) : -1;
-        _rig = Instantiate(rigPrefab, _camera.ViewCamera.transform, false);
+        _rig = Instantiate(rigPrefab, ViewCamera.transform, false);
         _rig.transform.localPosition = settings.ArmsPosition;
         _rig.transform.localRotation = Quaternion.Euler(settings.ArmsRotation);
         _rigAnimator = _rig.GetComponent<Animator>();
@@ -137,20 +157,34 @@ public sealed class PlayerThrowableAnimationCtrl : MonoBehaviour
 
     public Pose GetReleasePose()
     {
-        bool thirdPerson = _camera.IsThirdPerson;
+        bool thirdPerson = IsThirdPersonView;
         Transform hand = thirdPerson ? _thirdHand : _firstHand;
         Vector3 palm = thirdPerson ? _thirdPalm : _firstPalm;
+        if (!hand || !_definition)
+        {
+            Camera viewCamera = ViewCamera;
+            Transform fallback = viewCamera ? viewCamera.transform : transform;
+            return new Pose(fallback.position + fallback.forward * 0.35f, fallback.rotation);
+        }
         Vector3 position = thirdPerson ? _definition.ThirdPersonGripPosition : _definition.FirstPersonGripPosition;
         Vector3 rotation = thirdPerson ? _definition.ThirdPersonGripRotation : _definition.FirstPersonGripRotation;
-        if (!hand)
-        {
-            return new Pose(_camera.ViewCamera.transform.position + _camera.ViewCamera.transform.forward * 0.35f,
-                _camera.ViewCamera.transform.rotation);
-        }
         return new Pose(hand.TransformPoint(palm) + hand.rotation * position,
             hand.rotation * Quaternion.Euler(rotation));
     }
 
+    public Pose GetReleasePoseAt(float elapsed)
+    {
+        if (!_active)
+        {
+            return GetReleasePose();
+        }
+
+        float previousElapsed = _elapsed;
+        SetElapsed(elapsed);
+        Pose pose = GetReleasePose();
+        SetElapsed(previousElapsed);
+        return pose;
+    }
     public void MarkReleased()
     {
         _released = true;
@@ -222,12 +256,12 @@ public sealed class PlayerThrowableAnimationCtrl : MonoBehaviour
         _graph.Evaluate(0f);
         if (_body && _layer >= 0)
         {
-            float blendIn = Mathf.Clamp01(time / 0.06f);
+            float blendIn = Mathf.Clamp01((time + 0.06f) / 0.06f);
             float blendOut = Mathf.Clamp01((_settings.Duration - time) / 0.09f);
             _body.SetLayerWeight(_layer, throwing ? Mathf.Min(blendIn, blendOut) : 0f);
             _body.Play(StateName, _layer, time / Mathf.Max(0.001f, _settings.Duration));
         }
-        bool firstPerson = !_camera.IsThirdPerson;
+        bool firstPerson = !IsThirdPersonView;
         SetVisible(_rigRenderers, throwing && firstPerson);
         if (_released)
         {

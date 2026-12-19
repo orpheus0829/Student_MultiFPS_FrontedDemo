@@ -124,13 +124,38 @@ public static class BombShopContentConfigurator
                 BombShopColumn.Protection, "equipment.armor.data", 650, 0),
             new BombShopItemConfig(
                 "helmet", "头盔", BombShopItemKind.Helmet,
-                BombShopColumn.Protection, "equipment.helmet.data", 350, 1)
+                BombShopColumn.Protection, "equipment.helmet.data", 350, 1),
+            CreateThrowable("flash", "闪光弹", BombShopItemKind.TacticalThrowable,
+                "weapon.throwable.flash.data", 250, 0),
+            CreateThrowable("stun", "震撼弹", BombShopItemKind.TacticalThrowable,
+                "weapon.throwable.stun.data", 300, 1),
+            CreateThrowable("electric-pulse", "电能弹", BombShopItemKind.TacticalThrowable,
+                "weapon.throwable.electric_pulse.data", 350, 2),
+            CreateThrowable("fragmentation", "破片手雷", BombShopItemKind.DamageThrowable,
+                "weapon.throwable.fragmentation.data", 400, 3),
+            CreateThrowable("impact", "冲击手雷", BombShopItemKind.DamageThrowable,
+                "weapon.throwable.impact.data", 450, 4),
+            CreateThrowable("incendiary", "燃烧瓶", BombShopItemKind.DamageThrowable,
+                "weapon.throwable.incendiary.data", 500, 5)
         };
         catalog.Configure(
             items,
             "prop.equipment.armor_crate",
             "prop.equipment.helmet_crate");
         EditorUtility.SetDirty(catalog);
+    }
+
+    private static BombShopItemConfig CreateThrowable(
+        string itemId,
+        string displayName,
+        BombShopItemKind kind,
+        string resourceId,
+        int price,
+        int sortOrder)
+    {
+        return new BombShopItemConfig(
+            itemId, displayName, kind, BombShopColumn.Throwable,
+            resourceId, price, sortOrder);
     }
 
     private static BombShopItemConfig CreateWeapon(

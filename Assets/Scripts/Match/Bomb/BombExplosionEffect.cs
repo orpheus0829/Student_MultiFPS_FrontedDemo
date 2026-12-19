@@ -8,18 +8,11 @@ public sealed class BombExplosionEffect : MonoBehaviour
     private Texture2D _particleTexture;
     private Light _flashLight;
     private float _flashRemaining;
-    private float _expiresAt;
 
     private void Update()
     {
         if (!GameplaySimulation.BeginStep(this, nameof(Update)))
         {
-            return;
-        }
-        if (GameplaySimulation.Time(this) >= _expiresAt)
-        {
-            gameObject.SetActive(false);
-            Destroy(gameObject);
             return;
         }
         if (!_flashLight || _flashRemaining <= 0f)
@@ -61,13 +54,8 @@ public sealed class BombExplosionEffect : MonoBehaviour
             UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(root, GameplaySimulation.GetScene(owner));
         }
         root.transform.position = worldPosition + Vector3.up * 0.3f;
-        BombExplosionEffect effect = root.AddComponent<BombExplosionEffect>();
-        effect._expiresAt = GameplaySimulation.Time(effect) + 6f;
+        BombExplosionEffect effect = root.AddComponent<BombExplosionEffect>();        ThrowableEffectLifetime.Attach(root, 6f, owner, "throwable_explosion");
         effect.Build(Mathf.Max(0.01f, scale));
-        if (owner)
-        {
-            GameplaySimulation.RegisterSpawn(owner, root, "bomb_explosion");
-        }
     }
 
     private void Build(float scale)

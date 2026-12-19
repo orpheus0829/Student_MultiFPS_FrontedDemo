@@ -15,6 +15,8 @@ public static class GunDemoAddressableConfigurator
     private const string WeaponAudioGroup = "Weapon_Audio";
     private const string CharactersGroup = "Characters";
     private const string EffectsGroup = "Effects";
+    private const string ThrowableTrajectoryMaterialPath =
+        "Assets/Resource/Effects/Throwables/Materials/M_ThrowableTrajectoryPreview.mat";
 
     private const string WeaponDataFolder = "Assets/SO/Weapons/Data";
     private const string WeaponPrefabFolder = "Assets/Prefabs/Weapons";
@@ -109,6 +111,8 @@ public static class GunDemoAddressableConfigurator
         RemoveEntriesByAddressPrefix(settings, "ui.character_select.button.apply", null);
         RemoveEntriesByAddressPrefix(settings, "ui.kill.skull.", null);
         ConfigureThrowables(settings, groups[WeaponsGroup], configuredGuids, report);
+        ConfigureThrowableVisuals(settings, groups[EffectsGroup], configuredGuids, report);
+        ConfigureThrowableIcons(settings, groups[WeaponUiGroup], configuredGuids, report);
         ConfigureSharedEffects(settings, groups[EffectsGroup], configuredGuids, report);
         ConfigureSignals(settings, groups[LocalCommonGroup], configuredGuids, report);
         ConfigureAccessories(settings, groups[CharactersGroup], groups[WeaponUiGroup], configuredGuids, report);
@@ -117,6 +121,10 @@ public static class GunDemoAddressableConfigurator
             "Assets/Resource/Effects/Outlines/DeathKillerOutline.mat",
             DeathKillerOutline.MaterialResourceId,
             new[] { "type.material", "effect.combat" }, configuredGuids, report);
+        Register(settings, groups[EffectsGroup],
+            ThrowableTrajectoryMaterialPath,
+            PlayerThrowableCtrl.TrajectoryMaterialResourceId,
+            new[] { "type.material", "effect.throwable" }, configuredGuids, report);
         ConfigureKinemationRecoil(
             settings,
             groups[CharactersGroup],
@@ -362,6 +370,85 @@ public static class GunDemoAddressableConfigurator
             "weapon.throwable.animation.first_person", new[] { "type.animation", "weapon.throwable" }, configuredGuids, report);
         Register(settings, group, LobbyLeisureAnimationDebugWindow.RuntimeThirdPersonClipPath,
             "weapon.throwable.animation.third_person", new[] { "type.animation", "weapon.throwable" }, configuredGuids, report);
+    }
+    private static void ConfigureThrowableVisuals(
+        AddressableAssetSettings settings,
+        AddressableAssetGroup group,
+        Dictionary<string, string> configuredGuids,
+        GunDemoAddressableConfigureReport report)
+    {
+        const string root = "Assets/Prefabs/Effects/Throwables/";
+        Register(
+            settings,
+            group,
+            root + "低多边形火焰_循环.prefab",
+            "effect.throwable.incendiary.flame",
+            new[] { "type.prefab", "type.effect", "effect.throwable" },
+            configuredGuids,
+            report);
+        Register(
+            settings,
+            group,
+            root + "脉冲电流球_单次.prefab",
+            "effect.throwable.electric_pulse.visual",
+            new[] { "type.prefab", "type.effect", "effect.throwable" },
+            configuredGuids,
+            report);
+    }
+    private static void ConfigureThrowableIcons(
+        AddressableAssetSettings settings,
+        AddressableAssetGroup group,
+        Dictionary<string, string> configuredGuids,
+        GunDemoAddressableConfigureReport report)
+    {
+        string[] names =
+        {
+            "ElectricPulse", "FlashDevice", "FragmentationGrenade", "ImpactGrenade",
+            "IncendiaryBottle", "StunDevice"
+        };
+        string[] ids = { "electric_pulse", "flash", "fragmentation", "impact", "incendiary", "stun" };
+        for (int index = 0; index < names.Length; index++)
+        {
+            string silhouettePath = "Assets/Resource/UI/ThrowableIcons/Silhouettes/" +
+                names[index] + "_Silhouette.png";
+            string warningPath = "Assets/Resource/UI/ThrowableIcons/Warnings/" +
+                names[index] + "_Warning.png";
+            ConfigureThrowableIconImporter(silhouettePath, report);
+            ConfigureThrowableIconImporter(warningPath, report);
+            Register(settings, group, silhouettePath,
+                "ui.throwable." + ids[index] + ".silhouette",
+                new[] { "type.sprite", "type.ui", "weapon.throwable" },
+                configuredGuids, report);
+            Register(settings, group, warningPath,
+                "ui.throwable." + ids[index] + ".warning",
+                new[] { "type.sprite", "type.ui", "weapon.throwable" },
+                configuredGuids, report);
+        }
+    }
+
+    private static void ConfigureThrowableIconImporter(
+        string assetPath,
+        GunDemoAddressableConfigureReport report)
+    {
+        AssetImporter importer = AssetImporter.GetAtPath(assetPath);
+        if (!(importer is TextureImporter textureImporter))
+        {
+            report.Problems.Add(assetPath + " 缺少可导入的纹理资源");
+            return;
+        }
+
+        bool changed = textureImporter.textureType != TextureImporterType.Sprite ||
+            textureImporter.spriteImportMode != SpriteImportMode.Single ||
+            !textureImporter.alphaIsTransparency;
+        if (!changed)
+        {
+            return;
+        }
+
+        textureImporter.textureType = TextureImporterType.Sprite;
+        textureImporter.spriteImportMode = SpriteImportMode.Single;
+        textureImporter.alphaIsTransparency = true;
+        textureImporter.SaveAndReimport();
     }
     private static void ConfigureGloves(AddressableAssetSettings settings, AddressableAssetGroup group,
         Dictionary<string, string> configuredGuids, GunDemoAddressableConfigureReport report)
@@ -771,7 +858,12 @@ public static class GunDemoAddressableConfigurator
         AddressableAssetGroup group,
         Dictionary<string, string> configuredGuids,
         GunDemoAddressableConfigureReport report)
-    {
+    {        KillFeedSpriteBuildReport spriteBuild = KillFeedSpriteAssetBuilder.Rebuild();
+        if (!spriteBuild.Success)
+        {
+            report.Problems.Add(spriteBuild.Message);
+        }
+
         string spriteAssetPath = "Assets/Resource/UI/KillFeed/KillFeedSpriteAsset.asset";
         if (!string.IsNullOrWhiteSpace(AssetDatabase.AssetPathToGUID(spriteAssetPath)))
         {
@@ -1431,6 +1523,8 @@ public sealed class GunDemoAddressableConfigureReport
     public int MigratedFieldCount { get; set; }
     public List<string> Problems { get; set; } = new List<string>();
 }
+
+
 
 
 

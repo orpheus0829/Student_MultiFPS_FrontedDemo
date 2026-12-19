@@ -49,6 +49,9 @@ public sealed class AIWorldModel
     private Func<CharacterHealth, bool> _targetFilter;
     private float _damagePressure;
     private float _lastDamageTime = float.NegativeInfinity;
+    private Vector3 _visibleThrowablePosition;
+    private ThrowableEffectType _visibleThrowableType;
+    private float _visibleThrowableTime = float.NegativeInfinity;
 
     public AITrackedTarget CurrentTarget { get; private set; }
     public bool HasRecentNoise
@@ -67,6 +70,9 @@ public sealed class AIWorldModel
     }
     public float RecentDamagePressure { get { return _damagePressure; } }
     public float TimeSinceDamaged { get { return GameplaySimulation.Time(_self) - _lastDamageTime; } }
+    public bool HasVisibleThrowable { get { return GameplaySimulation.Time(_self) - _visibleThrowableTime <= _profile.MemoryDuration; } }
+    public Vector3 VisibleThrowablePosition { get { return _visibleThrowablePosition; } }
+    public ThrowableEffectType VisibleThrowableType { get { return _visibleThrowableType; } }
 
     public AIWorldModel(
         CharacterHealth self,
@@ -100,12 +106,14 @@ public sealed class AIWorldModel
         ResetMemory();
         GameplaySimulation.SubscribeDamage(_self, HandleDamageResolved);
         AINoiseBus.NoiseEmitted += HandleNoise;
+        AIThrowableBus.Observed += HandleThrowableObserved;
     }
 
     public void Disable()
     {
         GameplaySimulation.UnsubscribeDamage(_self, HandleDamageResolved);
         AINoiseBus.NoiseEmitted -= HandleNoise;
+        AIThrowableBus.Observed -= HandleThrowableObserved;
         ResetMemory();
     }
 
@@ -121,6 +129,9 @@ public sealed class AIWorldModel
         _noiseTime = float.NegativeInfinity;
         _damagePressure = 0f;
         _lastDamageTime = float.NegativeInfinity;
+        _visibleThrowablePosition = _transform.position;
+        _visibleThrowableType = default;
+        _visibleThrowableTime = float.NegativeInfinity;
     }
 
     public void Sense()
@@ -624,6 +635,46 @@ public sealed class AIWorldModel
         }
     }
 
+    private void HandleThrowableObserved(AIThrowableObservation observation)
+    {
+        if (!observation.Source || !GameplaySimulation.SameWorld(observation.Source, _self) ||
+            observation.Source.IsChildOf(_transform))
+        {
+            return;
+        }
+
+        Vector3 origin = _transform.position + Vector3.up * 1.35f;
+        Vector3 direction = observation.Position - origin;
+        float distance = direction.magnitude;
+        if (distance <= 0.01f || distance > _profile.SightRange ||
+            Vector3.Angle(_transform.forward, direction) > _profile.FovDegrees * 0.5f)
+        {
+            return;
+        }
+
+        int count = GameplaySimulationPhysics.RaycastNonAlloc(_self, origin,
+            direction / distance, _hits, distance, _sightMask, QueryTriggerInteraction.Collide);
+        float nearest = float.PositiveInfinity;
+        for (int index = 0; index < count; index++)
+        {
+            RaycastHit hit = _hits[index];
+            if (!hit.collider || hit.transform.IsChildOf(_transform) || hit.distance >= nearest)
+            {
+                continue;
+            }
+            nearest = hit.distance;
+            if (hit.transform != observation.Source && !hit.transform.IsChildOf(observation.Source))
+            {
+                return;
+            }
+        }
+
+        _visibleThrowablePosition = observation.Position;
+        _visibleThrowableType = observation.EffectType;
+        _visibleThrowableTime = GameplaySimulation.Time(_self);
+        _noisePosition = observation.Position;
+        _noiseTime = _visibleThrowableTime;
+    }
     private void HandleNoise(AINoise noise)
     {
         if (noise.Source && !GameplaySimulation.SameWorld(noise.Source, _self))

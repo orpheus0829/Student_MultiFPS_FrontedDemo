@@ -14,20 +14,34 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::ImpactGrenadeDefinitionSO
   _basic:
     _weaponId: weapon.throwable.impact
-    _weaponName: ImpactGrenade
+    _weaponName: "\u51B2\u51FB\u624B\u96F7"
     _category: 10
     _tags: 0
     _iconResourceId: 
-    _silhouetteResourceId: 
+    _silhouetteResourceId: ui.throwable.impact.silhouette
+    _ragdollImpulse: 45
   _category: 1
   _effectType: 0
   _carryCount: 2
   _modelResourceId: weapon.throwable.impact.model
   _projectilePrefabResourceId: weapon.throwable.impact.prefab
+  _warningIconResourceId: ui.throwable.impact.warning
   _fuseDuration: 2.5
   _damage: 100
   _effectRadius: 4
   _statusDuration: 0
+  _elasticity: 0.08
+  _audio:
+    _effectSoundResourceIds: []
+    _audioBus: 2
+    _pitchRange: {x: 1, y: 1}
+    _volumeRange: {x: 1, y: 1}
+    _minAudibleDistance: 2
+    _maxAudibleDistance: 60
+  _burstLightIntensity: 18
+  _burstLightRange: 5
+  _burstLightDuration: 0.08
+  _burstLightColor: {r: 1, g: 1, b: 1, a: 1}
   _firstPersonGripPosition: {x: -0.05, y: 0.06, z: 0}
   _firstPersonGripRotation: {x: 0, y: 0, z: -102.26}
   _thirdPersonGripPosition: {x: 0, y: 0, z: 0}

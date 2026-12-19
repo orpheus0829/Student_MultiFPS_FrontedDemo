@@ -69,9 +69,11 @@ public sealed class AIDecisionCore
         float patrol = target == null && !world.HasRecentNoise
             ? w.PatrolNoTarget + w.PatrolQuiet
             : 0f;
+        float throwableThreat = world.HasVisibleThrowable ? 0.45f : 0f;
         float investigate = visible > 0f ? 0f :
             confidence * w.InvestigateConfidence +
-            world.NoiseConfidence * w.InvestigateNoise;
+            world.NoiseConfidence * w.InvestigateNoise +
+            throwableThreat;
         float engage = visible * (w.EngageVisibility +
             rangeSuitability * w.EngageRange +
             healthRatio * w.EngageHealth +

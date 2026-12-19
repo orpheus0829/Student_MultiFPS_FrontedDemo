@@ -19,6 +19,7 @@ MonoBehaviour:
     _tags: 1
     _iconResourceId: weapon.melee-fist.silhouette
     _silhouetteResourceId: weapon.melee-fist.silhouette
+    _ragdollImpulse: 8
   _fire:
     _allowedModes: 1
     _defaultMode: 0

@@ -19,6 +19,7 @@ MonoBehaviour:
     _tags: 1
     _iconResourceId: weapon.kolibri.silhouette
     _silhouetteResourceId: weapon.kolibri.silhouette
+    _ragdollImpulse: 21
   _fire:
     _allowedModes: 1
     _defaultMode: 0

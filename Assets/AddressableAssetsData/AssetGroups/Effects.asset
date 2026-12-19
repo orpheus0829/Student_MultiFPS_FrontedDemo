@@ -29,6 +29,14 @@ MonoBehaviour:
     - effect.impact
     - type.effect
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 3d87367b90fa34745b657f6807a323b2
+    m_Address: effect.throwable.electric_pulse.visual
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - effect.throwable
+    - type.effect
+    - type.prefab
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 77790bc3f765be74096f0b66c7970fdf
     m_Address: effect.impact.texture.metal
     m_ReadOnly: 0
@@ -49,6 +57,21 @@ MonoBehaviour:
     m_SerializedLabels:
     - effect.impact
     - type.effect
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 8bae39b8fb81e7843a6c76c78c6976ec
+    m_Address: effect.throwable.incendiary.flame
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - effect.throwable
+    - type.effect
+    - type.prefab
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: a02f6e23965e7244fb0bf984913d9717
+    m_Address: material.throwable.trajectory_preview
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - effect.throwable
+    - type.material
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: c3fdfdf2665dd3c438576be367e7844c
     m_Address: effect.impact.texture.wood

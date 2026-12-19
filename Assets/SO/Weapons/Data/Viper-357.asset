@@ -19,6 +19,7 @@ MonoBehaviour:
     _tags: 129
     _iconResourceId: weapon.viper-357.silhouette
     _silhouetteResourceId: weapon.viper-357.silhouette
+    _ragdollImpulse: 21
   _fire:
     _allowedModes: 1
     _defaultMode: 0

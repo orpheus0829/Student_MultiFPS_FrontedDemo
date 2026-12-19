@@ -11,6 +11,7 @@ public sealed class PlayerAnimationCtrl : MonoBehaviour
     [SerializeField, InspectorName("玩家瞄准")] private PlayerAimCtrl _aimCtrl;
     [SerializeField, InspectorName("枪械动作")] private WeaponActionCtrl _weaponActionCtrl;
     [SerializeField, InspectorName("玩家动作")] private PlayerActionCtrl _actionCtrl;
+    [SerializeField, InspectorName("投掷物动作")] private PlayerThrowableCtrl _throwableCtrl;
     [SerializeField, InspectorName("枪械表现")] private PlayerWeaponViewCtrl _weaponViewCtrl;
     [SerializeField, InspectorName("近战战斗")] private PlayerMeleeCombatCtrl _meleeCombatCtrl;
 
@@ -95,6 +96,10 @@ public sealed class PlayerAnimationCtrl : MonoBehaviour
         if (!_actionCtrl)
         {
             TryGetComponent(out _actionCtrl);
+        }
+        if (!_throwableCtrl)
+        {
+            TryGetComponent(out _throwableCtrl);
         }
         if (!_weaponViewCtrl)
         {
@@ -736,6 +741,11 @@ public sealed class PlayerAnimationCtrl : MonoBehaviour
             !_pitchAnimator.isHuman || (_health && _health.IsDead))
         {
             return false;
+        }
+
+        if (_throwableCtrl && _throwableCtrl.IsThrowing)
+        {
+            return true;
         }
 
         if (_moveCtrl && (!_moveCtrl.IsGrounded || _moveCtrl.IsSprinting ||

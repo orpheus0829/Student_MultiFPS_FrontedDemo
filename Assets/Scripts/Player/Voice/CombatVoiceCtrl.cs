@@ -12,6 +12,8 @@ public sealed class CombatVoiceSimulationState
     public int KillStreak;
     public float LastKillElapsed;
     public float AutomaticCooldownRemaining;
+    public float FriendlyFireCooldownRemaining;
+    public CombatVoiceLine PendingMisfireLine;
     public float BusyRemaining;
     public float PlayingDuration;
     public bool HasPlayingLine;
@@ -47,11 +49,14 @@ public sealed class CombatVoiceCtrl : MonoBehaviour
     private int _killStreak;
     private float _lastKillTime;
     private float _nextAutomaticVoiceTime;
+    private float _nextMisfireVoiceTime;
     private uint _randomState = 0x85ebca6bu;
     private float _voiceBusyUntil;
     private float _playingDuration;
     private CombatVoiceLine _playingLine;
     private CombatVoiceLine _loadingLine;
+    private CombatVoiceLine _pendingMisfireLine;
+    private bool _pendingMisfirePlaying;
     private Task _voiceProfileTask = Task.CompletedTask;
     private Task _voiceAudioTask = Task.CompletedTask;
 
@@ -80,6 +85,7 @@ public sealed class CombatVoiceCtrl : MonoBehaviour
     private void OnEnable()
     {
         GameplaySimulation.SubscribeDamage(this, HandleDamageResolved);
+        CombatVoiceEvents.EffectApplied += HandleEffectApplied;
         if (_weaponActionCtrl)
         {
             _weaponActionCtrl.ActionStarted += HandleActionStarted;
@@ -105,18 +111,34 @@ public sealed class CombatVoiceCtrl : MonoBehaviour
         {
             return;
         }
+        if (_lifeCtrl && _lifeCtrl.IsDead)
+        {
+            return;
+        }
         if (_isLoadingAudio || GameplaySimulation.Time(this) < _voiceBusyUntil)
         {
             return;
         }
 
+        if (_pendingMisfirePlaying)
+        {
+            _pendingMisfireLine = null;
+            _pendingMisfirePlaying = false;
+        }
         ReleasePlayingAudio();
+        _playingLine = null;
+        if (_pendingMisfireLine != null)
+        {
+            PlayPendingMisfire();
+            return;
+        }
         PlayNextAudio();
     }
 
     private void OnDisable()
     {
         GameplaySimulation.UnsubscribeDamage(this, HandleDamageResolved);
+        CombatVoiceEvents.EffectApplied -= HandleEffectApplied;
         if (_weaponActionCtrl)
         {
             _weaponActionCtrl.ActionStarted -= HandleActionStarted;
@@ -211,7 +233,7 @@ public sealed class CombatVoiceCtrl : MonoBehaviour
 
     public void TrySpeak(CombatVoiceCue cue)
     {
-        if (!_voiceData || GameplaySimulation.Time(this) < _nextAutomaticVoiceTime ||
+        if (!_voiceData || _lifeCtrl && _lifeCtrl.IsDead || GameplaySimulation.Time(this) < _nextAutomaticVoiceTime ||
             _isLoadingAudio || GameplaySimulation.Time(this) < _voiceBusyUntil ||
             !_voiceData.TryPickLine(cue, ref _randomState, out CombatVoiceLine line))
         {
@@ -224,7 +246,7 @@ public sealed class CombatVoiceCtrl : MonoBehaviour
 
     public void Speak(CombatVoiceCue cue)
     {
-        if (!_voiceData || !_voiceData.TryGetLine(cue, ref _randomState, out CombatVoiceLine line))
+        if (!_voiceData || _lifeCtrl && _lifeCtrl.IsDead || !_voiceData.TryGetLine(cue, ref _randomState, out CombatVoiceLine line))
         {
             return;
         }
@@ -232,6 +254,46 @@ public sealed class CombatVoiceCtrl : MonoBehaviour
         PlayLine(line);
     }
 
+    private void TrySpeakMisfire()
+    {
+        float now = GameplaySimulation.Time(this);
+        if (!_voiceData || now < _nextMisfireVoiceTime || _pendingMisfireLine != null ||
+            !_voiceData.TryGetLine(CombatVoiceCue.Misfire, ref _randomState,
+                out CombatVoiceLine line))
+        {
+            return;
+        }
+
+        _nextMisfireVoiceTime = now + 20f;
+        _pendingMisfireLine = line;
+        if (!_lifeCtrl || !_lifeCtrl.IsDead)
+        {
+            PlayPendingMisfire();
+        }
+    }
+
+    private void PlayPendingMisfire()
+    {
+        if (_pendingMisfireLine == null || _lifeCtrl && _lifeCtrl.IsDead ||
+            _isLoadingAudio || GameplaySimulation.Time(this) < _voiceBusyUntil)
+        {
+            return;
+        }
+
+        CombatVoiceLine line = _pendingMisfireLine;
+        _pendingMisfirePlaying = true;
+        if (!string.IsNullOrWhiteSpace(line.AudioResourceId))
+        {
+            _voiceAudioTask = LoadAndPlayAudioAsync(line, 0f, true);
+            return;
+        }
+
+        float duration = _voiceData ? _voiceData.TextDuration : 2.2f;
+        _playingDuration = Mathf.Max(0.1f, duration);
+        _voiceBusyUntil = GameplaySimulation.Time(this) + _playingDuration;
+        _playingLine = line;
+        PublishSubtitle(line.Subtitle, _playingDuration);
+    }
     private void PlayLine(CombatVoiceLine line)
     {
 
@@ -250,7 +312,7 @@ public sealed class CombatVoiceCtrl : MonoBehaviour
 
     public void SpeakSignal(string text, string audioResourceId)
     {
-        if (string.IsNullOrWhiteSpace(text) || !isActiveAndEnabled)
+        if (string.IsNullOrWhiteSpace(text) || !isActiveAndEnabled || _lifeCtrl && _lifeCtrl.IsDead)
         {
             return;
         }
@@ -271,12 +333,25 @@ public sealed class CombatVoiceCtrl : MonoBehaviour
         }
     }
 
+    private void HandleEffectApplied(PlayerInfo instigator, PlayerInfo victim)
+    {
+        if (instigator != _playerInfo || !victim || victim == _playerInfo ||
+            CombatDamage.CanCreditKill(instigator, victim))
+        {
+            return;
+        }
+
+        TrySpeakMisfire();
+    }
     private void HandleDamageResolved(DamageResult result)
     {
         if (result == null || !result.WasApplied)
         {
             return;
         }
+        bool causedMisfire = result.Instigator == _playerInfo && result.Victim &&
+            result.Victim != _playerInfo &&
+            !CombatDamage.CanCreditKill(result.Instigator, result.Victim);
         if (result.Victim == _playerInfo)
         {
             if (result.WasKill)
@@ -284,10 +359,15 @@ public sealed class CombatVoiceCtrl : MonoBehaviour
                 _killStreak = 0;
                 StopVoice();
             }
-            else
+            else if (!causedMisfire)
             {
                 TrySpeak(CombatVoiceCue.Hurt);
             }
+        }
+        if (causedMisfire)
+        {
+            TrySpeakMisfire();
+            return;
         }
         if (!_voiceData || !result.WasKill || result.Instigator != _playerInfo ||
             result.Victim == _playerInfo)
@@ -312,6 +392,12 @@ public sealed class CombatVoiceCtrl : MonoBehaviour
     {
         _killStreak = 0;
         _nextAutomaticVoiceTime = 0f;
+        _pendingMisfirePlaying = false;
+        if (_pendingMisfireLine != null)
+        {
+            PlayPendingMisfire();
+            return;
+        }
         TrySpeak(CombatVoiceCue.Respawn);
     }
 
@@ -381,6 +467,8 @@ public sealed class CombatVoiceCtrl : MonoBehaviour
             KillStreak = _killStreak,
             LastKillElapsed = Mathf.Max(0f, now - _lastKillTime),
             AutomaticCooldownRemaining = Mathf.Max(0f, _nextAutomaticVoiceTime - now),
+            FriendlyFireCooldownRemaining = Mathf.Max(0f, _nextMisfireVoiceTime - now),
+            PendingMisfireLine = _pendingMisfireLine,
             BusyRemaining = Mathf.Max(0f, _voiceBusyUntil - now),
             PlayingDuration = _playingDuration,
             HasPlayingLine = _playingLine != null,
@@ -404,6 +492,8 @@ public sealed class CombatVoiceCtrl : MonoBehaviour
         float now = GameplaySimulation.Time(this);
         _lastKillTime = now - state.LastKillElapsed;
         _nextAutomaticVoiceTime = now + state.AutomaticCooldownRemaining;
+        _nextMisfireVoiceTime = now + state.FriendlyFireCooldownRemaining;
+        _pendingMisfireLine = state.PendingMisfireLine;
         _voiceBusyUntil = now + state.BusyRemaining;
         _playingDuration = state.PlayingDuration;
         _playingLine = state.HasPlayingLine ? state.PlayingLine : null;
@@ -501,6 +591,10 @@ public sealed class CombatVoiceCtrl : MonoBehaviour
 
     private void StopVoice()
     {
+        if (_playerInfo)
+        {
+            CombatVoiceEvents.RaiseLineCleared(_playerInfo);
+        }
         _loadVersion++;
         _audioQueue.Clear();
         if (_audioSource)
@@ -513,6 +607,7 @@ public sealed class CombatVoiceCtrl : MonoBehaviour
         _voiceBusyUntil = 0f;
         _playingDuration = 0f;
         _playingLine = null;
+        _pendingMisfirePlaying = false;
     }
 
     private void ReleasePlayingAudio()

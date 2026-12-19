@@ -19,6 +19,7 @@ MonoBehaviour:
     _tags: 1031
     _iconResourceId: weapon.pdw90.silhouette
     _silhouetteResourceId: weapon.pdw90.silhouette
+    _ragdollImpulse: 21
   _fire:
     _allowedModes: 3
     _defaultMode: 1

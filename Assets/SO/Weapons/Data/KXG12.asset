@@ -19,6 +19,7 @@ MonoBehaviour:
     _tags: 49
     _iconResourceId: weapon.kxg-12.silhouette
     _silhouetteResourceId: weapon.kxg-12.silhouette
+    _ragdollImpulse: 21
   _fire:
     _allowedModes: 1
     _defaultMode: 0

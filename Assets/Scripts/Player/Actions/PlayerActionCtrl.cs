@@ -276,19 +276,25 @@ public class PlayerActionCtrl : MonoBehaviour
             return;
         }
 
-        if (_gameplayInputBlockers.Count > 0)
-        {
-            return;
-        }
-
         if (command.Action == GJInputAction.ThrowTactical ||
             command.Action == GJInputAction.ThrowDamage)
         {
             if (command.Phase == PlayerInputPhase.Started &&
+                _gameplayInputBlockers.Count == 0 &&
                 _throwableCtrl && _throwableCtrl.TryThrow(command.Action))
             {
                 CommandReceived?.Invoke(command);
             }
+            else if (command.Phase == PlayerInputPhase.Canceled &&
+                _throwableCtrl && _throwableCtrl.ReleaseThrow())
+            {
+                CommandReceived?.Invoke(command);
+            }
+            return;
+        }
+
+        if (_gameplayInputBlockers.Count > 0)
+        {
             return;
         }
 
@@ -299,13 +305,23 @@ public class PlayerActionCtrl : MonoBehaviour
 
         if (_throwableCtrl && _throwableCtrl.IsThrowing)
         {
+            if ((command.Action == GJInputAction.Aim &&
+                 command.Phase == PlayerInputPhase.Started ||
+                 command.Action == GJInputAction.CycleWeapon &&
+                 command.Phase == PlayerInputPhase.Performed &&
+                 !Mathf.Approximately(command.Value.y, 0f)) &&
+                _throwableCtrl.TryCancelThrowAndRestoreWeapon())
+            {
+                _aimCtrl.ReceiveAimInput(PlayerInputPhase.Canceled);
+                CommandReceived?.Invoke(command);
+                return;
+            }
             if (command.Action == GJInputAction.Aim && command.Phase == PlayerInputPhase.Canceled)
             {
                 _aimCtrl.ReceiveAimInput(PlayerInputPhase.Canceled);
             }
             return;
         }
-
         if (command.Action == GJInputAction.Aim)
         {
             if (_weaponInventoryCtrl.IsBombSelected)

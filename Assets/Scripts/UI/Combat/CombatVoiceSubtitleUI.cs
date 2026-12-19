@@ -26,6 +26,7 @@ public sealed class CombatVoiceSubtitleUI : MonoBehaviour
     {
         public string Content;
         public float Duration;
+        public PlayerInfo Speaker;
     }
 
     private sealed class SubtitleView
@@ -34,6 +35,7 @@ public sealed class CombatVoiceSubtitleUI : MonoBehaviour
         public RectTransform Rect;
         public float ShownAt;
         public float HideAt;
+        public PlayerInfo Speaker;
     }
 
     private readonly Queue<SubtitleLine> _pending = new Queue<SubtitleLine>();
@@ -99,11 +101,13 @@ public sealed class CombatVoiceSubtitleUI : MonoBehaviour
         }
         _instance = this;
         CombatVoiceEvents.LineStarted += HandleLineStarted;
+        CombatVoiceEvents.LineCleared += ClearSpeaker;
     }
 
     private void OnDisable()
     {
         CombatVoiceEvents.LineStarted -= HandleLineStarted;
+        CombatVoiceEvents.LineCleared -= ClearSpeaker;
         Clear();
         if (_instance == this)
         {
@@ -161,7 +165,7 @@ public sealed class CombatVoiceSubtitleUI : MonoBehaviour
     public void Show(string speakerName, string subtitle, bool isLocal, float duration)
     {
         if (_presentationSuppressed || _replayOverride) return;
-        EnqueueSubtitle(speakerName, subtitle, isLocal, duration);
+        EnqueueSubtitle(speakerName, subtitle, isLocal, duration, null);
     }
 
     public void SetPostMatchSuppressed(bool suppressed)
@@ -180,7 +184,7 @@ public sealed class CombatVoiceSubtitleUI : MonoBehaviour
     public void ShowReplay(string speakerName, string subtitle, bool isLocal, float duration)
     {
         if (!_replayOverride) return;
-        EnqueueSubtitle(speakerName, subtitle, isLocal, duration);
+        EnqueueSubtitle(speakerName, subtitle, isLocal, duration, null);
     }
 
     public void EndReplayOverride()
@@ -193,7 +197,8 @@ public sealed class CombatVoiceSubtitleUI : MonoBehaviour
         string speakerName,
         string subtitle,
         bool isLocal,
-        float duration)
+        float duration,
+        PlayerInfo speaker)
     {
         if (string.IsNullOrWhiteSpace(subtitle) || !_subtitleText)
         {
@@ -209,7 +214,8 @@ public sealed class CombatVoiceSubtitleUI : MonoBehaviour
         _pending.Enqueue(new SubtitleLine
         {
             Content = content,
-            Duration = Mathf.Max(_minimumDuration, duration)
+            Duration = Mathf.Max(_minimumDuration, duration),
+            Speaker = speaker
         });
         FillAvailableRows();
         RefreshStack();
@@ -238,6 +244,7 @@ public sealed class CombatVoiceSubtitleUI : MonoBehaviour
                 _subtitleText.font, _fontSize, _textColor, true, Color.black));
             view.ShownAt = Time.unscaledTime;
             view.HideAt = view.ShownAt + _fadeInDuration + line.Duration + _fadeOutDuration;
+            view.Speaker = line.Speaker;
             view.Item.SetOffset(Vector2.left * _slideDistance);
             _active.Add(view);
         }
@@ -258,9 +265,44 @@ public sealed class CombatVoiceSubtitleUI : MonoBehaviour
     {
         if (_presentationSuppressed || _replayOverride) return;
         string speakerName = speaker ? speaker.PlayerName : string.Empty;
-        EnqueueSubtitle(speakerName, subtitle, isLocal, duration);
+        EnqueueSubtitle(speakerName, subtitle, isLocal, duration, speaker);
     }
 
+    private void ClearSpeaker(PlayerInfo speaker)
+    {
+        if (!speaker)
+        {
+            return;
+        }
+
+        Queue<SubtitleLine> retained = new Queue<SubtitleLine>();
+        while (_pending.Count > 0)
+        {
+            SubtitleLine line = _pending.Dequeue();
+            if (line.Speaker != speaker)
+            {
+                retained.Enqueue(line);
+            }
+        }
+        while (retained.Count > 0)
+        {
+            _pending.Enqueue(retained.Dequeue());
+        }
+
+        for (int index = _active.Count - 1; index >= 0; index--)
+        {
+            SubtitleView view = _active[index];
+            if (view.Speaker != speaker)
+            {
+                continue;
+            }
+            view.Item.gameObject.SetActive(false);
+            _available.Push(view);
+            _active.RemoveAt(index);
+        }
+        FillAvailableRows();
+        RefreshStack();
+    }
     private static string EscapeText(string content)
     {
         return content.Replace('<', '＜').Replace('>', '＞');

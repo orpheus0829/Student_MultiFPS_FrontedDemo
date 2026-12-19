@@ -39,6 +39,7 @@ public sealed class WeaponProjectileCtrl : MonoBehaviour
     private float _upperBodyMultiplier;
     private float _lowerBodyMultiplier;
     private float _baseHitScore;
+    private float _ragdollImpulse = 21f;
     private float _damageScorePerHealth;
     private float _weaponScoreFactor;
     private float _closeDistanceScoreFactor;
@@ -191,6 +192,7 @@ public sealed class WeaponProjectileCtrl : MonoBehaviour
         _upperBodyMultiplier = damage.UpperBodyMultiplier;
         _lowerBodyMultiplier = damage.LowerBodyMultiplier;
         _baseHitScore = damage.BaseHitScore;
+        _ragdollImpulse = weaponData.Basic.RagdollImpulse;
         _damageScorePerHealth = damage.DamageScorePerHealth;
         _weaponScoreFactor = damage.WeaponScoreFactor;
         _closeDistanceScoreFactor = damage.CloseDistanceScoreFactor;
@@ -241,6 +243,8 @@ public sealed class WeaponProjectileCtrl : MonoBehaviour
                 UpperBodyMultiplier = projectile._upperBodyMultiplier,
                 LowerBodyMultiplier = projectile._lowerBodyMultiplier,
                 BaseHitScore = projectile._baseHitScore,
+                RagdollImpulse = projectile._ragdollImpulse,
+                HasRagdollImpulse = true,
                 DamageScorePerHealth = projectile._damageScorePerHealth,
                 WeaponScoreFactor = projectile._weaponScoreFactor,
                 CloseDistanceScoreFactor = projectile._closeDistanceScoreFactor,
@@ -295,6 +299,9 @@ public sealed class WeaponProjectileCtrl : MonoBehaviour
         projectile._upperBodyMultiplier = state.UpperBodyMultiplier;
         projectile._lowerBodyMultiplier = state.LowerBodyMultiplier;
         projectile._baseHitScore = state.BaseHitScore;
+        projectile._ragdollImpulse = state.HasRagdollImpulse
+            ? state.RagdollImpulse
+            : 21f;
         projectile._damageScorePerHealth = state.DamageScorePerHealth;
         projectile._weaponScoreFactor = state.WeaponScoreFactor;
         projectile._closeDistanceScoreFactor = state.CloseDistanceScoreFactor;
@@ -496,6 +503,7 @@ public sealed class WeaponProjectileCtrl : MonoBehaviour
         request.SourceName = _sourceName;
         request.SourceIconId = _sourceIconId;
         request.SourceWeaponCategory = _sourceWeaponCategory;
+        request.RagdollImpulse = _ragdollImpulse;
         request.KillReasons = _launchKillReasons;
         request.HitDistance = _travelledDistance;
         request.BaseHitScore = _baseHitScore;

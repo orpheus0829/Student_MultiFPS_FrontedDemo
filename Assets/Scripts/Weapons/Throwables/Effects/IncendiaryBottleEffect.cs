@@ -3,64 +3,77 @@ using UnityEngine;
 
 public sealed class IncendiaryBottleEffect : ThrowableEffectBase
 {
-    private Material _areaMaterial;
-
-    private void OnDestroy()
-    {
-        if (_areaMaterial)
-        {
-            Destroy(_areaMaterial);
-        }
-    }
+    private const float GroundProbeAbove = 2.5f;
+    private const float GroundProbeDistance = 20f;
+    private IncendiaryFlameSpreadVisual _flameVisual;
 
     protected override void Detonate()
     {
         HideProjectile();
-        CreateBurnArea();
+        if (!CreateBurnArea())
+        {
+            Destroy(gameObject);
+            return;
+        }
         StartCoroutine(BurnArea());
     }
 
-    private void CreateBurnArea()
+    protected override void OnCollisionEnter(Collision collision)
+    {
+        DetonateNow();
+    }
+
+    private bool CreateBurnArea()
     {
         Vector3 origin = transform.position;
-        if (Physics.Raycast(origin + Vector3.up * 0.1f, Vector3.down,
-            out RaycastHit hit, 20f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
+        float probeDistance = Mathf.Min(GroundProbeDistance, Definition.EffectRadius);
+        if (!Physics.Raycast(origin + Vector3.up * 0.1f, Vector3.down,
+            out RaycastHit groundHit, probeDistance, Physics.DefaultRaycastLayers,
+            QueryTriggerInteraction.Ignore))
         {
-            origin = hit.point;
+            return false;
         }
+
+        origin = groundHit.point;
         transform.position = origin;
-        GameObject area = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-        area.name = "燃烧范围";
-        area.transform.SetParent(transform, false);
-        area.transform.localPosition = Vector3.up * 0.025f;
-        area.transform.localScale = new Vector3(Definition.EffectRadius * 2f, 0.015f, Definition.EffectRadius * 2f);
-        Collider collider = area.GetComponent<Collider>();
-        collider.enabled = false;
-        Destroy(collider);
-        Shader shader = Shader.Find("Universal Render Pipeline/Unlit");
-        if (!shader)
-        {
-            shader = Shader.Find("Sprites/Default");
-        }
-        _areaMaterial = new Material(shader);
-        _areaMaterial.SetColor("_BaseColor", new Color(1f, 0.025f, 0.015f, 1f));
-        area.GetComponent<Renderer>().sharedMaterial = _areaMaterial;
+        GameObject visualRoot = new GameObject("燃烧火焰特效");
+        visualRoot.transform.SetPositionAndRotation(origin, Quaternion.identity);
+        _flameVisual = visualRoot.AddComponent<IncendiaryFlameSpreadVisual>();
+        _flameVisual.Initialize(Definition as IncendiaryBottleDefinitionSO, this);
+        IncendiaryBottleDefinitionSO data = Definition as IncendiaryBottleDefinitionSO;
+        float lifetime = data ? data.BurnDuration + 1f : 5f;
+        ThrowableEffectLifetime.Attach(visualRoot, lifetime, this, "throwable_incendiary_visual");
+        return true;
     }
 
     private IEnumerator BurnArea()
     {
         IncendiaryBottleDefinitionSO data = Definition as IncendiaryBottleDefinitionSO;
         float duration = data ? data.BurnDuration : 4f;
-        float interval = data ? data.TickInterval : 0.5f;
+        float interval = Mathf.Max(0.05f, data ? data.TickInterval : 0.5f);
+        float spreadSpeed = data ? data.FlameSpreadSpeed : Definition.EffectRadius / duration;
         float multiplier = data ? data.TickDamageMultiplier : 0.18f;
         float elapsed = 0f;
+        float nextDamageTime = interval;
+
         while (elapsed < duration)
         {
-            ApplyRadiusDamage(multiplier);
-            float step = Mathf.Min(interval, duration - elapsed);
-            yield return new WaitForSeconds(step);
-            elapsed += step;
+            yield return null;
+            elapsed = Mathf.Min(duration, elapsed + Mathf.Max(0f, GameplaySimulation.DeltaTime(this)));
+            float spreadRadius = Mathf.Min(Definition.EffectRadius, elapsed * spreadSpeed);
+            if (_flameVisual)
+            {
+                _flameVisual.SetSpreadRadius(spreadRadius);
+            }
+
+            while (nextDamageTime <= elapsed)
+            {
+                float damageRadius = Mathf.Min(Definition.EffectRadius, nextDamageTime * spreadSpeed);
+                ApplyUniformRadiusDamage(damageRadius, multiplier);
+                nextDamageTime += interval;
+            }
         }
+
         Destroy(gameObject);
     }
 }

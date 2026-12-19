@@ -19,6 +19,7 @@ MonoBehaviour:
     _tags: 1
     _iconResourceId: weapon.svd.silhouette
     _silhouetteResourceId: weapon.svd.silhouette
+    _ragdollImpulse: 21
   _fire:
     _allowedModes: 1
     _defaultMode: 0

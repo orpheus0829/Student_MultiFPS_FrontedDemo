@@ -113,6 +113,23 @@ public sealed class BombEconomyPlayerCtrl : MonoBehaviour
 
         _loadoutReady = await _inventory.ConfigureBombLoadoutAsync(
             _pistolResourceId);
+        PlayerThrowableCtrl throwable = GetComponent<PlayerThrowableCtrl>();
+        bool throwableReady = false;
+        if (_participant != null && _participant.IsAI)
+        {
+            throwableReady = await AIWeaponLoadoutSelector.ConfigureRandomThrowableLoadoutAsync(throwable);
+        }
+        else if (_loadoutSnapshot != null && throwable)
+        {
+            throwableReady = await throwable.ConfigureLoadoutAsync(
+                _loadoutSnapshot.BombTacticalThrowableResourceIds,
+                _loadoutSnapshot.BombDamageThrowableResourceIds);
+        }
+        else
+        {
+            throwableReady = !throwable;
+        }
+        _loadoutReady = _loadoutReady && throwableReady;
         if (this && _loadoutReady && _participant != null &&
             _participant.IsAI)
         {
@@ -556,6 +573,14 @@ public sealed class BombEconomyPlayerCtrl : MonoBehaviour
             return false;
         }
 
+        if (item.Kind == BombShopItemKind.TacticalThrowable ||
+            item.Kind == BombShopItemKind.DamageThrowable)
+        {
+            bool success = await AddThrowablePurchaseAsync(item);
+            if (!success) _service.Refund(_playerInfo, item.Price);
+            return success;
+        }
+
         RecordPurchase(item);
 
         _transactionBusy = true;
@@ -585,6 +610,20 @@ public sealed class BombEconomyPlayerCtrl : MonoBehaviour
         {
             _transactionBusy = false;
         }
+    }
+
+    private async Task<bool> AddThrowablePurchaseAsync(BombEconomyService.ShopItem item)
+    {
+        PlayerThrowableCtrl throwable = GetComponent<PlayerThrowableCtrl>();
+        if (!throwable) return false;
+        System.Collections.Generic.List<string> tactical = new System.Collections.Generic.List<string>(throwable.TacticalThrowableResourceIds);
+        System.Collections.Generic.List<string> damage = new System.Collections.Generic.List<string>(throwable.DamageThrowableResourceIds);
+        System.Collections.Generic.List<string> target = item.Kind == BombShopItemKind.TacticalThrowable ? tactical : damage;
+        if (!target.Contains(item.ResourceId)) target.Add(item.ResourceId);
+        while (target.Count > 2) target.RemoveAt(0);
+        bool ready = await throwable.ConfigureLoadoutAsync(tactical, damage);
+        if (ready) RecordPurchase(item);
+        return ready;
     }
 
     private async Task<bool> TryPurchaseEquipmentAsync(BombShopItemKind kind)
@@ -947,6 +986,11 @@ public sealed class BombEconomyPlayerCtrl : MonoBehaviour
         {
             return true;
         }
+        if (item.Kind == BombShopItemKind.TacticalThrowable ||
+            item.Kind == BombShopItemKind.DamageThrowable)
+        {
+            return _loadoutSnapshot.IsBombThrowableAllowed(item.Kind, item.ResourceId);
+        }
         return _loadoutSnapshot.IsBombWeaponAllowed(
             item.Column,
             item.ResourceId);
@@ -963,6 +1007,15 @@ public sealed class BombEconomyPlayerCtrl : MonoBehaviour
         if (item.Kind == BombShopItemKind.Helmet)
         {
             return "ui.equipment.helmet.silhouette";
+        }
+        if (item.Kind == BombShopItemKind.TacticalThrowable ||
+            item.Kind == BombShopItemKind.DamageThrowable)
+        {
+            ThrowableWeaponDefinitionSO throwable = await resources.LoadAsync<ThrowableWeaponDefinitionSO>(item.ResourceId);
+            if (!throwable) return string.Empty;
+            string silhouetteId = throwable.Basic.SilhouetteResourceId;
+            resources.Release<ThrowableWeaponDefinitionSO>(item.ResourceId);
+            return silhouetteId;
         }
         if (item.ResourceId.StartsWith("weapon.", StringComparison.Ordinal) &&
             item.ResourceId.EndsWith(".data", StringComparison.Ordinal))

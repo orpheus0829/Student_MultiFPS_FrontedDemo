@@ -19,6 +19,7 @@ MonoBehaviour:
     _tags: 9
     _iconResourceId: weapon.l96x.silhouette
     _silhouetteResourceId: weapon.l96x.silhouette
+    _ragdollImpulse: 21
   _fire:
     _allowedModes: 1
     _defaultMode: 0

@@ -206,6 +206,8 @@ public static class CombatDamage
                     BodyPart = result.BodyPart,
                     RequestedDamage = result.RequestedDamage,
                     AppliedDamage = result.AppliedDamage,
+                    RagdollImpulse = result.RagdollImpulse,
+                    HasRagdollImpulse = true,
                     RemainingHealth = result.RemainingHealth,
                     HitDistance = result.HitDistance,
                     HasHitPoint = result.HasHitPoint,
@@ -247,6 +249,8 @@ public static class CombatDamage
                 SourceIconId = state.SourceIconId,
                 AllowFriendlyFire = state.AllowFriendlyFire,
                 SourceWeaponCategory = state.HasWeaponCategory ? (WeaponCategory?)state.WeaponCategory : null,
+                RagdollImpulse = state.RagdollImpulse,
+                RagdollImpulseFinalized = state.HasRagdollImpulse,
                 KillReasons = state.KillReasons,
                 BodyPart = state.BodyPart,
                 HitDistance = state.HitDistance,
@@ -275,7 +279,44 @@ public static class CombatDamage
         }
 
         PlayerInfo victim = target.PlayerInfo;
-        return !victim || victim != request.Instigator;
+        return !victim || CanCreditKill(request.Instigator, victim);
+    }
+
+    internal static bool CanCreditKill(PlayerInfo instigator, PlayerInfo victim)
+    {
+        if (!instigator || !victim || instigator == victim)
+        {
+            return false;
+        }
+
+        GameplaySimulationContext simulation = GameplaySimulation.GetContext(victim);
+        if (simulation != null)
+        {
+            if (simulation.Mode == ModeKind.Solo)
+            {
+                return true;
+            }
+
+            int attackerTeam = simulation.GetTeam(instigator);
+            int victimTeam = simulation.GetTeam(victim);
+            return attackerTeam < 0 || victimTeam < 0 || attackerTeam != victimTeam;
+        }
+
+        MatchManager match = MatchManager.Current;
+        if (match && match.State != MatchState.Idle)
+        {
+            MatchParticipant attacker = match.GetParticipant(instigator);
+            MatchParticipant target = match.GetParticipant(victim);
+            if (attacker == null || target == null)
+            {
+                return true;
+            }
+
+            return match.Config == null || !match.Config.Mode ||
+                match.Config.Mode.Kind == ModeKind.Solo || attacker.Team != target.Team;
+        }
+
+        return true;
     }
 
     private static int CalculateHitScore(DamageRequest request, float appliedDamage)

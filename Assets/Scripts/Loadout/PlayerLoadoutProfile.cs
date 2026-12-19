@@ -8,17 +8,25 @@ public sealed class RegularLoadoutPlan
     [SerializeField, Min(1), InspectorName("方案编号")] private int _planNumber = 1;
     [SerializeField, InspectorName("手枪资源 ID")] private string _sidearmResourceId = string.Empty;
     [SerializeField, InspectorName("长枪资源 ID")] private string _primaryResourceId = string.Empty;
+    [SerializeField, InspectorName("常规战术道具资源 ID")] private string _tacticalThrowableResourceId = "weapon.throwable.flash.data";
+    [SerializeField, InspectorName("常规伤害道具资源 ID")] private string _damageThrowableResourceId = "weapon.throwable.fragmentation.data";
 
     public int PlanNumber { get { return _planNumber; } }
     public string DisplayName { get { return "方案" + _planNumber; } }
     public string SidearmResourceId { get { return _sidearmResourceId; } }
     public string PrimaryResourceId { get { return _primaryResourceId; } }
+    public string TacticalThrowableResourceId { get { return _tacticalThrowableResourceId; } }
+    public string DamageThrowableResourceId { get { return _damageThrowableResourceId; } }
 
-    public RegularLoadoutPlan(int planNumber, string sidearmResourceId, string primaryResourceId)
+    public RegularLoadoutPlan(int planNumber, string sidearmResourceId, string primaryResourceId,
+        string tacticalThrowableResourceId = "weapon.throwable.flash.data",
+        string damageThrowableResourceId = "weapon.throwable.fragmentation.data")
     {
         _planNumber = Mathf.Clamp(planNumber, 1, PlayerLoadoutProfile.MaximumRegularPlanCount);
         _sidearmResourceId = sidearmResourceId ?? string.Empty;
         _primaryResourceId = primaryResourceId ?? string.Empty;
+        _tacticalThrowableResourceId = tacticalThrowableResourceId ?? string.Empty;
+        _damageThrowableResourceId = damageThrowableResourceId ?? string.Empty;
     }
 
     public RegularLoadoutPlan CreateCopy()
@@ -26,13 +34,18 @@ public sealed class RegularLoadoutPlan
         return new RegularLoadoutPlan(
             _planNumber,
             _sidearmResourceId,
-            _primaryResourceId);
+            _primaryResourceId,
+            _tacticalThrowableResourceId,
+            _damageThrowableResourceId);
     }
 
-    internal void Configure(string sidearmResourceId, string primaryResourceId)
+    internal void Configure(string sidearmResourceId, string primaryResourceId,
+        string tacticalThrowableResourceId, string damageThrowableResourceId)
     {
         _sidearmResourceId = sidearmResourceId ?? string.Empty;
         _primaryResourceId = primaryResourceId ?? string.Empty;
+        _tacticalThrowableResourceId = tacticalThrowableResourceId ?? string.Empty;
+        _damageThrowableResourceId = damageThrowableResourceId ?? string.Empty;
     }
 }
 
@@ -44,32 +57,57 @@ public sealed class PlayerLoadoutSnapshot
     [SerializeField, InspectorName("爆破轻型白名单")] private List<string> _bombLightResourceIds = new List<string>();
     [SerializeField, InspectorName("爆破中型白名单")] private List<string> _bombMediumResourceIds = new List<string>();
     [SerializeField, InspectorName("爆破重型白名单")] private List<string> _bombHeavyResourceIds = new List<string>();
+    [SerializeField, InspectorName("爆破战术道具白名单")] private List<string> _bombTacticalThrowableResourceIds = new List<string>();
+    [SerializeField, InspectorName("爆破伤害道具白名单")] private List<string> _bombDamageThrowableResourceIds = new List<string>();
     [SerializeField, InspectorName("常规手枪资源 ID")] private string _regularSidearmResourceId = string.Empty;
     [SerializeField, InspectorName("常规长枪资源 ID")] private string _regularPrimaryResourceId = string.Empty;
+    [SerializeField, InspectorName("常规战术道具资源 ID")] private string _regularTacticalThrowableResourceId = "weapon.throwable.flash.data";
+    [SerializeField, InspectorName("常规伤害道具资源 ID")] private string _regularDamageThrowableResourceId = "weapon.throwable.fragmentation.data";
 
     public int Version { get { return _version; } }
     public IReadOnlyList<string> BombPistolResourceIds { get { return _bombPistolResourceIds; } }
     public IReadOnlyList<string> BombLightResourceIds { get { return _bombLightResourceIds; } }
     public IReadOnlyList<string> BombMediumResourceIds { get { return _bombMediumResourceIds; } }
     public IReadOnlyList<string> BombHeavyResourceIds { get { return _bombHeavyResourceIds; } }
+    public IReadOnlyList<string> BombTacticalThrowableResourceIds { get { return _bombTacticalThrowableResourceIds; } }
+    public IReadOnlyList<string> BombDamageThrowableResourceIds { get { return _bombDamageThrowableResourceIds; } }
     public string RegularSidearmResourceId { get { return _regularSidearmResourceId; } }
     public string RegularPrimaryResourceId { get { return _regularPrimaryResourceId; } }
+    public string RegularTacticalThrowableResourceId { get { return _regularTacticalThrowableResourceId; } }
+    public string RegularDamageThrowableResourceId { get { return _regularDamageThrowableResourceId; } }
 
     public PlayerLoadoutSnapshot(
         IEnumerable<string> bombPistolResourceIds,
         IEnumerable<string> bombLightResourceIds,
         IEnumerable<string> bombMediumResourceIds,
         IEnumerable<string> bombHeavyResourceIds,
+        IEnumerable<string> bombTacticalThrowableResourceIds,
+        IEnumerable<string> bombDamageThrowableResourceIds,
         string regularSidearmResourceId,
-        string regularPrimaryResourceId)
+        string regularPrimaryResourceId,
+        string regularTacticalThrowableResourceId,
+        string regularDamageThrowableResourceId)
     {
         _version = PlayerLoadoutProfile.CurrentVersion;
         _bombPistolResourceIds = CopyIds(bombPistolResourceIds);
         _bombLightResourceIds = CopyIds(bombLightResourceIds);
         _bombMediumResourceIds = CopyIds(bombMediumResourceIds);
         _bombHeavyResourceIds = CopyIds(bombHeavyResourceIds);
+        _bombTacticalThrowableResourceIds = CopyIds(bombTacticalThrowableResourceIds);
+        _bombDamageThrowableResourceIds = CopyIds(bombDamageThrowableResourceIds);
         _regularSidearmResourceId = regularSidearmResourceId ?? string.Empty;
         _regularPrimaryResourceId = regularPrimaryResourceId ?? string.Empty;
+        _regularTacticalThrowableResourceId = regularTacticalThrowableResourceId ?? string.Empty;
+        _regularDamageThrowableResourceId = regularDamageThrowableResourceId ?? string.Empty;
+    }
+
+    public bool IsBombThrowableAllowed(BombShopItemKind kind, string resourceId)
+    {
+        IReadOnlyList<string> ids = kind == BombShopItemKind.TacticalThrowable
+            ? _bombTacticalThrowableResourceIds : _bombDamageThrowableResourceIds;
+        for (int index = 0; index < ids.Count; index++)
+            if (string.Equals(ids[index], resourceId, StringComparison.OrdinalIgnoreCase)) return true;
+        return false;
     }
 
     public bool IsBombWeaponAllowed(BombShopColumn column, string resourceId)
@@ -127,6 +165,7 @@ public sealed class PlayerLoadoutProfile
 {
     public const int CurrentVersion = 1;
     public const int MaximumBombSelectionPerColumn = 3;
+    public const int MaximumBombThrowableSelection = 2;
     public const int MaximumRegularPlanCount = 5;
     public const string DefaultSidearmResourceId = "weapon.m1911.data";
     public const string DefaultPrimaryResourceId = "weapon.ak.data";
@@ -175,18 +214,34 @@ public sealed class PlayerLoadoutProfile
             "weapon.kar98k.data",
             "weapon.l96x.data"
         });
+        profile._bombTacticalThrowableResourceIds.AddRange(new[]
+        {
+            "weapon.throwable.flash.data",
+            "weapon.throwable.stun.data"
+        });
+        profile._bombDamageThrowableResourceIds.AddRange(new[]
+        {
+            "weapon.throwable.fragmentation.data",
+            "weapon.throwable.incendiary.data"
+        });
         profile._regularPlans.Add(new RegularLoadoutPlan(
             1,
             "weapon.m1911.data",
-            "weapon.ak.data"));
+            "weapon.ak.data",
+            "weapon.throwable.flash.data",
+            "weapon.throwable.fragmentation.data"));
         profile._regularPlans.Add(new RegularLoadoutPlan(
             2,
             "weapon.viper-357.data",
-            "weapon.as-val.data"));
+            "weapon.as-val.data",
+            "weapon.throwable.stun.data",
+            "weapon.throwable.impact.data"));
         profile._regularPlans.Add(new RegularLoadoutPlan(
             3,
             "weapon.dgl-50.data",
-            "weapon.l96x.data"));
+            "weapon.l96x.data",
+            "weapon.throwable.electric_pulse.data",
+            "weapon.throwable.incendiary.data"));
         profile._activeRegularPlanNumber = 1;
         return profile;
     }
@@ -234,8 +289,20 @@ public sealed class PlayerLoadoutProfile
             _bombLightResourceIds,
             _bombMediumResourceIds,
             _bombHeavyResourceIds,
+            _bombTacticalThrowableResourceIds,
+            _bombDamageThrowableResourceIds,
             active != null ? active.SidearmResourceId : DefaultSidearmResourceId,
-            active != null ? active.PrimaryResourceId : DefaultPrimaryResourceId);
+            active != null ? active.PrimaryResourceId : DefaultPrimaryResourceId,
+            active != null ? active.TacticalThrowableResourceId : "weapon.throwable.flash.data",
+            active != null ? active.DamageThrowableResourceId : "weapon.throwable.fragmentation.data");
+    }
+
+    internal void SetBombThrowableSelection(bool tactical, IEnumerable<string> orderedResourceIds)
+    {
+        List<string> destination = tactical ? _bombTacticalThrowableResourceIds : _bombDamageThrowableResourceIds;
+        if (destination == null) return;
+        destination.Clear();
+        AddUniqueTail(destination, orderedResourceIds, MaximumBombThrowableSelection);
     }
 
     internal void SetBombSelection(BombShopColumn column, IEnumerable<string> orderedResourceIds)
@@ -262,7 +329,8 @@ public sealed class PlayerLoadoutProfile
         {
             return false;
         }
-        plan.Configure(sidearmResourceId.Trim(), primaryResourceId.Trim());
+        plan.Configure(sidearmResourceId.Trim(), primaryResourceId.Trim(),
+            plan.TacticalThrowableResourceId, plan.DamageThrowableResourceId);
         return true;
     }
 
@@ -329,6 +397,8 @@ public sealed class PlayerLoadoutProfile
         NormalizeIds(_bombLightResourceIds, MaximumBombSelectionPerColumn);
         NormalizeIds(_bombMediumResourceIds, MaximumBombSelectionPerColumn);
         NormalizeIds(_bombHeavyResourceIds, MaximumBombSelectionPerColumn);
+        NormalizeIds(_bombTacticalThrowableResourceIds, MaximumBombThrowableSelection);
+        NormalizeIds(_bombDamageThrowableResourceIds, MaximumBombThrowableSelection);
         _bombPistolResourceIds.RemoveAll(IsUnavailable);
         _bombLightResourceIds.RemoveAll(IsUnavailable);
         _bombMediumResourceIds.RemoveAll(IsUnavailable);
@@ -359,7 +429,9 @@ public sealed class PlayerLoadoutProfile
                     IsUnavailable(plan.SidearmResourceId)
                         ? DefaultSidearmResourceId : plan.SidearmResourceId,
                     IsUnavailable(plan.PrimaryResourceId)
-                        ? DefaultPrimaryResourceId : plan.PrimaryResourceId);
+                        ? DefaultPrimaryResourceId : plan.PrimaryResourceId,
+                    plan.TacticalThrowableResourceId,
+                    plan.DamageThrowableResourceId);
             }
         }
         _regularPlans.Sort(ComparePlans);
@@ -393,6 +465,14 @@ public sealed class PlayerLoadoutProfile
         if (_bombHeavyResourceIds == null)
         {
             _bombHeavyResourceIds = new List<string>();
+        }
+        if (_bombTacticalThrowableResourceIds == null)
+        {
+            _bombTacticalThrowableResourceIds = new List<string>();
+        }
+        if (_bombDamageThrowableResourceIds == null)
+        {
+            _bombDamageThrowableResourceIds = new List<string>();
         }
     }
 

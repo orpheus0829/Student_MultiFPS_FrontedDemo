@@ -33,6 +33,7 @@ public sealed class BombShopTabletView : MonoBehaviour
     [SerializeField] private BombShopItemView[] _mediumSlots = Array.Empty<BombShopItemView>();
     [SerializeField] private BombShopItemView[] _heavySlots = Array.Empty<BombShopItemView>();
     [SerializeField] private BombShopItemView[] _protectionSlots = Array.Empty<BombShopItemView>();
+    [SerializeField] private BombShopItemView[] _throwableSlots = Array.Empty<BombShopItemView>();
 
     private readonly Dictionary<string, BombShopItemView> _boundSlots =
         new Dictionary<string, BombShopItemView>(StringComparer.Ordinal);
@@ -58,6 +59,7 @@ public sealed class BombShopTabletView : MonoBehaviour
         SubscribeSlots(_mediumSlots);
         SubscribeSlots(_heavySlots);
         SubscribeSlots(_protectionSlots);
+        SubscribeSlots(_throwableSlots);
         EnsureEventSystem();
     }
 
@@ -69,6 +71,7 @@ public sealed class BombShopTabletView : MonoBehaviour
         UnsubscribeSlots(_mediumSlots);
         UnsubscribeSlots(_heavySlots);
         UnsubscribeSlots(_protectionSlots);
+        UnsubscribeSlots(_throwableSlots);
     }
 
     private static void EnsureEventSystem()
@@ -86,6 +89,7 @@ public sealed class BombShopTabletView : MonoBehaviour
         ClearSlots(_mediumSlots);
         ClearSlots(_heavySlots);
         ClearSlots(_protectionSlots);
+        ClearSlots(_throwableSlots);
         _boundSlots.Clear();
 
         int pistolIndex = 0;
@@ -93,6 +97,7 @@ public sealed class BombShopTabletView : MonoBehaviour
         int mediumIndex = 0;
         int heavyIndex = 0;
         int protectionIndex = 0;
+        int throwableIndex = 0;
         for (int i = 0; i < items.Count; i++)
         {
             BombEconomyService.ShopItem item = items[i];
@@ -103,7 +108,8 @@ public sealed class BombShopTabletView : MonoBehaviour
                 ref lightIndex,
                 ref mediumIndex,
                 ref heavyIndex,
-                ref protectionIndex);
+                ref protectionIndex,
+                ref throwableIndex);
             if (slotIndex < 0 || slotIndex >= slots.Length || !slots[slotIndex])
             {
                 continue;
@@ -404,6 +410,8 @@ public sealed class BombShopTabletView : MonoBehaviour
                 return _heavySlots;
             case BombShopColumn.Protection:
                 return _protectionSlots;
+            case BombShopColumn.Throwable:
+                return _throwableSlots;
             default:
                 return Array.Empty<BombShopItemView>();
         }
@@ -415,7 +423,8 @@ public sealed class BombShopTabletView : MonoBehaviour
         ref int light,
         ref int medium,
         ref int heavy,
-        ref int protection)
+        ref int protection,
+        ref int throwable)
     {
         switch (column)
         {
@@ -429,6 +438,8 @@ public sealed class BombShopTabletView : MonoBehaviour
                 return heavy++;
             case BombShopColumn.Protection:
                 return protection++;
+            case BombShopColumn.Throwable:
+                return throwable++;
             default:
                 return -1;
         }

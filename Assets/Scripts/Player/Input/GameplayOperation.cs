@@ -77,6 +77,8 @@ public sealed class CombatDamageSimulationState
     public BodyPart BodyPart;
     public float RequestedDamage;
     public float AppliedDamage;
+    public float RagdollImpulse = 21f;
+    public bool HasRagdollImpulse;
     public float RemainingHealth;
     public float HitDistance;
     public bool HasHitPoint;

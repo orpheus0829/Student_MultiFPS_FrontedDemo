@@ -32,5 +32,7 @@ MonoBehaviour:
   _respawnDelay: 10
   _throwForce: 18
   _throwArcAngle: 35
+  _firstPersonThrowableHoldTime: 0.315
+  _thirdPersonThrowableHoldTime: 0.315
   _healthRecoveryDelay: 5
   _healthRecoveryDuration: 6

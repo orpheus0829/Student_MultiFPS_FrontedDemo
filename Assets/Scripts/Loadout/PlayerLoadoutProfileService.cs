@@ -138,6 +138,15 @@ public sealed class PlayerLoadoutProfileService
         return Commit(saveImmediately);
     }
 
+    public bool SetBombThrowableSelection(
+        bool tactical,
+        IEnumerable<string> orderedResourceIds,
+        bool saveImmediately = true)
+    {
+        _profile.SetBombThrowableSelection(tactical, orderedResourceIds);
+        return Commit(saveImmediately);
+    }
+
     public bool SetRegularPlan(
         int planNumber,
         string sidearmResourceId,

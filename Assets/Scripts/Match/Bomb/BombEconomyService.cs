@@ -422,6 +422,18 @@ public sealed class BombEconomyService : MonoBehaviour
             BombShopItemKind.Armor, BombShopColumn.Protection));
         _shopItems.Add(new ShopItem("helmet", "头盔", string.Empty, 350,
             BombShopItemKind.Helmet, BombShopColumn.Protection));
+        _shopItems.Add(new ShopItem("flash", "闪光弹", "weapon.throwable.flash.data", 250,
+            BombShopItemKind.TacticalThrowable, BombShopColumn.Throwable));
+        _shopItems.Add(new ShopItem("stun", "震撼弹", "weapon.throwable.stun.data", 300,
+            BombShopItemKind.TacticalThrowable, BombShopColumn.Throwable));
+        _shopItems.Add(new ShopItem("electric-pulse", "电能弹", "weapon.throwable.electric_pulse.data", 350,
+            BombShopItemKind.TacticalThrowable, BombShopColumn.Throwable));
+        _shopItems.Add(new ShopItem("fragmentation", "破片手雷", "weapon.throwable.fragmentation.data", 400,
+            BombShopItemKind.DamageThrowable, BombShopColumn.Throwable));
+        _shopItems.Add(new ShopItem("impact", "冲击手雷", "weapon.throwable.impact.data", 450,
+            BombShopItemKind.DamageThrowable, BombShopColumn.Throwable));
+        _shopItems.Add(new ShopItem("incendiary", "燃烧瓶", "weapon.throwable.incendiary.data", 500,
+            BombShopItemKind.DamageThrowable, BombShopColumn.Throwable));
     }
 
     private void ParseKillRewards(string serialized)

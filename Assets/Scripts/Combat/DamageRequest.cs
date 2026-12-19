@@ -10,6 +10,8 @@ public sealed class DamageRequest
     private WeaponCategory? _sourceWeaponCategory;
     private DamageKillReason _killReasons;
     private float _baseDamage;
+    private float _ragdollImpulse = 21f;
+    private bool _ragdollImpulseFinalized;
     private float _hitDistance;
     private float _baseHitScore;
     private float _damageScorePerHealth = 1f;
@@ -107,6 +109,18 @@ public sealed class DamageRequest
         {
             _baseDamage = value;
         }
+    }
+
+    public float RagdollImpulse
+    {
+        get { return _ragdollImpulse; }
+        set { _ragdollImpulse = Mathf.Max(0f, value); }
+    }
+
+    public bool RagdollImpulseFinalized
+    {
+        get { return _ragdollImpulseFinalized; }
+        set { _ragdollImpulseFinalized = value; }
     }
 
     public float HitDistance
@@ -289,6 +303,8 @@ public sealed class DamageRequest
             _sourceWeaponCategory = null;
             _killReasons = DamageKillReason.None;
             _baseDamage = 0f;
+            _ragdollImpulse = 21f;
+            _ragdollImpulseFinalized = false;
             _hitDistance = 0f;
             _baseHitScore = 0f;
             _weaponScoreFactor = 1f;
@@ -312,6 +328,8 @@ public sealed class DamageRequest
         _sourceWeaponCategory = source.SourceWeaponCategory;
         _killReasons = source.KillReasons;
         _baseDamage = source.BaseDamage;
+        _ragdollImpulse = source.RagdollImpulse;
+        _ragdollImpulseFinalized = source.RagdollImpulseFinalized;
         _hitDistance = source.HitDistance;
         _baseHitScore = source.BaseHitScore;
         _damageScorePerHealth = source.DamageScorePerHealth;

@@ -19,6 +19,7 @@ MonoBehaviour:
     _tags: 519
     _iconResourceId: weapon.as-val.silhouette
     _silhouetteResourceId: weapon.as-val.silhouette
+    _ragdollImpulse: 21
   _fire:
     _allowedModes: 3
     _defaultMode: 1

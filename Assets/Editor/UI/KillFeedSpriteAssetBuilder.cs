@@ -11,6 +11,7 @@ public static class KillFeedSpriteAssetBuilder
 {
     private const string WeaponIconFolder = "Assets/Resource/UI/WeaponSilhouettes";
     private const string KillIconFolder = "Assets/Resource/UI/KillIcons";
+    private const string ThrowableSilhouetteFolder = "Assets/Resource/UI/ThrowableIcons/Silhouettes";
     private const string OutputFolder = "Assets/Resource/UI/KillFeed";
     private const string AtlasPath = OutputFolder + "/KillFeedAtlas.png";
     private const string SpriteAssetPath = OutputFolder + "/KillFeedSpriteAsset.asset";
@@ -94,6 +95,25 @@ public static class KillFeedSpriteAssetBuilder
 
             AddSource(sources, tokens, path, token, true);
             report.WeaponIconCount++;
+        }
+
+        string[] throwableNames =
+        {
+            "ElectricPulse", "FlashDevice", "FragmentationGrenade", "ImpactGrenade",
+            "IncendiaryBottle", "StunDevice"
+        };
+        string[] throwableIds =
+        {
+            "electric_pulse", "flash", "fragmentation", "impact", "incendiary", "stun"
+        };
+        for (int i = 0; i < throwableNames.Length; i++)
+        {
+            string path = ThrowableSilhouetteFolder + "/" + throwableNames[i] + "_Silhouette.png";
+            if (File.Exists(GetAbsolutePath(path)))
+            {
+                AddSource(sources, tokens, path,
+                    "ui.throwable." + throwableIds[i] + ".silhouette", true);
+            }
         }
 
         string whiteSkullPath = KillIconFolder + "/KillSkull_White.png";

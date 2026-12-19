@@ -19,6 +19,7 @@ MonoBehaviour:
     _tags: 7
     _iconResourceId: weapon.mps5.silhouette
     _silhouetteResourceId: weapon.mps5.silhouette
+    _ragdollImpulse: 21
   _fire:
     _allowedModes: 3
     _defaultMode: 1

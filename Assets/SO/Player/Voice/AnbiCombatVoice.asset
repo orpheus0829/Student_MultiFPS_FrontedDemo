@@ -21,33 +21,38 @@ MonoBehaviour:
   - _cue: 0
     _chance: 0.18
     _lines:
-    - _subtitle: 换弹中。
-      _audioResourceId:
-    - _subtitle: 换弹，马上恢复火力。
-      _audioResourceId:
+    - _subtitle: "\u6362\u5F39\u4E2D\u3002"
+      _audioResourceId: 
+    - _subtitle: "\u6362\u5F39\uFF0C\u9A6C\u4E0A\u6062\u590D\u706B\u529B\u3002"
+      _audioResourceId: 
   - _cue: 1
     _chance: 0.12
     _lines:
-    - _subtitle: 受伤，调整位置。
-      _audioResourceId:
-    - _subtitle: 受伤了，我还能行动。
-      _audioResourceId:
+    - _subtitle: "\u53D7\u4F24\uFF0C\u8C03\u6574\u4F4D\u7F6E\u3002"
+      _audioResourceId: 
+    - _subtitle: "\u53D7\u4F24\u4E86\uFF0C\u6211\u8FD8\u80FD\u884C\u52A8\u3002"
+      _audioResourceId: 
   - _cue: 2
     _chance: 0.25
     _lines:
-    - _subtitle: 目标已清除。
-      _audioResourceId:
-    - _subtitle: 一个，继续。
-      _audioResourceId:
+    - _subtitle: "\u76EE\u6807\u5DF2\u6E05\u9664\u3002"
+      _audioResourceId: 
+    - _subtitle: "\u4E00\u4E2A\uFF0C\u7EE7\u7EED\u3002"
+      _audioResourceId: 
   - _cue: 3
     _chance: 0.65
     _lines:
-    - _subtitle: 三个目标，全部解决。
-      _audioResourceId:
-    - _subtitle: 这一轮很顺利。
-      _audioResourceId:
+    - _subtitle: "\u4E09\u4E2A\u76EE\u6807\uFF0C\u5168\u90E8\u89E3\u51B3\u3002"
+      _audioResourceId: 
+    - _subtitle: "\u8FD9\u4E00\u8F6E\u5F88\u987A\u5229\u3002"
+      _audioResourceId: 
   - _cue: 4
     _chance: 0.25
     _lines:
-    - _subtitle: 我回来了，继续行动。
-      _audioResourceId:
+    - _subtitle: "\u6211\u56DE\u6765\u4E86\uFF0C\u7EE7\u7EED\u884C\u52A8\u3002"
+      _audioResourceId: 
+  - _cue: 5
+    _chance: 1
+    _lines:
+    - _subtitle: "\u62B1\u6B49\uFF0C\u6211\u7684\u95EE\u9898"
+      _audioResourceId: 

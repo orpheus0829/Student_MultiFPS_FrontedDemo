@@ -406,7 +406,7 @@ public sealed class PlayerLifeCtrl : MonoBehaviour
         }
         _weaponWorldInteraction?.DropPrimaryOnDeath(clearsEquipmentOnDeath);
         ApplyDeathPresentation();
-        _ragdoll?.Fall(result.HitPoint, result.HitDirection, result.AppliedDamage);
+        _ragdoll?.Fall(result.HitPoint, result.HitDirection, result.RagdollImpulse);
         if (_autoRespawn)
         {
             _spawnZone?.EnqueueRespawn(this, RespawnDelay);

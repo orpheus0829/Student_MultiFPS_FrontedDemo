@@ -183,9 +183,15 @@ public class InputActionCatalogSO : ScriptableObject
         List<InputActionData> defaults = CreateDefaults();
         foreach (InputActionData defaultAction in defaults)
         {
-            if (Find(_actions, defaultAction.Id) == null)
+            InputActionData action = Find(_actions, defaultAction.Id);
+            if (action == null)
             {
                 _actions.Add(defaultAction);
+            }
+            else if (action.Id == GJInputAction.ThrowTactical ||
+                action.Id == GJInputAction.ThrowDamage)
+            {
+                action.SetActivationMode(InputActivationMode.Hold);
             }
         }
     }
@@ -230,8 +236,8 @@ public class InputActionCatalogSO : ScriptableObject
             new InputActionData(GJInputAction.Signal, InputActionType.Button, "Button", InputActivationMode.Hold, new InputBindingData("键盘", "<Keyboard>/z")),
             new InputActionData(GJInputAction.QuickSignal, InputActionType.Button, "Button", InputActivationMode.Press, new InputBindingData("鼠标中键", "<Mouse>/middleButton")),
             new InputActionData(GJInputAction.LobbyAccessories, InputActionType.Button, "Button", InputActivationMode.Press, new InputBindingData("键盘", "<Keyboard>/5")),
-            new InputActionData(GJInputAction.ThrowTactical, InputActionType.Button, "Button", InputActivationMode.Press, new InputBindingData("键盘", "<Keyboard>/q")),
-            new InputActionData(GJInputAction.ThrowDamage, InputActionType.Button, "Button", InputActivationMode.Press, new InputBindingData("键盘", "<Keyboard>/e"))
+            new InputActionData(GJInputAction.ThrowTactical, InputActionType.Button, "Button", InputActivationMode.Hold, new InputBindingData("键盘", "<Keyboard>/q")),
+            new InputActionData(GJInputAction.ThrowDamage, InputActionType.Button, "Button", InputActivationMode.Hold, new InputBindingData("键盘", "<Keyboard>/e"))
         };
     }
 

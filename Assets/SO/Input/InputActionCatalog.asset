@@ -366,3 +366,27 @@ MonoBehaviour:
       _groups:
       _isComposite: 0
       _isPartOfComposite: 0
+  - _id: 29
+    _type: 1
+    _expectedControlType: Button
+    _activationMode: 1
+    _bindings:
+    - _name: 键盘
+      _path: <Keyboard>/q
+      _interactions:
+      _processors:
+      _groups:
+      _isComposite: 0
+      _isPartOfComposite: 0
+  - _id: 30
+    _type: 1
+    _expectedControlType: Button
+    _activationMode: 1
+    _bindings:
+    - _name: 键盘
+      _path: <Keyboard>/e
+      _interactions:
+      _processors:
+      _groups:
+      _isComposite: 0
+      _isPartOfComposite: 0

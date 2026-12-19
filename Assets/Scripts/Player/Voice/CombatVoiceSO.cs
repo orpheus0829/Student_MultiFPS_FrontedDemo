@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System;
 using UnityEngine;
 
@@ -7,7 +8,8 @@ public enum CombatVoiceCue
     [InspectorName("受伤")] Hurt = 1,
     [InspectorName("击杀")] Kill = 2,
     [InspectorName("三连杀")] TripleKill = 3,
-    [InspectorName("复活")] Respawn = 4
+    [InspectorName("复活")] Respawn = 4,
+    [InspectorName("误伤队友或自己")] Misfire = 5
 }
 
 [Serializable]
@@ -66,6 +68,10 @@ public sealed class CombatVoiceSO : ScriptableObject
     public float TextDuration { get { return _textDuration; } }
     public float AutomaticCooldown { get { return _automaticCooldown; } }
     public float StreakWindow { get { return _streakWindow; } }
+    public IReadOnlyList<CombatVoiceGroup> Groups
+    {
+        get { return _groups; }
+    }
 
     public bool TryPickLine(CombatVoiceCue cue, ref uint randomState, out CombatVoiceLine line)
     {
@@ -127,3 +133,5 @@ public sealed class CombatVoiceSO : ScriptableObject
         _streakWindow = Mathf.Max(1f, _streakWindow);
     }
 }
+
+

@@ -65,6 +65,26 @@ public static class AIWeaponLoadoutSelector
         }
     }
 
+    public static async Task<bool> ConfigureRandomThrowableLoadoutAsync(PlayerThrowableCtrl throwable)
+    {
+        if (!throwable) return false;
+        string[] tactical = {
+            "weapon.throwable.flash.data",
+            "weapon.throwable.stun.data",
+            "weapon.throwable.electric_pulse.data"
+        };
+        string[] damage = {
+            "weapon.throwable.fragmentation.data",
+            "weapon.throwable.impact.data",
+            "weapon.throwable.incendiary.data"
+        };
+        int seed = throwable.GetInstanceID() ^ Mathf.FloorToInt(Time.time * 10f);
+        string tacticalId = tactical[Mathf.Abs(seed) % tactical.Length];
+        string damageId = damage[Mathf.Abs(seed / 7) % damage.Length];
+        return await throwable.ConfigureLoadoutAsync(
+            new[] { tacticalId }, new[] { damageId });
+    }
+
     private static async Task SortCatalogAsync(
         ResourceMgr resources,
         WeaponCatalogSO catalog,

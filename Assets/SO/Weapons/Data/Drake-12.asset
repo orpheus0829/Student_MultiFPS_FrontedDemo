@@ -19,6 +19,7 @@ MonoBehaviour:
     _tags: 289
     _iconResourceId: weapon.drake-12.silhouette
     _silhouetteResourceId: weapon.drake-12.silhouette
+    _ragdollImpulse: 21
   _fire:
     _allowedModes: 1
     _defaultMode: 0

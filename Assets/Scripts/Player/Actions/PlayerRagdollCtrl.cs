@@ -8,8 +8,6 @@ public sealed class PlayerRagdollCtrl : MonoBehaviour
 
     [Header("布娃娃骨骼")]
     [SerializeField, InspectorName("第三人称 Animator")] private Animator _bodyAnimator;
-    [SerializeField, Min(0f), InspectorName("致命一击冲量")] private float _hitImpulse = 21f;
-
     private readonly List<Rigidbody> _bodies = new List<Rigidbody>();
     private readonly List<Collider> _colliders = new List<Collider>();
     private readonly List<CharacterJoint> _joints = new List<CharacterJoint>();
@@ -140,7 +138,7 @@ public sealed class PlayerRagdollCtrl : MonoBehaviour
         ActiveRagdolls.Remove(this);
     }
 
-    public void Fall(Vector3 hitPoint, Vector3 hitDirection, float appliedDamage)
+    public void Fall(Vector3 hitPoint, Vector3 hitDirection, float hitImpulse)
     {
         if (!ActivateRagdoll())
         {
@@ -162,11 +160,10 @@ public sealed class PlayerRagdollCtrl : MonoBehaviour
         Vector3 direction = hitDirection.sqrMagnitude > 0.001f
             ? hitDirection.normalized
             : transform.forward;
-        float impulse = _hitImpulse * Mathf.Clamp(appliedDamage / 35f, 0.45f, 1.5f);
         Vector3 forcePoint = (hitPoint - closest.worldCenterOfMass).sqrMagnitude <= 0.49f
             ? hitPoint
             : closest.worldCenterOfMass;
-        closest.AddForceAtPosition(direction * impulse, forcePoint, ForceMode.Impulse);
+        closest.AddForceAtPosition(direction * Mathf.Max(0f, hitImpulse), forcePoint, ForceMode.Impulse);
     }
 
     public void FallWithoutImpulse()

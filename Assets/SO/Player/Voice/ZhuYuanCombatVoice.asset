@@ -21,33 +21,38 @@ MonoBehaviour:
   - _cue: 0
     _chance: 0.18
     _lines:
-    - _subtitle: 换弹，留意周围！
-      _audioResourceId:
-    - _subtitle: 我正在换弹，马上继续！
-      _audioResourceId:
+    - _subtitle: "\u6362\u5F39\uFF0C\u7559\u610F\u5468\u56F4\uFF01"
+      _audioResourceId: 
+    - _subtitle: "\u6211\u6B63\u5728\u6362\u5F39\uFF0C\u9A6C\u4E0A\u7EE7\u7EED\uFF01"
+      _audioResourceId: 
   - _cue: 1
     _chance: 0.12
     _lines:
-    - _subtitle: 中弹了，先找掩护！
-      _audioResourceId:
-    - _subtitle: 我还能战斗，注意侧面！
-      _audioResourceId:
+    - _subtitle: "\u4E2D\u5F39\u4E86\uFF0C\u5148\u627E\u63A9\u62A4\uFF01"
+      _audioResourceId: 
+    - _subtitle: "\u6211\u8FD8\u80FD\u6218\u6597\uFF0C\u6CE8\u610F\u4FA7\u9762\uFF01"
+      _audioResourceId: 
   - _cue: 2
     _chance: 0.25
     _lines:
-    - _subtitle: 威胁解除！
-      _audioResourceId:
-    - _subtitle: 目标倒下，继续警戒。
-      _audioResourceId:
+    - _subtitle: "\u5A01\u80C1\u89E3\u9664\uFF01"
+      _audioResourceId: 
+    - _subtitle: "\u76EE\u6807\u5012\u4E0B\uFF0C\u7EE7\u7EED\u8B66\u6212\u3002"
+      _audioResourceId: 
   - _cue: 3
     _chance: 0.65
     _lines:
-    - _subtitle: 三个威胁已排除，推进！
-      _audioResourceId:
-    - _subtitle: 威胁清除，继续警戒！
-      _audioResourceId:
+    - _subtitle: "\u4E09\u4E2A\u5A01\u80C1\u5DF2\u6392\u9664\uFF0C\u63A8\u8FDB\uFF01"
+      _audioResourceId: 
+    - _subtitle: "\u5A01\u80C1\u6E05\u9664\uFF0C\u7EE7\u7EED\u8B66\u6212\uFF01"
+      _audioResourceId: 
   - _cue: 4
     _chance: 0.25
     _lines:
-    - _subtitle: 返回战场，重新警戒！
-      _audioResourceId:
+    - _subtitle: "\u8FD4\u56DE\u6218\u573A\uFF0C\u91CD\u65B0\u8B66\u6212\uFF01"
+      _audioResourceId: 
+  - _cue: 5
+    _chance: 1
+    _lines:
+    - _subtitle: "\u5BF9\u4E0D\u8D77\uFF0C\u662F\u6211\u7684\u8D23\u4EFB"
+      _audioResourceId: 

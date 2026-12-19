@@ -1,0 +1,742 @@
+using System;
+using System.Collections.Generic;
+using System.Threading.Tasks;
+using UnityEngine;
+
+[DisallowMultipleComponent]
+public sealed class MatchPrewarmSystem : MonoBehaviour
+{
+    private const int SafetyMargin = 2;
+    private const int TracerBudgetPerParticipant = 32;
+    private const int FlameBudgetPerActiveThrowable = 30;
+    private const int GenericEffectBudgetPerParticipant = 2;
+
+    private static readonly string[] ThrowableDataResourceIds =
+    {
+        "weapon.throwable.fragmentation.data",
+        "weapon.throwable.incendiary.data",
+        "weapon.throwable.flash.data",
+        "weapon.throwable.stun.data",
+        "weapon.throwable.impact.data",
+        "weapon.throwable.electric_pulse.data"
+    };
+
+    private static readonly string[] CommonAssetPrefabResourceIds =
+    {
+        "character.player.prefab",
+        "character.ai_player.prefab",
+        "ui.signal.view",
+        "effect.impact.decal",
+        BloodMistVisual.ResourceId
+    };
+
+    private static readonly string[] CommonAssetSpriteResourceIds =
+    {
+        "ui.interaction.key.square"
+    };
+
+    private static readonly string[] CommonAudioResourceIds =
+    {
+        "audio.feedback.hit",
+        "audio.feedback.kill",
+        "audio.feedback.headshot-kill"
+    };
+
+    private static readonly string[] ImpactTextureResourceIds =
+    {
+        "effect.impact.texture.concrete",
+        "effect.impact.texture.metal",
+        "effect.impact.texture.wood",
+        "effect.impact.texture.dirt",
+        "effect.impact.texture.brick",
+        "effect.impact.texture.glass"
+    };
+
+    private readonly List<GameObject> _warmedPrefabs = new List<GameObject>();
+    private readonly Dictionary<string, UnityEngine.Object> _loadedAssets =
+        new Dictionary<string, UnityEngine.Object>(StringComparer.Ordinal);
+    private readonly HashSet<string> _preparedWeaponIds =
+        new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+    private ResourceScope _resources;
+    private Task _preparationTask = Task.CompletedTask;
+    private int _generation;
+    private bool _started;
+
+    public Task PreparationTask
+    {
+        get { return _preparationTask ?? Task.CompletedTask; }
+    }
+
+    public bool IsPreparing
+    {
+        get
+        {
+            return _started && _preparationTask != null && !_preparationTask.IsCompleted;
+        }
+    }
+
+    public bool IsReady
+    {
+        get
+        {
+            return _started && _preparationTask != null &&
+                _preparationTask.IsCompletedSuccessfully;
+        }
+    }
+
+    public void ResetForMatch()
+    {
+        Release();
+    }
+
+    public void Begin(int participantCount)
+    {
+        BeginInternal(null, null, Mathf.Max(1, participantCount));
+    }
+
+    public void Begin(IReadOnlyList<MatchParticipant> participants)
+    {
+        BeginInternal(participants, null,
+            Mathf.Max(1, participants != null ? participants.Count : 1));
+    }
+
+    public void Begin(IReadOnlyList<MatchParticipant> participants, MatchConfig config)
+    {
+        BeginInternal(participants, config,
+            Mathf.Max(1, participants != null ? participants.Count : 1));
+    }
+
+    private void BeginInternal(
+        IReadOnlyList<MatchParticipant> participants,
+        MatchConfig config,
+        int fallbackCount)
+    {
+        _generation++;
+        int generation = _generation;
+        _started = true;
+        _resources?.Dispose();
+        _resources = ResourceMgr.instance ? new ResourceScope(ResourceMgr.instance) : null;
+        ClearWarmedPools();
+        _loadedAssets.Clear();
+        _preparedWeaponIds.Clear();
+        _preparationTask = _resources != null
+            ? PrepareAsync(participants, config, fallbackCount, generation)
+            : Task.CompletedTask;
+    }
+
+    public void Release()
+    {
+        _generation++;
+        _started = false;
+        _preparationTask = Task.CompletedTask;
+        ClearWarmedPools();
+        _loadedAssets.Clear();
+        _preparedWeaponIds.Clear();
+        _resources?.Dispose();
+        _resources = null;
+    }
+
+    private async Task PrepareAsync(
+        IReadOnlyList<MatchParticipant> participants,
+        MatchConfig config,
+        int fallbackCount,
+        int generation)
+    {
+        if (_resources == null)
+        {
+            return;
+        }
+
+        try
+        {
+            int participantCount = Mathf.Max(1,
+                participants != null && participants.Count > 0
+                    ? participants.Count : fallbackCount);
+
+            await PrepareCommonAssetsAsync(participants, config, participantCount, generation);
+            if (!IsCurrent(generation)) return;
+
+            await PrepareThrowableAssetsAsync(participants, participantCount, fallbackCount,
+                generation);
+            if (!IsCurrent(generation)) return;
+
+            await PrepareWeaponAssetsAsync(participants, participantCount, generation);
+            if (!IsCurrent(generation)) return;
+
+            await PrepareParticipantAssetsAsync(participants, generation);
+        }
+        catch (Exception exception)
+        {
+            if (this && IsCurrent(generation))
+            {
+                Debug.LogWarning($"比赛资源预热失败：{exception.Message}", this);
+            }
+        }
+    }
+
+    private async Task PrepareCommonAssetsAsync(
+        IReadOnlyList<MatchParticipant> participants,
+        MatchConfig config,
+        int participantCount,
+        int generation)
+    {
+        for (int i = 0; i < CommonAssetPrefabResourceIds.Length; i++)
+        {
+            if (!IsCurrent(generation)) return;
+            await LoadAssetAsync<GameObject>(CommonAssetPrefabResourceIds[i]);
+        }
+
+        for (int i = 0; i < CommonAssetSpriteResourceIds.Length; i++)
+        {
+            if (!IsCurrent(generation)) return;
+            await LoadAssetAsync<Sprite>(CommonAssetSpriteResourceIds[i]);
+        }
+
+        for (int i = 0; i < CommonAudioResourceIds.Length; i++)
+        {
+            if (!IsCurrent(generation)) return;
+            await LoadAssetAsync<AudioClip>(CommonAudioResourceIds[i]);
+        }
+
+        ThrowableAnimationSO animation = await LoadAssetAsync<ThrowableAnimationSO>(
+            "weapon.throwable.animation.data");
+        if (animation)
+        {
+            await LoadAssetAsync<AnimationClip>(animation.FirstPersonClipResourceId);
+            await LoadAssetAsync<GameObject>(animation.FirstPersonRigResourceId);
+        }
+        await LoadAssetAsync<Material>(PlayerThrowableCtrl.TrajectoryMaterialResourceId);
+
+        await LoadAssetAsync<GameObject>("effect.impact.decal");
+        await LoadAssetAsync<GameObject>(BloodMistVisual.ResourceId);
+        for (int i = 0; i < ImpactTextureResourceIds.Length; i++)
+        {
+            await LoadAssetAsync<Texture2D>(ImpactTextureResourceIds[i]);
+        }
+
+        if (config != null)
+        {
+            if (config.Mode && !string.IsNullOrWhiteSpace(config.Mode.LogoResourceId))
+            {
+                await LoadAssetAsync<Texture2D>(config.Mode.LogoResourceId);
+            }
+            if (config.Map && !string.IsNullOrWhiteSpace(config.Map.PreviewResourceId))
+            {
+                await LoadAssetAsync<Sprite>(config.Map.PreviewResourceId);
+            }
+        }
+
+        await PrepareFootstepAssetsAsync();
+        await PrepareAvatarAssetsAsync(participants);
+
+        if (config == null || !config.Mode || config.Mode.Kind != ModeKind.Bomb)
+        {
+            return;
+        }
+
+        string bombResourceId = config.Registry.GetString(
+            "bomb.resourceId", BombRules.DefaultBombResourceId);
+        await WarmPrefabAsync(bombResourceId, 1 + SafetyMargin);
+
+        string shopCatalogResourceId = config.Registry.GetString(
+            "economy.shopCatalogResourceId", "economy.bomb.shop_catalog");
+        BombShopCatalogSO catalog = await LoadAssetAsync<BombShopCatalogSO>(
+            shopCatalogResourceId);
+        if (!catalog)
+        {
+            return;
+        }
+
+        await LoadAssetAsync<GameObject>(catalog.ArmorCrateResourceId);
+        await LoadAssetAsync<GameObject>(catalog.HelmetCrateResourceId);
+        for (int i = 0; i < catalog.Items.Count; i++)
+        {
+            BombShopItemConfig item = catalog.Items[i];
+            if (item == null || string.IsNullOrWhiteSpace(item.ResourceId))
+            {
+                continue;
+            }
+            if (item.Kind == BombShopItemKind.Sidearm ||
+                item.Kind == BombShopItemKind.Primary)
+            {
+                await PrepareWeaponDefinitionAsync(item.ResourceId, participantCount,
+                    generation);
+            }
+        }
+    }
+
+    private async Task PrepareFootstepAssetsAsync()
+    {
+        FootstepSoundCatalog catalog = FootstepAudioService.Catalog;
+        if (!catalog)
+        {
+            return;
+        }
+
+        string[] scenes = { "example", "BattleField2", "BattleField3" };
+        for (int sceneIndex = 0; sceneIndex < scenes.Length; sceneIndex++)
+        {
+            for (int running = 0; running < 2; running++)
+            {
+                string resourceId = catalog.GetResourceId(
+                    scenes[sceneIndex], running != 0, 0, false);
+                await LoadAssetAsync<AudioClip>(resourceId);
+            }
+        }
+    }
+
+    private async Task PrepareAvatarAssetsAsync(IReadOnlyList<MatchParticipant> participants)
+    {
+        PlayerAvatarCatalogSO catalog = await LoadAssetAsync<PlayerAvatarCatalogSO>(
+            PlayerAvatarCatalogSO.ResourceId);
+        if (!catalog || participants == null)
+        {
+            return;
+        }
+
+        for (int i = 0; i < participants.Count; i++)
+        {
+            MatchParticipant participant = participants[i];
+            if (participant == null)
+            {
+                continue;
+            }
+            string portraitId = catalog.FindResourceId(
+                participant.AvatarId, participant.ConfiguredModelId, participant.IsAI);
+            await LoadAssetAsync<Sprite>(portraitId);
+        }
+    }
+
+    private async Task PrepareThrowableAssetsAsync(
+        IReadOnlyList<MatchParticipant> participants,
+        int participantCount,
+        int fallbackCount,
+        int generation)
+    {
+        for (int i = 0; i < ThrowableDataResourceIds.Length; i++)
+        {
+            if (!IsCurrent(generation)) return;
+            ThrowableWeaponDefinitionSO definition = await LoadAssetAsync<ThrowableWeaponDefinitionSO>(
+                ThrowableDataResourceIds[i]);
+            if (!definition)
+            {
+                continue;
+            }
+
+            await LoadAssetAsync<Sprite>(definition.Basic.SilhouetteResourceId);
+            await LoadAssetAsync<Sprite>(definition.WarningIconResourceId);
+            await LoadAssetAsync<GameObject>(definition.ModelResourceId);
+            await LoadThrowableAudioAsync(definition);
+
+            int carrierCount = CountCarriers(definition, participants);
+            int activeThrowableCount = carrierCount > 0
+                ? carrierCount * Mathf.Max(1, definition.CarryCount)
+                : participants == null
+                    ? fallbackCount * Mathf.Max(1, definition.CarryCount)
+                    : 0;
+            if (activeThrowableCount <= 0)
+            {
+                continue;
+            }
+
+            await WarmPrefabAsync(definition.ProjectilePrefabResourceId,
+                activeThrowableCount + SafetyMargin);
+
+            if (definition is IncendiaryBottleDefinitionSO incendiary)
+            {
+                int flameBudget = Mathf.Min(FlameBudgetPerActiveThrowable,
+                    Mathf.Max(1, incendiary.TargetFlameCount));
+                await WarmPrefabAsync(incendiary.FlameVisualResourceId,
+                    Mathf.Max(SafetyMargin, activeThrowableCount * flameBudget));
+            }
+            else if (definition is ElectricPulseDefinitionSO electric)
+            {
+                await WarmPrefabAsync(electric.VisualPrefabResourceId,
+                    activeThrowableCount + SafetyMargin);
+            }
+        }
+    }
+
+    private async Task LoadThrowableAudioAsync(ThrowableWeaponDefinitionSO definition)
+    {
+        if (!definition || definition.Audio == null ||
+            definition.Audio.EffectSoundResourceIds == null)
+        {
+            return;
+        }
+
+        IReadOnlyList<string> ids = definition.Audio.EffectSoundResourceIds;
+        for (int i = 0; i < ids.Count; i++)
+        {
+            await LoadAssetAsync<AudioClip>(ids[i]);
+        }
+    }
+
+    private async Task PrepareWeaponAssetsAsync(
+        IReadOnlyList<MatchParticipant> participants,
+        int participantCount,
+        int generation)
+    {
+        HashSet<string> weaponIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        if (participants != null)
+        {
+            for (int i = 0; i < participants.Count; i++)
+            {
+                MatchParticipant participant = participants[i];
+                if (participant == null || !participant.Info)
+                {
+                    continue;
+                }
+
+                PlayerWeaponInventoryCtrl inventory =
+                    participant.Info.GetComponent<PlayerWeaponInventoryCtrl>();
+                if (inventory)
+                {
+                    IReadOnlyList<string> ids = inventory.WeaponResourceIds;
+                    for (int idIndex = 0; idIndex < ids.Count; idIndex++)
+                    {
+                        AddWeaponId(weaponIds, ids[idIndex]);
+                    }
+                }
+
+                AddWeaponId(weaponIds, participant.Loadout != null
+                    ? participant.Loadout.RegularPrimaryResourceId : string.Empty);
+                AddWeaponId(weaponIds, participant.Loadout != null
+                    ? participant.Loadout.RegularSidearmResourceId : string.Empty);
+                AddWeaponId(weaponIds, participant.SelectedPrimaryWeaponResourceId);
+            }
+        }
+
+        AddWeaponId(weaponIds, "weapon.melee-fist.data");
+        foreach (string weaponId in weaponIds)
+        {
+            if (!IsCurrent(generation)) return;
+            await PrepareWeaponDefinitionAsync(weaponId, participantCount, generation);
+        }
+    }
+
+    private async Task PrepareWeaponDefinitionAsync(
+        string weaponResourceId,
+        int participantCount,
+        int generation)
+    {
+        if (!IsCurrent(generation) || string.IsNullOrWhiteSpace(weaponResourceId) ||
+            weaponResourceId == PlayerWeaponInventoryCtrl.BombSlotResourceId ||
+            !_preparedWeaponIds.Add(weaponResourceId.Trim()))
+        {
+            return;
+        }
+
+        WeaponDefinitionSO definition = await LoadAssetAsync<WeaponDefinitionSO>(
+            weaponResourceId);
+        if (!definition)
+        {
+            return;
+        }
+
+        await LoadAssetAsync<Sprite>(definition.Basic.SilhouetteResourceId);
+        await LoadAssetAsync<WeaponActionSetSO>(definition.ActionSetResourceId);
+        await LoadAssetAsync<GameObject>(definition.Resources.FirstPersonPrefabResourceId);
+        await LoadAssetAsync<GameObject>(definition.Resources.WorldModelPrefabResourceId);
+        await LoadAssetAsync<RuntimeAnimatorController>(
+            definition.Animation.CharacterAnimatorControllerResourceId);
+        await LoadAssetAsync<RuntimeAnimatorController>(
+            definition.Animation.WeaponAnimatorControllerResourceId);
+        await LoadAssetAsync<RuntimeAnimatorController>(
+            definition.Animation.ThirdPersonAnimatorControllerResourceId);
+        await LoadAssetAsync<RuntimeAnimatorController>(
+            definition.Animation.ThirdPersonWeaponAnimatorControllerResourceId);
+        await LoadAssetAsync<AnimationClip>(definition.Special.SpecialAnimationResourceId);
+
+        await LoadWeaponAudioAsync(definition);
+
+        int tracerBudget = Mathf.Max(TracerBudgetPerParticipant,
+            Mathf.Max(1, definition.Fire.PelletsPerShot) * 8) *
+            Mathf.Max(1, participantCount) + SafetyMargin;
+        int effectBudget = Mathf.Max(1, participantCount) *
+            GenericEffectBudgetPerParticipant + SafetyMargin;
+        await WarmPrefabAsync(definition.Effects.TracerResourceId, tracerBudget);
+        await WarmPrefabAsync(definition.Effects.MuzzleFlashResourceId, effectBudget);
+        await WarmPrefabAsync(definition.Effects.MuzzleSmokeResourceId, effectBudget);
+        await WarmPrefabAsync(definition.Effects.ShellResourceId, effectBudget);
+        await WarmPrefabAsync(definition.Effects.ImpactEffectResourceId, effectBudget);
+
+        if (participantCount > 0)
+        {
+            await PrepareAccessoryAssetsAsync(definition);
+        }
+    }
+
+    private async Task LoadWeaponAudioAsync(WeaponDefinitionSO definition)
+    {
+        await LoadAudioListAsync(definition.Audio.FireSoundResourceIds);
+        await LoadAudioListAsync(definition.Audio.WeaponEventSoundResourceIds);
+        await LoadAssetAsync<AudioClip>(definition.Audio.DryFireSoundResourceId);
+        await LoadAssetAsync<AudioClip>(definition.Audio.EquipSoundResourceId);
+        await LoadAssetAsync<AudioClip>(definition.Audio.UnequipSoundResourceId);
+        await LoadAudioListAsync(definition.Audio.ReloadSoundResourceIds);
+        await LoadAudioListAsync(definition.Audio.MechanicalSoundResourceIds);
+    }
+
+    private async Task LoadAudioListAsync(IReadOnlyList<string> ids)
+    {
+        if (ids == null)
+        {
+            return;
+        }
+        for (int i = 0; i < ids.Count; i++)
+        {
+            await LoadAssetAsync<AudioClip>(ids[i]);
+        }
+    }
+
+    private async Task PrepareAccessoryAssetsAsync(WeaponDefinitionSO definition)
+    {
+        if (!definition)
+        {
+            return;
+        }
+
+        PlayerInfo[] players = FindObjectsByType<PlayerInfo>(FindObjectsInactive.Include,
+            FindObjectsSortMode.None);
+        for (int i = 0; i < players.Length; i++)
+        {
+            PlayerInfo player = players[i];
+            if (!player || !player.TryGetComponent(out WeaponAccessoryCtrl accessories))
+            {
+                continue;
+            }
+
+            AccountAccessoryData data = accessories.CaptureEquipment();
+            List<AccessoryEquipmentData> bindings =
+                data.GetEffectiveBindings(definition.Basic.WeaponId);
+            for (int bindingIndex = 0; bindingIndex < bindings.Count; bindingIndex++)
+            {
+                await PrepareAccessoryDefinitionAsync(bindings[bindingIndex].DefinitionResourceId);
+            }
+        }
+    }
+
+    private async Task PrepareAccessoryDefinitionAsync(string resourceId)
+    {
+        AccessoryDefinitionSO definition = await LoadAssetAsync<AccessoryDefinitionSO>(resourceId);
+        if (!definition)
+        {
+            return;
+        }
+
+        await LoadAssetAsync<GameObject>(definition.PrefabResourceId);
+        await LoadAssetAsync<GameObject>(definition.SocketPrefabResourceId);
+        await LoadAssetAsync<Material>(definition.CordMaterialResourceId);
+        await LoadAssetAsync<Sprite>(definition.SilhouetteResourceId);
+    }
+
+    private async Task PrepareParticipantAssetsAsync(
+        IReadOnlyList<MatchParticipant> participants,
+        int generation)
+    {
+        if (participants == null)
+        {
+            return;
+        }
+
+        for (int i = 0; i < participants.Count; i++)
+        {
+            if (!IsCurrent(generation)) return;
+            MatchParticipant participant = participants[i];
+            if (participant == null || !participant.Info)
+            {
+                continue;
+            }
+
+            PlayerInfo info = participant.Info;
+            PlayerCharacterModelCtrl models = info.GetComponent<PlayerCharacterModelCtrl>();
+            if (models)
+            {
+                await LoadAssetAsync<GameObject>(models.GetCurrentBodyResourceId());
+                await LoadAssetAsync<GameObject>(models.GetCurrentArmsResourceId());
+            }
+
+            CombatVoiceCtrl voice = info.GetComponent<CombatVoiceCtrl>();
+            if (voice)
+            {
+                await PrepareVoiceAssetsAsync(voice.VoiceResourceId);
+            }
+
+            PlayerGloveSkinCtrl gloves = info.GetComponent<PlayerGloveSkinCtrl>();
+            if (gloves)
+            {
+                await PrepareGloveAssetsAsync(gloves.SkinResourceId);
+            }
+        }
+    }
+
+    private async Task PrepareVoiceAssetsAsync(string resourceId)
+    {
+        CombatVoiceSO profile = await LoadAssetAsync<CombatVoiceSO>(resourceId);
+        if (!profile || profile.Groups == null)
+        {
+            return;
+        }
+
+        IReadOnlyList<CombatVoiceGroup> groups = profile.Groups;
+        for (int groupIndex = 0; groupIndex < groups.Count; groupIndex++)
+        {
+            CombatVoiceGroup group = groups[groupIndex];
+            if (group == null || group.Lines == null)
+            {
+                continue;
+            }
+            CombatVoiceLine[] lines = group.Lines;
+            for (int lineIndex = 0; lineIndex < lines.Length; lineIndex++)
+            {
+                CombatVoiceLine line = lines[lineIndex];
+                if (line != null)
+                {
+                    await LoadAssetAsync<AudioClip>(line.AudioResourceId);
+                }
+            }
+        }
+    }
+    private async Task PrepareGloveAssetsAsync(string resourceId)
+    {
+        string normalized = GloveSkinDefinitionSO.NormalizeResourceId(resourceId);
+        if (string.Equals(normalized, GloveSkinDefinitionSO.DefaultResourceId,
+            StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        GloveSkinDefinitionSO definition = await LoadAssetAsync<GloveSkinDefinitionSO>(
+            normalized);
+        if (definition)
+        {
+            await LoadAssetAsync<Material>(definition.MaterialResourceId);
+        }
+    }
+
+    private static void AddWeaponId(HashSet<string> ids, string resourceId)
+    {
+        if (!string.IsNullOrWhiteSpace(resourceId) &&
+            !string.Equals(resourceId, PlayerWeaponInventoryCtrl.BombSlotResourceId,
+                StringComparison.Ordinal))
+        {
+            ids.Add(resourceId.Trim());
+        }
+    }
+
+    private static int CountCarriers(
+        ThrowableWeaponDefinitionSO definition,
+        IReadOnlyList<MatchParticipant> participants)
+    {
+        if (!definition || participants == null)
+        {
+            return 0;
+        }
+
+        int count = 0;
+        for (int i = 0; i < participants.Count; i++)
+        {
+            MatchParticipant participant = participants[i];
+            PlayerThrowableCtrl throwable = participant != null && participant.Info
+                ? participant.Info.GetComponent<PlayerThrowableCtrl>() : null;
+            if (throwable && (throwable.TacticalThrowable == definition ||
+                throwable.DamageThrowable == definition))
+            {
+                count++;
+            }
+        }
+        return count;
+    }
+
+    private async Task<T> LoadAssetAsync<T>(string resourceId)
+        where T : UnityEngine.Object
+    {
+        if (string.IsNullOrWhiteSpace(resourceId) || _resources == null)
+        {
+            return null;
+        }
+
+        string normalized = resourceId.Trim();
+        string key = typeof(T).FullName + "|" + normalized;
+        if (_loadedAssets.TryGetValue(key, out UnityEngine.Object cached))
+        {
+            return cached as T;
+        }
+
+        try
+        {
+            T asset = await _resources.LoadAsync<T>(normalized);
+            if (asset)
+            {
+                _loadedAssets[key] = asset;
+            }
+            return asset;
+        }
+        catch (Exception exception)
+        {
+            if (this)
+            {
+                Debug.LogWarning($"比赛预热资源加载失败 {normalized}：{exception.Message}", this);
+            }
+            return null;
+        }
+    }
+
+    private async Task WarmPrefabAsync(string resourceId, int count)
+    {
+        if (string.IsNullOrWhiteSpace(resourceId) || _resources == null || count <= 0)
+        {
+            return;
+        }
+
+        GameObject prefab = await LoadAssetAsync<GameObject>(resourceId);
+        if (!prefab || _resources == null || !this)
+        {
+            return;
+        }
+
+        ObjectPool pool = ObjectPool.instance;
+        if (!pool)
+        {
+            return;
+        }
+
+        pool.Warmup(prefab, count);
+        if (!_warmedPrefabs.Contains(prefab))
+        {
+            _warmedPrefabs.Add(prefab);
+        }
+    }
+
+    private bool IsCurrent(int generation)
+    {
+        return this && generation == _generation && _resources != null &&
+            !_resources.IsDisposed;
+    }
+
+    private void ClearWarmedPools()
+    {
+        ObjectPool pool = ObjectPool.instance;
+        if (pool)
+        {
+            for (int i = 0; i < _warmedPrefabs.Count; i++)
+            {
+                if (_warmedPrefabs[i])
+                {
+                    pool.ClearPool(_warmedPrefabs[i]);
+                }
+            }
+        }
+        _warmedPrefabs.Clear();
+    }
+
+    private void OnDestroy()
+    {
+        Release();
+    }
+}
+
+
+
+

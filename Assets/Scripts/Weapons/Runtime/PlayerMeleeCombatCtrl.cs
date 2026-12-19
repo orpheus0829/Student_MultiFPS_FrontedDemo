@@ -277,6 +277,7 @@ public sealed class PlayerMeleeCombatCtrl : MonoBehaviour
         request.SourceName = _weaponData.Basic.WeaponName;
         request.SourceIconId = _weaponData.Basic.SilhouetteResourceId;
         request.SourceWeaponCategory = _weaponData.Basic.Category;
+        request.RagdollImpulse = _weaponData.Basic.RagdollImpulse;
         request.HitDistance = Vector3.Distance(origin, bestPoint);
         request.BaseHitScore = damage.BaseHitScore;
         request.DamageScorePerHealth = damage.DamageScorePerHealth;

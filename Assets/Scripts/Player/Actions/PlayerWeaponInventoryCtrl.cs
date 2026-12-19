@@ -608,6 +608,11 @@ public sealed class PlayerWeaponInventoryCtrl : MonoBehaviour
         FinishSwitch(false);
     }
 
+    public bool TryEquipPrimaryOrSidearm()
+    {
+        int targetIndex = IsIndexUsable(PrimarySlot) ? PrimarySlot : SidearmSlot;
+        return TryEquipIndex(targetIndex);
+    }
     public bool TryCycle(int direction)
     {
         if (direction == 0 || GetUsableWeaponCount() <= 1)

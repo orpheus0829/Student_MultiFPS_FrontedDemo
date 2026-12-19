@@ -68,6 +68,7 @@ public sealed class MatchManager : BaseMgr<MatchManager>
     private bool _isEndingRound;
     private BombRules _bombRuntime;
     private GameplayMatchLifecycle _simulationLifecycle;
+    private MatchPrewarmSystem _matchPrewarm;
     private BombEconomyService _bombEconomy;
     private float _nextRoundStartTime = -1f;
     private float _countdownEndTime = -1f;
@@ -388,6 +389,7 @@ public sealed class MatchManager : BaseMgr<MatchManager>
         _replayRecorder = new MatchReplayRecorder(_highlightTracker.Config);
         _replayTransport = new LocalMatchReplayTransport();
         InitializeRoundStructure();
+        EnsureMatchPrewarm();
         SetState(MatchState.Preparing);
         BuildRoster(config.Slots);
         BindSpawnZones();
@@ -434,6 +436,7 @@ public sealed class MatchManager : BaseMgr<MatchManager>
         }
 
         ResetRuntimeData(!leavingScene);
+        _matchPrewarm?.Release();
         _config = null;
         _rules = null;
         SetState(MatchState.Idle);
@@ -444,6 +447,18 @@ public sealed class MatchManager : BaseMgr<MatchManager>
         }
     }
 
+    private void EnsureMatchPrewarm()
+    {
+        if (!_matchPrewarm)
+        {
+            _matchPrewarm = GetComponent<MatchPrewarmSystem>();
+            if (!_matchPrewarm)
+            {
+                _matchPrewarm = gameObject.AddComponent<MatchPrewarmSystem>();
+            }
+        }
+        _matchPrewarm.ResetForMatch();
+    }
     public bool BeginRound()
     {
         if (_config == null || _rules == null ||
@@ -1310,7 +1325,8 @@ public sealed class MatchManager : BaseMgr<MatchManager>
 
         RecordPossessedWeaponProgress(attackerOwner, attackerActor, result,
             attributedKillScore, validEnemyKill);
-        if (attackerActor != null && attackerActor != victimActor)
+        if (attackerActor != null && attackerActor != victimActor &&
+            !IsFriendly(attackerActor.Info, victimActor.Info))
         {
             _assistTracker.RecordDamage(
                 attackerOwner,
@@ -1350,9 +1366,13 @@ public sealed class MatchManager : BaseMgr<MatchManager>
             ParticipantStatChanged?.Invoke(attackerOwner);
         }
 
-        IReadOnlyList<MatchParticipant> assisters = _assistTracker.ResolveAssists(
-            attackerOwner,
-            victimActor);
+        IReadOnlyList<MatchParticipant> assisters = validEnemyKill
+            ? _assistTracker.ResolveAssists(attackerOwner, victimActor)
+            : System.Array.Empty<MatchParticipant>();
+        if (!validEnemyKill)
+        {
+            _assistTracker.ClearVictim(victimActor);
+        }
         int assistScore = _config.Registry.GetInt("score.assist", 25);
         for (int i = 0; i < assisters.Count; i++)
         {
@@ -2144,6 +2164,15 @@ public sealed class MatchManager : BaseMgr<MatchManager>
             return;
         }
 
+        if (_matchPrewarm && !_matchPrewarm.IsReady)
+        {
+            if (!_matchPrewarm.IsPreparing)
+            {
+                _matchPrewarm.Begin(_roster, _config);
+            }
+            return;
+        }
+
         _roundStartRequested = false;
         _replayRecorder?.SuspendRound();
         _assistTracker.Clear();
@@ -2256,7 +2285,8 @@ public sealed class MatchManager : BaseMgr<MatchManager>
                 actor.TryGetComponent(out WeaponFeedbackCtrl feedback) && !feedback.PreparationTask.IsCompleted ||
                 actor.TryGetComponent(out BulletImpactCtrl impact) && !impact.PreparationTask.IsCompleted ||
                 actor.TryGetComponent(out PlayerMeleeCombatCtrl melee) && !melee.PreparationTask.IsCompleted ||
-                actor.TryGetComponent(out CombatVoiceCtrl voice) && !voice.VoicePreparationTask.IsCompleted)
+                actor.TryGetComponent(out CombatVoiceCtrl voice) && !voice.VoicePreparationTask.IsCompleted ||
+                actor.TryGetComponent(out PlayerThrowableCtrl throwable) && !throwable.IsPrepared)
             {
                 return false;
             }
@@ -2485,6 +2515,16 @@ public sealed class MatchManager : BaseMgr<MatchManager>
         {
             return;
         }
+
+        PlayerThrowableCtrl throwable = participant.Info.GetComponent<PlayerThrowableCtrl>();
+        bool throwableReady = participant.IsAI
+            ? await AIWeaponLoadoutSelector.ConfigureRandomThrowableLoadoutAsync(throwable)
+            : participant.Loadout != null && throwable
+                ? await throwable.ConfigureLoadoutAsync(
+                    new[] { participant.Loadout.RegularTacticalThrowableResourceId },
+                    new[] { participant.Loadout.RegularDamageThrowableResourceId })
+                : !throwable;
+        ready = ready && throwableReady;
 
         _loadoutReadyBySlot[participant.Slot] = ready;
         if (!ready)
@@ -2772,3 +2812,15 @@ public sealed class MatchManager : BaseMgr<MatchManager>
         }
     }
 }
+
+
+
+
+
+
+
+
+
+
+
+

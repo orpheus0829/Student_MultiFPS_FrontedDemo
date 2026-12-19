@@ -1,5 +1,6 @@
 using System.Collections;
 using System.Collections.Generic;
+using System.Threading.Tasks;
 using UnityEngine;
 
 [DisallowMultipleComponent]
@@ -7,12 +8,26 @@ public abstract class ThrowableEffectBase : MonoBehaviour, IThrowableEffect
 {
     [SerializeField] private Rigidbody _rigidbody;
     [SerializeField] private Collider[] _colliders;
+    private PhysicsMaterial[] _runtimeElasticMaterials;
+    [SerializeField, Min(0f), InspectorName("投掷者警示图标显示距离（米）")]
+    private float _ownerWarningIconMinimumDistance = 2f;
 
     protected ThrowableWeaponDefinitionSO Definition { get { return _definition; } }
     protected PlayerInfo Instigator { get { return _instigator; } }
     private ThrowableWeaponDefinitionSO _definition;
     private PlayerInfo _instigator;
     private bool _hasDetonated;
+    private GameObject _warningIconObject;
+    private SpriteRenderer _warningIconRenderer;
+    private ResourceScope _warningResources;
+    private readonly RaycastHit[] _warningVisibilityHits = new RaycastHit[16];
+    private readonly Collider[] _effectOverlapColliders = new Collider[256];
+    private readonly RaycastHit[] _effectVisibilityHits = new RaycastHit[32];
+    private readonly List<CharacterHealth> _effectTargets = new List<CharacterHealth>(16);
+    private readonly HashSet<CharacterHealth> _effectTargetSet = new HashSet<CharacterHealth>();
+    private bool _warningPositionInitialized;
+    private float _nextThrowableObservationTime;
+    public const float BounceFriction = 0.6f;
 
     private void Awake()
     {
@@ -24,6 +39,203 @@ public abstract class ThrowableEffectBase : MonoBehaviour, IThrowableEffect
         {
             _colliders = GetComponentsInChildren<Collider>(true);
         }
+    }
+
+    protected virtual void OnDisable()
+    {
+        SetWarningIconVisible(false);
+    }
+    protected virtual void LateUpdate()
+    {
+        RefreshWarningIcon();
+        if (!_hasDetonated && Definition && _rigidbody && !_rigidbody.isKinematic &&
+            _rigidbody.linearVelocity.sqrMagnitude > 0.01f && Time.time >= _nextThrowableObservationTime)
+        {
+            AIThrowableBus.Emit(transform.position, Definition.EffectType, transform);
+            _nextThrowableObservationTime = Time.time + 0.08f;
+        }
+    }
+
+    protected virtual void OnDestroy()
+    {
+        SetWarningIconVisible(false);
+        _warningResources?.Dispose();
+        _warningResources = null;
+        if (_runtimeElasticMaterials != null)
+        {
+            for (int index = 0; index < _runtimeElasticMaterials.Length; index++)
+            {
+                if (_runtimeElasticMaterials[index])
+                {
+                    Destroy(_runtimeElasticMaterials[index]);
+                    _runtimeElasticMaterials[index] = null;
+                }
+            }
+        }
+        DestroyWarningIcon();
+    }
+
+    private async void LoadWarningIconAsync(string resourceId)
+    {
+        ResourceMgr manager = ResourceMgr.instance;
+        if (!manager || string.IsNullOrWhiteSpace(resourceId))
+        {
+            return;
+        }
+
+        _warningResources?.Dispose();
+        _warningResources = new ResourceScope(manager);
+        ResourceScope scope = _warningResources;
+        try
+        {
+            Sprite sprite = await scope.LoadAsync<Sprite>(resourceId);
+            if (!this || scope.IsDisposed || !sprite || _hasDetonated || !isActiveAndEnabled)
+            {
+                return;
+            }
+
+            if (!_warningIconObject)
+            {
+                _warningIconObject = new GameObject("投掷物警示图标");
+                _warningIconObject.transform.localScale = Vector3.one * 0.1f;
+                _warningIconRenderer = _warningIconObject.AddComponent<SpriteRenderer>();
+                _warningIconRenderer.sortingOrder = 20;
+                ThrowableEffectLifetime.Attach(_warningIconObject,
+                    _definition ? Mathf.Max(1f, _definition.FuseDuration + 0.5f) : 5f,
+                    this, "throwable_warning_icon");
+            }
+            _warningIconRenderer.sprite = sprite;
+            SetWarningIconVisible(!_hasDetonated && isActiveAndEnabled);
+        }
+        catch (System.Exception exception)
+        {
+            if (this)
+            {
+                Debug.LogWarning($"{name} 无法加载投掷物警示图标 {resourceId}：{exception.Message}", this);
+            }
+        }
+    }
+
+    private void RefreshWarningIcon()
+    {
+        if (_hasDetonated || !isActiveAndEnabled)
+        {
+            SetWarningIconVisible(false);
+            return;
+        }
+        if (!_warningIconRenderer || !_warningIconRenderer.sprite)
+        {
+            return;
+        }
+
+        UpdateWarningIconPosition();
+        Camera viewCamera = PlayerViewEndpoint.ActiveViewCamera;
+        if (!viewCamera)
+        {
+            viewCamera = Camera.main;
+        }
+        if (!viewCamera || !viewCamera.isActiveAndEnabled)
+        {
+            SetWarningIconVisible(false);
+            return;
+        }
+
+        Vector3 toIcon = _warningIconObject.transform.position - viewCamera.transform.position;
+        float distance = toIcon.magnitude;
+        if (distance <= 0.01f || _instigator &&
+            Vector3.Distance(_instigator.transform.position, transform.position) <
+            _ownerWarningIconMinimumDistance || IsWarningIconOccluded(viewCamera, toIcon / distance, distance))
+        {
+            SetWarningIconVisible(false);
+            return;
+        }
+
+        SetWarningIconVisible(true);
+        _warningIconObject.transform.rotation = Quaternion.LookRotation(
+            viewCamera.transform.forward, viewCamera.transform.up);
+    }
+
+    private void DestroyWarningIcon()
+    {
+        if (!_warningIconObject)
+        {
+            return;
+        }
+
+        ThrowableEffectLifetime lifetime = _warningIconObject.GetComponent<ThrowableEffectLifetime>();
+        if (lifetime)
+        {
+            lifetime.Expire();
+        }
+        else
+        {
+            Destroy(_warningIconObject);
+        }
+        _warningIconObject = null;
+        _warningIconRenderer = null;
+    }
+
+    private void SetWarningIconVisible(bool visible)
+    {
+        if (_warningIconRenderer)
+        {
+            _warningIconRenderer.enabled = visible;
+        }
+    }
+    private void UpdateWarningIconPosition()
+    {
+        float projectileTop = transform.position.y;
+        for (int index = 0; index < _colliders.Length; index++)
+        {
+            Collider collider = _colliders[index];
+            if (collider && collider.enabled)
+            {
+                projectileTop = Mathf.Max(projectileTop, collider.bounds.max.y);
+            }
+        }
+
+        float iconHalfHeight = _warningIconRenderer.bounds.extents.y;
+        float targetHeight = projectileTop + iconHalfHeight + 0.04f;
+        Vector3 current = _warningIconObject.transform.position;
+        if (!_warningPositionInitialized)
+        {
+            current.y = targetHeight;
+            _warningPositionInitialized = true;
+        }
+        else
+        {
+            float heightDifference = targetHeight - current.y;
+            if (Mathf.Abs(heightDifference) > 0.045f)
+            {
+                float followSpeed = heightDifference > 0f ? 18f : 10f;
+                float blend = 1f - Mathf.Exp(-followSpeed * GameplaySimulation.DeltaTime(this));
+                current.y = Mathf.Lerp(current.y, targetHeight, blend);
+            }
+        }
+
+        Vector3 position = transform.position;
+        position.y = current.y;
+        _warningIconObject.transform.position = position;
+    }
+
+    private bool IsWarningIconOccluded(Camera viewCamera, Vector3 direction, float distance)
+    {
+        int hitCount = Physics.RaycastNonAlloc(viewCamera.transform.position, direction,
+            _warningVisibilityHits, distance, Physics.DefaultRaycastLayers,
+            QueryTriggerInteraction.Ignore);
+        Transform cameraRoot = viewCamera.transform.root;
+        for (int index = 0; index < hitCount; index++)
+        {
+            RaycastHit hit = _warningVisibilityHits[index];
+            if (!hit.collider || hit.transform.IsChildOf(transform) ||
+                hit.transform == cameraRoot || hit.transform.IsChildOf(cameraRoot) ||
+                hit.distance >= distance - 0.05f)
+            {
+                continue;
+            }
+            return true;
+        }
+        return false;
     }
 
     public void Launch(
@@ -41,8 +253,16 @@ public abstract class ThrowableEffectBase : MonoBehaviour, IThrowableEffect
         _definition = definition;
         _instigator = instigator;
         _hasDetonated = false;
+        ApplyElasticityToColliders();
+        SetWarningIconVisible(false);
+        _warningPositionInitialized = false;
+        if (!string.IsNullOrWhiteSpace(definition.WarningIconResourceId))
+        {
+            LoadWarningIconAsync(definition.WarningIconResourceId);
+        }
         _rigidbody.isKinematic = false;
         _rigidbody.linearVelocity = velocity;
+        _rigidbody.angularVelocity = Vector3.zero;
         IgnoreInstigatorCollisions();
         StartCoroutine(DetonateAfterFuse());
     }
@@ -54,29 +274,43 @@ public abstract class ThrowableEffectBase : MonoBehaviour, IThrowableEffect
             return;
         }
 
-        bool allowFriendlyFire = ShouldAffectTeammates(_definition.EffectRadius);
-        IReadOnlyList<CharacterHealth> actors = CharacterHealth.Actors;
-        for (int index = 0; index < actors.Count; index++)
+        ApplyRadiusDamageInternal(_definition.EffectRadius, damageScale, true);
+    }
+
+    protected void ApplyUniformRadiusDamage(float radius, float damageScale = 1f)
+    {
+        if (!_definition || radius <= 0f)
         {
-            CharacterHealth target = actors[index];
+            return;
+        }
+
+        ApplyRadiusDamageInternal(radius, damageScale, false);
+    }
+
+    private void ApplyRadiusDamageInternal(float radius, float damageScale, bool useDistanceFalloff)
+    {
+        List<CharacterHealth> targets = CollectVisibleEffectTargets(radius);
+        bool allowFriendlyFire = ShouldAffectTeammates(targets);
+        for (int index = 0; index < targets.Count; index++)
+        {
+            CharacterHealth target = targets[index];
             if (!CanAffectTarget(target, allowFriendlyFire))
             {
                 continue;
             }
 
             float distance = Vector3.Distance(transform.position, target.transform.position);
-            if (distance > _definition.EffectRadius)
-            {
-                continue;
-            }
-
-            float falloff = 1f - distance / _definition.EffectRadius;
+            float falloff = useDistanceFalloff
+                ? 1f - Mathf.Clamp01(distance / Mathf.Max(radius, 0.001f))
+                : 1f;
             DamageRequest request = new DamageRequest(target, _definition.Damage * falloff * damageScale)
             {
                 Instigator = _instigator,
+                RagdollImpulse = _definition.Basic.RagdollImpulse * falloff,
                 AllowFriendlyFire = allowFriendlyFire,
                 SourceId = _definition.Basic.WeaponId,
                 SourceName = _definition.Basic.WeaponName,
+                SourceIconId = _definition.Basic.SilhouetteResourceId,
                 SourceWeaponCategory = WeaponCategory.Throwable,
                 HitDistance = distance,
                 HitPoint = target.transform.position,
@@ -88,30 +322,170 @@ public abstract class ThrowableEffectBase : MonoBehaviour, IThrowableEffect
         }
     }
 
-    protected void ApplyExposure(float holdDuration, float moveMultiplier = 1f, float lookMultiplier = 1f, float initialOpacity = 1f)
+    protected void ApplyExposure(float holdDuration, float moveMultiplier = 1f, float lookMultiplier = 1f, float initialOpacity = 1f, bool requireCameraVisibility = false)
     {
         if (!_definition)
         {
             return;
         }
 
-        bool allowFriendlyFire = ShouldAffectTeammates(_definition.EffectRadius);
-        IReadOnlyList<CharacterHealth> actors = CharacterHealth.Actors;
-        for (int index = 0; index < actors.Count; index++)
+        ApplyEffectToVisibleTargets(_definition.EffectRadius, target =>
         {
-            CharacterHealth target = actors[index];
-            if (Vector3.Distance(transform.position, target ? target.transform.position : Vector3.zero) > _definition.EffectRadius ||
-                !CanAffectTarget(target, allowFriendlyFire))
+            if (!target.TryGetComponent(out PlayerThrowableStatusCtrl status))
+            {
+                return false;
+            }
+
+            status.Apply(_definition.StatusDuration, holdDuration, moveMultiplier, lookMultiplier, initialOpacity);
+            return true;
+        }, requireCameraVisibility);
+    }
+
+    protected void ApplyEffectToVisibleTargets(float radius, System.Func<CharacterHealth, bool> applyEffect,
+        bool requireCameraVisibility = false)
+    {
+        if (!_definition || applyEffect == null)
+        {
+            return;
+        }
+
+        List<CharacterHealth> targets = CollectVisibleEffectTargets(radius);
+        bool allowFriendlyFire = ShouldAffectTeammates(targets);
+        for (int index = 0; index < targets.Count; index++)
+        {
+            CharacterHealth target = targets[index];
+            if (!CanAffectTarget(target, allowFriendlyFire) ||
+                requireCameraVisibility && !CanSeeEffectFromCamera(target))
             {
                 continue;
             }
-            if (target.TryGetComponent(out PlayerThrowableStatusCtrl status))
+
+            if (applyEffect(target))
             {
-                status.Apply(_definition.StatusDuration, holdDuration, moveMultiplier, lookMultiplier, initialOpacity);
+                NotifyEffectAppliedToTeammate(target);
             }
         }
     }
 
+    private void NotifyEffectAppliedToTeammate(CharacterHealth target)
+    {
+        PlayerInfo victim = target ? target.PlayerInfo : null;
+        if (!_instigator || !victim || victim == _instigator ||
+            CombatDamage.CanCreditKill(_instigator, victim))
+        {
+            return;
+        }
+
+        CombatVoiceEvents.RaiseEffectApplied(_instigator, victim);
+    }
+    protected bool CanSeeEffectFromCamera(CharacterHealth target)
+    {
+        if (!target)
+        {
+            return false;
+        }
+
+        PlayerViewEndpoint endpoint = target.GetComponent<PlayerViewEndpoint>();
+        Camera viewCamera = endpoint ? endpoint.ViewCamera : null;
+        if (!viewCamera)
+        {
+            FirstPersonCameraCtrl cameraController = target.GetComponentInChildren<FirstPersonCameraCtrl>(true);
+            viewCamera = cameraController ? cameraController.ViewCamera : null;
+        }
+        if (!viewCamera)
+        {
+            return false;
+        }
+
+        Vector3 viewportPosition = viewCamera.WorldToViewportPoint(transform.position);
+        if (viewportPosition.z <= 0f || viewportPosition.x < 0f || viewportPosition.x > 1f ||
+            viewportPosition.y < 0f || viewportPosition.y > 1f)
+        {
+            return false;
+        }
+
+        Vector3 toEffect = transform.position - viewCamera.transform.position;
+        float distance = toEffect.magnitude;
+        if (distance <= 0.001f)
+        {
+            return true;
+        }
+
+        int hitCount = Physics.RaycastNonAlloc(viewCamera.transform.position, toEffect / distance,
+            _effectVisibilityHits, distance, Physics.DefaultRaycastLayers,
+            QueryTriggerInteraction.Ignore);
+        Transform cameraRoot = viewCamera.transform.root;
+        for (int index = 0; index < hitCount; index++)
+        {
+            RaycastHit hit = _effectVisibilityHits[index];
+            if (!hit.collider || hit.transform.IsChildOf(transform) || hit.transform == cameraRoot ||
+                hit.transform.IsChildOf(cameraRoot) || hit.distance >= distance - 0.05f)
+            {
+                continue;
+            }
+            return false;
+        }
+
+        return true;
+    }
+
+    protected List<CharacterHealth> CollectVisibleEffectTargets(float radius)
+    {
+        _effectTargets.Clear();
+        _effectTargetSet.Clear();
+        int overlapCount = Physics.OverlapSphereNonAlloc(transform.position, radius,
+            _effectOverlapColliders, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Collide);
+        for (int index = 0; index < overlapCount; index++)
+        {
+            Collider collider = _effectOverlapColliders[index];
+            if (!collider || collider.transform == transform || collider.transform.IsChildOf(transform))
+            {
+                continue;
+            }
+
+            CharacterHealth target = collider.GetComponentInParent<CharacterHealth>();
+            bool withinRadius = target &&
+                Vector3.Distance(transform.position, target.transform.position) <= radius;
+            if (withinRadius && !_effectTargetSet.Contains(target) && HasClearEffectRay(target, collider))
+            {
+                _effectTargetSet.Add(target);
+                _effectTargets.Add(target);
+            }
+        }
+        return _effectTargets;
+    }
+
+    private bool HasClearEffectRay(CharacterHealth target, Collider targetCollider)
+    {
+        Vector3 origin = transform.position;
+        Vector3 destination = targetCollider.bounds.center;
+        Vector3 direction = destination - origin;
+        float distance = direction.magnitude;
+        if (distance <= 0.001f)
+        {
+            return true;
+        }
+
+        int hitCount = Physics.RaycastNonAlloc(origin, direction / distance, _effectVisibilityHits,
+            distance, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Collide);
+        float nearestDistance = float.PositiveInfinity;
+        Transform nearestTransform = null;
+        for (int index = 0; index < hitCount; index++)
+        {
+            RaycastHit hit = _effectVisibilityHits[index];
+            if (!hit.collider || hit.transform == transform || hit.transform.IsChildOf(transform) ||
+                hit.distance >= nearestDistance)
+            {
+                continue;
+            }
+
+            nearestDistance = hit.distance;
+            nearestTransform = hit.transform;
+        }
+
+        return !nearestTransform || nearestTransform == target.transform ||
+            nearestTransform.IsChildOf(target.transform);
+    }
     protected bool CanAffectTarget(CharacterHealth target, bool allowFriendlyFire)
     {
         return allowFriendlyFire
@@ -119,17 +493,22 @@ public abstract class ThrowableEffectBase : MonoBehaviour, IThrowableEffect
             : CombatDamage.CanDamage(target, _instigator);
     }
 
-    protected bool ShouldAffectTeammates(float radius)
+    protected bool ShouldAffectTeammates(IReadOnlyList<CharacterHealth> affectedTargets)
     {
         if (!_instigator || !_instigator.TryGetComponent(out CharacterHealth owner))
         {
             return true;
         }
 
-        return Vector3.Distance(transform.position, owner.transform.position) <= radius &&
-            CombatDamage.CanDamage(owner, _instigator);
+        for (int index = 0; index < affectedTargets.Count; index++)
+        {
+            if (affectedTargets[index] == owner)
+            {
+                return CombatDamage.CanDamage(owner, _instigator);
+            }
+        }
+        return false;
     }
-
     protected void HideProjectile()
     {
         _rigidbody.linearVelocity = Vector3.zero;
@@ -141,6 +520,7 @@ public abstract class ThrowableEffectBase : MonoBehaviour, IThrowableEffect
                 collider.enabled = false;
             }
         }
+        SetWarningIconVisible(false);
         foreach (Renderer renderer in GetComponentsInChildren<Renderer>())
         {
             renderer.enabled = false;
@@ -158,13 +538,127 @@ public abstract class ThrowableEffectBase : MonoBehaviour, IThrowableEffect
             return;
         }
         _hasDetonated = true;
+        DestroyWarningIcon();
+        ThrowableEffectAudio.Play(Definition, transform.position, this,
+            _instigator ? _instigator.transform : transform);
         Detonate();
     }
 
     protected virtual void OnCollisionEnter(Collision collision)
     {
+        ApplyCustomBounce(collision);
     }
 
+    private void ApplyCustomBounce(Collision collision)
+    {
+        if (!_definition || !_rigidbody || collision.contactCount == 0)
+        {
+            return;
+        }
+
+        ContactPoint contact = collision.GetContact(0);
+        Vector3 normal = contact.normal;
+        Vector3 incomingRelativeVelocity = collision.relativeVelocity;
+        // 法线保持表面朝外方向，将相对速度统一为进入碰撞面的方向。
+        if (Vector3.Dot(incomingRelativeVelocity, normal) > 0f)
+        {
+            incomingRelativeVelocity = -incomingRelativeVelocity;
+        }
+
+        Rigidbody surfaceBody = collision.collider ? collision.collider.attachedRigidbody : null;
+        Vector3 surfaceVelocity = surfaceBody && !surfaceBody.isKinematic
+            ? surfaceBody.GetPointVelocity(contact.point)
+            : Vector3.zero;
+        float radius = GetColliderRadius(contact.thisCollider);
+        CalculateBounceResponse(incomingRelativeVelocity, _rigidbody.angularVelocity, normal,
+            contact.point - _rigidbody.worldCenterOfMass, _rigidbody.mass, radius,
+            _definition.Elasticity, BounceFriction, Physics.bounceThreshold,
+            out Vector3 outgoingRelativeVelocity, out Vector3 outgoingAngularVelocity);
+
+        _rigidbody.linearVelocity = surfaceVelocity + outgoingRelativeVelocity;
+        _rigidbody.angularVelocity = outgoingAngularVelocity;
+    }
+
+    private static float GetColliderRadius(Collider collider)
+    {
+        if (collider is SphereCollider sphere)
+        {
+            Vector3 scale = sphere.transform.lossyScale;
+            float maximumScale = Mathf.Max(Mathf.Abs(scale.x), Mathf.Abs(scale.y), Mathf.Abs(scale.z));
+            return sphere.radius * maximumScale;
+        }
+
+        return collider ? collider.bounds.extents.magnitude : 0f;
+    }
+
+    public static void CalculateBounceResponse(
+        Vector3 incomingVelocity,
+        Vector3 incomingAngularVelocity,
+        Vector3 normal,
+        Vector3 contactOffset,
+        float mass,
+        float radius,
+        float elasticity,
+        float friction,
+        float bounceThreshold,
+        out Vector3 outgoingVelocity,
+        out Vector3 outgoingAngularVelocity)
+    {
+        normal = normal.sqrMagnitude > 0.0001f ? normal.normalized : Vector3.up;
+        mass = Mathf.Max(0.001f, mass);
+        float normalSpeed = Vector3.Dot(incomingVelocity, normal);
+        if (normalSpeed > 0f)
+        {
+            normal = -normal;
+            normalSpeed = -normalSpeed;
+        }
+
+        float restitution = Mathf.Abs(normalSpeed) < bounceThreshold
+            ? 0f
+            : Mathf.Clamp01(elasticity);
+        outgoingVelocity = incomingVelocity - normal * ((1f + restitution) * normalSpeed);
+        outgoingAngularVelocity = incomingAngularVelocity;
+        if (radius <= 0.0001f)
+        {
+            return;
+        }
+
+        Vector3 contactVelocity = incomingVelocity + Vector3.Cross(incomingAngularVelocity, contactOffset);
+        Vector3 tangentVelocity = Vector3.ProjectOnPlane(contactVelocity, normal);
+        float tangentSpeed = tangentVelocity.magnitude;
+        if (tangentSpeed <= 0.0001f)
+        {
+            return;
+        }
+
+        float normalImpulse = (1f + restitution) * Mathf.Abs(normalSpeed) * mass;
+        float sphereInertia = 0.4f * mass * radius * radius;
+        float inverseEffectiveMass = 1f / mass + radius * radius / sphereInertia;
+        float tangentImpulse = Mathf.Min(tangentSpeed / inverseEffectiveMass,
+            Mathf.Max(0f, friction) * normalImpulse);
+        Vector3 frictionImpulse = -tangentVelocity / tangentSpeed * tangentImpulse;
+        outgoingVelocity += frictionImpulse / mass;
+        outgoingAngularVelocity += Vector3.Cross(contactOffset, frictionImpulse) / sphereInertia;
+    }
+
+    protected void SpawnDetonationBurstFlash()
+    {
+        if (!Definition || Definition.BurstLightIntensity <= 0f || Definition.BurstLightRange <= 0f)
+        {
+            return;
+        }
+
+        GameObject flashObject = new GameObject("投掷物爆闪光源");
+        flashObject.transform.position = transform.position;
+        Light light = flashObject.AddComponent<Light>();
+        light.type = LightType.Point;
+        light.color = Definition.BurstLightColor;
+        light.intensity = Definition.BurstLightIntensity;
+        light.range = Definition.BurstLightRange;
+        light.shadows = LightShadows.None;
+        light.renderMode = LightRenderMode.ForcePixel;
+        ThrowableEffectLifetime.Attach(flashObject, Definition.BurstLightDuration, this, "throwable_burst_flash");
+    }
     protected virtual float GetFuseDuration()
     {
         return _definition ? _definition.FuseDuration : 0f;
@@ -176,6 +670,46 @@ public abstract class ThrowableEffectBase : MonoBehaviour, IThrowableEffect
     {
         yield return new WaitForSeconds(GetFuseDuration());
         DetonateNow();
+    }
+
+    private void ApplyElasticityToColliders()
+    {
+        if (!_definition || _colliders == null || _colliders.Length == 0)
+        {
+            return;
+        }
+
+        if (_runtimeElasticMaterials == null || _runtimeElasticMaterials.Length != _colliders.Length)
+        {
+            _runtimeElasticMaterials = new PhysicsMaterial[_colliders.Length];
+        }
+
+        for (int index = 0; index < _colliders.Length; index++)
+        {
+            Collider collider = _colliders[index];
+            if (!collider)
+            {
+                continue;
+            }
+
+            PhysicsMaterial material = _runtimeElasticMaterials[index];
+            if (!material)
+            {
+                PhysicsMaterial source = collider.sharedMaterial;
+                material = source
+                    ? Instantiate(source)
+                    : new PhysicsMaterial($"{name} 投掷物弹性");
+                material.name = $"{name} 投掷物弹性";
+                _runtimeElasticMaterials[index] = material;
+            }
+
+            material.bounciness = 0f;
+            material.bounceCombine = PhysicsMaterialCombine.Minimum;
+            material.staticFriction = 0f;
+            material.dynamicFriction = 0f;
+            material.frictionCombine = PhysicsMaterialCombine.Minimum;
+            collider.sharedMaterial = material;
+        }
     }
 
     private void IgnoreInstigatorCollisions()
