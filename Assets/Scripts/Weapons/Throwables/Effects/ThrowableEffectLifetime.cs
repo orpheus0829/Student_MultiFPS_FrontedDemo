@@ -28,25 +28,24 @@ public sealed class ThrowableEffectLifetime : MonoBehaviour
     public void Initialize(float duration, Component owner = null,
         string channel = "throwable_effect", bool returnToPool = false)
     {
-        _expiresAt = Time.time + Mathf.Max(0.01f, duration);
-        _initialized = true;
         _returnToPool = returnToPool;
-        if (!owner)
+        if (owner)
         {
-            return;
+            Scene ownerScene = GameplaySimulation.GetScene(owner);
+            if (ownerScene.IsValid() && gameObject.scene != ownerScene)
+            {
+                SceneManager.MoveGameObjectToScene(gameObject, ownerScene);
+            }
+            // 池化火苗只有表现，避免为每一簇火焰分配持久模拟身份和序号。
+            if (returnToPool) GameplaySimulation.RegisterPresentation(owner, gameObject);
+            else GameplaySimulation.RegisterSpawn(owner, gameObject, channel);
         }
-
-        Scene ownerScene = GameplaySimulation.GetScene(owner);
-        if (ownerScene.IsValid() && gameObject.scene != ownerScene)
-        {
-            SceneManager.MoveGameObjectToScene(gameObject, ownerScene);
-        }
-        GameplaySimulation.RegisterSpawn(owner, gameObject, channel);
+        SetDuration(duration);
     }
 
     public void SetDuration(float duration)
     {
-        _expiresAt = Time.time + Mathf.Max(0.01f, duration);
+        _expiresAt = GameplaySimulation.Time(this) + Mathf.Max(0.01f, duration);
         _initialized = true;
     }
 
@@ -60,7 +59,7 @@ public sealed class ThrowableEffectLifetime : MonoBehaviour
 
     private void Update()
     {
-        if (_initialized && Time.time >= _expiresAt)
+        if (_initialized && GameplaySimulation.Time(this) >= _expiresAt)
         {
             ReleaseObject();
         }

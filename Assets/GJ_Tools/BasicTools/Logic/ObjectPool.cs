@@ -1,13 +1,38 @@
 using System.Collections.Generic;
 using UnityEngine;
+using Unity.Profiling;
 
 public class ObjectPool : BaseMgr<ObjectPool>
 {
+    private static readonly ProfilerMarker WarmupMarker =
+        new ProfilerMarker("GunDemo.ObjectPool.Warmup");
+    private static readonly ProfilerMarker SpawnMarker =
+        new ProfilerMarker("GunDemo.ObjectPool.Spawn");
+    private static readonly ProfilerMarker InstantiateMarker =
+        new ProfilerMarker("GunDemo.ObjectPool.Instantiate");
+#if UNITY_EDITOR
+    public static event System.Action<string, double, bool> InstanceCreated;
+#endif
     protected override bool Ddol => true;
 
     private readonly Dictionary<GameObject, Bucket> _buckets = new Dictionary<GameObject, Bucket>();
     private readonly List<GameObject> _reparentQueue = new List<GameObject>();
     private Transform _pools;
+
+    public int BucketCount { get { return _buckets.Count; } }
+
+    public int TotalIdleCount
+    {
+        get
+        {
+            int count = 0;
+            foreach (KeyValuePair<GameObject, Bucket> pair in _buckets)
+            {
+                count += pair.Value.Free.Count;
+            }
+            return count;
+        }
+    }
 
     private Transform Pools
     {
@@ -143,20 +168,18 @@ public class ObjectPool : BaseMgr<ObjectPool>
 
     public void Warmup(GameObject prefab, int count)
     {
-        if (!prefab)
+        using (WarmupMarker.Auto())
         {
-            return;
-        }
-        Bucket bucket = GetBucket(prefab);
-        int need = count - bucket.Free.Count;
-        for (int i = 0; i < need; i++)
-        {
-            GameObject go = Instantiate(prefab, bucket.Root, false);
-            PooledItem pooled = go.AddComponent<PooledItem>();
-            pooled.Bucket = bucket;
-            pooled.InPool = true;
-            go.SetActive(false);
-            bucket.Free.Add(go);
+            if (!prefab)
+            {
+                return;
+            }
+            Bucket bucket = GetBucket(prefab);
+            int need = count - bucket.Free.Count;
+            for (int i = 0; i < need; i++)
+            {
+                bucket.Free.Add(CreatePooledInstance(prefab, bucket, true));
+            }
         }
     }
 
@@ -245,38 +268,67 @@ public class ObjectPool : BaseMgr<ObjectPool>
 
     private GameObject SpawnGo(GameObject prefab, Vector3? position, Quaternion? rotation, Transform parent)
     {
-        if (!prefab)
+        using (SpawnMarker.Auto())
         {
-            Debug.LogWarning("[ObjectPool] prefab 无效");
-            return null;
-        }
-        Bucket bucket = GetBucket(prefab);
-        GameObject go;
-        if (bucket.Free.Count > 0)
-        {
-            go = bucket.Free[bucket.Free.Count - 1];
-            bucket.Free.RemoveAt(bucket.Free.Count - 1);
-        }
-        else
-        {
-            go = Instantiate(prefab);
-            go.AddComponent<PooledItem>().Bucket = bucket;
-        }
-        PooledItem pooled = go.GetComponent<PooledItem>();
-        pooled.InPool = false;
+            if (!prefab)
+            {
+                Debug.LogWarning("[ObjectPool] prefab 无效");
+                return null;
+            }
+            Bucket bucket = GetBucket(prefab);
+            GameObject go;
+            if (bucket.Free.Count > 0)
+            {
+                go = bucket.Free[bucket.Free.Count - 1];
+                bucket.Free.RemoveAt(bucket.Free.Count - 1);
+            }
+            else
+            {
+                go = CreatePooledInstance(prefab, bucket, false);
+            }
+            PooledItem pooled = go.GetComponent<PooledItem>();
+            pooled.InPool = false;
 
-        Transform t = go.transform;
-        t.SetParent(null, false);
-        if (parent)
-        {
-            t.SetParent(parent, false);
+            Transform t = go.transform;
+            t.SetParent(null, false);
+            if (parent)
+            {
+                t.SetParent(parent, false);
+            }
+            t.localPosition = position ?? prefab.transform.localPosition;
+            t.localRotation = rotation ?? prefab.transform.localRotation;
+            go.SetActive(true);
+            return go;
         }
-        Vector3 pos = position ?? prefab.transform.localPosition;
-        Quaternion rot = rotation ?? prefab.transform.localRotation;
-        t.localPosition = pos;
-        t.localRotation = rot;
-        go.SetActive(true);
-        return go;
+    }
+
+    private GameObject CreatePooledInstance(GameObject prefab, Bucket bucket, bool forWarmup)
+    {
+        using (InstantiateMarker.Auto())
+        {
+#if UNITY_EDITOR
+            long startedAt = InstanceCreated != null
+                ? System.Diagnostics.Stopwatch.GetTimestamp() : 0;
+#endif
+            GameObject go = forWarmup
+                ? Instantiate(prefab, bucket.Root, false) : Instantiate(prefab);
+            PooledItem pooled = go.AddComponent<PooledItem>();
+            pooled.Bucket = bucket;
+            pooled.InPool = forWarmup;
+            if (forWarmup)
+            {
+                go.SetActive(false);
+            }
+#if UNITY_EDITOR
+            if (startedAt != 0)
+            {
+                double milliseconds = (System.Diagnostics.Stopwatch.GetTimestamp() -
+                    startedAt) * 1000d / System.Diagnostics.Stopwatch.Frequency;
+                InstanceCreated?.Invoke(prefab.name, milliseconds, forWarmup);
+            }
+#endif
+            return go;
+        }
     }
 
     internal sealed class Bucket

@@ -31,7 +31,8 @@ public enum MatchReplayInstructionKind
     Operation = 1,
     Bootstrap = 2,
     AsyncContinuation = 3,
-    Lifecycle = 4
+    Lifecycle = 4,
+    ParticipantChange = 5
 }
 
 [Serializable]
@@ -45,6 +46,7 @@ public sealed class MatchReplayInstruction
     public GameplaySimulationStep Step;
     public GameplayOperation Operation;
     public GameplayMatchLifecycleState Lifecycle;
+    public MatchReplayParticipantEvent ParticipantEvent;
 }
 
 [Serializable]
@@ -67,12 +69,18 @@ public sealed class MatchReplayActorBootstrap
     public string PrimaryWeaponResourceId;
     public string SidearmWeaponResourceId;
     public int CurrentWeaponIndex;
+    public string CurrentWeaponId;
+    public bool HasBombSlot;
+    public WeaponRespawnLoadout RespawnLoadout;
+    public ThrowableInventoryState Throwables;
     public float Health;
     public float MaxHealth;
     public CharacterHealthSimulationState HealthState;
     public bool AutoRespawnEnabled;
     public float RespawnDelay = -1f;
     public string SpawnZoneObjectId;
+    public Vector3 SpawnZonePosition;
+    public Quaternion SpawnZoneRotation;
     public float Armor;
     public bool HasHelmet;
     public int MagazineAmmo;
@@ -89,6 +97,11 @@ public sealed class MatchReplayActorBootstrap
     public PlayerAnimationSimulationState Animation;
     public PlayerKinemationSimulationState Kinemation;
     public MatchReplaySpawnProtection Protection;
+
+    internal MatchReplayActorBootstrap CopyForClip()
+    {
+        return (MatchReplayActorBootstrap)MemberwiseClone();
+    }
 }
 
 [Serializable]
@@ -107,12 +120,17 @@ public sealed class MatchReplayRespawnRequestState
 {
     public string ZoneObjectId;
     public int ActorSlot = -1;
+    public int QueueOrder;
     public float RemainingTime;
 }
 
 [Serializable]
 public sealed class MatchReplayBootstrap
 {
+    // 只用于录制时确定事件前缀，导出的片段已经包含归并后的初始值。
+    [NonSerialized] public int ParticipantEventCount;
+    public bool UsesSceneMap;
+    public List<MatchReplayDoorState> Doors = new List<MatchReplayDoorState>();
     public float DroppedWeaponLifetimeSeconds;
     public MatchReplayTimestamp Stamp;
     public GameplaySimulationStep Clock;
@@ -139,6 +157,20 @@ public sealed class MatchReplayBootstrap
     public List<DroppedWeaponSimulationState> DroppedWeapons = new List<DroppedWeaponSimulationState>();
     public List<WeaponProjectileSimulationState> Projectiles = new List<WeaponProjectileSimulationState>();
     public MatchReplayBombBootstrap Bomb;
+
+    internal MatchReplayBootstrap CopyForClip()
+    {
+        MatchReplayBootstrap result = (MatchReplayBootstrap)MemberwiseClone();
+        result.Actors = new List<MatchReplayActorBootstrap>(Actors ?? new List<MatchReplayActorBootstrap>());
+        result.PendingRespawns = new List<MatchReplayRespawnRequestState>();
+        result.WorldObjects = new List<MatchReplayWorldBootstrap>(WorldObjects ?? new List<MatchReplayWorldBootstrap>());
+        result.Doors = new List<MatchReplayDoorState>(Doors ?? new List<MatchReplayDoorState>());
+        result.SpawnSequences = new List<GameplaySpawnSequence>(SpawnSequences ?? new List<GameplaySpawnSequence>());
+        result.ContinuationSequences = new List<GameplayContinuationSequence>(ContinuationSequences ?? new List<GameplayContinuationSequence>());
+        result.DroppedWeapons = new List<DroppedWeaponSimulationState>(DroppedWeapons ?? new List<DroppedWeaponSimulationState>());
+        result.Projectiles = new List<WeaponProjectileSimulationState>(Projectiles ?? new List<WeaponProjectileSimulationState>());
+        return result;
+    }
 }
 
 [Serializable]

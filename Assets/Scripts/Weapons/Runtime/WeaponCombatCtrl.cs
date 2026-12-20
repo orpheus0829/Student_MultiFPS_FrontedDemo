@@ -30,6 +30,13 @@ public sealed class WeaponCombatSimulationState
     public Vector2 LastPatternPoint;
     public Vector2 RecoilTarget;
     public Vector2 RecoilApplied;
+
+    public WeaponCombatSimulationState CopyWithoutAmmo()
+    {
+        var result = (WeaponCombatSimulationState)MemberwiseClone();
+        result.Ammo = new List<WeaponAmmoSimulationState>();
+        return result;
+    }
 }
 
 [DisallowMultipleComponent]
@@ -80,13 +87,16 @@ public sealed class WeaponCombatCtrl : MonoBehaviour
     private Vector2 _recoilTarget;
     private Vector2 _recoilApplied;
 
+    public string CurrentWeaponId => _weaponData ? _weaponData.Basic.WeaponId : string.Empty;
+
     public event Action<int, int> AmmoChanged;
+    public event Action<WeaponAmmoSimulationState> WeaponAmmoChanged;
     public event Action<WeaponDefinitionSO> ShotFired;
     public event Action<WeaponDefinitionSO, WeaponProjectileCtrl, Ray> ProjectileLaunched;
 
-    public WeaponCombatSimulationState CaptureSimulationState()
+    public WeaponCombatSimulationState CaptureActionState()
     {
-        WeaponCombatSimulationState state = new WeaponCombatSimulationState
+        return new WeaponCombatSimulationState
         {
             FireMode = _fireMode,
             IsFireHeld = _isFireHeld,
@@ -102,23 +112,67 @@ public sealed class WeaponCombatCtrl : MonoBehaviour
             RecoilTarget = _recoilTarget,
             RecoilApplied = _recoilApplied
         };
+    }
+
+    public WeaponCombatSimulationState CaptureSimulationState()
+    {
+        WeaponCombatSimulationState state = CaptureActionState();
         foreach (KeyValuePair<WeaponDefinitionSO, WeaponAmmoState> entry in _ammoStates)
         {
             if (!entry.Key || entry.Value == null) continue;
-            state.Ammo.Add(new WeaponAmmoSimulationState
-            {
-                WeaponId = entry.Key.Basic.WeaponId,
-                MagazineAmmo = entry.Value.MagazineAmmo,
-                ReserveAmmo = entry.Value.ReserveAmmo,
-                MagazineCapacity = entry.Key.Ammo.MagazineCapacity,
-                MaximumReserveAmmo = entry.Key.Ammo.MaximumReserveAmmo
-            });
+            state.Ammo.Add(CaptureAmmo(entry.Key, entry.Value));
         }
         foreach (WeaponAmmoSimulationState pending in _restoredAmmoStates.Values)
         {
             state.Ammo.Add(CopyAmmoState(pending));
         }
         return state;
+    }
+
+    private static WeaponAmmoSimulationState CaptureAmmo(WeaponDefinitionSO weapon, WeaponAmmoState ammo)
+    {
+        return new WeaponAmmoSimulationState
+        {
+            WeaponId = weapon.Basic.WeaponId,
+            MagazineAmmo = ammo.MagazineAmmo,
+            ReserveAmmo = ammo.ReserveAmmo,
+            MagazineCapacity = weapon.Ammo.MagazineCapacity,
+            MaximumReserveAmmo = weapon.Ammo.MaximumReserveAmmo
+        };
+    }
+
+    public void RestoreAmmo(WeaponAmmoSimulationState state)
+    {
+        if (state == null || string.IsNullOrEmpty(state.WeaponId)) return;
+
+        if (_weaponData && CurrentWeaponId == state.WeaponId)
+        {
+            _ammoState ??= GetOrCreateAmmoState(_weaponData);
+            if (_ammoState.MagazineAmmo == state.MagazineAmmo &&
+                _ammoState.ReserveAmmo == state.ReserveAmmo) return;
+            _ammoState.MagazineAmmo = state.MagazineAmmo;
+            _ammoState.ReserveAmmo = state.ReserveAmmo;
+            NotifyAmmoChanged();
+            return;
+        }
+
+        foreach (KeyValuePair<WeaponDefinitionSO, WeaponAmmoState> entry in _ammoStates)
+        {
+            if (!entry.Key || entry.Key.Basic.WeaponId != state.WeaponId) continue;
+            if (entry.Value.MagazineAmmo == state.MagazineAmmo &&
+                entry.Value.ReserveAmmo == state.ReserveAmmo) return;
+            entry.Value.MagazineAmmo = state.MagazineAmmo;
+            entry.Value.ReserveAmmo = state.ReserveAmmo;
+            WeaponAmmoChanged?.Invoke(CaptureAmmo(entry.Key, entry.Value));
+            return;
+        }
+
+        if (_restoredAmmoStates.TryGetValue(state.WeaponId, out WeaponAmmoSimulationState pending) &&
+            pending.MagazineAmmo == state.MagazineAmmo && pending.ReserveAmmo == state.ReserveAmmo &&
+            pending.MagazineCapacity == state.MagazineCapacity &&
+            pending.MaximumReserveAmmo == state.MaximumReserveAmmo) return;
+        _restoredAmmoStates[state.WeaponId] = CopyAmmoState(state);
+        WeaponAmmoChanged?.Invoke(CopyAmmoState(state));
     }
 
     public void RestoreSimulationState(WeaponCombatSimulationState state)
@@ -470,10 +524,18 @@ public sealed class WeaponCombatCtrl : MonoBehaviour
 
     public void ResetAllAmmoToFull()
     {
+        List<WeaponAmmoSimulationState> changed = null;
         foreach (WeaponAmmoSimulationState pending in _restoredAmmoStates.Values)
         {
+            if (pending.MagazineAmmo == pending.MagazineCapacity &&
+                pending.ReserveAmmo == pending.MaximumReserveAmmo) continue;
             pending.MagazineAmmo = Mathf.Max(0, pending.MagazineCapacity);
             pending.ReserveAmmo = Mathf.Max(0, pending.MaximumReserveAmmo);
+            if (WeaponAmmoChanged != null && pending.WeaponId != CurrentWeaponId)
+            {
+                changed ??= new List<WeaponAmmoSimulationState>();
+                changed.Add(CopyAmmoState(pending));
+            }
         }
         foreach (KeyValuePair<WeaponDefinitionSO, WeaponAmmoState> entry in _ammoStates)
         {
@@ -483,8 +545,15 @@ public sealed class WeaponCombatCtrl : MonoBehaviour
                 continue;
             }
 
+            if (entry.Value.MagazineAmmo == weaponData.Ammo.MagazineCapacity &&
+                entry.Value.ReserveAmmo == weaponData.Ammo.MaximumReserveAmmo) continue;
             entry.Value.MagazineAmmo = Mathf.Max(0, weaponData.Ammo.MagazineCapacity);
             entry.Value.ReserveAmmo = Mathf.Max(0, weaponData.Ammo.MaximumReserveAmmo);
+            if (WeaponAmmoChanged != null && entry.Value != _ammoState)
+            {
+                changed ??= new List<WeaponAmmoSimulationState>();
+                changed.Add(CaptureAmmo(weaponData, entry.Value));
+            }
         }
 
         if (_weaponData && _ammoState == null)
@@ -496,6 +565,10 @@ public sealed class WeaponCombatCtrl : MonoBehaviour
 
         _isFireHeld = false;
         _burstShotsRemaining = 0;
+        if (changed != null)
+        {
+            foreach (WeaponAmmoSimulationState ammo in changed) WeaponAmmoChanged?.Invoke(ammo);
+        }
         NotifyAmmoChanged();
     }
 
@@ -1050,6 +1123,10 @@ public sealed class WeaponCombatCtrl : MonoBehaviour
 
     private void NotifyAmmoChanged()
     {
+        if (_weaponData && _ammoState != null)
+        {
+            WeaponAmmoChanged?.Invoke(CaptureAmmo(_weaponData, _ammoState));
+        }
         AmmoChanged?.Invoke(MagazineAmmo, ReserveAmmo);
     }
 

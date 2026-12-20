@@ -2,13 +2,17 @@ using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using UnityEngine;
+using Unity.Profiling;
 
 [DisallowMultipleComponent]
 public sealed class MatchPrewarmSystem : MonoBehaviour
 {
+    private static readonly ProfilerMarker PoolWarmupMarker =
+        new ProfilerMarker("GunDemo.MatchPrewarm.PoolWarmup");
     private const int SafetyMargin = 2;
     private const int TracerBudgetPerParticipant = 32;
     private const int FlameBudgetPerActiveThrowable = 30;
+    private const int PoolWarmupBatchSize = 8;
     private const int GenericEffectBudgetPerParticipant = 2;
 
     private static readonly string[] ThrowableDataResourceIds =
@@ -61,6 +65,7 @@ public sealed class MatchPrewarmSystem : MonoBehaviour
     private Task _preparationTask = Task.CompletedTask;
     private int _generation;
     private bool _started;
+    public bool HasFailed { get; private set; }
 
     public Task PreparationTask
     {
@@ -80,9 +85,12 @@ public sealed class MatchPrewarmSystem : MonoBehaviour
         get
         {
             return _started && _preparationTask != null &&
-                _preparationTask.IsCompletedSuccessfully;
+                _preparationTask.IsCompletedSuccessfully && !HasFailed && HighlightHeat;
         }
     }
+
+    public string CurrentStage { get; private set; } = "未开始";
+    public MatchHighlightHeatData HighlightHeat { get; private set; }
 
     public void ResetForMatch()
     {
@@ -114,6 +122,8 @@ public sealed class MatchPrewarmSystem : MonoBehaviour
         _generation++;
         int generation = _generation;
         _started = true;
+        HasFailed = false;
+        HighlightHeat = null;
         _resources?.Dispose();
         _resources = ResourceMgr.instance ? new ResourceScope(ResourceMgr.instance) : null;
         ClearWarmedPools();
@@ -128,12 +138,15 @@ public sealed class MatchPrewarmSystem : MonoBehaviour
     {
         _generation++;
         _started = false;
+        HasFailed = false;
         _preparationTask = Task.CompletedTask;
         ClearWarmedPools();
         _loadedAssets.Clear();
         _preparedWeaponIds.Clear();
         _resources?.Dispose();
         _resources = null;
+        CurrentStage = "未开始";
+        HighlightHeat = null;
     }
 
     private async Task PrepareAsync(
@@ -153,22 +166,39 @@ public sealed class MatchPrewarmSystem : MonoBehaviour
                 participants != null && participants.Count > 0
                     ? participants.Count : fallbackCount);
 
+            CurrentStage = "全场最佳热度数据";
+            MatchHighlightHeatData heat = await LoadAssetAsync<MatchHighlightHeatData>(
+                MatchHighlightHeatData.ResourceId);
+            if (!IsCurrent(generation)) return;
+            HighlightHeat = heat;
+            if (!HighlightHeat)
+            {
+                throw new InvalidOperationException("未加载到正式的全场最佳热度数据盒。");
+            }
+
+            CurrentStage = "公共资源";
             await PrepareCommonAssetsAsync(participants, config, participantCount, generation);
             if (!IsCurrent(generation)) return;
 
+            CurrentStage = "投掷物资源";
             await PrepareThrowableAssetsAsync(participants, participantCount, fallbackCount,
-                generation);
+                config != null && config.Mode ? config.Mode.Kind : ModeKind.Solo, generation);
             if (!IsCurrent(generation)) return;
 
+            CurrentStage = "武器资源";
             await PrepareWeaponAssetsAsync(participants, participantCount, generation);
             if (!IsCurrent(generation)) return;
 
+            CurrentStage = "角色资源";
             await PrepareParticipantAssetsAsync(participants, generation);
+            if (IsCurrent(generation)) CurrentStage = "完成";
         }
         catch (Exception exception)
         {
             if (this && IsCurrent(generation))
             {
+                HasFailed = true;
+                CurrentStage = "预热失败 " + exception.Message;
                 Debug.LogWarning($"比赛资源预热失败：{exception.Message}", this);
             }
         }
@@ -236,7 +266,7 @@ public sealed class MatchPrewarmSystem : MonoBehaviour
 
         string bombResourceId = config.Registry.GetString(
             "bomb.resourceId", BombRules.DefaultBombResourceId);
-        await WarmPrefabAsync(bombResourceId, 1 + SafetyMargin);
+        await WarmPrefabAsync(bombResourceId, 1 + SafetyMargin, generation);
 
         string shopCatalogResourceId = config.Registry.GetString(
             "economy.shopCatalogResourceId", "economy.bomb.shop_catalog");
@@ -260,7 +290,7 @@ public sealed class MatchPrewarmSystem : MonoBehaviour
                 item.Kind == BombShopItemKind.Primary)
             {
                 await PrepareWeaponDefinitionAsync(item.ResourceId, participantCount,
-                    generation);
+                    generation, 1);
             }
         }
     }
@@ -311,6 +341,7 @@ public sealed class MatchPrewarmSystem : MonoBehaviour
         IReadOnlyList<MatchParticipant> participants,
         int participantCount,
         int fallbackCount,
+        ModeKind mode,
         int generation)
     {
         for (int i = 0; i < ThrowableDataResourceIds.Length; i++)
@@ -328,7 +359,8 @@ public sealed class MatchPrewarmSystem : MonoBehaviour
             await LoadAssetAsync<GameObject>(definition.ModelResourceId);
             await LoadThrowableAudioAsync(definition);
 
-            int carrierCount = CountCarriers(definition, participants);
+            int carrierCount = CountCarriers(definition, ThrowableDataResourceIds[i],
+                participants, mode);
             int activeThrowableCount = carrierCount > 0
                 ? carrierCount * Mathf.Max(1, definition.CarryCount)
                 : participants == null
@@ -340,19 +372,19 @@ public sealed class MatchPrewarmSystem : MonoBehaviour
             }
 
             await WarmPrefabAsync(definition.ProjectilePrefabResourceId,
-                activeThrowableCount + SafetyMargin);
+                activeThrowableCount + SafetyMargin, generation);
 
             if (definition is IncendiaryBottleDefinitionSO incendiary)
             {
                 int flameBudget = Mathf.Min(FlameBudgetPerActiveThrowable,
                     Mathf.Max(1, incendiary.TargetFlameCount));
                 await WarmPrefabAsync(incendiary.FlameVisualResourceId,
-                    Mathf.Max(SafetyMargin, activeThrowableCount * flameBudget));
+                    Mathf.Max(SafetyMargin, activeThrowableCount * flameBudget), generation);
             }
             else if (definition is ElectricPulseDefinitionSO electric)
             {
                 await WarmPrefabAsync(electric.VisualPrefabResourceId,
-                    activeThrowableCount + SafetyMargin);
+                    activeThrowableCount + SafetyMargin, generation);
             }
         }
     }
@@ -378,47 +410,82 @@ public sealed class MatchPrewarmSystem : MonoBehaviour
         int generation)
     {
         HashSet<string> weaponIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        Dictionary<string, int> carrierCounts =
+            new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        int aiCount = 0;
         if (participants != null)
         {
             for (int i = 0; i < participants.Count; i++)
             {
                 MatchParticipant participant = participants[i];
-                if (participant == null || !participant.Info)
+                if (participant == null)
                 {
                     continue;
                 }
 
-                PlayerWeaponInventoryCtrl inventory =
-                    participant.Info.GetComponent<PlayerWeaponInventoryCtrl>();
-                if (inventory)
+                if (participant.IsAI) aiCount++;
+                HashSet<string> participantWeaponIds =
+                    new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                if (participant.Info)
                 {
-                    IReadOnlyList<string> ids = inventory.WeaponResourceIds;
-                    for (int idIndex = 0; idIndex < ids.Count; idIndex++)
-                    {
-                        AddWeaponId(weaponIds, ids[idIndex]);
-                    }
+                    PlayerWeaponInventoryCtrl inventory =
+                        participant.Info.GetComponent<PlayerWeaponInventoryCtrl>();
+                    if (inventory)
+                        AddParticipantWeaponIds(participantWeaponIds,
+                            inventory.WeaponResourceIds);
                 }
 
-                AddWeaponId(weaponIds, participant.Loadout != null
-                    ? participant.Loadout.RegularPrimaryResourceId : string.Empty);
-                AddWeaponId(weaponIds, participant.Loadout != null
-                    ? participant.Loadout.RegularSidearmResourceId : string.Empty);
-                AddWeaponId(weaponIds, participant.SelectedPrimaryWeaponResourceId);
+                if (participant.Loadout != null)
+                {
+                    AddParticipantWeaponId(participantWeaponIds,
+                        participant.Loadout.RegularPrimaryResourceId);
+                    AddParticipantWeaponId(participantWeaponIds,
+                        participant.Loadout.RegularSidearmResourceId);
+                }
+                AddParticipantWeaponId(participantWeaponIds,
+                    participant.SelectedPrimaryWeaponResourceId);
+
+                foreach (string weaponId in participantWeaponIds)
+                {
+                    weaponIds.Add(weaponId);
+                    carrierCounts.TryGetValue(weaponId, out int count);
+                    carrierCounts[weaponId] = count + 1;
+                }
             }
         }
 
         AddWeaponId(weaponIds, "weapon.melee-fist.data");
+        if (aiCount > 0)
+        {
+            WeaponCatalogSO catalog = await LoadAssetAsync<WeaponCatalogSO>("weapon.catalog");
+            if (catalog)
+            {
+                for (int i = 0; i < catalog.WeaponResourceIds.Count; i++)
+                {
+                    string resourceId = catalog.WeaponResourceIds[i];
+                    if (!catalog.IsSelectableResourceId(resourceId)) continue;
+                    weaponIds.Add(resourceId);
+                    carrierCounts.TryGetValue(resourceId, out int current);
+                    carrierCounts[resourceId] = Mathf.Max(1,
+                        current + Mathf.CeilToInt((float)aiCount /
+                            Mathf.Max(1, catalog.WeaponResourceIds.Count)));
+                }
+            }
+        }
         foreach (string weaponId in weaponIds)
         {
             if (!IsCurrent(generation)) return;
-            await PrepareWeaponDefinitionAsync(weaponId, participantCount, generation);
+            carrierCounts.TryGetValue(weaponId, out int carrierCount);
+            await PrepareWeaponDefinitionAsync(weaponId, participantCount, generation,
+                Mathf.Max(1, carrierCount));
         }
     }
 
     private async Task PrepareWeaponDefinitionAsync(
         string weaponResourceId,
         int participantCount,
-        int generation)
+        int generation,
+        int carrierCount = 1)
     {
         if (!IsCurrent(generation) || string.IsNullOrWhiteSpace(weaponResourceId) ||
             weaponResourceId == PlayerWeaponInventoryCtrl.BombSlotResourceId ||
@@ -452,14 +519,14 @@ public sealed class MatchPrewarmSystem : MonoBehaviour
 
         int tracerBudget = Mathf.Max(TracerBudgetPerParticipant,
             Mathf.Max(1, definition.Fire.PelletsPerShot) * 8) *
-            Mathf.Max(1, participantCount) + SafetyMargin;
-        int effectBudget = Mathf.Max(1, participantCount) *
+            Mathf.Max(1, carrierCount) + SafetyMargin;
+        int effectBudget = Mathf.Max(1, carrierCount) *
             GenericEffectBudgetPerParticipant + SafetyMargin;
-        await WarmPrefabAsync(definition.Effects.TracerResourceId, tracerBudget);
-        await WarmPrefabAsync(definition.Effects.MuzzleFlashResourceId, effectBudget);
-        await WarmPrefabAsync(definition.Effects.MuzzleSmokeResourceId, effectBudget);
-        await WarmPrefabAsync(definition.Effects.ShellResourceId, effectBudget);
-        await WarmPrefabAsync(definition.Effects.ImpactEffectResourceId, effectBudget);
+        await WarmPrefabAsync(definition.Effects.TracerResourceId, tracerBudget, generation);
+        await WarmPrefabAsync(definition.Effects.MuzzleFlashResourceId, effectBudget, generation);
+        await WarmPrefabAsync(definition.Effects.MuzzleSmokeResourceId, effectBudget, generation);
+        await WarmPrefabAsync(definition.Effects.ShellResourceId, effectBudget, generation);
+        await WarmPrefabAsync(definition.Effects.ImpactEffectResourceId, effectBudget, generation);
 
         if (participantCount > 0)
         {
@@ -625,9 +692,28 @@ public sealed class MatchPrewarmSystem : MonoBehaviour
         }
     }
 
+    private static void AddParticipantWeaponIds(HashSet<string> ids,
+        IReadOnlyList<string> resourceIds)
+    {
+        if (resourceIds == null) return;
+        for (int i = 0; i < resourceIds.Count; i++)
+            AddParticipantWeaponId(ids, resourceIds[i]);
+    }
+
+    private static void AddParticipantWeaponId(HashSet<string> ids, string resourceId)
+    {
+        if (!string.IsNullOrWhiteSpace(resourceId) &&
+            resourceId != PlayerWeaponInventoryCtrl.BombSlotResourceId)
+        {
+            ids.Add(resourceId.Trim());
+        }
+    }
+
     private static int CountCarriers(
         ThrowableWeaponDefinitionSO definition,
-        IReadOnlyList<MatchParticipant> participants)
+        string resourceId,
+        IReadOnlyList<MatchParticipant> participants,
+        ModeKind mode)
     {
         if (!definition || participants == null)
         {
@@ -635,17 +721,47 @@ public sealed class MatchPrewarmSystem : MonoBehaviour
         }
 
         int count = 0;
+        int aiCount = 0;
         for (int i = 0; i < participants.Count; i++)
         {
             MatchParticipant participant = participants[i];
-            PlayerThrowableCtrl throwable = participant != null && participant.Info
-                ? participant.Info.GetComponent<PlayerThrowableCtrl>() : null;
-            if (throwable && throwable.CarriesDefinition(definition))
+            if (participant == null) continue;
+            if (participant.IsAI)
             {
-                count++;
+                aiCount++;
+                continue;
             }
+            PlayerThrowableCtrl throwable = participant.Info
+                ? participant.Info.GetComponent<PlayerThrowableCtrl>() : null;
+            bool carries = throwable && throwable.CarriesDefinition(definition);
+            PlayerLoadoutSnapshot loadout = participant.Loadout;
+            if (!carries && loadout != null)
+            {
+                if (mode == ModeKind.Bomb)
+                {
+                    carries = Contains(loadout.BombTacticalThrowableResourceIds,
+                        resourceId) ||
+                        Contains(loadout.BombDamageThrowableResourceIds, resourceId);
+                }
+                else
+                {
+                    carries = string.Equals(loadout.RegularTacticalThrowableResourceId,
+                            resourceId, StringComparison.Ordinal) ||
+                        string.Equals(loadout.RegularDamageThrowableResourceId,
+                            resourceId, StringComparison.Ordinal);
+                }
+            }
+            if (carries) count++;
         }
-        return count;
+        return count + Mathf.CeilToInt(aiCount / 3f);
+    }
+
+    private static bool Contains(IReadOnlyList<string> ids, string resourceId)
+    {
+        if (ids == null || string.IsNullOrWhiteSpace(resourceId)) return false;
+        for (int i = 0; i < ids.Count; i++)
+            if (string.Equals(ids[i], resourceId, StringComparison.Ordinal)) return true;
+        return false;
     }
 
     private async Task<T> LoadAssetAsync<T>(string resourceId)
@@ -657,6 +773,8 @@ public sealed class MatchPrewarmSystem : MonoBehaviour
         }
 
         string normalized = resourceId.Trim();
+        int generation = _generation;
+        ResourceScope resources = _resources;
         string key = typeof(T).FullName + "|" + normalized;
         if (_loadedAssets.TryGetValue(key, out UnityEngine.Object cached))
         {
@@ -665,7 +783,8 @@ public sealed class MatchPrewarmSystem : MonoBehaviour
 
         try
         {
-            T asset = await _resources.LoadAsync<T>(normalized);
+            T asset = await resources.LoadAsync<T>(normalized);
+            if (!IsCurrent(generation) || _resources != resources) return null;
             if (asset)
             {
                 _loadedAssets[key] = asset;
@@ -682,7 +801,7 @@ public sealed class MatchPrewarmSystem : MonoBehaviour
         }
     }
 
-    private async Task WarmPrefabAsync(string resourceId, int count)
+    private async Task WarmPrefabAsync(string resourceId, int count, int generation)
     {
         if (string.IsNullOrWhiteSpace(resourceId) || _resources == null || count <= 0)
         {
@@ -690,7 +809,7 @@ public sealed class MatchPrewarmSystem : MonoBehaviour
         }
 
         GameObject prefab = await LoadAssetAsync<GameObject>(resourceId);
-        if (!prefab || _resources == null || !this)
+        if (!prefab || !IsCurrent(generation))
         {
             return;
         }
@@ -701,10 +820,22 @@ public sealed class MatchPrewarmSystem : MonoBehaviour
             return;
         }
 
-        pool.Warmup(prefab, count);
+        int remaining = Mathf.Max(0, count - pool.GetIdleCount(prefab));
         if (!_warmedPrefabs.Contains(prefab))
         {
             _warmedPrefabs.Add(prefab);
+        }
+        CurrentStage = "对象池 " + prefab.name + " " + count;
+        while (remaining > 0)
+        {
+            int batch = Mathf.Min(PoolWarmupBatchSize, remaining);
+            using (PoolWarmupMarker.Auto())
+            {
+                pool.Warmup(prefab, pool.GetIdleCount(prefab) + batch);
+            }
+            remaining -= batch;
+            await Task.Yield();
+            if (!IsCurrent(generation)) return;
         }
     }
 

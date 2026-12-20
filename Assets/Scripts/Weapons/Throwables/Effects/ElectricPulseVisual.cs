@@ -11,9 +11,8 @@ public sealed class ElectricPulseVisual : MonoBehaviour
     private ObjectPool _pool;
     private ElectricPulseDefinitionSO _definition;
     private Component _owner;
-    private float _elapsed;
+    private float _startedAt;
     private float _holdEnd;
-    private float _shrinkElapsed;
     private float _sourceDiameter = 1f;
     private Vector3 _sourceRootScale = Vector3.one;
     private bool _initialized;
@@ -33,6 +32,7 @@ public sealed class ElectricPulseVisual : MonoBehaviour
                 totalLifetime,
                 _owner,
                 "throwable_electric_visual");
+            _startedAt = GameplaySimulation.Time(this);
             _ = LoadVisualAsync();
         }
     }
@@ -75,6 +75,7 @@ public sealed class ElectricPulseVisual : MonoBehaviour
                 animators[index].Update(0f);
             }
             _visualInstance.transform.localScale = Vector3.zero;
+            GameplaySimulation.RegisterPresentation(this, _visualInstance);
             _holdEnd = Mathf.Max(0.01f, _definition.VisualDuration);
         }
         catch (Exception exception)
@@ -109,22 +110,19 @@ public sealed class ElectricPulseVisual : MonoBehaviour
         {
             return;
         }
-        float delta = Mathf.Max(0f, GameplaySimulation.DeltaTime(this));
-        _elapsed += delta;
+        float elapsed = Mathf.Max(0f, GameplaySimulation.Time(this) - _startedAt);
         float targetDiameter = _definition.PulseRadius * 2f *
             _definition.VisualRadiusMultiplier;
         float normalizedScale = targetDiameter / _sourceDiameter;
-        if (_elapsed <= _holdEnd)
+        if (elapsed <= _holdEnd)
         {
-            float expand = 1f - Mathf.Exp(-_definition.VisualExpandSpeed * _elapsed);
+            float expand = 1f - Mathf.Exp(-_definition.VisualExpandSpeed * elapsed);
             _visualInstance.transform.localScale =
                 _sourceRootScale * (normalizedScale * expand);
             return;
         }
 
-        _shrinkElapsed += delta;
-        float progress = Mathf.Clamp01(
-            _shrinkElapsed / _definition.VisualShrinkDuration);
+        float progress = Mathf.Clamp01((elapsed - _holdEnd) / Mathf.Max(0.01f, _definition.VisualShrinkDuration));
         float accelerated = progress * progress * (3f - 2f * progress);
         _visualInstance.transform.localScale =
             _sourceRootScale * (normalizedScale * (1f - accelerated));

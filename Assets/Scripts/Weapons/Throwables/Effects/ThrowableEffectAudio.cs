@@ -41,7 +41,10 @@ public sealed class ThrowableEffectAudio : MonoBehaviour
     {
         _data = definition.Audio;
         Transform source = noiseSource ? noiseSource : registrationOwner ? registrationOwner.transform : null;
-        AINoiseBus.Emit(transform.position, _data != null ? _data.MaxAudibleDistance : 48f, 0.75f, source);
+        if (!GameplaySimulation.IsReplay(this))
+        {
+            AINoiseBus.Emit(transform.position, _data != null ? _data.MaxAudibleDistance : 48f, 0.75f, source);
+        }
         _audioSource = gameObject.AddComponent<AudioSource>();
         _audioSource.playOnAwake = false;
         _audioSource.spatialBlend = 1f;

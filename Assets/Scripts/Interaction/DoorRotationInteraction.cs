@@ -97,6 +97,10 @@ public sealed class DoorRotationInteraction : MonoBehaviour, IWorldInteraction
 
     private void Update()
     {
+        if (_rotationProgress >= 1f && _ignoredPlayers.Count == 0)
+        {
+            return;
+        }
         if (!GameplaySimulation.BeginStep(this, nameof(Update)))
         {
             return;

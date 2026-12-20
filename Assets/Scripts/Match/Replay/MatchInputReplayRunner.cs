@@ -30,6 +30,7 @@ public sealed class MatchInputReplayRunner : IDisposable
         public BombInteractCtrl BombInteraction;
         public PlayerMeleeCombatCtrl Melee;
         public CombatVoiceCtrl Voice;
+        public PlayerThrowableCtrl Throwables;
     }
 
     private sealed class RendererState
@@ -318,6 +319,12 @@ public sealed class MatchInputReplayRunner : IDisposable
                         actor.Router.Execute(instruction.Operation);
                     }
                 }
+                else if (instruction.Kind == MatchReplayInstructionKind.ParticipantChange &&
+                    instruction.ParticipantEvent != null)
+                {
+                    await ApplyParticipantChangeAsync(instruction.ParticipantEvent.Change);
+                    if (_disposed) return;
+                }
                 else if (instruction.Kind == MatchReplayInstructionKind.Lifecycle &&
                     instruction.Lifecycle != null && _lifecycle)
                 {
@@ -560,6 +567,7 @@ public sealed class MatchInputReplayRunner : IDisposable
         _scene = SceneManager.CreateScene("操作回放_" + Guid.NewGuid().ToString("N"),
             new CreateSceneParameters(LocalPhysicsMode.Physics3D));
         _simulation = new GameplaySimulationContext(_scene, true, bootstrap.RandomState);
+        _simulation.UsesSceneMap = bootstrap.UsesSceneMap;
         _simulation.DroppedWeaponLifetimeSeconds = bootstrap.DroppedWeaponLifetimeSeconds > 0f
             ? bootstrap.DroppedWeaponLifetimeSeconds : 60f;
         _simulation.AuthoritativeActorStates = _clip.HasAuthoritativeActorStates;
@@ -844,6 +852,58 @@ public sealed class MatchInputReplayRunner : IDisposable
         }
     }
 
+    private async Task ApplyParticipantChangeAsync(MatchParticipantChange change)
+    {
+        if (!_actors.TryGetValue(change.Slot, out Actor actor) || !actor.Root) return;
+        switch (change.Kind)
+        {
+            case MatchParticipantChangeKind.Health:
+                if (actor.Health && change.Health != null) actor.Health.RestoreSimulationState(change.Health);
+                break;
+            case MatchParticipantChangeKind.Armor:
+                actor.Armor?.RestoreSimulationState(change.Armor, change.HasHelmet);
+                break;
+            case MatchParticipantChangeKind.Weapons:
+                if (actor.Inventory)
+                {
+                    if (!string.IsNullOrWhiteSpace(change.PrimaryWeaponResourceId) &&
+                        !string.IsNullOrWhiteSpace(change.SidearmWeaponResourceId) &&
+                        (actor.Inventory.PrimaryWeaponResourceId != change.PrimaryWeaponResourceId ||
+                        actor.Inventory.GetWeaponResourceId(PlayerWeaponInventoryCtrl.SidearmSlot) != change.SidearmWeaponResourceId))
+                        await actor.Inventory.ConfigureLoadoutAsync(change.PrimaryWeaponResourceId, change.SidearmWeaponResourceId);
+                    else if (string.IsNullOrWhiteSpace(change.PrimaryWeaponResourceId) &&
+                        !string.IsNullOrWhiteSpace(change.SidearmWeaponResourceId))
+                        await actor.Inventory.ConfigureBombLoadoutAsync(change.SidearmWeaponResourceId);
+                    if (change.HasBombSlot) actor.Inventory.AddBombSlot();
+                    else if (actor.Inventory.HasBombSlot) await actor.Inventory.RemoveBombSlotAsync();
+                    await actor.Inventory.InitializeSimulationSelectionAsync(change.CurrentWeaponIndex);
+                }
+                break;
+            case MatchParticipantChangeKind.Ammo:
+                actor.Combat?.RestoreAmmo(change.Ammo);
+                break;
+            case MatchParticipantChangeKind.Throwables:
+                if (actor.Throwables) await actor.Throwables.RestoreInventoryAsync(change.Throwables);
+                break;
+            case MatchParticipantChangeKind.Respawn:
+                if (actor.Life && actor.Life.IsDead && change.RespawnRemaining >= 0f)
+                {
+                    PlayerSpawnZone zone = null;
+                    if (!string.IsNullOrEmpty(change.SpawnZoneObjectId))
+                        zone = _simulation.ResolveRegisteredObject(change.SpawnZoneObjectId)?.GetComponent<PlayerSpawnZone>();
+                    actor.Life.SetAutoRespawn(change.AutoRespawnEnabled);
+                    actor.Life.SetRespawnDelayOverride(change.RespawnDelay);
+                    actor.Life.BindSpawnZone(zone);
+                    zone?.RestoreRespawnRequest(actor.Life, change.RespawnRemaining);
+                }
+                else if (actor.Life && change.RespawnRemaining < 0f)
+                {
+                    actor.Life.CancelScheduledRespawn();
+                }
+                break;
+        }
+    }
+
     private void RestoreWorld(MatchReplayBootstrap bootstrap)
     {
         for (int i = 0; i < bootstrap.WorldObjects.Count; i++)
@@ -878,10 +938,37 @@ public sealed class MatchInputReplayRunner : IDisposable
                 target.RestoreSimulationState(state.RangeTarget, _simulation);
             }
         }
+        if (bootstrap.Doors != null)
+        {
+            for (int i = 0; i < bootstrap.Doors.Count; i++)
+            {
+                MatchReplayDoorState state = bootstrap.Doors[i];
+                GameObject instance = _simulation.ResolveRegisteredObject(state.ObjectId);
+                if (instance && instance.TryGetComponent(out DoorRotationInteraction door))
+                    door.RestoreSimulationState(state.State);
+            }
+        }
     }
 
     private void CloneWorld(MatchReplayBootstrap bootstrap)
     {
+        if (bootstrap.UsesSceneMap)
+        {
+            GameObject[] sceneRoots = _sourceScene.GetRootGameObjects();
+            for (int i = 0; i < sceneRoots.Length; i++)
+            {
+                GameObject originalRoot = sceneRoots[i];
+                if (GameplaySimulation.IsExcludedWorldObject(originalRoot)) continue;
+                GameObject cloneRoot = UnityEngine.Object.Instantiate(originalRoot, _stagingRoot.transform);
+                RegisterWorldTreeByMapPath(originalRoot.transform, cloneRoot.transform);
+                cloneRoot.transform.SetParent(null, true);
+                SceneManager.MoveGameObjectToScene(cloneRoot, _scene);
+                StripWorldBehaviours(cloneRoot);
+                cloneRoot.SetActive(originalRoot.activeSelf);
+                CacheReplayRenderers(cloneRoot);
+            }
+            return;
+        }
         Dictionary<string, string> objectIds = new Dictionary<string, string>(StringComparer.Ordinal);
         for (int i = 0; i < bootstrap.WorldObjects.Count; i++)
         {
@@ -914,6 +1001,31 @@ public sealed class MatchInputReplayRunner : IDisposable
             clone.SetActive(original.activeSelf);
             CacheReplayRenderers(clone);
         }
+    }
+
+    private void RegisterWorldTreeByMapPath(Transform original, Transform clone)
+    {
+        if (!original || !clone) return;
+        if (GameplaySimulation.IsExcludedWorldObject(original.gameObject))
+        {
+            UnityEngine.Object.DestroyImmediate(clone.gameObject);
+            return;
+        }
+        _simulation.RegisterObject("map/" + BuildMapPath(original), clone.gameObject);
+        for (int i = original.childCount - 1; i >= 0; i--)
+        {
+            if (i < clone.childCount)
+                RegisterWorldTreeByMapPath(original.GetChild(i), clone.GetChild(i));
+        }
+    }
+
+    private static string BuildMapPath(Transform target)
+    {
+        List<int> indices = new List<int>();
+        Transform current = target;
+        while (current) { indices.Add(current.GetSiblingIndex()); current = current.parent; }
+        indices.Reverse();
+        return string.Join("/", indices);
     }
 
     private void RegisterWorldTree(IReadOnlyDictionary<string, string> objectIds, Transform original, Transform clone)
@@ -1035,6 +1147,7 @@ public sealed class MatchInputReplayRunner : IDisposable
             Camera = instance.GetComponentInChildren<FirstPersonCameraCtrl>(true),
             Models = instance.GetComponent<PlayerCharacterModelCtrl>(),
             WeaponView = instance.GetComponent<PlayerWeaponViewCtrl>(),
+            Throwables = instance.GetComponent<PlayerThrowableCtrl>(),
             Router = PlayerOperationRouter.GetOrAdd(instance),
             Life = instance.GetComponent<PlayerLifeCtrl>(),
             Kinemation = instance.GetComponent<PlayerKinemationViewCtrl>(),
@@ -1094,6 +1207,7 @@ public sealed class MatchInputReplayRunner : IDisposable
                     return;
                 }
             }
+            if (bootstrap.HasBombSlot) actor.Inventory.AddBombSlot();
             await actor.Inventory.InitializeSimulationSelectionAsync(bootstrap.CurrentWeaponIndex);
             if (_disposed || generation != _generation)
             {
@@ -1166,6 +1280,11 @@ public sealed class MatchInputReplayRunner : IDisposable
             {
                 actor.Armor.EquipHelmet();
             }
+        }
+        if (actor.Throwables && bootstrap.Throwables != null)
+        {
+            await actor.Throwables.RestoreInventoryAsync(bootstrap.Throwables);
+            if (_disposed || generation != _generation) return;
         }
         actor.Combat?.SetCurrentAmmo(bootstrap.MagazineAmmo, bootstrap.ReserveAmmo);
         if (actor.Camera)

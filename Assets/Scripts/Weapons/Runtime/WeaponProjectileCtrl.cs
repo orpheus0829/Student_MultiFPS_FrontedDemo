@@ -213,6 +213,17 @@ public sealed class WeaponProjectileCtrl : MonoBehaviour
         }
     }
 
+    public static bool HasActiveProjectiles(GameplaySimulationContext simulation)
+    {
+        for (int i = 0; i < ActiveProjectiles.Count; i++)
+        {
+            WeaponProjectileCtrl projectile = ActiveProjectiles[i];
+            if (projectile && projectile.isActiveAndEnabled && projectile._isFlying && GameplaySimulation.GetContext(projectile) == simulation)
+                return true;
+        }
+        return false;
+    }
+
     public static List<WeaponProjectileSimulationState> CaptureSimulationStates(
         GameplaySimulationContext simulation)
     {

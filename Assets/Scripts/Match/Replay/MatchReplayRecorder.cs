@@ -2,23 +2,27 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.SceneManagement;
+using Unity.Profiling;
 
 public sealed class MatchReplayRecorder
 {
-    private const double BootstrapIntervalSeconds = 5d;
+    private static readonly ProfilerMarker AnchorMarker = new ProfilerMarker("GunDemo.MatchReplay.CaptureAnchor");
+    private static readonly ProfilerMarker ClipMarker = new ProfilerMarker("GunDemo.MatchReplay.CreateClip");
+    private const double MotionAnchorInterval = 5d;
+    private const double AnchorRetryInterval = 0.5d;
     private readonly MatchHighlightConfig _config;
     private readonly MatchReplayInstructionStream _instructions = new MatchReplayInstructionStream();
     private readonly List<MatchReplayBootstrap> _bootstraps = new List<MatchReplayBootstrap>();
     private readonly List<int> _bootstrapInstructionIndices = new List<int>();
     private readonly List<bool> _roundStartBootstraps = new List<bool>();
-    private readonly Dictionary<Transform, string> _worldPaths = new Dictionary<Transform, string>();
+    private readonly Dictionary<int, MatchReplayBootstrap> _clipOrigins = new Dictionary<int, MatchReplayBootstrap>();
     private readonly Dictionary<int, MatchHighlightPeak> _personalPeaks =
         new Dictionary<int, MatchHighlightPeak>();
     private GameplaySimulationContext _simulation;
     private MatchManager _manager;
     private MatchHighlightPeak _candidatePeak;
     private double _roundStartedAt;
-    private double _lastBootstrapTime;
+    private double _nextAnchorTime;
     private double _lastTime;
     private long _sequence;
     private int _firstFrame;
@@ -30,17 +34,25 @@ public sealed class MatchReplayRecorder
         _config = config ?? new MatchHighlightConfig(null);
     }
 
-    public void Tick(double matchTime, IReadOnlyList<MatchParticipant> roster, MatchManager manager)
+    public void Tick(double matchTime)
     {
         _lastTime = matchTime;
-        _manager = manager;
-        if (_recording && _simulation != null && manager &&
-            manager.State == MatchState.InRound &&
-            !_simulation.HasPendingAsyncContinuations &&
-            matchTime - _lastBootstrapTime >= BootstrapIntervalSeconds)
+        if (!_recording || !_manager || _manager.State != MatchState.InRound || matchTime < _nextAnchorTime)
+            return;
+
+        // 飞行、燃烧、致盲及尚未提交的异步操作必须从其发起操作重演。
+        _nextAnchorTime = matchTime + AnchorRetryInterval;
+        if (_simulation.HasPendingAsyncContinuations || ThrowableEffectBase.HasActiveEffects(_simulation.Scene) ||
+            DroppedEquipmentEntity.HasPendingDetonations(_simulation.Scene) ||
+            WeaponProjectileCtrl.HasActiveProjectiles(_simulation)) return;
+        foreach (GameObject actor in _simulation.Actors)
         {
-            CaptureBootstrap(manager, _simulation.Scene, false);
+            if (!actor || actor.TryGetComponent(out PlayerThrowableCtrl throwing) && throwing.IsThrowing ||
+                actor.TryGetComponent(out PlayerThrowableStatusCtrl status) && status.IsAffected ||
+                actor.TryGetComponent(out PlayerWeaponWorldInteractionCtrl interaction) && interaction.IsWeaponPickupLocked)
+                return;
         }
+        CaptureAnchor(_manager, false);
     }
 
     public void BeginRound(MatchManager manager)
@@ -77,6 +89,8 @@ public sealed class MatchReplayRecorder
         Scene scene = firstActor.gameObject.scene;
         uint seed = unchecked((uint)(manager.RoundIndex + 1) * 2654435761u);
         _simulation = new GameplaySimulationContext(scene, false, seed);
+        _simulation.UsesSceneMap = true;
+        _simulation.RoundIndex = manager.RoundIndex;
         _simulation.AuthoritativeActorStates = true;
         _simulation.Mode = manager.Config.Mode.Kind;
         _simulation.IsPlayable = manager.State == MatchState.InRound;
@@ -92,74 +106,81 @@ public sealed class MatchReplayRecorder
         _simulation.RegisterObject("service.physics", _physicsDriver.gameObject);
         GameplayMatchLifecycleState lifecycle = manager.CaptureLifecycleState();
         manager.SimulationLifecycle.RestoreState(lifecycle);
-        CaptureBootstrap(manager, scene, true);
+        foreach (MatchParticipant participant in manager.Roster)
+        {
+            if (participant != null && participant.Info && participant.Health)
+                _simulation.RegisterActor(participant.Slot, participant.Info.gameObject, participant.Team);
+        }
+        CaptureAnchor(manager, true);
+        manager.ParticipantStateChanged += HandleParticipantChange;
         _simulation.StepRecorded += HandleStep;
         _simulation.OperationRecorded += HandleOperation;
         _simulation.AsyncContinuationRecorded += HandleAsyncContinuation;
         _recording = true;
     }
 
-    private void CaptureBootstrap(MatchManager manager, Scene scene, bool registerActors)
+    private void CaptureAnchor(MatchManager manager, bool roundStart)
     {
-        GameplayMatchLifecycleState lifecycle = manager.CaptureLifecycleState();
-        MatchReplayBootstrap bootstrap = new MatchReplayBootstrap
+        using (AnchorMarker.Auto())
         {
-            DroppedWeaponLifetimeSeconds = _simulation.DroppedWeaponLifetimeSeconds,
-            Stamp = CreateTimestamp(),
-            Clock = CaptureClock(),
-            SceneName = scene.name,
-            Mode = manager.Config.Mode.Kind,
-            RandomState = _simulation.RandomState,
-            PresentationRandomState = _simulation.PresentationRandomState,
-            MatchState = manager.State,
-            FriendlyScore = lifecycle.FriendlyScore,
-            HostileScore = lifecycle.HostileScore,
-            FriendlyTeam = manager.LocalTeam,
-            CompletedRoundCount = manager.CompletedRoundCount,
-            TotalRoundCount = manager.TotalRoundCount,
-            RoundTimeRemaining = manager.RoundTimeRemaining,
-            RuleTimeRemaining = lifecycle.RuleTimeRemaining,
-            HasTimeLimit = lifecycle.HasTimeLimit
-        };
-        for (int i = 0; i < manager.Roster.Count; i++)
-        {
-            MatchParticipant participant = manager.Roster[i];
-            if (participant == null || !participant.Info || !participant.Health)
+            GameplayMatchLifecycleState lifecycle = manager.CaptureLifecycleState();
+            MatchReplayBootstrap bootstrap = new MatchReplayBootstrap
             {
-                continue;
-            }
-            if (registerActors)
+                DroppedWeaponLifetimeSeconds = _simulation.DroppedWeaponLifetimeSeconds,
+                Stamp = CreateTimestamp(),
+                Clock = CaptureClock(),
+                SceneName = _simulation.Scene.name,
+                UsesSceneMap = true,
+                ParticipantEventCount = _instructions.ParticipantEvents.Count,
+                Mode = manager.Config.Mode.Kind,
+                RandomState = _simulation.RandomState,
+                PresentationRandomState = _simulation.PresentationRandomState,
+                MatchState = manager.State,
+                FriendlyScore = lifecycle.FriendlyScore,
+                HostileScore = lifecycle.HostileScore,
+                FriendlyTeam = manager.LocalTeam,
+                CompletedRoundCount = manager.CompletedRoundCount,
+                TotalRoundCount = manager.TotalRoundCount,
+                RoundTimeRemaining = manager.RoundTimeRemaining,
+                RuleTimeRemaining = lifecycle.RuleTimeRemaining,
+                HasTimeLimit = lifecycle.HasTimeLimit
+            };
+            for (int i = 0; i < manager.Roster.Count; i++)
             {
-                _simulation.RegisterActor(participant.Slot, participant.Info.gameObject,
-                    participant.Team);
+                MatchParticipant participant = manager.Roster[i];
+                if (participant == null || !participant.Info || !participant.Health)
+                {
+                    continue;
+                }
+                MatchReplayActorBootstrap actor = roundStart
+                    ? CaptureActor(participant) : CaptureMotion(participant);
+                bootstrap.Actors.Add(actor);
+                if (!roundStart || !participant.Info.TryGetComponent(out PlayerLifeCtrl life) ||
+                    !life.HasScheduledRespawn) continue;
+                bootstrap.PendingRespawns.Add(new MatchReplayRespawnRequestState
+                {
+                    ActorSlot = participant.Slot,
+                    ZoneObjectId = actor.SpawnZoneObjectId,
+                    QueueOrder = life.SpawnZone.GetRespawnQueueOrder(life),
+                    RemainingTime = life.RespawnRemaining
+                });
             }
-            bootstrap.Actors.Add(CaptureActor(participant));
-        }
-        PlayerSpawnZone[] spawnZones = UnityEngine.Object.FindObjectsByType<PlayerSpawnZone>(
-            FindObjectsInactive.Include,
-            FindObjectsSortMode.None);
-        for (int i = 0; i < spawnZones.Length; i++)
-        {
-            if (spawnZones[i] && spawnZones[i].gameObject.scene == scene)
+            bootstrap.PendingRespawns.Sort((a, b) => a.QueueOrder.CompareTo(b.QueueOrder));
+            MatchReplayWorldPath.CaptureDoors(_simulation, bootstrap);
+            bootstrap.Bomb = MatchReplayBombBootstrap.Capture(manager.BombRuntime, _simulation);
+            bootstrap.SpawnSequences = _simulation.CaptureSpawnSequences();
+            bootstrap.ContinuationSequences = _simulation.CaptureContinuationSequences();
+            if (roundStart)
             {
-                spawnZones[i].AppendRespawnSnapshot(bootstrap.PendingRespawns);
+                bootstrap.DroppedWeapons = DroppedEquipmentEntity.CaptureSimulationStates(_simulation);
+                bootstrap.Projectiles = WeaponProjectileCtrl.CaptureSimulationStates(_simulation);
             }
+            _bootstraps.Add(bootstrap);
+            _bootstrapInstructionIndices.Add(_instructions.Count);
+            _roundStartBootstraps.Add(roundStart);
+            _instructions.AddBootstrap(bootstrap.Stamp, _bootstraps.Count - 1, bootstrap.Clock);
+            _nextAnchorTime = _lastTime + MotionAnchorInterval;
         }
-        GameObject[] roots = scene.GetRootGameObjects();
-        for (int i = 0; i < roots.Length; i++)
-        {
-            CaptureWorld(roots[i].transform, bootstrap);
-        }
-        bootstrap.Bomb = MatchReplayBombBootstrap.Capture(manager.BombRuntime, _simulation);
-        bootstrap.SpawnSequences = _simulation.CaptureSpawnSequences();
-        bootstrap.ContinuationSequences = _simulation.CaptureContinuationSequences();
-        bootstrap.DroppedWeapons = DroppedEquipmentEntity.CaptureSimulationStates(_simulation);
-        bootstrap.Projectiles = WeaponProjectileCtrl.CaptureSimulationStates(_simulation);
-        _bootstraps.Add(bootstrap);
-        _bootstrapInstructionIndices.Add(_instructions.Count);
-        _roundStartBootstraps.Add(registerActors);
-        _instructions.AddBootstrap(bootstrap.Stamp, _bootstraps.Count - 1, CaptureClock());
-        _lastBootstrapTime = _lastTime;
     }
 
     public void SelectPeak(MatchHighlightPeak peak)
@@ -206,6 +227,7 @@ public sealed class MatchReplayRecorder
             {
                 continue;
             }
+            _clipOrigins.Remove(i);
             _bootstraps[i] = null;
         }
     }
@@ -321,6 +343,7 @@ public sealed class MatchReplayRecorder
         {
             return null;
         }
+        using var measurement = ClipMarker.Auto();
         double start = Math.Max(0d, Math.Min(
             peak.PeakTime - _config.PreRollDuration,
             peak.FirstEventTime));
@@ -363,8 +386,10 @@ public sealed class MatchReplayRecorder
             {
                 break;
             }
+            // 片段只需一个预演起点和片段内跨越的回合开局。
+            if (i != originIndex && !_roundStartBootstraps[i]) continue;
             bootstrapIndices.Add(i, clipBootstraps.Count);
-            clipBootstraps.Add(candidate);
+            clipBootstraps.Add(GetClipOrigin(i));
         }
         MatchReplayClip clip = new MatchReplayClip
         {
@@ -413,6 +438,18 @@ public sealed class MatchReplayRecorder
         return clip;
     }
 
+    private MatchReplayBootstrap GetClipOrigin(int index)
+    {
+        if (_roundStartBootstraps[index]) return _bootstraps[index];
+        if (_clipOrigins.TryGetValue(index, out MatchReplayBootstrap ready)) return ready;
+        int first = index;
+        while (first > 0 && !_roundStartBootstraps[first]) first--;
+        MatchReplayBootstrap origin = MatchReplayParticipantTimeline.Materialize(
+            _bootstraps[first], _bootstraps[index], _instructions.ParticipantEvents);
+        _clipOrigins.Add(index, origin);
+        return origin;
+    }
+
     public void Reset()
     {
         StopSubscriptions();
@@ -422,7 +459,7 @@ public sealed class MatchReplayRecorder
             _physicsDriver = null;
         }
         _instructions.Clear();
-        _worldPaths.Clear();
+        _clipOrigins.Clear();
         _bootstraps.Clear();
         _bootstrapInstructionIndices.Clear();
         _roundStartBootstraps.Clear();
@@ -433,8 +470,15 @@ public sealed class MatchReplayRecorder
         _recording = false;
     }
 
+    private void HandleParticipantChange(MatchParticipantChange change)
+    {
+        if (!_recording || !_manager || _manager.State == MatchState.MatchOver) return;
+        _instructions.AddParticipantChange(CreateTimestamp(), change, CaptureClock());
+    }
+
     private void StopSubscriptions()
     {
+        if (_manager) _manager.ParticipantStateChanged -= HandleParticipantChange;
         if (_simulation == null)
         {
             return;
@@ -513,10 +557,48 @@ public sealed class MatchReplayRecorder
     private static MatchReplayActorBootstrap CaptureActor(MatchParticipant participant)
     {
         GameObject actor = participant.Info.gameObject;
+        MatchReplayActorBootstrap initial = CaptureMotion(participant);
+        if (actor.TryGetComponent(out PlayerWeaponInventoryCtrl inventory))
+        {
+            initial.PrimaryWeaponResourceId = inventory.GetWeaponResourceId(0);
+            initial.SidearmWeaponResourceId = inventory.GetWeaponResourceId(1);
+            initial.CurrentWeaponIndex = inventory.CurrentWeaponIndex;
+            initial.HasBombSlot = inventory.HasBombSlot;
+            initial.RespawnLoadout = inventory.CaptureRespawnLoadout();
+        }
+        if (actor.TryGetComponent(out WeaponCombatCtrl combat))
+        {
+            initial.CurrentWeaponId = combat.CurrentWeaponId;
+            initial.Combat = combat.CaptureSimulationState();
+            initial.MagazineAmmo = combat.MagazineAmmo;
+            initial.ReserveAmmo = combat.ReserveAmmo;
+        }
+        if (actor.TryGetComponent(out PlayerArmorCtrl armor))
+        {
+            initial.Armor = armor.Armor;
+            initial.HasHelmet = armor.HasHelmet;
+        }
+        if (actor.TryGetComponent(out PlayerThrowableCtrl throwables))
+            initial.Throwables = throwables.CaptureInventory();
+        if (actor.TryGetComponent(out PlayerLifeCtrl life))
+        {
+            initial.AutoRespawnEnabled = life.AutoRespawnEnabled;
+            initial.RespawnDelay = life.RespawnDelay;
+            initial.SpawnZoneObjectId = life.SpawnZone
+                ? GameplaySimulation.GetObjectId(life.SpawnZone.gameObject) : string.Empty;
+        }
+        initial.Health = participant.Health.CurrentHealth;
+        initial.MaxHealth = participant.Health.MaxHealth;
+        initial.HealthState = participant.Health.CaptureSimulationState();
+        initial.IsAlive = !participant.Health.IsDead;
+        return initial;
+    }
+
+    private static MatchReplayActorBootstrap CaptureMotion(MatchParticipant participant)
+    {
+        GameObject actor = participant.Info.gameObject;
         actor.TryGetComponent(out PlayerCharacterModelCtrl model);
-        actor.TryGetComponent(out PlayerWeaponInventoryCtrl inventory);
         actor.TryGetComponent(out WeaponCombatCtrl combat);
-        actor.TryGetComponent(out PlayerArmorCtrl armor);
         actor.TryGetComponent(out PlayerSpawnProtectionCtrl protection);
         actor.TryGetComponent(out CombatVoiceCtrl voice);
         actor.TryGetComponent(out PlayerMoveCtrl move);
@@ -545,81 +627,19 @@ public sealed class MatchReplayRecorder
             Camera = camera ? camera.CaptureSimulationState() : null,
             CameraMotion = camera && camera.TryGetComponent(out FirstPersonCameraMotionCtrl cameraMotion)
                 ? cameraMotion.CaptureSimulationState() : null,
-            PrimaryWeaponResourceId = inventory ? inventory.GetWeaponResourceId(0) : string.Empty,
-            SidearmWeaponResourceId = inventory ? inventory.GetWeaponResourceId(1) : string.Empty,
-            CurrentWeaponIndex = inventory ? inventory.CurrentWeaponIndex : 0,
-            Health = participant.Health.CurrentHealth,
-            MaxHealth = participant.Health.MaxHealth,
-            HealthState = participant.Health.CaptureSimulationState(),
-            AutoRespawnEnabled = life && life.AutoRespawnEnabled,
-            RespawnDelay = life ? life.RespawnDelay : -1f,
-            SpawnZoneObjectId = life && life.SpawnZone
-                ? GameplaySimulation.GetObjectId(life.SpawnZone.gameObject)
-                : string.Empty,
-            Armor = armor ? armor.Armor : 0f,
-            HasHelmet = armor && armor.HasHelmet,
-            MagazineAmmo = combat ? combat.MagazineAmmo : 0,
-            ReserveAmmo = combat ? combat.ReserveAmmo : 0,
-            IsAlive = !participant.Health.IsDead,
+            SpawnZonePosition = life && life.SpawnZone ? life.SpawnZone.transform.position : Vector3.zero,
+            SpawnZoneRotation = life && life.SpawnZone ? life.SpawnZone.transform.rotation : Quaternion.identity,
             IsThirdPerson = camera && camera.IsThirdPerson,
             MovementLocked = move && move.IsExternallyLocked,
             InitialInputs = PlayerOperationRouter.GetOrAdd(actor).CaptureInitialInputs().ToArray(),
             Move = move ? move.CaptureSimulationState() : null,
             Aim = aim ? aim.CaptureSimulationState() : null,
-            Combat = combat ? combat.CaptureSimulationState() : null,
+            Combat = combat ? combat.CaptureActionState() : null,
             Action = action ? action.CaptureSimulationState() : null,
             Animation = animation ? animation.CaptureSimulationState() : null,
             Kinemation = kinemation ? kinemation.CaptureSimulationState() : null,
             Protection = protection ? protection.CaptureSimulationState() : null,
             Voice = voice ? voice.CaptureSimulationState() : null
         };
-    }
-
-    private void CaptureWorld(Transform target, MatchReplayBootstrap bootstrap)
-    {
-        if (GameplaySimulation.IsExcludedWorldObject(target.gameObject))
-        {
-            return;
-        }
-        if (!_worldPaths.TryGetValue(target, out string sourcePath))
-        {
-            sourcePath = MatchReplayWorldPath.Create(target);
-            _worldPaths[target] = sourcePath;
-        }
-        bootstrap.WorldObjects.Add(new MatchReplayWorldBootstrap
-        {
-            ObjectId = _simulation.GetObjectId(target.gameObject),
-            SourcePath = sourcePath,
-            LocalPosition = target.localPosition,
-            LocalRotation = target.localRotation,
-            LocalScale = target.localScale,
-            ActiveSelf = target.gameObject.activeSelf
-        });
-        DoorRotationInteraction door = target.GetComponent<DoorRotationInteraction>();
-        if (door)
-        {
-            bootstrap.WorldObjects[bootstrap.WorldObjects.Count - 1].HasDoor = true;
-            bootstrap.WorldObjects[bootstrap.WorldObjects.Count - 1].Door = door.CaptureSimulationState();
-        }
-        MatchReplayWorldBootstrap state = bootstrap.WorldObjects[bootstrap.WorldObjects.Count - 1];
-        CharacterHealth health = target.GetComponent<CharacterHealth>();
-        if (health)
-        {
-            state.HasHealth = true;
-            state.HealthState = health.CaptureSimulationState();
-            state.Health = health.CurrentHealth;
-            state.MaxHealth = health.MaxHealth;
-            state.IsAlive = !health.IsDead;
-        }
-        RangeTargetCtrl rangeTarget = target.GetComponent<RangeTargetCtrl>();
-        if (rangeTarget)
-        {
-            state.HasRangeTarget = true;
-            state.RangeTarget = rangeTarget.CaptureSimulationState(_simulation);
-        }
-        for (int i = 0; i < target.childCount; i++)
-        {
-            CaptureWorld(target.GetChild(i), bootstrap);
-        }
     }
 }

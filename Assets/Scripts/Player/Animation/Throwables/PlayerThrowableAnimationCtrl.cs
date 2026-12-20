@@ -46,7 +46,7 @@ public sealed class PlayerThrowableAnimationCtrl : MonoBehaviour
         {
             if (_camera && _camera.ViewCamera) return _camera.ViewCamera;
             if (_viewEndpoint && _viewEndpoint.ViewCamera) return _viewEndpoint.ViewCamera;
-            return PlayerViewEndpoint.ActiveViewCamera;
+            return GameplaySimulation.IsReplay(this) ? null : PlayerViewEndpoint.ActiveViewCamera;
         }
     }
 
@@ -114,6 +114,7 @@ public sealed class PlayerThrowableAnimationCtrl : MonoBehaviour
         _body = _models ? _models.CurrentBodyAnimator : _animation.ThirdPersonView.CharacterAnimator;
         _layer = _body ? _body.GetLayerIndex(LayerName) : -1;
         _rig = Instantiate(rigPrefab, ViewCamera.transform, false);
+        GameplaySimulation.RegisterPresentation(this, _rig);
         _rig.transform.localPosition = settings.ArmsPosition;
         _rig.transform.localRotation = Quaternion.Euler(settings.ArmsRotation);
         _rigAnimator = _rig.GetComponent<Animator>();
@@ -307,7 +308,7 @@ public sealed class PlayerThrowableAnimationCtrl : MonoBehaviour
         return null;
     }
 
-    private static GameObject CreateVisual(GameObject prefab, string visualName)
+    private GameObject CreateVisual(GameObject prefab, string visualName)
     {
         GameObject visual = Instantiate(prefab);
         visual.name = visualName;
@@ -324,6 +325,8 @@ public sealed class PlayerThrowableAnimationCtrl : MonoBehaviour
         {
             collider.enabled = false;
         }
+        visual.SetActive(true);
+        GameplaySimulation.RegisterPresentation(this, visual);
         return visual;
     }
 

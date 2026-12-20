@@ -226,6 +226,7 @@ public sealed class CharacterHealth : MonoBehaviour
         _nextRecoveryTime = enabledRecovery && !_isDead && _currentHealth < _maxHealth
             ? GameplaySimulation.Time(this) + RecoveryDelay
             : float.PositiveInfinity;
+        HealthChanged?.Invoke(_currentHealth, _maxHealth);
     }
 
     internal float ApplyDamage(

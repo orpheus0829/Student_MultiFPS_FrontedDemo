@@ -56,16 +56,22 @@ public sealed class DroppedEquipmentEntity : MonoBehaviour, IWorldInteraction
     public bool IsThrowable { get { return _isThrowable; } }
     public string ThrowableResourceId { get { return _throwableResourceId; } }
 
+    public static bool HasPendingDetonations(Scene scene)
+    {
+        for (int i = 0; i < All.Count; i++)
+        {
+            DroppedEquipmentEntity entity = All[i];
+            if (entity && entity._isBeingDetonated && GameplaySimulation.GetScene(entity) == scene) return true;
+        }
+        return false;
+    }
+
     public bool ReceiveImpact(Vector3 direction, float impulse, Vector3 hitPoint)
     {
         if (!isActiveAndEnabled) return false;
         if (_isThrowable)
         {
-            if (!_isBeingDetonated)
-            {
-                _isBeingDetonated = true;
-                _ = DetonatePickupAsync();
-            }
+            BeginPickupDetonation();
             return true;
         }
         if (impulse <= 0f || !TryGetComponent(out Rigidbody body)) return false;
@@ -86,11 +92,13 @@ public sealed class DroppedEquipmentEntity : MonoBehaviour, IWorldInteraction
         {
             DroppedEquipmentEntity entity = snapshot[index];
             if (!entity || !entity.isActiveAndEnabled || !entity._isThrowable && !affectWeapons) continue;
+            if (source ? !GameplaySimulation.SameWorld(entity, source) : GameplaySimulation.IsReplay(entity)) continue;
             Collider collider = entity.GetComponent<Collider>();
             Vector3 hitPoint = collider ? collider.ClosestPoint(origin) : entity.transform.position;
             Vector3 offset = hitPoint - origin;
             float distance = offset.magnitude;
-            if (distance > radius || !HasClearImpactPath(origin, hitPoint, entity.transform, source)) continue;
+            if (distance > radius || !ThrowableEffectBase.HasClearImpactPath(
+                origin, hitPoint, entity.transform, source)) continue;
             float falloff = 1f - Mathf.Clamp01(distance / radius);
             entity.ReceiveImpact(offset.sqrMagnitude > 0.0001f ? offset : Vector3.up,
                 Mathf.Max(0.01f, impulse * falloff), hitPoint);
@@ -98,52 +106,46 @@ public sealed class DroppedEquipmentEntity : MonoBehaviour, IWorldInteraction
         ThrowableEffectBase.ApplyAreaImpact(origin, radius, source);
     }
 
-    private static bool HasClearImpactPath(
-        Vector3 origin, Vector3 target, Transform targetRoot, Transform sourceRoot)
+    private void BeginPickupDetonation()
     {
-        Vector3 offset = target - origin;
-        float distance = offset.magnitude;
-        if (distance <= 0.001f) return true;
-        RaycastHit[] hits = Physics.RaycastAll(origin, offset / distance, distance + 0.02f,
-            Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
-        float nearestDistance = float.PositiveInfinity;
-        Transform nearestTransform = null;
-        for (int index = 0; index < hits.Length; index++)
-        {
-            RaycastHit hit = hits[index];
-            if (!hit.collider || sourceRoot &&
-                (hit.transform == sourceRoot || hit.transform.IsChildOf(sourceRoot)) ||
-                hit.collider.GetComponentInParent<DroppedEquipmentEntity>() ||
-                hit.collider.GetComponentInParent<ThrowableEffectBase>() &&
-                hit.transform != targetRoot && !hit.transform.IsChildOf(targetRoot) ||
-                hit.distance >= nearestDistance) continue;
-            nearestDistance = hit.distance;
-            nearestTransform = hit.transform;
-        }
-        return !nearestTransform || nearestTransform == targetRoot || nearestTransform.IsChildOf(targetRoot);
+        if (_isBeingDetonated || _isBeingPickedUp || !isActiveAndEnabled) return;
+        GameplaySimulationContext simulation = GameplaySimulation.GetContext(this);
+        if (simulation != null && !simulation.UsesLegacyTiming &&
+            !GameplaySimulation.BeginStep(this, nameof(BeginPickupDetonation))) return;
+        _isBeingDetonated = true;
+        _ = DetonatePickupAsync(simulation);
     }
 
-    private async Task DetonatePickupAsync()
+    private async Task DetonatePickupAsync(GameplaySimulationContext simulation)
     {
         ResourceMgr resources = ResourceMgr.instance;
         ThrowableWeaponDefinitionSO definition = null;
         GameObject projectile = null;
+        string resourceId = _throwableResourceId;
+        bool timed = simulation != null && !simulation.UsesLegacyTiming;
         try
         {
-            definition = await resources.LoadAsync<ThrowableWeaponDefinitionSO>(_throwableResourceId);
-            if (!this || !definition || string.IsNullOrWhiteSpace(definition.ProjectilePrefabResourceId)) return;
-            projectile = await resources.InstantiateAsync(
-                definition.ProjectilePrefabResourceId, transform.position, transform.rotation);
-            if (!this || !projectile) return;
-            SceneManager.MoveGameObjectToScene(projectile, gameObject.scene);
+            Task<ThrowableWeaponDefinitionSO> load = resources.LoadAsync<ThrowableWeaponDefinitionSO>(resourceId);
+            definition = timed ? await GameplaySimulation.AwaitAsync(this, load, "pickup.detonate.definition",
+                abandoned =>
+                {
+                    if (resources && abandoned) resources.Release<ThrowableWeaponDefinitionSO>(resourceId);
+                }) : await load;
+            if (!this || !isActiveAndEnabled || !definition || string.IsNullOrWhiteSpace(definition.ProjectilePrefabResourceId)) return;
+            Task<GameObject> spawn = resources.InstantiateAsync(definition.ProjectilePrefabResourceId,
+                GameplaySimulation.GetPreparationRoot(this));
+            projectile = timed ? await GameplaySimulation.AwaitAsync(this, spawn, "pickup.detonate.projectile",
+                abandoned =>
+                {
+                    if (resources && abandoned) resources.ReleaseInstance(abandoned);
+                }) : await spawn;
+            if (!this || !isActiveAndEnabled || !projectile || GameplaySimulation.GetContext(this) != simulation ||
+                !projectile.TryGetComponent(out ThrowableEffectBase effect)) return;
+
             projectile.SetActive(false);
+            projectile.transform.SetParent(null, false);
             projectile.transform.SetPositionAndRotation(transform.position, transform.rotation);
-            if (!projectile.TryGetComponent(out ThrowableEffectBase effect))
-            {
-                resources.ReleaseInstance(projectile);
-                projectile = null;
-                return;
-            }
+            GameplaySimulation.RegisterSpawn(this, projectile, "pickup.throwable");
             projectile.SetActive(true);
             effect.Launch(definition, null, Vector3.zero);
             Remove();
@@ -152,14 +154,14 @@ public sealed class DroppedEquipmentEntity : MonoBehaviour, IWorldInteraction
         }
         catch (Exception exception)
         {
-            if (projectile && resources) resources.ReleaseInstance(projectile);
-            if (this) _isBeingDetonated = false;
             if (!(exception is OperationCanceledException))
                 Debug.LogWarning("可拾取投掷物受击引爆失败：" + exception.Message, this);
         }
         finally
         {
-            if (definition && resources) resources.Release<ThrowableWeaponDefinitionSO>(_throwableResourceId);
+            if (projectile && resources) resources.ReleaseInstance(projectile);
+            if (definition && resources) resources.Release<ThrowableWeaponDefinitionSO>(resourceId);
+            if (this) _isBeingDetonated = false;
         }
     }
 
@@ -252,14 +254,11 @@ public sealed class DroppedEquipmentEntity : MonoBehaviour, IWorldInteraction
 
     private void Update()
     {
-        if (!GameplaySimulation.BeginStep(this, nameof(Update)))
-        {
-            return;
-        }
-        if (GameplaySimulation.UnscaledTime(this) >= _expiresAt)
-        {
-            RemoveExpired();
-        }
+        if (_isBeingDetonated || GameplaySimulation.UnscaledTime(this) < _expiresAt) return;
+        GameplaySimulationContext simulation = GameplaySimulation.GetContext(this);
+        if (simulation != null && simulation.UsesLegacyTiming &&
+            !GameplaySimulation.BeginStep(this, nameof(Update))) return;
+        RemoveExpired();
     }
 
     private void OnDisable()
@@ -269,6 +268,9 @@ public sealed class DroppedEquipmentEntity : MonoBehaviour, IWorldInteraction
 
     private void RemoveExpired()
     {
+        GameplaySimulationContext simulation = GameplaySimulation.GetContext(this);
+        if (simulation != null && !simulation.UsesLegacyTiming &&
+            !GameplaySimulation.BeginStep(this, nameof(RemoveExpired))) return;
         Remove();
     }
 
@@ -313,7 +315,7 @@ public sealed class DroppedEquipmentEntity : MonoBehaviour, IWorldInteraction
 
     public bool CanInteract(GameObject interactor)
     {
-        if (_isBeingPickedUp || !interactor || interactor.scene != gameObject.scene) return false;
+        if (_isBeingPickedUp || _isBeingDetonated || !interactor || interactor.scene != gameObject.scene) return false;
         if (_isThrowable)
         {
             return interactor.TryGetComponent(out PlayerThrowableCtrl throwable) &&

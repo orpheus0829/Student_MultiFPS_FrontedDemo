@@ -25,11 +25,13 @@ public sealed class PlayerThrowableStatusCtrl : MonoBehaviour
     private float _moveMultiplier = 1f;
     private float _lookMultiplier = 1f;
     private float _opacity;
+    private float _lastRefreshTime;
     private ThrowableEffectType _dominantEffectType;
     private Vector3 _dominantSourcePosition;
 
-    public float MoveMultiplier { get { return _moveMultiplier; } }
-    public float LookMultiplier { get { return _lookMultiplier; } }
+    public bool IsAffected { get { return _exposures.Count > 0; } }
+    public float MoveMultiplier { get { RefreshSimulationStatus(); return _moveMultiplier; } }
+    public float LookMultiplier { get { RefreshSimulationStatus(); return _lookMultiplier; } }
     public float Opacity { get { return _opacity; } }
     public ThrowableEffectType DominantEffectType { get { return _dominantEffectType; } }
     public Vector3 DominantSourcePosition { get { return _dominantSourcePosition; } }
@@ -42,6 +44,7 @@ public sealed class PlayerThrowableStatusCtrl : MonoBehaviour
 
     private void Update()
     {
+        if (!IsAffected) return;
         if (_health && _health.IsDead)
         {
             Clear();
@@ -67,7 +70,7 @@ public sealed class PlayerThrowableStatusCtrl : MonoBehaviour
         _exposures.Add(new Exposure
         {
             InitialOpacity = Mathf.Clamp01(initialOpacity),
-            StartedAt = Time.time,
+            StartedAt = GameplaySimulation.Time(this),
             Duration = duration,
             HoldDuration = Mathf.Clamp(holdDuration, 0f, duration),
             MoveMultiplier = Mathf.Clamp01(moveMultiplier),
@@ -78,8 +81,16 @@ public sealed class PlayerThrowableStatusCtrl : MonoBehaviour
         RefreshStatus();
     }
 
+    // 一帧可推进多个模拟时刻，移动和视角必须使用本次操作的减速状态。
+    private void RefreshSimulationStatus()
+    {
+        if (IsAffected && GameplaySimulation.IsReplay(this) && GameplaySimulation.Time(this) != _lastRefreshTime)
+            RefreshStatus();
+    }
+
     private void RefreshStatus()
     {
+        _lastRefreshTime = GameplaySimulation.Time(this);
         _opacity = 0f;
         _moveMultiplier = 1f;
         _lookMultiplier = 1f;
@@ -89,7 +100,7 @@ public sealed class PlayerThrowableStatusCtrl : MonoBehaviour
         for (int i = _exposures.Count - 1; i >= 0; i--)
         {
             Exposure exposure = _exposures[i];
-            float elapsed = Time.time - exposure.StartedAt;
+            float elapsed = _lastRefreshTime - exposure.StartedAt;
             if (elapsed >= exposure.Duration)
             {
                 _exposures.RemoveAt(i);
@@ -108,7 +119,8 @@ public sealed class PlayerThrowableStatusCtrl : MonoBehaviour
             _moveMultiplier = Mathf.Min(_moveMultiplier, exposure.MoveMultiplier);
             _lookMultiplier = Mathf.Min(_lookMultiplier, exposure.LookMultiplier);
         }
-        bool visible = _opacity > 0f && (!_authority || _authority.IsLocallyControlled);
+        bool visible = _opacity > 0f && (!_authority || _authority.IsLocallyControlled) &&
+            !GameplaySimulation.IsReplay(this);
         if (visible && !_canvas)
         {
             CreateWhiteout();

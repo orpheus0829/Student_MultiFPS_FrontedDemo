@@ -2,10 +2,17 @@ using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using UnityEngine;
+using Unity.Profiling;
 
 [DisallowMultipleComponent]
 public sealed class IncendiaryFlameSpreadVisual : MonoBehaviour
 {
+    private static readonly ProfilerMarker UpdateMarker =
+        new ProfilerMarker("GunDemo.IncendiaryFlame.Update");
+    private static readonly ProfilerMarker SpawnMarker =
+        new ProfilerMarker("GunDemo.IncendiaryFlame.Spawn");
+    private static readonly ProfilerMarker GroundCheckMarker =
+        new ProfilerMarker("GunDemo.IncendiaryFlame.GroundCheck");
     private const int FlameSpawnBudgetPerFrame = 12;
 
     private struct SpreadCandidate
@@ -34,7 +41,7 @@ public sealed class IncendiaryFlameSpreadVisual : MonoBehaviour
     private GameObject _flamePrefab;
     private ObjectPool _pool;
     private IncendiaryBottleDefinitionSO _definition;
-    private Component _owner;
+    private float _startedAt;
     private System.Random _random;
     private float _spreadDistance;
     private float _elapsed;
@@ -47,7 +54,7 @@ public sealed class IncendiaryFlameSpreadVisual : MonoBehaviour
     public void Initialize(IncendiaryBottleDefinitionSO definition, Component owner)
     {
         _definition = definition;
-        _owner = owner;
+        _startedAt = GameplaySimulation.Time(owner);
         _random = new System.Random(definition ? definition.FlameRandomSeed : 1729);
         _initialized = definition;
         _spreadDistance = 0f;
@@ -94,15 +101,18 @@ public sealed class IncendiaryFlameSpreadVisual : MonoBehaviour
 
     private void Update()
     {
-        if (!_initialized || !_definition)
+        using (UpdateMarker.Auto())
         {
-            return;
-        }
+            if (!_initialized || !_definition)
+            {
+                return;
+            }
 
-        float delta = Mathf.Max(0f, GameplaySimulation.DeltaTime(this));
-        _elapsed += delta;
-        TrySpawnFlames();
-        UpdateFlames(delta);
+            float delta = Mathf.Max(0f, GameplaySimulation.Time(this) - _startedAt - _elapsed);
+            _elapsed += delta;
+            TrySpawnFlames();
+            UpdateFlames(delta);
+        }
     }
 
     public void SetSpreadRadius(float radius)
@@ -113,58 +123,64 @@ public sealed class IncendiaryFlameSpreadVisual : MonoBehaviour
         }
 
         _spreadDistance = Mathf.Clamp(radius, 0f, _definition.EffectRadius);
-        TrySpawnFlames();
     }
 
     private void TrySpawnFlames()
     {
-        if (!_flamePrefab || !_pool || _flames.Count >= _definition.TargetFlameCount)
+        using (SpawnMarker.Auto())
         {
-            return;
-        }
-
-        if (_spawnBudgetFrame != Time.frameCount)
-        {
-            _spawnBudgetFrame = Time.frameCount;
-            _flamesSpawnedThisFrame = 0;
-        }
-
-        if (_airburst && !_centerSpawned)
-        {
-            _centerSpawned = true;
-            SpawnFlame(transform.position, 1f);
-            return;
-        }
-
-        if (!_centerSpawned &&
-            TryFindGround(Vector3.zero, 0f, out Vector3 centerPoint))
-        {
-            _centerSpawned = true;
-            SpawnFlame(centerPoint);
-        }
-
-        for (int i = 0; i < _spreadCandidates.Count &&
-            _flames.Count < _definition.TargetFlameCount; i++)
-        {
-            if (_flamesSpawnedThisFrame >= FlameSpawnBudgetPerFrame)
+            if (!_flamePrefab || !_pool || _flames.Count >= _definition.TargetFlameCount)
             {
-                break;
+                return;
             }
 
-            SpreadCandidate candidate = _spreadCandidates[i];
-            float distance = candidate.Offset.magnitude;
-            if (candidate.Spawned || distance > _spreadDistance ||
-                _elapsed < candidate.SpawnDelay)
+            if (_spawnBudgetFrame != Time.frameCount)
             {
-                continue;
+                _spawnBudgetFrame = Time.frameCount;
+                _flamesSpawnedThisFrame = 0;
             }
 
-            candidate.Spawned = true;
-            _spreadCandidates[i] = candidate;
-            Vector3 direction = candidate.Offset / Mathf.Max(distance, 0.0001f);
-            if (TryFindGround(direction, distance, out Vector3 point))
+            if (_airburst)
             {
-                SpawnFlame(point);
+                if (!_centerSpawned && _elapsed < 1f)
+                {
+                    _centerSpawned = true;
+                    SpawnFlame(transform.position, 1f - _elapsed);
+                }
+                return;
+            }
+            if (_elapsed >= _definition.BurnDuration) return;
+
+            if (!_centerSpawned &&
+                TryFindGround(Vector3.zero, 0f, out Vector3 centerPoint))
+            {
+                _centerSpawned = true;
+                SpawnFlame(centerPoint);
+            }
+
+            for (int i = 0; i < _spreadCandidates.Count &&
+                _flames.Count < _definition.TargetFlameCount; i++)
+            {
+                if (_flamesSpawnedThisFrame >= FlameSpawnBudgetPerFrame)
+                {
+                    break;
+                }
+
+                SpreadCandidate candidate = _spreadCandidates[i];
+                float distance = candidate.Offset.magnitude;
+                if (candidate.Spawned || distance > _spreadDistance ||
+                    _elapsed < candidate.SpawnDelay)
+                {
+                    continue;
+                }
+
+                candidate.Spawned = true;
+                _spreadCandidates[i] = candidate;
+                Vector3 direction = candidate.Offset / Mathf.Max(distance, 0.0001f);
+                if (TryFindGround(direction, distance, out Vector3 point))
+                {
+                    SpawnFlame(point);
+                }
             }
         }
     }
@@ -195,66 +211,69 @@ public sealed class IncendiaryFlameSpreadVisual : MonoBehaviour
     }
     private bool TryFindGround(Vector3 direction, float distance, out Vector3 point)
     {
-        point = default;
-        Vector3 start = transform.position;
-        Vector3 target = start + direction * distance;
-        Vector3 rayStart = new Vector3(target.x, start.y + 4f, target.z);
-        int count = Physics.RaycastNonAlloc(
-            rayStart,
-            Vector3.down,
-            _groundHits,
-            12f,
-            Physics.DefaultRaycastLayers,
-            QueryTriggerInteraction.Ignore);
-        RaycastHit ground = default;
-        float nearest = float.PositiveInfinity;
-        for (int i = 0; i < count; i++)
+        using (GroundCheckMarker.Auto())
         {
-            RaycastHit hit = _groundHits[i];
-            if (!hit.collider || hit.transform == transform ||
-                hit.transform.IsChildOf(transform) || hit.normal.y < 0.35f ||
-                hit.distance >= nearest ||
-                Mathf.Abs(hit.point.y - start.y) > _definition.FlameHeightTolerance)
-            {
-                continue;
-            }
-            nearest = hit.distance;
-            ground = hit;
-        }
-        if (!ground.collider)
-        {
-            return false;
-        }
-
-        Vector3 horizontalStart = start + Vector3.up * 0.12f;
-        Vector3 horizontal = new Vector3(
-            ground.point.x - start.x,
-            0f,
-            ground.point.z - start.z);
-        float horizontalDistance = horizontal.magnitude;
-        if (horizontalDistance > 0.05f)
-        {
-            int blockerCount = Physics.RaycastNonAlloc(
-                horizontalStart,
-                horizontal / horizontalDistance,
-                _blockerHits,
-                horizontalDistance,
+            point = default;
+            Vector3 start = transform.position;
+            Vector3 target = start + direction * distance;
+            Vector3 rayStart = new Vector3(target.x, start.y + 4f, target.z);
+            int count = GameplaySimulationPhysics.RaycastNonAlloc(
+                this, rayStart,
+                Vector3.down,
+                _groundHits,
+                12f,
                 Physics.DefaultRaycastLayers,
                 QueryTriggerInteraction.Ignore);
-            for (int i = 0; i < blockerCount; i++)
+            RaycastHit ground = default;
+            float nearest = float.PositiveInfinity;
+            for (int i = 0; i < count; i++)
             {
-                RaycastHit hit = _blockerHits[i];
-                if (hit.collider && hit.transform != transform &&
-                    !hit.transform.IsChildOf(transform) && hit.normal.y < 0.55f &&
-                    hit.distance < horizontalDistance - 0.08f)
+                RaycastHit hit = _groundHits[i];
+                if (!hit.collider || hit.transform == transform ||
+                    hit.transform.IsChildOf(transform) || hit.normal.y < 0.35f ||
+                    hit.distance >= nearest ||
+                    Mathf.Abs(hit.point.y - start.y) > _definition.FlameHeightTolerance)
                 {
-                    return false;
+                    continue;
+                }
+                nearest = hit.distance;
+                ground = hit;
+            }
+            if (!ground.collider)
+            {
+                return false;
+            }
+
+            Vector3 horizontalStart = start + Vector3.up * 0.12f;
+            Vector3 horizontal = new Vector3(
+                ground.point.x - start.x,
+                0f,
+                ground.point.z - start.z);
+            float horizontalDistance = horizontal.magnitude;
+            if (horizontalDistance > 0.05f)
+            {
+                int blockerCount = GameplaySimulationPhysics.RaycastNonAlloc(
+                    this, horizontalStart,
+                    horizontal / horizontalDistance,
+                    _blockerHits,
+                    horizontalDistance,
+                    Physics.DefaultRaycastLayers,
+                    QueryTriggerInteraction.Ignore);
+                for (int i = 0; i < blockerCount; i++)
+                {
+                    RaycastHit hit = _blockerHits[i];
+                    if (hit.collider && hit.transform != transform &&
+                        !hit.transform.IsChildOf(transform) && hit.normal.y < 0.55f &&
+                        hit.distance < horizontalDistance - 0.08f)
+                    {
+                        return false;
+                    }
                 }
             }
-        }
 
-        point = ground.point + Vector3.up * 0.01f;
-        return true;
+            point = ground.point + Vector3.up * 0.01f;
+            return true;
+        }
     }
 
     private void SpawnFlame(Vector3 position, float lifetimeOverride = -1f)
@@ -288,7 +307,7 @@ public sealed class IncendiaryFlameSpreadVisual : MonoBehaviour
         ThrowableEffectLifetime.Attach(
             flame,
             lifetime + 1f,
-            _owner,
+            this,
             "throwable_incendiary_flame",
             true);
     }

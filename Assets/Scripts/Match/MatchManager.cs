@@ -46,8 +46,8 @@ public sealed class MatchManager : BaseMgr<MatchManager>
         new Dictionary<PlayerInfo, MatchParticipant>();
     private readonly Dictionary<int, List<MatchParticipant>> _participantsByTeam =
         new Dictionary<int, List<MatchParticipant>>();
-    private readonly Dictionary<MatchParticipant, PlayerLifeCtrl> _boundLifeCtrls =
-        new Dictionary<MatchParticipant, PlayerLifeCtrl>();
+    private readonly Dictionary<MatchParticipant, MatchParticipantStateBinding> _stateBindings =
+        new Dictionary<MatchParticipant, MatchParticipantStateBinding>();
     private readonly Dictionary<int, bool> _loadoutReadyBySlot =
         new Dictionary<int, bool>();
     private readonly Dictionary<int, int> _teamScores = new Dictionary<int, int>();
@@ -255,6 +255,7 @@ public sealed class MatchManager : BaseMgr<MatchManager>
 
     public event Action RosterChanged;
     public event Action<MatchParticipant> ParticipantStatChanged;
+    public event Action<MatchParticipantChange> ParticipantStateChanged;
     public event Action<AssistAwardedEvent> AssistAwarded;
     public event Action<KillAwardedEvent> KillAwarded;
     public event Action<MatchState> RoundStateChanged;
@@ -292,7 +293,9 @@ public sealed class MatchManager : BaseMgr<MatchManager>
         SceneTransitionService.SceneReplacementStarting += HandleSceneReplacementStarting;
         CombatDamage.DamageResolved -= HandleDamageResolved;
         CombatDamage.DamageResolved += HandleDamageResolved;
-        SubscribeBoundRespawns();
+        CombatDamage.ThrowableEffectApplied -= HandleThrowableEffectApplied;
+        CombatDamage.ThrowableEffectApplied += HandleThrowableEffectApplied;
+        foreach (MatchParticipant participant in _roster) BindParticipantState(participant);
     }
 
     private void Update()
@@ -340,7 +343,8 @@ public sealed class MatchManager : BaseMgr<MatchManager>
         SceneManager.activeSceneChanged -= HandleActiveSceneChanged;
         SceneTransitionService.SceneReplacementStarting -= HandleSceneReplacementStarting;
         CombatDamage.DamageResolved -= HandleDamageResolved;
-        DetachRespawnSubscriptions();
+        CombatDamage.ThrowableEffectApplied -= HandleThrowableEffectApplied;
+        DetachParticipantStates();
     }
 
     private void HandleActiveSceneChanged(Scene previous, Scene next)
@@ -398,6 +402,7 @@ public sealed class MatchManager : BaseMgr<MatchManager>
         SetupModeRuntime();
         InjectSpawnData();
         BindExistingLocalPlayer();
+        _matchPrewarm?.Begin(_roster, _config);
         RosterChanged?.Invoke();
         BeginRound();
         return true;
@@ -1314,6 +1319,14 @@ public sealed class MatchManager : BaseMgr<MatchManager>
         bool validEnemyKill = result.WasKill && attackerActor != null &&
             attackerActor != victimActor &&
             !IsFriendly(attackerActor.Info, victimActor.Info);
+        bool validEnemyImpact = attackerActor != null && attackerActor != victimActor &&
+            !IsFriendly(attackerActor.Info, victimActor.Info);
+        if (validEnemyImpact)
+        {
+            _highlightTracker?.RecordDamage(attackerOwner, result.SourceId,
+                _matchTimelineTime, result.AppliedDamage,
+                _roundIndex, attackerActor);
+        }
         int attributedKillScore = 0;
         if (validEnemyKill)
         {
@@ -1402,7 +1415,7 @@ public sealed class MatchManager : BaseMgr<MatchManager>
             _roundIndex,
             validEnemyKill ? attackerActor : null,
             result.KillReasons);
-        _highlightTracker?.RecordKill(killEvent);
+        _highlightTracker?.RecordResolvedKill(killEvent, result.BodyPart);
         KillAwarded?.Invoke(killEvent);
         _possessionRegistry.ReleaseByActor(victimActor);
         TryFinishRoundFromRules();
@@ -1426,6 +1439,29 @@ public sealed class MatchManager : BaseMgr<MatchManager>
         }
     }
 
+    private void HandleThrowableEffectApplied(
+        PlayerInfo instigator, PlayerInfo victim, string weaponId)
+    {
+        if (_state != MatchState.InRound || !instigator || !victim ||
+            string.IsNullOrWhiteSpace(weaponId) ||
+            instigator == victim)
+        {
+            return;
+        }
+
+        MatchParticipant attacker = GetParticipant(instigator);
+        MatchParticipant target = GetParticipant(victim);
+        if (attacker == null || target == null || attacker == target ||
+            IsFriendly(instigator, victim))
+        {
+            return;
+        }
+
+        _highlightTracker?.RecordThrowableEffect(GetStatOwner(attacker), weaponId,
+            _matchTimelineTime,
+            _roundIndex, attacker);
+    }
+
     private void TickMatchTimeline()
     {
         if (_config == null || _state == MatchState.Idle ||
@@ -1436,7 +1472,7 @@ public sealed class MatchManager : BaseMgr<MatchManager>
 
         _matchTimelineTime += Time.unscaledDeltaTime;
         _highlightTracker?.Tick(_matchTimelineTime);
-        _replayRecorder?.Tick(_matchTimelineTime, _roster, this);
+        _replayRecorder?.Tick(_matchTimelineTime);
     }
 
     private void HandleHighlightPeakChanged(MatchHighlightPeak peak)
@@ -1450,26 +1486,27 @@ public sealed class MatchManager : BaseMgr<MatchManager>
         _replayRecorder?.SelectPersonalPeak(peak);
     }
 
-    private void HandleParticipantRespawned()
+    private void PublishParticipantState(MatchParticipantChange change)
     {
-        for (int i = 0; i < _roster.Count; i++)
-        {
-            MatchParticipant participant = _roster[i];
-            if (!participant.Health || participant.Health.IsDead || participant.IsAlive)
-            {
-                continue;
-            }
+        change.RoundIndex = _roundIndex;
+        change.MatchTime = _matchTimelineTime;
+        change.SimulationTime = Time.timeAsDouble;
+        ParticipantStateChanged?.Invoke(change);
+    }
 
-            participant.MarkAlive();
-            _assistTracker.ClearVictim(participant);
-            GrantSpawnProtection(participant);
-            ParticipantStatChanged?.Invoke(participant);
-        }
+    private void HandleParticipantRespawned(MatchParticipant participant)
+    {
+        if (!participant.Health || participant.Health.IsDead || participant.IsAlive) return;
+
+        participant.MarkAlive();
+        _assistTracker.ClearVictim(participant);
+        GrantSpawnProtection(participant);
+        ParticipantStatChanged?.Invoke(participant);
     }
 
     private bool BindParticipantInternal(int slot, PlayerInfo info, CharacterHealth health)
     {
-        if (_state == MatchState.Idle ||
+        if (_state == MatchState.Idle || GameplaySimulation.IsReplay(info) ||
             !_participantsBySlot.TryGetValue(slot, out MatchParticipant participant))
         {
             return false;
@@ -1488,8 +1525,6 @@ public sealed class MatchManager : BaseMgr<MatchManager>
         ApplyParticipantAuthority(participant);
         if (health.TryGetComponent(out PlayerLifeCtrl life))
         {
-            life.Respawned += HandleParticipantRespawned;
-            _boundLifeCtrls[participant] = life;
             PlayerSpawnZone spawnZone = FindSpawnZoneForParticipant(participant);
             if (!spawnZone && _config.Mode.Kind == ModeKind.Solo)
             {
@@ -1499,6 +1534,7 @@ public sealed class MatchManager : BaseMgr<MatchManager>
         }
         _loadoutReadyBySlot[participant.Slot] = false;
         ConfigureParticipantForMode(participant);
+        BindParticipantState(participant);
         _ = ApplyConfiguredModelAsync(participant);
         if (_roundStartRequested || _state == MatchState.Countdown)
         {
@@ -1726,7 +1762,7 @@ public sealed class MatchManager : BaseMgr<MatchManager>
         }
         _assistTracker.Clear();
         _possessionRegistry.Clear();
-        UnsubscribeAllRespawns();
+        DetachParticipantStates();
         _roster.Clear();
         _participantsBySlot.Clear();
         _participantsByInfo.Clear();
@@ -2166,13 +2202,17 @@ public sealed class MatchManager : BaseMgr<MatchManager>
 
         if (_matchPrewarm && !_matchPrewarm.IsReady)
         {
-            if (!_matchPrewarm.IsPreparing)
+            if (!_matchPrewarm.IsPreparing && !_matchPrewarm.HasFailed)
             {
                 _matchPrewarm.Begin(_roster, _config);
             }
             return;
         }
 
+        if (_matchPrewarm && _matchPrewarm.HighlightHeat)
+        {
+            _highlightTracker?.Config.SetHeatData(_matchPrewarm.HighlightHeat);
+        }
         _roundStartRequested = false;
         _replayRecorder?.SuspendRound();
         _assistTracker.Clear();
@@ -2772,44 +2812,25 @@ public sealed class MatchManager : BaseMgr<MatchManager>
         {
             _participantsByInfo.Remove(participant.Info);
         }
-        if (_boundLifeCtrls.TryGetValue(participant, out PlayerLifeCtrl life) && life)
+        if (_stateBindings.Remove(participant, out MatchParticipantStateBinding binding))
         {
-            life.Respawned -= HandleParticipantRespawned;
+            binding.Dispose();
         }
-        _boundLifeCtrls.Remove(participant);
         _loadoutReadyBySlot.Remove(participant.Slot);
         participant.Unbind();
     }
 
-    private void UnsubscribeAllRespawns()
+    private void BindParticipantState(MatchParticipant participant)
     {
-        DetachRespawnSubscriptions();
-        _boundLifeCtrls.Clear();
+        if (!isActiveAndEnabled || !participant.Health || _stateBindings.ContainsKey(participant)) return;
+        _stateBindings.Add(participant, new MatchParticipantStateBinding(
+            participant, HandleParticipantRespawned, PublishParticipantState));
     }
 
-    private void DetachRespawnSubscriptions()
+    private void DetachParticipantStates()
     {
-        foreach (KeyValuePair<MatchParticipant, PlayerLifeCtrl> entry in _boundLifeCtrls)
-        {
-            if (entry.Value)
-            {
-                entry.Value.Respawned -= HandleParticipantRespawned;
-            }
-        }
-    }
-
-    private void SubscribeBoundRespawns()
-    {
-        foreach (KeyValuePair<MatchParticipant, PlayerLifeCtrl> entry in _boundLifeCtrls)
-        {
-            if (!entry.Value)
-            {
-                continue;
-            }
-
-            entry.Value.Respawned -= HandleParticipantRespawned;
-            entry.Value.Respawned += HandleParticipantRespawned;
-        }
+        foreach (MatchParticipantStateBinding binding in _stateBindings.Values) binding.Dispose();
+        _stateBindings.Clear();
     }
 }
 

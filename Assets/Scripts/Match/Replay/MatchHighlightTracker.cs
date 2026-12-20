@@ -59,7 +59,12 @@ public sealed class MatchHighlightTracker
 
     public bool RecordKill(KillAwardedEvent data)
     {
-        if (!_config.Enabled || data == null || data.Killer == null)
+        return RecordResolvedKill(data, BodyPart.None);
+    }
+
+    public bool RecordResolvedKill(KillAwardedEvent data, BodyPart bodyPart)
+    {
+        if (!_config.Enabled || !_config.HasHeatData || data == null || data.Killer == null)
         {
             return false;
         }
@@ -81,19 +86,53 @@ public sealed class MatchHighlightTracker
         float score = _config.GetWeaponScore(data.WeaponCategory);
         if (data.WasHeadshot)
         {
-            score *= _config.HeadshotMultiplier;
-            if (data.WeaponCategory == WeaponCategory.SniperRifle)
-            {
-                score *= _config.SniperHeadshotMultiplier;
-            }
+            score += _config.HeadshotBonus;
         }
-        score *= _config.GetComboMultiplier(heat.ComboCount);
+        score += _config.GetComboBonus(heat.ComboCount);
+        score += _config.GetKillReasonBonus(data.KillReasons, bodyPart);
 
         heat.Score += score;
         heat.LastKillAt = data.OccurredAt;
         heat.LastEventAt = data.OccurredAt;
         heat.LastUpdatedAt = data.OccurredAt;
         TryUpdatePeak(data, heat);
+        return true;
+    }
+
+    public bool RecordDamage(MatchParticipant participant, string weaponId,
+        double matchTime, float appliedDamage, int roundIndex, MatchParticipant actor = null)
+    {
+        return RecordContribution(participant, weaponId, matchTime,
+            Mathf.Max(0f, appliedDamage) * _config.DamageHeatPerPoint, roundIndex, actor);
+    }
+
+    public bool RecordThrowableEffect(MatchParticipant participant, string weaponId,
+        double matchTime, int roundIndex, MatchParticipant actor = null)
+    {
+        return RecordContribution(participant, weaponId, matchTime,
+            _config.ThrowableEffectScore, roundIndex, actor);
+    }
+
+    private bool RecordContribution(MatchParticipant participant, string weaponId,
+        double matchTime, float score, int roundIndex, MatchParticipant actor = null)
+    {
+        if (!_config.Enabled || !_config.HasHeatData || participant == null || score <= 0)
+        {
+            return false;
+        }
+
+        ParticipantHeat heat = GetOrCreateHeat(participant, matchTime);
+        Decay(heat, matchTime);
+        if (matchTime - heat.LastEventAt > _config.ComboWindow)
+        {
+            heat.ComboStartedAt = matchTime;
+            heat.ComboCount = 0;
+        }
+        heat.Score += score;
+        heat.LastEventAt = matchTime;
+        heat.LastUpdatedAt = matchTime;
+        TryUpdatePeak(participant, actor ?? participant, heat, matchTime, roundIndex,
+            weaponId, false);
         return true;
     }
 
@@ -155,23 +194,31 @@ public sealed class MatchHighlightTracker
 
     private void TryUpdatePeak(KillAwardedEvent data, ParticipantHeat heat)
     {
-        if (_personalBestPeaks.TryGetValue(data.Killer.Slot, out MatchHighlightPeak previous) &&
+        TryUpdatePeak(data.Killer, data.KillerActor, heat, data.OccurredAt,
+            data.RoundIndex, data.WeaponId, data.WasHeadshot);
+    }
+
+    private void TryUpdatePeak(MatchParticipant participant, MatchParticipant actor,
+        ParticipantHeat heat, double matchTime, int roundIndex, string weaponId,
+        bool wasHeadshot)
+    {
+        if (_personalBestPeaks.TryGetValue(participant.Slot, out MatchHighlightPeak previous) &&
             heat.Score <= previous.Score)
         {
             return;
         }
 
         MatchHighlightPeak peak = new MatchHighlightPeak(
-            data.Killer,
+            participant,
             heat.Score,
-            data.OccurredAt,
+            matchTime,
             heat.ComboStartedAt,
             heat.ComboCount,
-            data.RoundIndex,
-            data.WeaponId,
-            data.WasHeadshot,
-            data.KillerActor);
-        _personalBestPeaks[data.Killer.Slot] = peak;
+            roundIndex,
+            weaponId,
+            wasHeadshot,
+            actor);
+        _personalBestPeaks[participant.Slot] = peak;
         PersonalPeakChanged?.Invoke(peak);
         if (_bestPeak != null && peak.Score <= _bestPeak.Score)
         {

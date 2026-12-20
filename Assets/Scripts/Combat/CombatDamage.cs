@@ -11,6 +11,18 @@ public static class CombatDamage
         new HashSet<CharacterHealth>();
 
     public static event Action<DamageResult> DamageResolved;
+    public static event Action<PlayerInfo, PlayerInfo, string> ThrowableEffectApplied;
+
+    public static void RaiseThrowableEffectApplied(
+        PlayerInfo instigator, PlayerInfo victim, string weaponId)
+    {
+        if (!instigator || !victim || GameplaySimulation.IsReplay(instigator) ||
+            !GameplaySimulation.SameWorld(instigator, victim))
+        {
+            return;
+        }
+        ThrowableEffectApplied?.Invoke(instigator, victim, weaponId ?? string.Empty);
+    }
 
     public static bool CanDamage(CharacterHealth target, PlayerInfo instigator = null)
     {
@@ -367,6 +379,7 @@ public static class CombatDamage
     private static void ResetStaticState()
     {
         DamageResolved = null;
+        ThrowableEffectApplied = null;
         ResolvingTargets.Clear();
     }
 }

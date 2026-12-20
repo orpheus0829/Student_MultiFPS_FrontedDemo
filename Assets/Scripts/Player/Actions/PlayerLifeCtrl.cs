@@ -70,6 +70,7 @@ public sealed class PlayerLifeCtrl : MonoBehaviour
     private readonly RaycastHit[] _deathCameraHits = new RaycastHit[24];
 
     public event Action Respawned;
+    public event Action RespawnScheduleChanged;
 
     public float RespawnDelay
     {
@@ -108,11 +109,19 @@ public sealed class PlayerLifeCtrl : MonoBehaviour
 
     public void SetAutoRespawn(bool enabled)
     {
+        if (_autoRespawn == enabled) return;
         _autoRespawn = enabled;
-        if (!enabled)
+        if (!enabled && HasScheduledRespawn)
         {
             CancelScheduledRespawn();
+            return;
         }
+        NotifyRespawnScheduleChanged();
+    }
+
+    internal void NotifyRespawnScheduleChanged()
+    {
+        RespawnScheduleChanged?.Invoke();
     }
 
     public void RestoreSimulationState()
@@ -128,7 +137,9 @@ public sealed class PlayerLifeCtrl : MonoBehaviour
 
     public void SetRespawnDelayOverride(float delay)
     {
+        float previousDelay = RespawnDelay;
         _respawnDelayOverride = delay >= 0f ? delay : -1f;
+        if (RespawnDelay != previousDelay) NotifyRespawnScheduleChanged();
     }
 
     public void SuspendAutomaticRespawnUntilRoundReset()
@@ -290,10 +301,12 @@ public sealed class PlayerLifeCtrl : MonoBehaviour
             : -1f;
         _spawnZone?.CancelRespawn(this);
         _spawnZone = zone;
-        if (remainingTime >= 0f && _isDead && _autoRespawn && _spawnZone)
+        if (remainingTime >= 0f && _spawnZone &&
+            _spawnZone.EnqueueRespawn(this, remainingTime))
         {
-            _spawnZone.EnqueueRespawn(this, remainingTime);
+            return;
         }
+        NotifyRespawnScheduleChanged();
     }
 
     public void Respawn()

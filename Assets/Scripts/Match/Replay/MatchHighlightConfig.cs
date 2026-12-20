@@ -11,19 +11,26 @@ public sealed class MatchHighlightConfig
     public float ComboWindow { get; private set; }
     public float ScoreHoldDuration { get; private set; }
     public float ScoreHalfLife { get; private set; }
-    public float HeadshotMultiplier { get; private set; }
-    public float SniperHeadshotMultiplier { get; private set; }
-    public float DoubleKillMultiplier { get; private set; }
-    public float TripleKillMultiplier { get; private set; }
-    public float QuadKillMultiplier { get; private set; }
-    public float MultiKillMultiplier { get; private set; }
-    public float UnknownWeaponScore { get; private set; }
+    public float HeadshotBonus { get { return _heatData ? _heatData.HeadshotBonus : 0f; } }
+    public float DoubleKillBonus { get { return _heatData ? _heatData.DoubleKillBonus : 0f; } }
+    public float TripleKillBonus { get { return _heatData ? _heatData.TripleKillBonus : 0f; } }
+    public float QuadKillBonus { get { return _heatData ? _heatData.QuadKillBonus : 0f; } }
+    public float MultiKillBonus { get { return _heatData ? _heatData.MultiKillBonus : 0f; } }
+    public float UnknownWeaponScore { get { return _heatData ? _heatData.UnknownKill : 0f; } }
+    public float ThrowableEffectScore { get { return _heatData ? _heatData.ThrowableEffect : 0f; } }
+    public float DamageHeatPerPoint { get { return _heatData ? _heatData.DamagePerPoint : 0f; } }
 
-    private readonly float[] _weaponScores;
+    private MatchHighlightHeatData _heatData;
+
+    public bool HasHeatData { get { return _heatData; } }
 
     public MatchHighlightConfig(ModeConfigRegistry registry)
+        : this(registry, null)
     {
-        _weaponScores = new float[System.Enum.GetValues(typeof(WeaponCategory)).Length];
+    }
+
+    public MatchHighlightConfig(ModeConfigRegistry registry, MatchHighlightHeatData heatData)
+    {
         Enabled = GetBool(registry, "highlight.enabled", true);
         SampleRate = Mathf.Clamp(GetInt(registry, "highlight.sampleRate", 20), 5, 60);
         PreRollDuration = FixedReplayDuration * 0.5f;
@@ -35,95 +42,68 @@ public sealed class MatchHighlightConfig
             GetFloat(registry, "highlight.scoreHoldDuration", 2f));
         ScoreHalfLife = Mathf.Max(0.1f,
             GetFloat(registry, "highlight.scoreHalfLife", 3f));
-        UnknownWeaponScore = Mathf.Max(0f,
-            GetFloat(registry, "highlight.score.unknown", 100f));
+#if UNITY_EDITOR
+        if (!heatData && !Application.isPlaying)
+        {
+            heatData = UnityEditor.AssetDatabase.LoadAssetAtPath<MatchHighlightHeatData>(
+                MatchHighlightHeatData.AssetPath);
+        }
+#endif
+        SetHeatData(heatData);
+    }
 
-        SetWeaponScore(registry, WeaponCategory.AssaultRifle,
-            "highlight.score.assaultRifle", 100f);
-        SetWeaponScore(registry, WeaponCategory.BattleRifle,
-            "highlight.score.battleRifle", 110f);
-        SetWeaponScore(registry, WeaponCategory.SubmachineGun,
-            "highlight.score.submachineGun", 105f);
-        SetWeaponScore(registry, WeaponCategory.LightMachineGun,
-            "highlight.score.lightMachineGun", 95f);
-        SetWeaponScore(registry, WeaponCategory.Shotgun,
-            "highlight.score.shotgun", 120f);
-        SetWeaponScore(registry, WeaponCategory.MarksmanRifle,
-            "highlight.score.marksmanRifle", 125f);
-        SetWeaponScore(registry, WeaponCategory.SniperRifle,
-            "highlight.score.sniperRifle", 130f);
-        SetWeaponScore(registry, WeaponCategory.Pistol,
-            "highlight.score.pistol", 145f);
-        SetWeaponScore(registry, WeaponCategory.Revolver,
-            "highlight.score.revolver", 160f);
-        SetWeaponScore(registry, WeaponCategory.Melee,
-            "highlight.score.melee", 200f);
+    public void SetHeatData(MatchHighlightHeatData heatData)
+    {
+        _heatData = heatData;
+    }
 
-        HeadshotMultiplier = GetMultiplier(
-            registry, "highlight.multiplier.headshot", 1.5f);
-        SniperHeadshotMultiplier = GetMultiplier(
-            registry, "highlight.multiplier.sniperHeadshot", 1.25f);
-        DoubleKillMultiplier = GetMultiplier(
-            registry, "highlight.multiplier.doubleKill", 1.5f);
-        TripleKillMultiplier = GetMultiplier(
-            registry, "highlight.multiplier.tripleKill", 2.2f);
-        QuadKillMultiplier = GetMultiplier(
-            registry, "highlight.multiplier.quadKill", 3.2f);
-        MultiKillMultiplier = GetMultiplier(
-            registry, "highlight.multiplier.multiKill", 4.5f);
+    public float GetKillReasonBonus(DamageKillReason reasons, BodyPart bodyPart)
+    {
+        return _heatData ? _heatData.GetKillReasonBonus(reasons, bodyPart) : 0f;
     }
 
     public float GetWeaponScore(WeaponCategory? category)
     {
-        if (!category.HasValue)
+        if (!_heatData)
         {
-            return UnknownWeaponScore;
+            return 0f;
         }
-
-        int index = (int)category.Value;
-        if (index < 0 || index >= _weaponScores.Length)
+        switch (category)
         {
-            return UnknownWeaponScore;
+            case WeaponCategory.AssaultRifle: return _heatData.AssaultRifleKill;
+            case WeaponCategory.BattleRifle: return _heatData.BattleRifleKill;
+            case WeaponCategory.SubmachineGun: return _heatData.SubmachineGunKill;
+            case WeaponCategory.LightMachineGun: return _heatData.LightMachineGunKill;
+            case WeaponCategory.Shotgun: return _heatData.ShotgunKill;
+            case WeaponCategory.MarksmanRifle: return _heatData.MarksmanRifleKill;
+            case WeaponCategory.SniperRifle: return _heatData.SniperRifleKill;
+            case WeaponCategory.Pistol: return _heatData.PistolKill;
+            case WeaponCategory.Revolver: return _heatData.RevolverKill;
+            case WeaponCategory.Melee: return _heatData.MeleeKill;
+            case WeaponCategory.Throwable: return _heatData.ThrowableKill;
+            default: return _heatData.UnknownKill;
         }
-        return _weaponScores[index];
     }
 
-    public float GetComboMultiplier(int comboCount)
+    public float GetComboBonus(int comboCount)
     {
         if (comboCount >= 5)
         {
-            return MultiKillMultiplier;
+            return MultiKillBonus;
         }
         if (comboCount == 4)
         {
-            return QuadKillMultiplier;
+            return QuadKillBonus;
         }
         if (comboCount == 3)
         {
-            return TripleKillMultiplier;
+            return TripleKillBonus;
         }
         if (comboCount == 2)
         {
-            return DoubleKillMultiplier;
+            return DoubleKillBonus;
         }
-        return 1f;
-    }
-
-    private void SetWeaponScore(
-        ModeConfigRegistry registry,
-        WeaponCategory category,
-        string key,
-        float fallback)
-    {
-        _weaponScores[(int)category] = Mathf.Max(0f, GetFloat(registry, key, fallback));
-    }
-
-    private static float GetMultiplier(
-        ModeConfigRegistry registry,
-        string key,
-        float fallback)
-    {
-        return Mathf.Max(0f, GetFloat(registry, key, fallback));
+        return 0f;
     }
 
     private static float GetFloat(ModeConfigRegistry registry, string key, float fallback)

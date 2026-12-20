@@ -5,9 +5,17 @@ using UnityEngine.AddressableAssets;
 using UnityEngine.ResourceManagement.AsyncOperations;
 using UnityEngine.ResourceManagement.ResourceProviders;
 using UnityEngine.SceneManagement;
+using Unity.Profiling;
 
 public sealed class ResourceMgr : BaseMgr<ResourceMgr>
 {
+    private static readonly ProfilerMarker LoadRequestMarker =
+        new ProfilerMarker("GunDemo.ResourceMgr.LoadRequest");
+#if UNITY_EDITOR
+    public static event System.Action<string, double, bool> AssetLoadCompleted;
+#endif
+    public int LoadedResourceCount { get { return _resources.Count; } }
+    public int TrackedInstanceCount { get { return _instances.Count; } }
     private const float DestroyedInstanceCleanupInterval = 0.5f;
 
     private readonly Dictionary<ResourceKey, ResourceRecord> _resources = new Dictionary<ResourceKey, ResourceRecord>();
@@ -78,12 +86,23 @@ public sealed class ResourceMgr : BaseMgr<ResourceMgr>
             return await existing.Task as T;
         }
 
-        AsyncOperationHandle<T> handle = Addressables.LoadAssetAsync<T>(resourceId);
+#if UNITY_EDITOR
+        long startedAt = AssetLoadCompleted != null
+            ? System.Diagnostics.Stopwatch.GetTimestamp() : 0;
+#endif
+        AsyncOperationHandle<T> handle;
+        using (LoadRequestMarker.Auto())
+        {
+            handle = Addressables.LoadAssetAsync<T>(resourceId);
+        }
         ResourceRecord record = new ResourceRecord
         {
             Handle = handle,
             ReferenceCount = 1
         };
+#if UNITY_EDITOR
+        record.LoadStartedAt = startedAt;
+#endif
         _resources.Add(key, record);
         record.Task = CompleteLoadAsync(key, record);
         return await record.Task as T;
@@ -315,11 +334,17 @@ public sealed class ResourceMgr : BaseMgr<ResourceMgr>
 
     private async Task<Object> CompleteLoadAsync(ResourceKey key, ResourceRecord record)
     {
+#if UNITY_EDITOR
+        bool succeeded = false;
+#endif
         try
         {
             await record.Handle.Task;
             if (record.Handle.Status == AsyncOperationStatus.Succeeded)
             {
+#if UNITY_EDITOR
+                succeeded = true;
+#endif
                 return record.ReferenceCount > 0 && !_destroyed
                     ? record.Handle.Result as Object : null;
             }
@@ -338,6 +363,14 @@ public sealed class ResourceMgr : BaseMgr<ResourceMgr>
             {
                 Addressables.Release(record.Handle);
             }
+#if UNITY_EDITOR
+            if (record.LoadStartedAt != 0)
+            {
+                double milliseconds = (System.Diagnostics.Stopwatch.GetTimestamp() -
+                    record.LoadStartedAt) * 1000d / System.Diagnostics.Stopwatch.Frequency;
+                AssetLoadCompleted?.Invoke(key.ResourceId, milliseconds, succeeded);
+            }
+#endif
         }
     }
 
@@ -496,6 +529,9 @@ public sealed class ResourceMgr : BaseMgr<ResourceMgr>
 
     private sealed class ResourceRecord
     {
+#if UNITY_EDITOR
+        public long LoadStartedAt;
+#endif
         public AsyncOperationHandle Handle;
         public Task<Object> Task;
         public int ReferenceCount;

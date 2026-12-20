@@ -13,6 +13,84 @@ namespace GunDemo.Tests
     {
         private const string SpriteId = "weapon.ak.silhouette";
 
+#if UNITY_EDITOR
+        [UnityTest]
+        public IEnumerator CombatMonitorReportsPoolMissAndRegisteredHeatResourceOnPlayExit()
+        {
+            Type monitor = Type.GetType("CombatResourceMonitor, Assembly-CSharp-Editor", true);
+            Type matchType = RuntimeType("MatchManager");
+            Assert.That(matchType.GetProperty("Current").GetValue(null), Is.Null);
+            bool wasEnabled = (bool)monitor.GetProperty("IsEnabled").GetValue(null);
+            string previousReport = UnityEditor.SessionState.GetString("GunDemo.CombatResourceMonitor.LastReport", "");
+            UnityEditor.SessionState.SetString("GunDemo.CombatResourceMonitor.SmokeStatus", "running");
+            bool passed = false;
+            GameObject root = new GameObject("ResourceMonitorSmokeMatch");
+            GameObject prefab = new GameObject("ResourceMonitorSmokePrefab");
+            prefab.SetActive(false);
+            Component match = root.AddComponent(matchType);
+            FieldInfo state = matchType.GetField("_state", BindingFlags.Instance | BindingFlags.NonPublic);
+            Type stateType = RuntimeType("MatchState");
+            object pool = null;
+            GameObject[] instances = new GameObject[3];
+            IDisposable resources = null;
+            try
+            {
+                monitor.GetMethod("SetEnabled").Invoke(null, new object[] { true });
+                state.SetValue(match, Enum.Parse(stateType, "InRound"));
+                yield return null;
+                yield return null;
+                Assert.That((bool)monitor.GetProperty("IsActive").GetValue(null), Is.True);
+                Type poolType = RuntimeType("ObjectPool");
+                pool = poolType.GetProperty("instance", BindingFlags.Public | BindingFlags.Static |
+                    BindingFlags.FlattenHierarchy).GetValue(null);
+                poolType.GetMethod("Warmup", new[] { typeof(GameObject), typeof(int) })
+                    .Invoke(pool, new object[] { prefab, 2 });
+                MethodInfo spawn = poolType.GetMethod("Spawn", new[] { typeof(GameObject) });
+                for (int i = 0; i < instances.Length; i++)
+                    instances[i] = (GameObject)spawn.Invoke(pool, new object[] { prefab });
+                resources = CreateScope(GetManager());
+                MethodInfo load = resources.GetType().GetMethod("LoadAsync")
+                    .MakeGenericMethod(RuntimeType("MatchHighlightHeatData"));
+                Task pending = (Task)load.Invoke(resources, new object[] { "match.highlight.heat.data" });
+                float deadline = Time.realtimeSinceStartup + 30f;
+                while (!pending.IsCompleted && Time.realtimeSinceStartup < deadline) yield return null;
+                Assert.That(pending.IsCompleted, Is.True, "登记的热度资源未能在限定时间加载。");
+                Assert.That(pending.IsFaulted, Is.False);
+                Assert.That(pending.GetType().GetProperty("Result").GetValue(pending), Is.Not.Null);
+                System.Threading.Thread.Sleep(65);
+                yield return null;
+                monitor.GetMethod("HandlePlayModeChanged", BindingFlags.Static | BindingFlags.NonPublic)
+                    .Invoke(null, new object[] { UnityEditor.PlayModeStateChange.ExitingPlayMode });
+                Assert.That((bool)monitor.GetProperty("IsActive").GetValue(null), Is.False);
+                string report = UnityEditor.SessionState.GetString("GunDemo.CombatResourceMonitor.LastReport", "");
+                StringAssert.Contains("停止 Play Mode", report);
+                StringAssert.Contains("ResourceMonitorSmokePrefab（预热）", report);
+                StringAssert.Contains("ResourceMonitorSmokePrefab（池空临时创建）", report);
+                StringAssert.Contains("match.highlight.heat.data", report);
+                Assert.That((int)monitor.GetField("_hitchCount", BindingFlags.NonPublic | BindingFlags.Static)
+                    .GetValue(null), Is.GreaterThan(0));
+                UnityEditor.SessionState.SetString("GunDemo.CombatResourceMonitor.SmokeReport", report);
+                passed = true;
+            }
+            finally
+            {
+                state.SetValue(match, Enum.Parse(stateType, "Idle"));
+                monitor.GetMethod("SetEnabled").Invoke(null, new object[] { false });
+                resources?.Dispose();
+                foreach (GameObject instance in instances)
+                    if (instance) UnityEngine.Object.Destroy(instance);
+                if (pool != null) pool.GetType().GetMethod("ClearPool", new[] { typeof(GameObject) })
+                    .Invoke(pool, new object[] { prefab });
+                UnityEngine.Object.Destroy(prefab);
+                UnityEngine.Object.Destroy(root);
+                monitor.GetMethod("SetEnabled").Invoke(null, new object[] { wasEnabled });
+                UnityEditor.SessionState.SetString("GunDemo.CombatResourceMonitor.LastReport", previousReport);
+                UnityEditor.SessionState.SetString("GunDemo.CombatResourceMonitor.SmokeStatus", passed ? "passed" : "failed");
+            }
+            yield return null;
+        }
+#endif
+
         [UnityTest]
         public IEnumerator MovingPooledInstanceToLocalPhysicsSceneKeepsItsLease()
         {

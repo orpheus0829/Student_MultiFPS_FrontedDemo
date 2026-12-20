@@ -1,11 +1,16 @@
-using System.Collections;
 using UnityEngine;
 
 public sealed class IncendiaryBottleEffect : ThrowableEffectBase
 {
-    private const float GroundProbeAbove = 2.5f;
     private const float GroundProbeDistance = 20f;
     private IncendiaryFlameSpreadVisual _flameVisual;
+    private float _burnStartedAt;
+    private float _burnDuration;
+    private float _tickInterval;
+    private float _nextDamageTime;
+    private float _spreadSpeed;
+    private float _damageMultiplier;
+    private bool _burning;
 
     protected override void Detonate()
     {
@@ -16,7 +21,14 @@ public sealed class IncendiaryBottleEffect : ThrowableEffectBase
             Destroy(gameObject);
             return;
         }
-        StartCoroutine(BurnArea());
+        IncendiaryBottleDefinitionSO data = Definition as IncendiaryBottleDefinitionSO;
+        _burnStartedAt = GameplaySimulation.Time(this);
+        _burnDuration = data ? data.BurnDuration : 4f;
+        _tickInterval = Mathf.Max(0.05f, data ? data.TickInterval : 0.5f);
+        _nextDamageTime = _tickInterval;
+        _spreadSpeed = data ? data.FlameSpreadSpeed : Definition.EffectRadius / _burnDuration;
+        _damageMultiplier = data ? data.TickDamageMultiplier : 0.18f;
+        _burning = true;
     }
 
     private void CreateAirburstFlame()
@@ -24,8 +36,8 @@ public sealed class IncendiaryBottleEffect : ThrowableEffectBase
         GameObject visualRoot = new GameObject("燃烧弹空爆火苗");
         visualRoot.transform.SetPositionAndRotation(transform.position, Quaternion.identity);
         IncendiaryFlameSpreadVisual visual = visualRoot.AddComponent<IncendiaryFlameSpreadVisual>();
-        visual.InitializeAirburst(Definition as IncendiaryBottleDefinitionSO, this);
         ThrowableEffectLifetime.Attach(visualRoot, 2f, this, "throwable_incendiary_airburst");
+        visual.InitializeAirburst(Definition as IncendiaryBottleDefinitionSO, this);
     }
 
     protected override void OnCollisionEnter(Collision collision)
@@ -37,7 +49,7 @@ public sealed class IncendiaryBottleEffect : ThrowableEffectBase
     {
         Vector3 origin = transform.position;
         float probeDistance = Mathf.Min(GroundProbeDistance, Definition.EffectRadius);
-        if (!Physics.Raycast(origin + Vector3.up * 0.1f, Vector3.down,
+        if (!GameplaySimulationPhysics.Raycast(this, origin + Vector3.up * 0.1f, Vector3.down,
             out RaycastHit groundHit, probeDistance, Physics.DefaultRaycastLayers,
             QueryTriggerInteraction.Ignore))
         {
@@ -49,41 +61,35 @@ public sealed class IncendiaryBottleEffect : ThrowableEffectBase
         GameObject visualRoot = new GameObject("燃烧火焰特效");
         visualRoot.transform.SetPositionAndRotation(origin, Quaternion.identity);
         _flameVisual = visualRoot.AddComponent<IncendiaryFlameSpreadVisual>();
-        _flameVisual.Initialize(Definition as IncendiaryBottleDefinitionSO, this);
         IncendiaryBottleDefinitionSO data = Definition as IncendiaryBottleDefinitionSO;
         float lifetime = data ? data.BurnDuration + 1f : 5f;
         ThrowableEffectLifetime.Attach(visualRoot, lifetime, this, "throwable_incendiary_visual");
+        _flameVisual.Initialize(data, this);
         return true;
     }
 
-    private IEnumerator BurnArea()
+    protected override void Update()
     {
-        IncendiaryBottleDefinitionSO data = Definition as IncendiaryBottleDefinitionSO;
-        float duration = data ? data.BurnDuration : 4f;
-        float interval = Mathf.Max(0.05f, data ? data.TickInterval : 0.5f);
-        float spreadSpeed = data ? data.FlameSpreadSpeed : Definition.EffectRadius / duration;
-        float multiplier = data ? data.TickDamageMultiplier : 0.18f;
-        float elapsed = 0f;
-        float nextDamageTime = interval;
-
-        while (elapsed < duration)
+        base.Update();
+        if (!_burning) return;
+        float elapsed = Mathf.Clamp(GameplaySimulation.Time(this) - _burnStartedAt, 0f, _burnDuration);
+        if (_flameVisual)
         {
-            yield return null;
-            elapsed = Mathf.Min(duration, elapsed + Mathf.Max(0f, GameplaySimulation.DeltaTime(this)));
-            float spreadRadius = Mathf.Min(Definition.EffectRadius, elapsed * spreadSpeed);
-            if (_flameVisual)
-            {
-                _flameVisual.SetSpreadRadius(spreadRadius);
-            }
-
-            while (nextDamageTime <= elapsed)
-            {
-                float damageRadius = Mathf.Min(Definition.EffectRadius, nextDamageTime * spreadSpeed);
-                ApplyUniformRadiusDamage(damageRadius, multiplier);
-                nextDamageTime += interval;
-            }
+            _flameVisual.SetSpreadRadius(Mathf.Min(Definition.EffectRadius, elapsed * _spreadSpeed));
         }
 
+        GameplaySimulationContext simulation = GameplaySimulation.GetContext(this);
+        if (simulation == null || !simulation.IsReplay || !simulation.AuthoritativeActorStates)
+        {
+            while (_nextDamageTime <= elapsed)
+            {
+                float radius = Mathf.Min(Definition.EffectRadius, _nextDamageTime * _spreadSpeed);
+                ApplyUniformRadiusDamage(radius, _damageMultiplier);
+                _nextDamageTime += _tickInterval;
+            }
+        }
+        if (elapsed < _burnDuration) return;
+        _burning = false;
         Destroy(gameObject);
     }
 }

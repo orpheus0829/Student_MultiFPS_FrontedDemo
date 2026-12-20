@@ -26,12 +26,17 @@ namespace GunDemo.Tests
             SerializedProperty items = new SerializedObject(mode).FindProperty("_items");
             Assert.That(FindItem(items, "highlight.enabled"), Is.Not.Null);
             Assert.That(FindItem(items, "highlight.sampleRate"), Is.Not.Null);
-            Assert.That(FindItem(items, "highlight.score.pistol"), Is.Not.Null);
-            Assert.That(FindItem(items, "highlight.multiplier.doubleKill"), Is.Not.Null);
+            UnityEngine.Object heat = AssetDatabase.LoadMainAssetAtPath(
+                "Assets/SO/Match/MatchHighlightHeat.asset");
+            Assert.That(heat, Is.Not.Null);
+            SerializedObject heatData = new SerializedObject(heat);
+            Assert.That(heatData.FindProperty("_pistolKill"), Is.Not.Null);
+            Assert.That(heatData.FindProperty("_throwableKill"), Is.Not.Null);
+            Assert.That(FindItem(items, "highlight.score.pistol"), Is.Null);
         }
 
         [Test]
-        public void Tracker_UsesComboMultiplier()
+        public void Tracker_UsesComboBonus()
         {
             object tracker = CreateTracker();
             object killer = CreateParticipant(0, "测试玩家");
@@ -41,9 +46,73 @@ namespace GunDemo.Tests
             Assert.That(RecordKill(tracker, killer, victim, 2d), Is.True);
 
             object peak = GetProperty(tracker, "BestPeak");
-            Assert.That(GetProperty<float>(peak, "Score"), Is.EqualTo(362.5f).Within(0.01f));
+            Assert.That(GetProperty<float>(peak, "Score"), Is.EqualTo(340f).Within(0.01f));
             Assert.That(GetProperty<int>(peak, "ComboCount"), Is.EqualTo(2));
             Assert.That(GetProperty<double>(peak, "PeakTime"), Is.EqualTo(2d));
+        }
+
+        [Test]
+        public void Tracker_TwoThrowableKillsOutweighOnePistolKill()
+        {
+            object tracker = CreateTracker();
+            object thrower = CreateParticipant(0, "投掷者");
+            object gunner = CreateParticipant(1, "枪手");
+            object victim = CreateParticipant(2, "目标");
+            RecordKill(tracker, gunner, victim, 1d);
+            RecordKill(tracker, thrower, victim, 1d, null, "Throwable");
+            RecordKill(tracker, thrower, victim, 2d, null, "Throwable");
+            object peak = GetProperty(tracker, "BestPeak");
+            Assert.That(GetProperty<int>(peak, "ParticipantSlot"), Is.EqualTo(0));
+            Assert.That(GetProperty<float>(peak, "Score"), Is.EqualTo(360f).Within(0.01f));
+        }
+
+        [Test]
+        public void Tracker_DamageHeatUsesActualDamageIndependentlyOfTickCount()
+        {
+            object tracker = CreateTracker();
+            object fire = CreateParticipant(0, "持续伤害");
+            object single = CreateParticipant(1, "单次伤害");
+            MethodInfo record = tracker.GetType().GetMethod("RecordDamage");
+            for (int i = 0; i < 10; i++)
+                record.Invoke(tracker, new object[] { fire, "fire", 1d, 10f, 1, null });
+            record.Invoke(tracker, new object[] { single, "single", 1d, 100f, 1, null });
+            Assert.That(GetCurrentScore(tracker, fire, 1d), Is.EqualTo(20f).Within(0.01f));
+            Assert.That(GetCurrentScore(tracker, single, 1d), Is.EqualTo(20f).Within(0.01f));
+        }
+
+        [Test]
+        public void Tracker_ReadsBodyKillAndEffectWeightsFromSharedData()
+        {
+            UnityEngine.Object source = AssetDatabase.LoadMainAssetAtPath(
+                "Assets/SO/Match/MatchHighlightHeat.asset");
+            UnityEngine.Object heat = UnityEngine.Object.Instantiate(source);
+            try
+            {
+                SerializedObject values = new SerializedObject(heat);
+                values.FindProperty("_pistolKill").floatValue = 111f;
+                values.FindProperty("_upperBodyKillBonus").floatValue = 23f;
+                values.FindProperty("_lowerBodyKillBonus").floatValue = 17f;
+                values.FindProperty("_throwableEffect").floatValue = 47f;
+                values.ApplyModifiedPropertiesWithoutUndo();
+                object config = Activator.CreateInstance(GetRuntimeType("MatchHighlightConfig"),
+                    new object[] { null, heat });
+                object tracker = Activator.CreateInstance(GetRuntimeType("MatchHighlightTracker"), config);
+                object upper = CreateParticipant(0, "上半身");
+                object lower = CreateParticipant(1, "下半身");
+                object support = CreateParticipant(2, "有效影响");
+                object victim = CreateParticipant(3, "目标");
+                RecordKill(tracker, upper, victim, 1d, null, "Pistol", "UpperBody");
+                RecordKill(tracker, lower, victim, 1d, null, "Pistol", "LowerBody");
+                tracker.GetType().GetMethod("RecordThrowableEffect").Invoke(tracker,
+                    new object[] { support, "flash", 1d, 1, null });
+                Assert.That(GetCurrentScore(tracker, upper, 1d), Is.EqualTo(134f));
+                Assert.That(GetCurrentScore(tracker, lower, 1d), Is.EqualTo(128f));
+                Assert.That(GetCurrentScore(tracker, support, 1d), Is.EqualTo(47f));
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(heat);
+            }
         }
 
         [Test]
@@ -1575,10 +1644,12 @@ namespace GunDemo.Tests
             object killer,
             object victim,
             double occurredAt,
-            object actor = null)
+            object actor = null,
+            string categoryName = "Pistol",
+            string bodyPartName = null)
         {
             Type categoryType = GetRuntimeType("WeaponCategory");
-            object pistol = Enum.Parse(categoryType, "Pistol");
+            object pistol = Enum.Parse(categoryType, categoryName);
             Type nullableCategory = typeof(Nullable<>).MakeGenericType(categoryType);
             Type eventType = GetRuntimeType("KillAwardedEvent");
             Type[] signature = actor == null ? new[]
@@ -1617,6 +1688,12 @@ namespace GunDemo.Tests
                 pistol, 8f, occurredAt, 0, actor
             };
             object killEvent = constructor.Invoke(args);
+            if (bodyPartName != null)
+            {
+                object bodyPart = Enum.Parse(GetRuntimeType("BodyPart"), bodyPartName);
+                return (bool)tracker.GetType().GetMethod("RecordResolvedKill").Invoke(
+                    tracker, new[] { killEvent, bodyPart });
+            }
             return (bool)tracker.GetType().GetMethod("RecordKill").Invoke(
                 tracker,
                 new[] { killEvent });

@@ -1,11 +1,14 @@
 using System;
 using UnityEngine;
 using UnityEngine.AI;
+using Unity.Profiling;
 
 [DefaultExecutionOrder(-50)]
 [DisallowMultipleComponent]
 public sealed class AIPlayerCtrl : MonoBehaviour, IAIDifficultyControl, ISignalDecisionReceiver
 {
+    private static readonly ProfilerMarker ThrowableAimMarker =
+        new ProfilerMarker("GunDemo.AI.ThrowableAim");
     private const float ModeInteractionRadius = 3.5f;
     private const float ModeInteractionRetryInterval = 0.25f;
     private const float WorldInteractionRetryInterval = 0.35f;
@@ -1035,6 +1038,16 @@ public sealed class AIPlayerCtrl : MonoBehaviour, IAIDifficultyControl, ISignalD
         intent.LookPosition = transform.position + away.normalized * 4f + Vector3.up * 1.3f;
     }
 
+    private void CancelHeldThrowable()
+    {
+        if (_throwableCtrl.IsThrowing)
+        {
+            Send(GJInputAction.Aim, PlayerInputPhase.Started, Vector2.zero);
+        }
+        _aiThrowableHeld = false;
+        _aiThrowableAim = Vector3.zero;
+    }
+
     private void TickThrowableUse(AIIntent intent)
     {
         if (!_throwableCtrl || !_throwableCtrl.IsPrepared || !IsAlive)
@@ -1047,9 +1060,7 @@ public sealed class AIPlayerCtrl : MonoBehaviour, IAIDifficultyControl, ISignalD
         {
             if (_aiThrowableHeld)
             {
-                _throwableCtrl.TryCancelThrowAndRestoreWeapon();
-                _aiThrowableHeld = false;
-                _aiThrowableAim = Vector3.zero;
+                CancelHeldThrowable();
             }
             return;
         }
@@ -1058,9 +1069,7 @@ public sealed class AIPlayerCtrl : MonoBehaviour, IAIDifficultyControl, ISignalD
             if (!_throwableCtrl.IsThrowing || _world.HasVisibleThrowable ||
                 intent.Target == null || !intent.Target.Actor)
             {
-                _throwableCtrl.TryCancelThrowAndRestoreWeapon();
-                _aiThrowableHeld = false;
-                _aiThrowableAim = Vector3.zero;
+                CancelHeldThrowable();
                 return;
             }
             if (_aiThrowableAim == Vector3.zero && _throwableCtrl.CanPredictHeldThrow &&
@@ -1085,8 +1094,7 @@ public sealed class AIPlayerCtrl : MonoBehaviour, IAIDifficultyControl, ISignalD
             }
             else if (_aiThrowableAim == Vector3.zero && Time.time >= _aiThrowableReleaseTime)
             {
-                _throwableCtrl.TryCancelThrowAndRestoreWeapon();
-                _aiThrowableHeld = false;
+                CancelHeldThrowable();
             }
             return;
         }
@@ -1130,33 +1138,36 @@ public sealed class AIPlayerCtrl : MonoBehaviour, IAIDifficultyControl, ISignalD
 
     private bool TryFindThrowableAim(AITrackedTarget target, out Vector3 bestDirection)
     {
-        bestDirection = Vector3.zero;
-        if (target == null || !target.Actor)
+        using (ThrowableAimMarker.Auto())
         {
-            return false;
-        }
-        Vector3 origin = transform.position + Vector3.up * 1.15f;
-        Vector3 targetPosition = target.Actor.transform.position + Vector3.up * 1.0f;
-        Vector3 targetDirection = (targetPosition - origin).normalized;
-        Vector3 pitchAxis = Vector3.Cross(Vector3.up, targetDirection).normalized;
-        if (pitchAxis.sqrMagnitude < 0.001f) return false;
-        float bestMiss = float.PositiveInfinity;
-        for (int yaw = -8; yaw <= 8; yaw += 8)
-        {
-            for (int pitch = -45; pitch <= 35; pitch += 8)
+            bestDirection = Vector3.zero;
+            if (target == null || !target.Actor)
             {
-                Vector3 direction = Quaternion.AngleAxis(yaw, Vector3.up) *
-                    (Quaternion.AngleAxis(pitch, pitchAxis) * targetDirection);
-                if (!_throwableCtrl.TryPredictHeldThrow(direction, out Vector3 landing, out float radius))
-                    continue;
-                float miss = (landing - targetPosition).sqrMagnitude;
-                if (miss >= bestMiss || miss > radius * radius ||
-                    (landing - origin).sqrMagnitude < radius * radius) continue;
-                bestMiss = miss;
-                bestDirection = direction;
+                return false;
             }
+            Vector3 origin = transform.position + Vector3.up * 1.15f;
+            Vector3 targetPosition = target.Actor.transform.position + Vector3.up * 1.0f;
+            Vector3 targetDirection = (targetPosition - origin).normalized;
+            Vector3 pitchAxis = Vector3.Cross(Vector3.up, targetDirection).normalized;
+            if (pitchAxis.sqrMagnitude < 0.001f) return false;
+            float bestMiss = float.PositiveInfinity;
+            for (int yaw = -8; yaw <= 8; yaw += 8)
+            {
+                for (int pitch = -45; pitch <= 35; pitch += 8)
+                {
+                    Vector3 direction = Quaternion.AngleAxis(yaw, Vector3.up) *
+                        (Quaternion.AngleAxis(pitch, pitchAxis) * targetDirection);
+                    if (!_throwableCtrl.TryPredictHeldThrow(direction, out Vector3 landing, out float radius))
+                        continue;
+                    float miss = (landing - targetPosition).sqrMagnitude;
+                    if (miss >= bestMiss || miss > radius * radius ||
+                        (landing - origin).sqrMagnitude < radius * radius) continue;
+                    bestMiss = miss;
+                    bestDirection = direction;
+                }
+            }
+            return bestDirection != Vector3.zero;
         }
-        return bestDirection != Vector3.zero;
     }
     private void ApplyEmptyWeaponApproach(ref AIIntent intent)
     {

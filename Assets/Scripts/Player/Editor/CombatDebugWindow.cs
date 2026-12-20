@@ -19,10 +19,37 @@ public sealed class CombatDebugWindow : EditorWindow
         GetWindow<CombatDebugWindow>("战斗调试");
     }
 
+    [MenuItem("工具/Gun Demo/对局/全场最佳热度数据")]
+    private static void SelectHighlightHeatData()
+    {
+        MatchHighlightHeatData data = AssetDatabase.LoadAssetAtPath<MatchHighlightHeatData>(
+            MatchHighlightHeatData.AssetPath);
+        Selection.activeObject = data;
+        EditorGUIUtility.PingObject(data);
+    }
+
     private void OnGUI()
     {
         _scrollPosition = EditorGUILayout.BeginScrollView(_scrollPosition);
         DrawDefaultModelSelection();
+        if (GUILayout.Button("打开全场最佳热度数据", GUILayout.ExpandWidth(false)))
+        {
+            SelectHighlightHeatData();
+        }
+        GUILayout.Space(8f);
+        GUILayout.Label("性能监测", EditorStyles.boldLabel);
+        bool monitoring = CombatResourceMonitor.IsEnabled;
+        if (GUILayout.Button(monitoring ? "关闭资源监测" : "开启资源监测",
+            GUILayout.ExpandWidth(false)))
+        {
+            CombatResourceMonitor.SetEnabled(!monitoring);
+        }
+        EditorGUILayout.HelpBox(monitoring
+                ? CombatResourceMonitor.IsActive
+                    ? "比赛监测中。停止 Play Mode 后在 Console 输出慢帧、内存、GC、资源加载及对象池创建耗时。"
+                    : "监测已开启，会在下一场比赛开始时自动采样。"
+                : "开启后会在比赛开始时记录慢帧和资源占用，退出 Play Mode 时输出结果。",
+            MessageType.None);
         GUILayout.Space(8f);
         EditorGUILayout.HelpBox("以下临时调试按钮仅在 Play 模式使用；生成的 AI 不受场景复活区管理。", MessageType.Info);
         using (new EditorGUI.DisabledScope(!EditorApplication.isPlaying))

@@ -130,6 +130,9 @@ public sealed class MatchReplayInstructionStream : IList<MatchReplayInstruction>
     [SerializeField] private List<GameplayOperation> _operations = new List<GameplayOperation>();
     [SerializeField] private List<GameplayMatchLifecycleState> _lifecycles = new List<GameplayMatchLifecycleState>();
 
+    [SerializeField] private List<MatchReplayParticipantEvent> _participantEvents = new List<MatchReplayParticipantEvent>();
+    internal IReadOnlyList<MatchReplayParticipantEvent> ParticipantEvents => _participantEvents;
+
     [NonSerialized] private Dictionary<Stamp, int> _stampIndices;
     [NonSerialized] private Dictionary<Clock, int> _clockIndices;
     [NonSerialized] private Dictionary<Route, int> _routeIndices;
@@ -207,6 +210,14 @@ public sealed class MatchReplayInstructionStream : IList<MatchReplayInstruction>
         Append(stamp, MatchReplayInstructionKind.Lifecycle, -1, clock, payload);
     }
 
+    public void AddParticipantChange(MatchReplayTimestamp stamp, MatchParticipantChange change,
+        GameplaySimulationStep clock)
+    {
+        int payload = _participantEvents.Count;
+        _participantEvents.Add(new MatchReplayParticipantEvent { Change = change });
+        Append(stamp, MatchReplayInstructionKind.ParticipantChange, change.Slot, clock, payload);
+    }
+
     public MatchReplayInstructionStream CreateSnapshot()
     {
         MatchReplayInstructionStream result = new MatchReplayInstructionStream
@@ -227,6 +238,10 @@ public sealed class MatchReplayInstructionStream : IList<MatchReplayInstruction>
             GameplayOperation operation = _operations[i];
             operation = CloneOperation(operation);
             result._operations.Add(operation);
+        }
+        for (int i = 0; i < _participantEvents.Count; i++)
+        {
+            result._participantEvents.Add(_participantEvents[i].Copy());
         }
         for (int i = 0; i < _lifecycles.Count; i++) result._lifecycles.Add(CloneLifecycle(_lifecycles[i]));
         return result;
@@ -264,6 +279,12 @@ public sealed class MatchReplayInstructionStream : IList<MatchReplayInstruction>
                 {
                     continue;
                 }
+            }
+            else if (route.Kind == MatchReplayInstructionKind.ParticipantChange)
+            {
+                MatchReplayParticipantEvent change = _participantEvents[payload];
+                payload = result._participantEvents.Count;
+                result._participantEvents.Add(change.Copy());
             }
             else if (route.Kind == MatchReplayInstructionKind.Operation)
             {
@@ -316,6 +337,10 @@ public sealed class MatchReplayInstructionStream : IList<MatchReplayInstruction>
         int payload = -1;
         switch (item.Kind)
         {
+            case MatchReplayInstructionKind.ParticipantChange:
+                payload = _participantEvents.Count;
+                _participantEvents.Add(item.ParticipantEvent.Copy());
+                break;
             case MatchReplayInstructionKind.Operation:
                 GameplayOperation operation = item.Operation;
                 operation = CloneOperation(operation);
@@ -359,6 +384,7 @@ public sealed class MatchReplayInstructionStream : IList<MatchReplayInstruction>
         _continuations.Clear();
         _operations.Clear();
         _lifecycles.Clear();
+        _participantEvents.Clear();
         _stampIndices?.Clear();
         _clockIndices?.Clear();
         _routeIndices?.Clear();
@@ -549,6 +575,9 @@ public sealed class MatchReplayInstructionStream : IList<MatchReplayInstruction>
         }
         switch (route.Kind)
         {
+            case MatchReplayInstructionKind.ParticipantChange:
+                result.ParticipantEvent = _participantEvents[record.Payload];
+                break;
             case MatchReplayInstructionKind.Operation:
                 GameplayOperation operation = _operations[record.Payload];
                 operation = CloneOperation(operation);

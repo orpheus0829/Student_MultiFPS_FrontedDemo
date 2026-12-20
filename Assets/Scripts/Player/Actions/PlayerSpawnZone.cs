@@ -45,6 +45,7 @@ public sealed class PlayerSpawnZone : MonoBehaviour
     {
         public PlayerLifeCtrl Life;
         public float RemainingTime;
+        public int QueueOrder;
     }
 
     public event Action<CharacterHealth, int> Spawned;
@@ -73,6 +74,7 @@ public sealed class PlayerSpawnZone : MonoBehaviour
     private readonly Dictionary<CharacterHealth, GameObject> _living =
         new Dictionary<CharacterHealth, GameObject>();
     private readonly List<RespawnRequest> _respawnQueue = new List<RespawnRequest>();
+    private int _nextRespawnOrder;
     private ResourceMgr _resources;
     private bool _isClosing;
     private bool _matchControlActive;
@@ -154,7 +156,7 @@ public sealed class PlayerSpawnZone : MonoBehaviour
             if (!life || !life.IsDead || !life.AutoRespawnEnabled ||
                 life.SpawnZone != this)
             {
-                _respawnQueue.RemoveAt(i);
+                RemoveRespawnAt(i);
                 continue;
             }
 
@@ -164,7 +166,7 @@ public sealed class PlayerSpawnZone : MonoBehaviour
                 continue;
             }
 
-            _respawnQueue.RemoveAt(i);
+            RemoveRespawnAt(i);
             life.TryRespawnFromSpawnZone(this);
         }
     }
@@ -172,7 +174,7 @@ public sealed class PlayerSpawnZone : MonoBehaviour
     private void OnDestroy()
     {
         _isClosing = true;
-        _respawnQueue.Clear();
+        ClearRespawns();
         foreach (GameObject instance in _instances)
         {
             if (instance)
@@ -310,7 +312,7 @@ public sealed class PlayerSpawnZone : MonoBehaviour
 
     public void EndMatchControl()
     {
-        _respawnQueue.Clear();
+        ClearRespawns();
         if (!_matchControlActive)
         {
             return;
@@ -329,21 +331,20 @@ public sealed class PlayerSpawnZone : MonoBehaviour
             return false;
         }
 
-        for (int i = 0; i < _respawnQueue.Count; i++)
+        float remaining = Mathf.Max(0f, delay);
+        RespawnRequest request = FindRespawn(life);
+        if (request == null)
         {
-            RespawnRequest request = _respawnQueue[i];
-            if (request != null && request.Life == life)
-            {
-                request.RemainingTime = Mathf.Max(0f, delay);
-                return true;
-            }
+            // 队首离开时，后续请求的顺序标识仍然有效。
+            request = new RespawnRequest { Life = life, QueueOrder = _nextRespawnOrder++ };
+            _respawnQueue.Add(request);
         }
-
-        _respawnQueue.Add(new RespawnRequest
+        else if (request.RemainingTime == remaining)
         {
-            Life = life,
-            RemainingTime = Mathf.Max(0f, delay)
-        });
+            return true;
+        }
+        request.RemainingTime = remaining;
+        life.NotifyRespawnScheduleChanged();
         return true;
     }
 
@@ -354,16 +355,26 @@ public sealed class PlayerSpawnZone : MonoBehaviour
 
     public float GetRespawnRemaining(PlayerLifeCtrl life)
     {
+        return FindRespawn(life)?.RemainingTime ?? -1f;
+    }
+
+    public int GetRespawnQueueOrder(PlayerLifeCtrl life)
+    {
+        return FindRespawn(life)?.QueueOrder ?? -1;
+    }
+
+    private RespawnRequest FindRespawn(PlayerLifeCtrl life)
+    {
         for (int i = 0; i < _respawnQueue.Count; i++)
         {
             RespawnRequest request = _respawnQueue[i];
             if (request != null && request.Life == life)
             {
-                return request.RemainingTime;
+                return request;
             }
         }
 
-        return -1f;
+        return null;
     }
 
     public void CancelRespawn(PlayerLifeCtrl life)
@@ -377,55 +388,34 @@ public sealed class PlayerSpawnZone : MonoBehaviour
         {
             if (_respawnQueue[i] == null || _respawnQueue[i].Life == life)
             {
-                _respawnQueue.RemoveAt(i);
+                RemoveRespawnAt(i);
             }
         }
     }
 
     public bool RestoreRespawnRequest(PlayerLifeCtrl life, float remainingTime)
     {
-        if (!life || !life.IsDead || !life.AutoRespawnEnabled || life.SpawnZone != this)
+        if (_isClosing || !life || !life.IsDead || !life.AutoRespawnEnabled || life.SpawnZone != this)
         {
             return false;
         }
 
         CancelRespawn(life);
-        _respawnQueue.Add(new RespawnRequest
-        {
-            Life = life,
-            RemainingTime = Mathf.Max(0f, remainingTime)
-        });
-        return true;
+        return EnqueueRespawn(life, remainingTime);
     }
 
-    public void AppendRespawnSnapshot(List<MatchReplayRespawnRequestState> target)
+    private void RemoveRespawnAt(int index)
     {
-        if (target == null || _respawnQueue.Count == 0)
+        PlayerLifeCtrl life = _respawnQueue[index]?.Life;
+        _respawnQueue.RemoveAt(index);
+        if (life && life.SpawnZone == this) life.NotifyRespawnScheduleChanged();
+    }
+
+    private void ClearRespawns()
+    {
+        for (int i = _respawnQueue.Count - 1; i >= 0; i--)
         {
-            return;
-        }
-
-        string zoneId = GameplaySimulation.GetObjectId(gameObject);
-        for (int i = 0; i < _respawnQueue.Count; i++)
-        {
-            RespawnRequest request = _respawnQueue[i];
-            if (request == null || !request.Life)
-            {
-                continue;
-            }
-
-            int actorSlot = GameplaySimulation.GetActorSlot(request.Life);
-            if (actorSlot < 0)
-            {
-                continue;
-            }
-
-            target.Add(new MatchReplayRespawnRequestState
-            {
-                ZoneObjectId = zoneId,
-                ActorSlot = actorSlot,
-                RemainingTime = request.RemainingTime
-            });
+            RemoveRespawnAt(i);
         }
     }
 
@@ -696,7 +686,7 @@ public sealed class PlayerSpawnZone : MonoBehaviour
 
     private void ReleaseAllInstances()
     {
-        _respawnQueue.Clear();
+        ClearRespawns();
         foreach (GameObject instance in _instances)
         {
             if (instance)

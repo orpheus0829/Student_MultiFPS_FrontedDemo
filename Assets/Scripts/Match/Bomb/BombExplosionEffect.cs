@@ -7,27 +7,16 @@ public sealed class BombExplosionEffect : MonoBehaviour
     private readonly List<Material> _runtimeMaterials = new List<Material>();
     private Texture2D _particleTexture;
     private Light _flashLight;
-    private float _flashRemaining;
+    private float _flashStartedAt;
 
     private void Update()
     {
-        if (!GameplaySimulation.BeginStep(this, nameof(Update)))
-        {
-            return;
-        }
-        if (!_flashLight || _flashRemaining <= 0f)
-        {
-            return;
-        }
-
-        _flashRemaining = Mathf.Max(0f, _flashRemaining - GameplaySimulation.DeltaTime(this));
-        float normalized = _flashRemaining / 0.45f;
+        if (!_flashLight || !_flashLight.enabled) return;
+        float elapsed = GameplaySimulation.Time(this) - _flashStartedAt;
+        float normalized = Mathf.Clamp01(1f - elapsed / 0.45f);
         _flashLight.intensity = 26000f * normalized * normalized;
         _flashLight.range = Mathf.Lerp(12f, 38f, normalized);
-        if (_flashRemaining <= 0f)
-        {
-            _flashLight.enabled = false;
-        }
+        if (normalized <= 0f) _flashLight.enabled = false;
     }
 
     private void OnDestroy()
@@ -54,8 +43,9 @@ public sealed class BombExplosionEffect : MonoBehaviour
             UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(root, GameplaySimulation.GetScene(owner));
         }
         root.transform.position = worldPosition + Vector3.up * 0.3f;
-        BombExplosionEffect effect = root.AddComponent<BombExplosionEffect>();        ThrowableEffectLifetime.Attach(root, 6f, owner, "throwable_explosion");
+        BombExplosionEffect effect = root.AddComponent<BombExplosionEffect>();
         effect.Build(Mathf.Max(0.01f, scale));
+        ThrowableEffectLifetime.Attach(root, 6f, owner, "throwable_explosion");
     }
 
     private void Build(float scale)
@@ -207,7 +197,7 @@ public sealed class BombExplosionEffect : MonoBehaviour
         _flashLight.intensity = 26000f * scale;
         _flashLight.range = 38f * scale;
         _flashLight.shadows = LightShadows.None;
-        _flashRemaining = 0.45f;
+        _flashStartedAt = GameplaySimulation.Time(this);
     }
 
     private Material CreateMaterial(string materialName, Color color)

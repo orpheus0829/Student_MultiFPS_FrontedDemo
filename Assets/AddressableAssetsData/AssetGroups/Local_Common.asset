@@ -473,6 +473,13 @@ MonoBehaviour:
     - type.data
     - type.ui
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 98909269c6f2430f9ef3649fb117f1a1
+    m_Address: match.highlight.heat.data
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - type.data
+    - type.match
+    FlaggedDuringContentUpdateRestriction: 0
   m_ReadOnly: 0
   m_Settings: {fileID: 11400000, guid: 06debe68969ca7c418c169a0a1ed168b, type: 2}
   m_SchemaSet:

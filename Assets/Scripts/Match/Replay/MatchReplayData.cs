@@ -116,12 +116,7 @@ public sealed class MatchReplayClip
     public bool TryUpgradeForPlayback()
     {
         if (Version == CurrentVersion) return IsValid;
-        if (Version == 24)
-        {
-            Version = CurrentVersion;
-            return IsValid;
-        }
-        if (Version == 23)
+        if (Version >= 23 && Version <= 25)
         {
             Version = CurrentVersion;
             return IsValid;
@@ -144,7 +139,6 @@ public sealed class MatchReplayClip
                 sequence.Source != null && sequence.Source.Contains("|BulletImpactCtrl|BulletImpactCtrl.await."));
         }
         Instructions = upgraded;
-        Version = 23;
         Version = CurrentVersion;
         return IsValid;
     }
@@ -171,3 +165,4 @@ public sealed class LocalMatchReplayTransport : IMatchReplayTransport
         return clip != null && clip.IsValid;
     }
 }
+

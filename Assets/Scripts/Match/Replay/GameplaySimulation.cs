@@ -118,6 +118,7 @@ public sealed class GameplaySimulationContext
 
     private readonly Dictionary<GameObject, string> _objectIds = new Dictionary<GameObject, string>();
     private readonly Dictionary<string, GameObject> _objects = new Dictionary<string, GameObject>();
+    private MatchReplayWorldPath.Index _mapPaths;
     private readonly Dictionary<int, GameObject> _actors = new Dictionary<int, GameObject>();
     private readonly Dictionary<GameObject, int> _teams = new Dictionary<GameObject, int>();
     private readonly Dictionary<string, MethodInfo> _methods = new Dictionary<string, MethodInfo>();
@@ -145,6 +146,8 @@ public sealed class GameplaySimulationContext
 
     public Scene Scene { get; private set; }
     public bool IsReplay { get; private set; }
+    public bool UsesSceneMap { get; set; }
+    public bool UsesLegacyTiming => IsReplay && !UsesSceneMap;
     public bool IsBootstrapping { get; set; }
     public bool AuthoritativeActorStates { get; set; }
     public bool AsyncContinuationsCancelled { get { return _continuationsCancelled; } }
@@ -477,18 +480,31 @@ public sealed class GameplaySimulationContext
         }
         List<int> indices = new List<int>();
         Transform current = instance.transform;
+        string ancestorId = "world";
         while (current)
         {
             if (_objectIds.TryGetValue(current.gameObject, out string rootId))
             {
-                string childId = rootId + BuildChildPath(indices);
-                RegisterObject(childId, instance);
-                return childId;
+                ancestorId = rootId;
+                break;
             }
             indices.Add(current.GetSiblingIndex());
             current = current.parent;
         }
-        string id = "world" + BuildChildPath(indices);
+        // Explicit actor, spawn and service IDs always own their numeric child paths.
+        // A previously referenced map ancestor must not change how its child is addressed.
+        if (UsesSceneMap && !IsReplay && instance.scene == Scene &&
+            (!current || ancestorId.StartsWith(MatchReplayWorldPath.Prefix, StringComparison.Ordinal)))
+        {
+            _mapPaths ??= new MatchReplayWorldPath.Index(Scene.GetRootGameObjects(), null, true);
+            string mapId = _mapPaths.GetObjectId(instance.transform);
+            if (!string.IsNullOrEmpty(mapId))
+            {
+                RegisterObject(mapId, instance);
+                return mapId;
+            }
+        }
+        string id = ancestorId + BuildChildPath(indices);
         RegisterObject(id, instance);
         return id;
     }
@@ -523,7 +539,7 @@ public sealed class GameplaySimulationContext
         }
         if (!current && parts[0] == "world")
         {
-            if (IsReplay || parts.Length < 2 || !int.TryParse(parts[1], out int rootIndex))
+            if (IsReplay || UsesSceneMap || parts.Length < 2 || !int.TryParse(parts[1], out int rootIndex))
             {
                 return null;
             }
@@ -929,16 +945,22 @@ public static class GameplaySimulation
 
     public static bool IsExcludedWorldObject(GameObject instance)
     {
-        return instance.GetComponent<PlayerMoveCtrl>() ||
-            instance.GetComponent<PlayerControlAuthorityCtrl>() || instance.GetComponent<MatchManager>() ||
-            instance.GetComponent<MatchPostGameStage>() || instance.GetComponent<PlayerRequiredEnvironmentCtrl>() ||
-            instance.GetComponent<Canvas>() ||
-            instance.GetComponent<Camera>() || instance.GetComponent<UnityEngine.EventSystems.EventSystem>() ||
-            instance.GetComponent<TacticalSignalMgr>() || instance.GetComponent<WeaponProjectileCtrl>() ||
-            instance.GetComponent<BulletImpactVisual>() || instance.GetComponent<BloodMistVisual>() ||
-            instance.GetComponent<DroppedEquipmentEntity>() || instance.GetComponent<BombEntity>() ||
-            instance.GetComponent<GameplayMatchLifecycle>() ||
-            instance.GetComponent<GameplaySimulationPhysicsDriver>();
+        if (!instance.TryGetComponent<Behaviour>(out _))
+        {
+            return false;
+        }
+        return instance.TryGetComponent<ThrowableEffectLifetime>(out _) ||
+            instance.TryGetComponent<ThrowableEffectBase>(out _) ||
+            instance.TryGetComponent<IncendiaryFlameSpreadVisual>(out _) ||
+            instance.TryGetComponent<WeaponProjectileCtrl>(out _) ||
+            instance.TryGetComponent<BulletImpactVisual>(out _) || instance.TryGetComponent<BloodMistVisual>(out _) ||
+            instance.TryGetComponent<DroppedEquipmentEntity>(out _) || instance.TryGetComponent<BombEntity>(out _) ||
+            instance.TryGetComponent<PlayerMoveCtrl>(out _) || instance.TryGetComponent<PlayerControlAuthorityCtrl>(out _) ||
+            instance.TryGetComponent<MatchManager>(out _) || instance.TryGetComponent<MatchPostGameStage>(out _) ||
+            instance.TryGetComponent<PlayerRequiredEnvironmentCtrl>(out _) || instance.TryGetComponent<Canvas>(out _) ||
+            instance.TryGetComponent<Camera>(out _) || instance.TryGetComponent<UnityEngine.EventSystems.EventSystem>(out _) ||
+            instance.TryGetComponent<TacticalSignalMgr>(out _) || instance.TryGetComponent<GameplayMatchLifecycle>(out _) ||
+            instance.TryGetComponent<GameplaySimulationPhysicsDriver>(out _);
     }
 
     public static bool BeginStep(Component owner, string methodName)

@@ -1,7 +1,6 @@
-using System.Collections;
 using System.Collections.Generic;
-using System.Threading.Tasks;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 [DisallowMultipleComponent]
 public abstract class ThrowableEffectBase : MonoBehaviour, IThrowableEffect
@@ -33,6 +32,7 @@ public abstract class ThrowableEffectBase : MonoBehaviour, IThrowableEffect
     private ThrowableWeaponDefinitionSO _definition;
     private PlayerInfo _instigator;
     private bool _hasDetonated;
+    private float _detonateAt;
     private GameObject _warningIconObject;
     private SpriteRenderer _warningIconRenderer;
     private GameObject _warningArrowObject;
@@ -70,6 +70,16 @@ public abstract class ThrowableEffectBase : MonoBehaviour, IThrowableEffect
         SetWarningIconVisible(false);
     }
 
+    public static bool HasActiveEffects(Scene scene)
+    {
+        for (int i = 0; i < ActiveEffects.Count; i++)
+        {
+            ThrowableEffectBase effect = ActiveEffects[i];
+            if (effect && effect._definition && GameplaySimulation.GetScene(effect) == scene) return true;
+        }
+        return false;
+    }
+
     public void DetonateFromImpact()
     {
         DetonateNow();
@@ -81,7 +91,8 @@ public abstract class ThrowableEffectBase : MonoBehaviour, IThrowableEffect
         for (int index = snapshot.Length - 1; index >= 0; index--)
         {
             ThrowableEffectBase effect = snapshot[index];
-            if (!effect || !effect.isActiveAndEnabled || effect._hasDetonated) continue;
+            if (!effect || !effect.isActiveAndEnabled || effect._hasDetonated || !effect._definition) continue;
+            if (source ? !GameplaySimulation.SameWorld(effect, source) : GameplaySimulation.IsReplay(effect)) continue;
             Vector3 offset = effect.transform.position - origin;
             float distance = offset.magnitude;
             if (distance > radius || !HasClearImpactPath(
@@ -90,10 +101,16 @@ public abstract class ThrowableEffectBase : MonoBehaviour, IThrowableEffect
             effect.DetonateFromImpact();
         }
     }
+
+    protected virtual void Update()
+    {
+        if (_definition && !_hasDetonated && GameplaySimulation.Time(this) >= _detonateAt) DetonateNow();
+    }
+
     protected virtual void LateUpdate()
     {
         RefreshWarningIcon();
-        if (!_hasDetonated && Definition && _rigidbody && !_rigidbody.isKinematic &&
+        if (!_hasDetonated && Definition && _rigidbody && !_rigidbody.isKinematic && !GameplaySimulation.IsReplay(this) &&
             _rigidbody.linearVelocity.sqrMagnitude > 0.01f && Time.time >= _nextThrowableObservationTime)
         {
             AIThrowableBus.Emit(transform.position, Definition.EffectType, transform);
@@ -193,7 +210,7 @@ public abstract class ThrowableEffectBase : MonoBehaviour, IThrowableEffect
         {
             viewCamera = Camera.main;
         }
-        if (!viewCamera || !viewCamera.isActiveAndEnabled)
+        if (!viewCamera || !viewCamera.isActiveAndEnabled || !GameplaySimulation.SameWorld(this, viewCamera))
         {
             SetWarningIconVisible(false);
             return;
@@ -245,10 +262,8 @@ public abstract class ThrowableEffectBase : MonoBehaviour, IThrowableEffect
 
     private void SetWarningIconVisible(bool visible)
     {
-        if (_warningIconRenderer)
-        {
-            _warningIconRenderer.enabled = visible;
-        }
+        if (_warningIconRenderer) _warningIconRenderer.enabled = visible;
+        if (_warningArrowRenderer) _warningArrowRenderer.enabled = visible;
     }
     private void UpdateWarningIconPosition()
     {
@@ -288,7 +303,7 @@ public abstract class ThrowableEffectBase : MonoBehaviour, IThrowableEffect
 
     private bool IsWarningIconOccluded(Camera viewCamera, Vector3 direction, float distance)
     {
-        int hitCount = Physics.RaycastNonAlloc(viewCamera.transform.position, direction,
+        int hitCount = GameplaySimulationPhysics.RaycastNonAlloc(this, viewCamera.transform.position, direction,
             _warningVisibilityHits, distance, Physics.DefaultRaycastLayers,
             QueryTriggerInteraction.Ignore);
         Transform cameraRoot = viewCamera.transform.root;
@@ -317,7 +332,6 @@ public abstract class ThrowableEffectBase : MonoBehaviour, IThrowableEffect
             return;
         }
 
-        StopAllCoroutines();
         _definition = definition;
         _instigator = instigator;
         _hasDetonated = false;
@@ -332,7 +346,7 @@ public abstract class ThrowableEffectBase : MonoBehaviour, IThrowableEffect
         _rigidbody.linearVelocity = velocity;
         _rigidbody.angularVelocity = Vector3.zero;
         IgnoreInstigatorCollisions();
-        StartCoroutine(DetonateAfterFuse());
+        _detonateAt = GameplaySimulation.Time(this) + Mathf.Max(0f, GetFuseDuration());
     }
 
     protected void ApplyRadiusDamage(float damageScale = 1f)
@@ -436,9 +450,11 @@ public abstract class ThrowableEffectBase : MonoBehaviour, IThrowableEffect
                 continue;
             }
 
-            if (applyEffect(target))
+            if (applyEffect(target) && !GameplaySimulation.IsReplay(this))
             {
                 NotifyEffectAppliedToTeammate(target);
+                CombatDamage.RaiseThrowableEffectApplied(
+                    _instigator, target.PlayerInfo, _definition.Basic.WeaponId);
                 if (_instigator && target.PlayerInfo &&
                     CombatDamage.CanCreditKill(_instigator, target.PlayerInfo) &&
                     _instigator.TryGetComponent(out CombatScore score))
@@ -493,7 +509,7 @@ public abstract class ThrowableEffectBase : MonoBehaviour, IThrowableEffect
             return true;
         }
 
-        int hitCount = Physics.RaycastNonAlloc(viewCamera.transform.position, toEffect / distance,
+        int hitCount = GameplaySimulationPhysics.RaycastNonAlloc(this, viewCamera.transform.position, toEffect / distance,
             _effectVisibilityHits, distance, Physics.DefaultRaycastLayers,
             QueryTriggerInteraction.Ignore);
         Transform cameraRoot = viewCamera.transform.root;
@@ -518,7 +534,7 @@ public abstract class ThrowableEffectBase : MonoBehaviour, IThrowableEffect
     {
         _effectTargets.Clear();
         _effectTargetSet.Clear();
-        int overlapCount = Physics.OverlapSphereNonAlloc(transform.position, radius,
+        int overlapCount = GameplaySimulationPhysics.OverlapSphereNonAlloc(this, transform.position, radius,
             _effectOverlapColliders, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Collide);
         for (int index = 0; index < overlapCount; index++)
         {
@@ -551,7 +567,7 @@ public abstract class ThrowableEffectBase : MonoBehaviour, IThrowableEffect
             return true;
         }
 
-        int hitCount = Physics.RaycastNonAlloc(origin, direction / distance, _effectVisibilityHits,
+        int hitCount = GameplaySimulationPhysics.RaycastNonAlloc(this, origin, direction / distance, _effectVisibilityHits,
             distance, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Collide);
         float nearestDistance = float.PositiveInfinity;
         Transform nearestTransform = null;
@@ -624,6 +640,10 @@ public abstract class ThrowableEffectBase : MonoBehaviour, IThrowableEffect
         {
             return;
         }
+        // 只记录真正的引爆时刻，避免模拟碰撞与引线各引爆一次。
+        GameplaySimulationContext simulation = GameplaySimulation.GetContext(this);
+        if (simulation != null && !simulation.UsesLegacyTiming &&
+            !GameplaySimulation.BeginStep(this, nameof(DetonateNow))) return;
         _hasDetonated = true;
         DroppedEquipmentEntity.ApplyAreaImpact(
             transform.position, _definition.EffectRadius,
@@ -634,13 +654,13 @@ public abstract class ThrowableEffectBase : MonoBehaviour, IThrowableEffect
         Detonate();
     }
 
-    private static bool HasClearImpactPath(
+    internal static bool HasClearImpactPath(
         Vector3 origin, Vector3 target, Transform targetRoot, Transform sourceRoot)
     {
         Vector3 offset = target - origin;
         float distance = offset.magnitude;
         if (distance <= 0.001f) return true;
-        RaycastHit[] hits = Physics.RaycastAll(origin, offset / distance, distance + 0.02f,
+        RaycastHit[] hits = GameplaySimulationPhysics.RaycastAll(targetRoot, origin, offset / distance, distance + 0.02f,
             Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
         float nearestDistance = float.PositiveInfinity;
         Transform nearestTransform = null;
@@ -786,12 +806,6 @@ public abstract class ThrowableEffectBase : MonoBehaviour, IThrowableEffect
     }
 
     protected abstract void Detonate();
-
-    private IEnumerator DetonateAfterFuse()
-    {
-        yield return new WaitForSeconds(GetFuseDuration());
-        DetonateNow();
-    }
 
     private void ApplyElasticityToColliders()
     {

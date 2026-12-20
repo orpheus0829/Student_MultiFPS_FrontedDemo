@@ -3,6 +3,14 @@ using System.Collections.Generic;
 using System.Threading.Tasks;
 using UnityEngine;
 
+[Serializable]
+public sealed class WeaponRespawnLoadout
+{
+    public string PrimaryResourceId;
+    public string SidearmResourceId;
+    public bool RestoreOnRespawn;
+}
+
 [DefaultExecutionOrder(-50)]
 [DisallowMultipleComponent]
 public sealed class PlayerWeaponInventoryCtrl : MonoBehaviour
@@ -40,7 +48,14 @@ public sealed class PlayerWeaponInventoryCtrl : MonoBehaviour
     private bool _restoreConfiguredLoadoutOnRespawn;
 
     public event Action<int, string> ActiveSlotChanged;
+    public event Action InventoryChanged;
     public event Action<bool> BombSelectionChanged;
+
+    private void NotifyActiveSlotChanged()
+    {
+        InventoryChanged?.Invoke();
+        ActiveSlotChanged?.Invoke(_currentIndex, CurrentWeaponResourceId);
+    }
 
     public int SlotCount
     {
@@ -192,7 +207,7 @@ public sealed class PlayerWeaponInventoryCtrl : MonoBehaviour
             _configuredPrimaryResourceId = string.Empty;
             _configuredSidearmResourceId = pistolResourceId;
             _restoreConfiguredLoadoutOnRespawn = false;
-            ActiveSlotChanged?.Invoke(_currentIndex, pistolResourceId);
+            NotifyActiveSlotChanged();
             return true;
         }
         finally
@@ -258,7 +273,7 @@ public sealed class PlayerWeaponInventoryCtrl : MonoBehaviour
             _restoreConfiguredLoadoutOnRespawn = true;
             _weaponViewCtrl?.SetWeaponModelsVisible(true);
             BombSelectionChanged?.Invoke(false);
-            ActiveSlotChanged?.Invoke(_currentIndex, primaryResourceId);
+            NotifyActiveSlotChanged();
             return true;
         }
         finally
@@ -293,6 +308,7 @@ public sealed class PlayerWeaponInventoryCtrl : MonoBehaviour
 
         _weaponResourceIds.Add(BombSlotResourceId);
         _slotCount = FirearmSlotCount + 1;
+        InventoryChanged?.Invoke();
         return true;
     }
 
@@ -313,6 +329,7 @@ public sealed class PlayerWeaponInventoryCtrl : MonoBehaviour
         bool wasSelected = bombSlot == _currentIndex;
         _weaponResourceIds.RemoveAt(bombSlot);
         _slotCount = FirearmSlotCount;
+        InventoryChanged?.Invoke();
         if (!wasSelected)
         {
             return true;
@@ -337,7 +354,7 @@ public sealed class PlayerWeaponInventoryCtrl : MonoBehaviour
         _currentIndex = nextIndex;
         _weaponViewCtrl?.SetWeaponModelsVisible(true);
         BombSelectionChanged?.Invoke(false);
-        ActiveSlotChanged?.Invoke(_currentIndex, _weaponResourceIds[_currentIndex]);
+        NotifyActiveSlotChanged();
         return true;
     }
 
@@ -444,7 +461,7 @@ public sealed class PlayerWeaponInventoryCtrl : MonoBehaviour
         }
 
         _currentIndex = slot;
-        ActiveSlotChanged?.Invoke(slot, weaponResourceId);
+        NotifyActiveSlotChanged();
         return true;
     }
 
@@ -466,7 +483,7 @@ public sealed class PlayerWeaponInventoryCtrl : MonoBehaviour
         }
 
         _currentIndex = 1;
-        ActiveSlotChanged?.Invoke(1, pistolResourceId);
+        NotifyActiveSlotChanged();
         return true;
     }
 
@@ -496,7 +513,7 @@ public sealed class PlayerWeaponInventoryCtrl : MonoBehaviour
         _currentIndex = SidearmSlot;
         _weaponViewCtrl?.SetWeaponModelsVisible(true);
         BombSelectionChanged?.Invoke(false);
-        ActiveSlotChanged?.Invoke(_currentIndex, sidearm);
+        NotifyActiveSlotChanged();
         return true;
     }
     public async Task<bool> RemoveCurrentWeaponAsync()
@@ -530,16 +547,39 @@ public sealed class PlayerWeaponInventoryCtrl : MonoBehaviour
         }
 
         _currentIndex = nextIndex;
-        ActiveSlotChanged?.Invoke(_currentIndex, _weaponResourceIds[_currentIndex]);
+        NotifyActiveSlotChanged();
         return true;
     }
 
     public void ClearPrimaryOwnership()
     {
-        if (_weaponResourceIds != null && _weaponResourceIds.Count > 0)
+        if (!string.IsNullOrEmpty(PrimaryWeaponResourceId))
         {
             _weaponResourceIds[0] = string.Empty;
+            InventoryChanged?.Invoke();
         }
+    }
+
+    public WeaponRespawnLoadout CaptureRespawnLoadout()
+    {
+        return new WeaponRespawnLoadout
+        {
+            PrimaryResourceId = _configuredPrimaryResourceId,
+            SidearmResourceId = _configuredSidearmResourceId,
+            RestoreOnRespawn = _restoreConfiguredLoadoutOnRespawn
+        };
+    }
+
+    public void RestoreRespawnLoadout(WeaponRespawnLoadout state)
+    {
+        if (state == null ||
+            (_configuredPrimaryResourceId == state.PrimaryResourceId &&
+             _configuredSidearmResourceId == state.SidearmResourceId &&
+             _restoreConfiguredLoadoutOnRespawn == state.RestoreOnRespawn)) return;
+        _configuredPrimaryResourceId = state.PrimaryResourceId;
+        _configuredSidearmResourceId = state.SidearmResourceId;
+        _restoreConfiguredLoadoutOnRespawn = state.RestoreOnRespawn;
+        InventoryChanged?.Invoke();
     }
 
     public async Task<bool> RestoreConfiguredLoadoutAsync()
@@ -671,7 +711,7 @@ public sealed class PlayerWeaponInventoryCtrl : MonoBehaviour
         _weaponActionCtrl.CancelCurrentAction(WeaponActionCancelReason.WeaponChanged, true);
         _weaponViewCtrl?.SetWeaponModelsVisible(!IsBombSlotResource(resourceId));
         BombSelectionChanged?.Invoke(IsBombSlotResource(resourceId));
-        ActiveSlotChanged?.Invoke(index, resourceId);
+        NotifyActiveSlotChanged();
         return true;
     }
 
@@ -710,7 +750,7 @@ public sealed class PlayerWeaponInventoryCtrl : MonoBehaviour
             _pendingIndex = -1;
             _weaponViewCtrl?.SetWeaponModelsVisible(false);
             BombSelectionChanged?.Invoke(true);
-            ActiveSlotChanged?.Invoke(_currentIndex, resourceId);
+            NotifyActiveSlotChanged();
             FinishSwitch(true);
             return;
         }
@@ -732,7 +772,7 @@ public sealed class PlayerWeaponInventoryCtrl : MonoBehaviour
         _pendingIndex = -1;
         _weaponViewCtrl?.SetWeaponModelsVisible(true);
         BombSelectionChanged?.Invoke(false);
-        ActiveSlotChanged?.Invoke(_currentIndex, resourceId);
+        NotifyActiveSlotChanged();
         _weaponActionCtrl.CancelCurrentAction(WeaponActionCancelReason.WeaponChanged, true);
         _weaponActionCtrl.TryStartAction(WeaponActionType.Equip);
     }

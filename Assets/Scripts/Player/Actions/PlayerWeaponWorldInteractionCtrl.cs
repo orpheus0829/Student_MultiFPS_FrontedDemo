@@ -68,7 +68,7 @@ public sealed class PlayerWeaponWorldInteractionCtrl : MonoBehaviour
 
     public bool IsWeaponPickupLocked
     {
-        get { return Time.time < _weaponPickupLockedUntil; }
+        get { return GameplaySimulation.Time(this) < _weaponPickupLockedUntil; }
     }
 
     public bool CanPickUpWeapon(WeaponCategory category)
@@ -250,7 +250,7 @@ public sealed class PlayerWeaponWorldInteractionCtrl : MonoBehaviour
     public async Task<bool> TryDropPrimaryForElectrocutionAsync(float pickupLockDuration)
     {
         _weaponPickupLockedUntil = Mathf.Max(_weaponPickupLockedUntil,
-            Time.time + Mathf.Max(0f, pickupLockDuration));
+            GameplaySimulation.Time(this) + Mathf.Max(0f, pickupLockDuration));
         if (IsBusy || !_inventory || !_combat || !_view)
         {
             return false;

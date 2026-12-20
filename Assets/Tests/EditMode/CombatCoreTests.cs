@@ -121,6 +121,103 @@ namespace GunDemo.Tests
         }
 
         [Test]
+        public void MatchStateBroadcastIsScopedToTheBoundActorAndStopsOnUnbind()
+        {
+            GameObject player = CreatePlayerObject("Observer", out Component health);
+            Component armor = AddComponent(player, "PlayerArmorCtrl");
+            Component inventory = AddComponent(player, "PlayerWeaponInventoryCtrl");
+            Component combat = AddComponent(player, "WeaponCombatCtrl");
+            Component info = player.GetComponent(GetRuntimeType("PlayerInfo"));
+            object participant = CreateMatchParticipant(7, 1, player.name, true, false, info, health);
+            Component manager = AddComponent(CreateObject("Manager"), "MatchManager");
+            const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
+            Type managerType = manager.GetType();
+            managerType.GetField("_matchTimelineTime", flags).SetValue(manager, 4.5d);
+            managerType.GetField("_roundIndex", flags).SetValue(manager, 3);
+            Type changeType = GetRuntimeType("MatchParticipantChange");
+            var changes = new List<object>();
+            managerType.GetEvent("ParticipantStateChanged").AddEventHandler(manager,
+                CreateResultHandler(changeType, changes.Add));
+            MethodInfo bind = managerType.GetMethod("BindParticipantState", flags);
+            bind.Invoke(manager, new[] { participant });
+            bind.Invoke(manager, new[] { participant });
+
+            CreatePlayerObject("Unbound", out Component unrelated);
+            Invoke(unrelated, "InitializeSimulationState", 100f, 30f, true);
+            Invoke(health, "InitializeSimulationState", 100f, 0f, false);
+            Invoke(armor, "EquipHelmet");
+            Invoke(armor, "EquipHelmet");
+            Invoke(inventory, "AddBombSlot");
+            Invoke(inventory, "ClearPrimaryOwnership");
+            Type ammoType = GetRuntimeType("WeaponAmmoSimulationState");
+            object ammo = Activator.CreateInstance(ammoType);
+            ammoType.GetField("WeaponId").SetValue(ammo, "sidearm");
+            ammoType.GetField("MagazineAmmo").SetValue(ammo, 1);
+            ammoType.GetField("MagazineCapacity").SetValue(ammo, 10);
+            ammoType.GetField("MaximumReserveAmmo").SetValue(ammo, 45);
+            Invoke(combat, "RestoreAmmo", ammo);
+            Invoke(combat, "RestoreAmmo", ammo);
+            Invoke(combat, "ResetAllAmmoToFull");
+            Invoke(combat, "ResetAllAmmoToFull");
+
+            managerType.GetMethod("UnbindParticipant", flags).Invoke(manager, new[] { participant });
+            Invoke(health, "ResetHealth");
+            Invoke(armor, "ClearEquipment");
+            Invoke(combat, "RestoreAmmo", ammo);
+            Assert.That(changes.ConvertAll(c => changeType.GetField("Kind").GetValue(c).ToString()),
+                Is.EqualTo(new[] { "Health", "Armor", "Weapons", "Weapons", "Ammo", "Ammo" }));
+            foreach (object change in changes)
+            {
+                Assert.That(changeType.GetField("Slot").GetValue(change), Is.EqualTo(7));
+                Assert.That(changeType.GetField("RoundIndex").GetValue(change), Is.EqualTo(3));
+                Assert.That(changeType.GetField("MatchTime").GetValue(change), Is.EqualTo(4.5d));
+            }
+            object dead = changeType.GetField("Health").GetValue(changes[0]);
+            Assert.That(dead.GetType().GetField("IsDead").GetValue(dead), Is.True);
+            Assert.That(changeType.GetField("HasBombSlot").GetValue(changes[2]), Is.True);
+            Assert.That(changeType.GetField("PrimaryWeaponResourceId").GetValue(changes[3]), Is.Empty);
+            object before = changeType.GetField("Ammo").GetValue(changes[4]);
+            object after = changeType.GetField("Ammo").GetValue(changes[5]);
+            Assert.That(ammoType.GetField("MagazineAmmo").GetValue(before), Is.EqualTo(1));
+            Assert.That(ammoType.GetField("MagazineAmmo").GetValue(after), Is.EqualTo(10));
+            Assert.That(ammoType.GetField("ReserveAmmo").GetValue(after), Is.EqualTo(45));
+        }
+
+        [Test]
+        public void RespawnQueuePublishesChangesOnlyAndKeepsOrderWhenAnotherRequestLeaves()
+        {
+            Component zone = AddComponent(CreateObject("Zone"), "PlayerSpawnZone");
+            Component CreateDeadActor(string name)
+            {
+                Component life = AddComponent(CreateObject(name), "PlayerLifeCtrl");
+                life.GetType().GetField("_isDead", BindingFlags.Instance | BindingFlags.NonPublic)
+                    .SetValue(life, true);
+                Invoke(life, "BindSpawnZone", zone);
+                return life;
+            }
+
+            Component first = CreateDeadActor("First");
+            Component second = CreateDeadActor("Second");
+            var times = new List<float>();
+            Action onScheduleChanged = () => times.Add(GetProperty<float>(second, "RespawnRemaining"));
+            second.GetType().GetEvent("RespawnScheduleChanged").AddEventHandler(second, onScheduleChanged);
+            Invoke(zone, "EnqueueRespawn", first, 12f);
+            Invoke(zone, "EnqueueRespawn", second, 8f);
+            Invoke(zone, "EnqueueRespawn", second, 8f);
+            int order = (int)Invoke(zone, "GetRespawnQueueOrder", second);
+            InvokeNonPublic(zone, "Update");
+            Invoke(zone, "CancelRespawn", first);
+            Invoke(zone, "EnqueueRespawn", first, 7f);
+            Invoke(zone, "EnqueueRespawn", second, 4f);
+            Assert.That(Invoke(zone, "GetRespawnQueueOrder", second), Is.EqualTo(order));
+            Assert.That(Invoke(zone, "GetRespawnQueueOrder", first), Is.GreaterThan(order));
+            Invoke(second, "SetAutoRespawn", false);
+            Invoke(second, "SetAutoRespawn", false);
+            Assert.That(times, Is.EqualTo(new[] { 8f, 4f, -1f }));
+            Assert.That(Invoke(zone, "GetRespawnQueueOrder", second), Is.EqualTo(-1));
+        }
+
+        [Test]
         public void PossessedWeaponProgressIsRecordedOnController()
         {
             Component ownerInfo = CreatePlayer("Controller", out Component ownerScore, out Component ownerHealth);

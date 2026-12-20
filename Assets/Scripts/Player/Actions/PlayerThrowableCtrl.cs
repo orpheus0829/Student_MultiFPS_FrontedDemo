@@ -1,7 +1,17 @@
 using System;
+using System.Collections.Generic;
 using System.Threading.Tasks;
 using UnityEngine;
 using UnityEngine.Rendering;
+
+[Serializable]
+public sealed class ThrowableInventoryState
+{
+    public string[] TacticalIds;
+    public int[] TacticalCounts;
+    public string[] DamageIds;
+    public int[] DamageCounts;
+}
 
 [DisallowMultipleComponent]
 public sealed class PlayerThrowableCtrl : MonoBehaviour
@@ -64,13 +74,12 @@ public sealed class PlayerThrowableCtrl : MonoBehaviour
     private bool _throwInputHeld;
     private bool _started;
     private GJInputAction _pendingThrow;
-    private int _tacticalCount;
-    private int _damageCount;
     private int _activeThrowableIndex = -1;
     private Task _preparationTask = Task.CompletedTask;
 
-    public int TacticalCount { get { return SumCounts(_tacticalCounts, _tacticalCount); } }
-    public int DamageCount { get { return SumCounts(_damageCounts, _damageCount); } }
+    public event Action InventoryChanged;
+    public int TacticalCount { get { return SumCounts(_tacticalCounts); } }
+    public int DamageCount { get { return SumCounts(_damageCounts); } }
     public bool IsThrowing { get { return _isThrowing; } }
     public bool IsPrepared { get { return _isPrepared; } }
     public bool CanPredictHeldThrow
@@ -109,7 +118,7 @@ public sealed class PlayerThrowableCtrl : MonoBehaviour
         _cameraCtrl = cameraCtrl;
         _aimCamera = cameraCtrl ? cameraCtrl.ViewCamera :
             _viewEndpoint ? _viewEndpoint.ViewCamera : null;
-        CreateTrajectoryPreview();
+        if (!GameplaySimulation.IsReplay(this)) CreateTrajectoryPreview();
     }
 
     private void OnEnable()
@@ -123,49 +132,42 @@ public sealed class PlayerThrowableCtrl : MonoBehaviour
     private void Start()
     {
         _started = true;
-        Prepare();
+        if (_resources == null) Prepare();
     }
 
     private void Update()
     {
-        if (_life && _life.IsDead)
+        if (!_isThrowing)
         {
-            if (_isThrowing)
-            {
-                DropThrowableOnDeath();
-            }
-            else
+            if (_life && _life.IsDead)
             {
                 _throwInputHeld = false;
                 _pendingThrow = default;
             }
             return;
         }
-        if (!_isThrowing)
-        {
-            return;
-        }
+        bool dead = _life && _life.IsDead;
         bool firstPersonView = !IsThirdPersonView;
-        if (!_presentation.IsActive)
+        if (!dead && (!_presentation.IsActive ||
+            _throwInputHeld && _elapsed == GetHoldElapsedLimit(firstPersonView))) return;
+        if (!UsesAutomaticUpdates && !GameplaySimulation.BeginStep(this, nameof(Update))) return;
+        if (dead)
         {
-            if (_throwInputHeld && firstPersonView && _animation)
-            {
-                _elapsed = Mathf.Min(GetHoldElapsedLimit(firstPersonView),
-                    _elapsed + Time.deltaTime);
-            }
+            DropThrowableOnDeath();
             return;
         }
 
+        float delta = GameplaySimulation.DeltaTime(this);
         if (_throwInputHeld)
         {
             _elapsed = Mathf.Min(GetHoldElapsedLimit(firstPersonView),
-                _elapsed + Time.deltaTime);
+                _elapsed + delta);
             _presentation.SetElapsed(_elapsed);
             return;
         }
 
         HideTrajectoryPreview();
-        _elapsed += Time.deltaTime;
+        _elapsed += delta;
         float releaseAt = _animation.HolsterDuration + _animation.ReleaseTime;
         if (!_presentation.HasReleased && _elapsed >= releaseAt)
         {
@@ -182,7 +184,7 @@ public sealed class PlayerThrowableCtrl : MonoBehaviour
     private void LateUpdate()
     {
 
-        if (_isThrowing && _throwInputHeld && _presentation &&
+        if (_trajectoryPreview && _isThrowing && _throwInputHeld && _presentation &&
             _presentation.IsActive && _elapsed >= _animation.HolsterDuration)
         {
             UpdateTrajectoryPreview();
@@ -274,8 +276,71 @@ public sealed class PlayerThrowableCtrl : MonoBehaviour
 
     public void RefillToCapacity()
     {
-        for (int i = 0; i < _tacticalCounts.Count; i++) _tacticalCounts[i] = GetCarryCount(_tacticalThrowables[i]);
-        for (int i = 0; i < _damageCounts.Count; i++) _damageCounts[i] = GetCarryCount(_damageThrowables[i]);
+        if (_isPrepared) ApplyCounts(null);
+    }
+
+    public ThrowableInventoryState CaptureInventory()
+    {
+        if (!_isPrepared) return null;
+        return new ThrowableInventoryState
+        {
+            TacticalIds = _tacticalThrowableResourceIds.ToArray(),
+            TacticalCounts = _tacticalCounts.ToArray(),
+            DamageIds = _damageThrowableResourceIds.ToArray(),
+            DamageCounts = _damageCounts.ToArray()
+        };
+    }
+
+    public async Task RestoreInventoryAsync(ThrowableInventoryState state)
+    {
+        if (state == null) return;
+        if (!_isPrepared) await _preparationTask;
+        if (!this) return;
+        if (!_isPrepared || !HasIds(_tacticalThrowableResourceIds, state.TacticalIds) ||
+            !HasIds(_damageThrowableResourceIds, state.DamageIds))
+        {
+            await ConfigureLoadoutAsync(state.TacticalIds, state.DamageIds, state);
+            return;
+        }
+
+        // 只改数量时保留手里的投掷物、长按状态和动作进度。
+        ApplyCounts(state);
+    }
+
+    private void ApplyCounts(ThrowableInventoryState state)
+    {
+        bool tacticalChanged = SetCounts(_tacticalThrowables, _tacticalCounts, state?.TacticalCounts);
+        bool damageChanged = SetCounts(_damageThrowables, _damageCounts, state?.DamageCounts);
+        if (tacticalChanged || damageChanged) InventoryChanged?.Invoke();
+    }
+
+    private static bool HasIds(List<string> ids, string[] expected)
+    {
+        if (ids.Count != (expected?.Length ?? 0)) return false;
+        for (int i = 0; i < ids.Count; i++)
+        {
+            if (!string.Equals(ids[i], expected[i], StringComparison.Ordinal)) return false;
+        }
+        return true;
+    }
+
+    private static bool SetCounts(List<ThrowableWeaponDefinitionSO> definitions, List<int> counts, int[] values)
+    {
+        bool changed = false;
+        for (int i = 0; i < counts.Count; i++)
+        {
+            int count = GetInitialCount(definitions[i], values, i);
+            if (counts[i] == count) continue;
+            counts[i] = count;
+            changed = true;
+        }
+        return changed;
+    }
+
+    private static int GetInitialCount(ThrowableWeaponDefinitionSO definition, int[] counts, int index)
+    {
+        int capacity = GetCarryCount(definition);
+        return counts != null && index < counts.Length ? Mathf.Clamp(counts[index], 0, capacity) : capacity;
     }
 
     public void CollectThrowableSilhouetteResourceIds(System.Collections.Generic.List<string> ids)
@@ -387,6 +452,7 @@ public sealed class PlayerThrowableCtrl : MonoBehaviour
         {
             scope.Release<ThrowableWeaponDefinitionSO>(resourceId);
             counts[index]++;
+            InventoryChanged?.Invoke();
             return true;
         }
         ids.Add(resourceId);
@@ -394,6 +460,7 @@ public sealed class PlayerThrowableCtrl : MonoBehaviour
         counts.Add(1);
         if (tactical) _tacticalThrowable = definitions[0];
         else _damageThrowable = definitions[0];
+        InventoryChanged?.Invoke();
         return true;
     }
 
@@ -448,22 +515,26 @@ public sealed class PlayerThrowableCtrl : MonoBehaviour
             _tacticalThrowable = _tacticalThrowables.Count > 0 ? _tacticalThrowables[0] : null;
             _tacticalThrowableResourceId = _tacticalThrowableResourceIds.Count > 0
                 ? _tacticalThrowableResourceIds[0] : string.Empty;
-            _tacticalCount = SumCounts(_tacticalCounts, 0);
         }
         else
         {
             _damageThrowable = _damageThrowables.Count > 0 ? _damageThrowables[0] : null;
             _damageThrowableResourceId = _damageThrowableResourceIds.Count > 0
                 ? _damageThrowableResourceIds[0] : string.Empty;
-            _damageCount = SumCounts(_damageCounts, 0);
         }
+        InventoryChanged?.Invoke();
         return true;
     }
 
-    public async Task<bool> ConfigureLoadoutAsync(
-        System.Collections.Generic.IEnumerable<string> tacticalResourceIds,
-        System.Collections.Generic.IEnumerable<string> damageResourceIds)
+    public Task<bool> ConfigureLoadoutAsync(IEnumerable<string> tacticalResourceIds, IEnumerable<string> damageResourceIds)
     {
+        return ConfigureLoadoutAsync(tacticalResourceIds, damageResourceIds, null);
+    }
+
+    private async Task<bool> ConfigureLoadoutAsync(
+        IEnumerable<string> tacticalResourceIds, IEnumerable<string> damageResourceIds, ThrowableInventoryState state)
+    {
+        if (_isThrowing) CancelThrow();
         _tacticalThrowableResourceIds = CopyIds(tacticalResourceIds);
         _damageThrowableResourceIds = CopyIds(damageResourceIds);
         _tacticalThrowableResourceId = _tacticalThrowableResourceIds.Count > 0 ? _tacticalThrowableResourceIds[0] : string.Empty;
@@ -471,12 +542,13 @@ public sealed class PlayerThrowableCtrl : MonoBehaviour
         _resources?.Dispose();
         _resources = null;
         _isPrepared = false;
-        Prepare();
-        await _preparationTask;
-        return _isPrepared;
+        Prepare(state);
+        Task preparation = _preparationTask;
+        await preparation;
+        return this && _isPrepared && preparation == _preparationTask;
     }
 
-    private void Prepare()
+    private void Prepare(ThrowableInventoryState state = null)
     {
         _resourceMgr = ResourceMgr.instance;
         if (!_resourceMgr)
@@ -485,10 +557,10 @@ public sealed class PlayerThrowableCtrl : MonoBehaviour
             return;
         }
         _resources = new ResourceScope(_resourceMgr);
-        _preparationTask = PrepareThrowablesAsync(_resources, ++_version);
+        _preparationTask = PrepareThrowablesAsync(_resources, ++_version, state);
     }
 
-    private async Task PrepareThrowablesAsync(ResourceScope scope, int version)
+    private async Task PrepareThrowablesAsync(ResourceScope scope, int version, ThrowableInventoryState state)
     {
         try
         {
@@ -508,7 +580,7 @@ public sealed class PlayerThrowableCtrl : MonoBehaviour
                 {
                     loadedTacticalIds.Add(tacticalIds[index]);
                     _tacticalThrowables.Add(definition);
-                    _tacticalCounts.Add(GetCarryCount(definition));
+                    _tacticalCounts.Add(GetInitialCount(definition, state?.TacticalCounts, index));
                 }
             }
             for (int index = 0; index < damageIds.Count; index++)
@@ -519,7 +591,7 @@ public sealed class PlayerThrowableCtrl : MonoBehaviour
                 {
                     loadedDamageIds.Add(damageIds[index]);
                     _damageThrowables.Add(definition);
-                    _damageCounts.Add(GetCarryCount(definition));
+                    _damageCounts.Add(GetInitialCount(definition, state?.DamageCounts, index));
                 }
             }
             _tacticalThrowableResourceIds = loadedTacticalIds;
@@ -558,14 +630,13 @@ public sealed class PlayerThrowableCtrl : MonoBehaviour
                 _trajectoryPreview.sharedMaterial = _trajectoryMaterial;
             }
             _isPrepared = _clip && _rigPrefab;
-            _tacticalCount = SumCounts(_tacticalCounts, 0);
-            _damageCount = SumCounts(_damageCounts, 0);
 
             if (!_isPrepared)
             {
                 Debug.LogError($"{name} 的投掷物或动画配置不完整。", this);
                 return;
             }
+            InventoryChanged?.Invoke();
             GJInputAction pending = _pendingThrow;
             _pendingThrow = default;
             if (IsThrowAction(pending))
@@ -582,14 +653,41 @@ public sealed class PlayerThrowableCtrl : MonoBehaviour
         }
     }
 
+    // 旧记录没有投掷更新或资源就绪时间，按渲染帧继续播放。
+    private bool UsesAutomaticUpdates
+    {
+        get
+        {
+            GameplaySimulationContext simulation = GameplaySimulation.GetContext(this);
+            return simulation == null || simulation.UsesLegacyTiming;
+        }
+    }
+
+    private async Task<GameObject> PrepareProjectileAsync(ResourceMgr manager, ThrowableWeaponDefinitionSO definition)
+    {
+        Task<GameObject> load = manager.InstantiateAsync(definition.ProjectilePrefabResourceId,
+            GameplaySimulation.GetPreparationRoot(this));
+        GameObject projectile = UsesAutomaticUpdates ? await load :
+            await GameplaySimulation.AwaitAsync(this, load, "throwable.prepare", abandoned =>
+            {
+                if (manager && abandoned) manager.ReleaseInstance(abandoned);
+            });
+        if (projectile && this)
+        {
+            projectile.SetActive(false);
+            projectile.transform.SetParent(null, false);
+            GameplaySimulation.RegisterSpawn(this, projectile, "throwable");
+        }
+        return projectile;
+    }
+
     private async Task BeginThrowAsync(int version)
     {
         GameObject projectile = null;
         try
         {
             ResourceMgr manager = _resourceMgr;
-            projectile = await manager.InstantiateAsync(_activeDefinition.ProjectilePrefabResourceId,
-                transform.position, Quaternion.identity);
+            projectile = await PrepareProjectileAsync(manager, _activeDefinition);
             if (!this || version != _version || !isActiveAndEnabled || !_isThrowing ||
                 _life && _life.IsDead)
             {
@@ -605,6 +703,10 @@ public sealed class PlayerThrowableCtrl : MonoBehaviour
             {
                 CancelThrow();
             }
+        }
+        catch (OperationCanceledException)
+        {
+            if (this && version == _version) CancelThrow();
         }
         catch (System.Exception exception)
         {
@@ -635,16 +737,7 @@ public sealed class PlayerThrowableCtrl : MonoBehaviour
         _projectile = null;
         _presentation.MarkReleased();
         HideTrajectoryPreview();
-        if (_activeAction == GJInputAction.ThrowTactical)
-        {
-            if (_activeThrowableIndex >= 0 && _activeThrowableIndex < _tacticalCounts.Count) _tacticalCounts[_activeThrowableIndex] = Mathf.Max(0, _tacticalCounts[_activeThrowableIndex] - 1);
-            _tacticalCount = SumCounts(_tacticalCounts, 0);
-        }
-        else
-        {
-            if (_activeThrowableIndex >= 0 && _activeThrowableIndex < _damageCounts.Count) _damageCounts[_activeThrowableIndex] = Mathf.Max(0, _damageCounts[_activeThrowableIndex] - 1);
-            _damageCount = SumCounts(_damageCounts, 0);
-        }
+        ConsumeActiveThrowable();
     }
 
     private Camera GetAimCamera()
@@ -657,7 +750,7 @@ public sealed class PlayerThrowableCtrl : MonoBehaviour
         {
             return _viewEndpoint.ViewCamera;
         }
-        return PlayerViewEndpoint.ActiveViewCamera;
+        return GameplaySimulation.IsReplay(this) ? null : PlayerViewEndpoint.ActiveViewCamera;
     }
     private float GetHoldElapsedLimit(bool firstPersonView)
     {
@@ -850,9 +943,9 @@ public sealed class PlayerThrowableCtrl : MonoBehaviour
         float projectileRadius, out RaycastHit nearestHit)
     {
         int hitCount = projectileRadius > 0.0001f
-            ? Physics.SphereCastNonAlloc(origin, projectileRadius, direction, _trajectoryHits, distance,
+            ? GameplaySimulationPhysics.SphereCastNonAlloc(this, origin, projectileRadius, direction, _trajectoryHits, distance,
                 Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)
-            : Physics.RaycastNonAlloc(origin, direction, _trajectoryHits, distance,
+            : GameplaySimulationPhysics.RaycastNonAlloc(this, origin, direction, _trajectoryHits, distance,
                 Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
         nearestHit = default;
         float nearestDistance = float.PositiveInfinity;
@@ -924,9 +1017,8 @@ public sealed class PlayerThrowableCtrl : MonoBehaviour
         return -1;
     }
 
-    private static int SumCounts(System.Collections.Generic.List<int> counts, int fallback)
+    private static int SumCounts(List<int> counts)
     {
-        if (counts == null || counts.Count == 0) return fallback;
         int total = 0;
         for (int index = 0; index < counts.Count; index++) total += Mathf.Max(0, counts[index]);
         return total;
@@ -986,12 +1078,19 @@ public sealed class PlayerThrowableCtrl : MonoBehaviour
     {
         try
         {
-            GameObject projectile = await manager.InstantiateAsync(
-                definition.ProjectilePrefabResourceId, position, Quaternion.identity);
-            if (projectile)
+            GameObject projectile = await PrepareProjectileAsync(manager, definition);
+            if (this && projectile)
             {
                 LaunchDeathDroppedProjectile(projectile, definition, position, instigator);
             }
+            else if (manager && projectile)
+            {
+                manager.ReleaseInstance(projectile);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            return;
         }
         catch (System.Exception exception)
         {
@@ -1019,15 +1118,12 @@ public sealed class PlayerThrowableCtrl : MonoBehaviour
 
     private void ConsumeActiveThrowable()
     {
-        if (_activeAction == GJInputAction.ThrowTactical)
-        {
-            _tacticalCount = Mathf.Max(0, _tacticalCount - 1);
-        }
-        else if (_activeAction == GJInputAction.ThrowDamage)
-        {
-            _damageCount = Mathf.Max(0, _damageCount - 1);
-        }
+        var counts = _activeAction == GJInputAction.ThrowTactical ? _tacticalCounts : _damageCounts;
+        if (_activeThrowableIndex < 0 || _activeThrowableIndex >= counts.Count || counts[_activeThrowableIndex] <= 0) return;
+        counts[_activeThrowableIndex]--;
+        InventoryChanged?.Invoke();
     }
+
     public bool TryCancelThrowAndRestoreWeapon()
     {
         if (!_isThrowing || !_presentation || _presentation.HasReleased)
@@ -1062,6 +1158,7 @@ public sealed class PlayerThrowableCtrl : MonoBehaviour
         {
             return;
         }
+        _version++;
         _isThrowing = false;
         _presentation.Finish();
         if (playEquip && _weaponAction && !_weaponAction.IsBusy)
