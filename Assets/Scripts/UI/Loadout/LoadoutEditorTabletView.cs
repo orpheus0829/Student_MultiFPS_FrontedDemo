@@ -22,14 +22,20 @@ public sealed class LoadoutEditorTabletView : MonoBehaviour
     [SerializeField] private GameObject _lightSection;
     [SerializeField] private GameObject _mediumSection;
     [SerializeField] private GameObject _heavySection;
+    [SerializeField] private GameObject _tacticalThrowableSection;
+    [SerializeField] private GameObject _damageThrowableSection;
     [SerializeField] private TMP_Text _pistolSectionTitle;
     [SerializeField] private TMP_Text _lightSectionTitle;
     [SerializeField] private TMP_Text _mediumSectionTitle;
     [SerializeField] private TMP_Text _heavySectionTitle;
+    [SerializeField] private TMP_Text _tacticalThrowableSectionTitle;
+    [SerializeField] private TMP_Text _damageThrowableSectionTitle;
     [SerializeField] private LoadoutWeaponCardView[] _pistolCards = Array.Empty<LoadoutWeaponCardView>();
     [SerializeField] private LoadoutWeaponCardView[] _lightCards = Array.Empty<LoadoutWeaponCardView>();
     [SerializeField] private LoadoutWeaponCardView[] _mediumCards = Array.Empty<LoadoutWeaponCardView>();
     [SerializeField] private LoadoutWeaponCardView[] _heavyCards = Array.Empty<LoadoutWeaponCardView>();
+    [SerializeField] private LoadoutWeaponCardView[] _tacticalThrowableCards = Array.Empty<LoadoutWeaponCardView>();
+    [SerializeField] private LoadoutWeaponCardView[] _damageThrowableCards = Array.Empty<LoadoutWeaponCardView>();
 
     [Header("底栏")]
     [SerializeField] private Button _saveButton;
@@ -38,12 +44,16 @@ public sealed class LoadoutEditorTabletView : MonoBehaviour
 
     private readonly Dictionary<BombShopColumn, List<string>> _bombSelections =
         new Dictionary<BombShopColumn, List<string>>();
+    private readonly List<string> _bombTacticalThrowableSelections = new List<string>();
+    private readonly List<string> _bombDamageThrowableSelections = new List<string>();
     private readonly List<int> _planNumbers = new List<int>();
     private PlayerLoadoutProfileService _profileService;
     private PlayerLoadoutProfile _draftProfile;
     private int _activePlanNumber;
     private string _regularSidearmId;
     private string _regularPrimaryId;
+    private string _regularTacticalThrowableId;
+    private string _regularDamageThrowableId;
     private bool _regularMode;
     private bool _suppressDropdown;
     private Action<LoadoutEditorTabletView> _closeRequested;
@@ -76,6 +86,9 @@ public sealed class LoadoutEditorTabletView : MonoBehaviour
         SubscribeCards(_lightCards);
         SubscribeCards(_mediumCards);
         SubscribeCards(_heavyCards);
+        CreateThrowableCardsIfNeeded();
+        SubscribeCards(_tacticalThrowableCards);
+        SubscribeCards(_damageThrowableCards);
     }
 
     private void OnDestroy()
@@ -84,6 +97,8 @@ public sealed class LoadoutEditorTabletView : MonoBehaviour
         UnsubscribeCards(_lightCards);
         UnsubscribeCards(_mediumCards);
         UnsubscribeCards(_heavyCards);
+        UnsubscribeCards(_tacticalThrowableCards);
+        UnsubscribeCards(_damageThrowableCards);
     }
 
     public void Configure(
@@ -125,10 +140,14 @@ public sealed class LoadoutEditorTabletView : MonoBehaviour
         ClearCards(_lightCards);
         ClearCards(_mediumCards);
         ClearCards(_heavyCards);
+        ClearCards(_tacticalThrowableCards);
+        ClearCards(_damageThrowableCards);
         int pistol = 0;
         int light = 0;
         int medium = 0;
         int heavy = 0;
+        int tacticalThrowable = 0;
+        int damageThrowable = 0;
         if (items == null)
         {
             return;
@@ -143,10 +162,13 @@ public sealed class LoadoutEditorTabletView : MonoBehaviour
             }
             LoadoutWeaponCardView card = TakeCard(
                 item.Column,
+                item.Kind,
                 ref pistol,
                 ref light,
                 ref medium,
-                ref heavy);
+                ref heavy,
+                ref tacticalThrowable,
+                ref damageThrowable);
             if (!card)
             {
                 continue;
@@ -218,6 +240,14 @@ public sealed class LoadoutEditorTabletView : MonoBehaviour
         {
             _heavySection.SetActive(true);
         }
+        if (_tacticalThrowableSection)
+        {
+            _tacticalThrowableSection.SetActive(true);
+        }
+        if (_damageThrowableSection)
+        {
+            _damageThrowableSection.SetActive(true);
+        }
         if (_pistolSectionTitle)
         {
             _pistolSectionTitle.text = "手枪";
@@ -233,6 +263,14 @@ public sealed class LoadoutEditorTabletView : MonoBehaviour
         if (_heavySectionTitle)
         {
             _heavySectionTitle.text = regular ? string.Empty : "重型武器";
+        }
+        if (_tacticalThrowableSectionTitle)
+        {
+            _tacticalThrowableSectionTitle.text = "战术道具";
+        }
+        if (_damageThrowableSectionTitle)
+        {
+            _damageThrowableSectionTitle.text = "伤害道具";
         }
         RefreshPlanDropdown();
         RefreshSelectionVisuals();
@@ -251,6 +289,11 @@ public sealed class LoadoutEditorTabletView : MonoBehaviour
             {
                 _regularSidearmId = card.ResourceId;
             }
+            else if (card.Column == BombShopColumn.Throwable)
+            {
+                if (IsThrowableTactical(card)) _regularTacticalThrowableId = card.ResourceId;
+                else _regularDamageThrowableId = card.ResourceId;
+            }
             else
             {
                 _regularPrimaryId = card.ResourceId;
@@ -258,7 +301,12 @@ public sealed class LoadoutEditorTabletView : MonoBehaviour
             RefreshSelectionVisuals();
             return;
         }
-        if (!_bombSelections.TryGetValue(card.Column, out List<string> selected))
+        List<string> selected;
+        if (card.Column == BombShopColumn.Throwable)
+        {
+            selected = IsThrowableTactical(card) ? _bombTacticalThrowableSelections : _bombDamageThrowableSelections;
+        }
+        else if (!_bombSelections.TryGetValue(card.Column, out selected))
         {
             selected = new List<string>();
             _bombSelections[card.Column] = selected;
@@ -271,7 +319,10 @@ public sealed class LoadoutEditorTabletView : MonoBehaviour
         else
         {
             selected.Add(card.ResourceId);
-            while (selected.Count > PlayerLoadoutProfile.MaximumBombSelectionPerColumn)
+            int maximum = card.Column == BombShopColumn.Throwable
+                ? PlayerLoadoutProfile.MaximumBombThrowableSelection
+                : PlayerLoadoutProfile.MaximumBombSelectionPerColumn;
+            while (selected.Count > maximum)
             {
                 selected.RemoveAt(0);
             }
@@ -339,7 +390,9 @@ public sealed class LoadoutEditorTabletView : MonoBehaviour
             _draftProfile.SetRegularPlan(
                 _activePlanNumber,
                 _regularSidearmId,
-                _regularPrimaryId);
+                _regularPrimaryId,
+                _regularTacticalThrowableId,
+                _regularDamageThrowableId);
             _draftProfile.SetActiveRegularPlan(_activePlanNumber);
         }
         else
@@ -348,6 +401,8 @@ public sealed class LoadoutEditorTabletView : MonoBehaviour
             SaveBombColumn(BombShopColumn.Light);
             SaveBombColumn(BombShopColumn.Medium);
             SaveBombColumn(BombShopColumn.Heavy);
+            _draftProfile.SetBombThrowableSelection(true, _bombTacticalThrowableSelections);
+            _draftProfile.SetBombThrowableSelection(false, _bombDamageThrowableSelections);
         }
         if (_profileService.ApplyEditedProfile(_draftProfile))
         {
@@ -379,6 +434,10 @@ public sealed class LoadoutEditorTabletView : MonoBehaviour
         CopyBombColumn(BombShopColumn.Light);
         CopyBombColumn(BombShopColumn.Medium);
         CopyBombColumn(BombShopColumn.Heavy);
+        _bombTacticalThrowableSelections.Clear();
+        _bombDamageThrowableSelections.Clear();
+        _bombTacticalThrowableSelections.AddRange(_draftProfile.BombTacticalThrowableResourceIds);
+        _bombDamageThrowableSelections.AddRange(_draftProfile.BombDamageThrowableResourceIds);
         RegularLoadoutPlan active = _draftProfile.GetActiveRegularPlan();
         LoadPlan(active != null ? active.PlanNumber : 1);
     }
@@ -403,6 +462,8 @@ public sealed class LoadoutEditorTabletView : MonoBehaviour
         _activePlanNumber = plan.PlanNumber;
         _regularSidearmId = plan.SidearmResourceId;
         _regularPrimaryId = plan.PrimaryResourceId;
+        _regularTacticalThrowableId = plan.TacticalThrowableResourceId;
+        _regularDamageThrowableId = plan.DamageThrowableResourceId;
         _draftProfile.SetActiveRegularPlan(_activePlanNumber);
         RefreshSelectionVisuals();
     }
@@ -449,6 +510,8 @@ public sealed class LoadoutEditorTabletView : MonoBehaviour
         RefreshCards(_lightCards);
         RefreshCards(_mediumCards);
         RefreshCards(_heavyCards);
+        RefreshCards(_tacticalThrowableCards);
+        RefreshCards(_damageThrowableCards);
     }
 
     private void RefreshCards(LoadoutWeaponCardView[] cards)
@@ -463,14 +526,27 @@ public sealed class LoadoutEditorTabletView : MonoBehaviour
             bool selected;
             if (_regularMode)
             {
-                selected = card.Column == BombShopColumn.Pistol
-                    ? SameId(card.ResourceId, _regularSidearmId)
-                    : SameId(card.ResourceId, _regularPrimaryId);
+                if (card.Column == BombShopColumn.Pistol)
+                {
+                    selected = SameId(card.ResourceId, _regularSidearmId);
+                }
+                else if (card.Column == BombShopColumn.Throwable)
+                {
+                    selected = IsThrowableTactical(card)
+                        ? SameId(card.ResourceId, _regularTacticalThrowableId)
+                        : SameId(card.ResourceId, _regularDamageThrowableId);
+                }
+                else
+                {
+                    selected = SameId(card.ResourceId, _regularPrimaryId);
+                }
             }
             else
             {
-                selected = _bombSelections.TryGetValue(card.Column, out List<string> ids) &&
-                    FindId(ids, card.ResourceId) >= 0;
+                List<string> ids = card.Column == BombShopColumn.Throwable
+                    ? (IsThrowableTactical(card) ? _bombTacticalThrowableSelections : _bombDamageThrowableSelections)
+                    : (_bombSelections.TryGetValue(card.Column, out List<string> existing) ? existing : null);
+                selected = ids != null && FindId(ids, card.ResourceId) >= 0;
             }
             card.SetSelected(selected);
         }
@@ -478,29 +554,66 @@ public sealed class LoadoutEditorTabletView : MonoBehaviour
 
     private LoadoutWeaponCardView TakeCard(
         BombShopColumn column,
+        BombShopItemKind kind,
         ref int pistol,
         ref int light,
         ref int medium,
-        ref int heavy)
+        ref int heavy,
+        ref int tacticalThrowable,
+        ref int damageThrowable)
     {
         switch (column)
         {
-            case BombShopColumn.Pistol:
-                return Take(_pistolCards, ref pistol);
-            case BombShopColumn.Light:
-                return Take(_lightCards, ref light);
-            case BombShopColumn.Medium:
-                return Take(_mediumCards, ref medium);
-            case BombShopColumn.Heavy:
-                return Take(_heavyCards, ref heavy);
-            default:
-                return null;
+            case BombShopColumn.Pistol: return Take(_pistolCards, ref pistol);
+            case BombShopColumn.Light: return Take(_lightCards, ref light);
+            case BombShopColumn.Medium: return Take(_mediumCards, ref medium);
+            case BombShopColumn.Heavy: return Take(_heavyCards, ref heavy);
+            case BombShopColumn.Throwable:
+                return kind == BombShopItemKind.TacticalThrowable
+                    ? Take(_tacticalThrowableCards, ref tacticalThrowable)
+                    : Take(_damageThrowableCards, ref damageThrowable);
+            default: return null;
         }
     }
 
     private static LoadoutWeaponCardView Take(LoadoutWeaponCardView[] cards, ref int index)
     {
         return index < cards.Length ? cards[index++] : null;
+    }
+
+    private void CreateThrowableCardsIfNeeded()
+    {
+        if (_tacticalThrowableCards.Length == 0 && _damageThrowableCards.Length == 0 && _heavyCards.Length > 0 && _heavyCards[0])
+        {
+            _tacticalThrowableCards = CreateClonedCards(_heavyCards[0], 3, "战术道具");
+            _damageThrowableCards = CreateClonedCards(_heavyCards[0], 3, "伤害道具");
+        }
+    }
+
+    private static LoadoutWeaponCardView[] CreateClonedCards(LoadoutWeaponCardView source, int count, string prefix)
+    {
+        LoadoutWeaponCardView[] cards = new LoadoutWeaponCardView[count];
+        Transform parent = source.transform.parent;
+        for (int index = 0; index < count; index++)
+        {
+            GameObject clone = UnityEngine.Object.Instantiate(source.gameObject, parent);
+            clone.name = prefix + "_" + index;
+            RectTransform rect = clone.transform as RectTransform;
+            RectTransform sourceRect = source.transform as RectTransform;
+            if (rect && sourceRect)
+            {
+                rect.anchoredPosition = sourceRect.anchoredPosition + new Vector2(0f, -110f * (index + 1));
+            }
+            cards[index] = clone.GetComponent<LoadoutWeaponCardView>();
+            cards[index].Clear();
+        }
+        return cards;
+    }
+
+    private static bool IsThrowableTactical(LoadoutWeaponCardView card)
+    {
+        return card && (card.ResourceId.Contains("flash") || card.ResourceId.Contains("stun") ||
+            card.ResourceId.Contains("electric_pulse"));
     }
 
     private void RequestClose()
@@ -575,3 +688,5 @@ public sealed class LoadoutEditorTabletView : MonoBehaviour
         return string.Equals(left, right, StringComparison.OrdinalIgnoreCase);
     }
 }
+
+

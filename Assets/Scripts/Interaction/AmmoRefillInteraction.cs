@@ -14,6 +14,10 @@ public sealed class AmmoRefillInteraction : MonoBehaviour, IWorldInteraction
         if (!combat) return;
 
         combat.ResetAllAmmoToFull();
+        PlayerThrowableCtrl throwable = interactor.GetComponent<PlayerThrowableCtrl>();
+        if (!throwable) throwable = interactor.GetComponentInParent<PlayerThrowableCtrl>();
+        if (!throwable) throwable = interactor.GetComponentInChildren<PlayerThrowableCtrl>(true);
+        throwable?.RefillToCapacity();
         WeaponActionCtrl actions = ResolveActions(interactor);
         WeaponActionDefinition current = actions ? actions.CurrentAction : null;
         if (current != null && IsReloadAction(current.ActionType))

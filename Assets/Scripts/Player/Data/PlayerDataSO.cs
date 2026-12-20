@@ -35,6 +35,8 @@ public class PlayerDataSO : ScriptableObject
     [SerializeField, Range(0f, 80f), InspectorName("投掷弧度角")] private float _throwArcAngle = 35f;
     [SerializeField, Min(0f), InspectorName("第一人称投掷段长按停留时间（秒）")] private float _firstPersonThrowableHoldTime = 0.315f;
     [SerializeField, Min(0f), InspectorName("第三人称投掷段长按停留时间（秒）")] private float _thirdPersonThrowableHoldTime = 0.315f;
+    [SerializeField, Min(0f), InspectorName("屏幕边缘投掷物警示距离（米）")]
+    private float _throwableWarningUiDistance = 20f;
 
     [Header("受伤回血")]
     [SerializeField, Min(0f), InspectorName("受伤后回血冷却（秒）")]
@@ -194,6 +196,8 @@ public class PlayerDataSO : ScriptableObject
     {
         get { return _thirdPersonThrowableHoldTime; }
     }
+
+    public float ThrowableWarningUiDistance { get { return _throwableWarningUiDistance; } }
 
     public float HealthRecoveryDelay
     {

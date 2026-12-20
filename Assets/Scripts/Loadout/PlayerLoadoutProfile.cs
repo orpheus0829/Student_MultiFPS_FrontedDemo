@@ -176,6 +176,8 @@ public sealed class PlayerLoadoutProfile
     [SerializeField, InspectorName("爆破轻型白名单")] private List<string> _bombLightResourceIds = new List<string>();
     [SerializeField, InspectorName("爆破中型白名单")] private List<string> _bombMediumResourceIds = new List<string>();
     [SerializeField, InspectorName("爆破重型白名单")] private List<string> _bombHeavyResourceIds = new List<string>();
+    [SerializeField, InspectorName("爆破战术道具白名单")] private List<string> _bombTacticalThrowableResourceIds = new List<string>();
+    [SerializeField, InspectorName("爆破伤害道具白名单")] private List<string> _bombDamageThrowableResourceIds = new List<string>();
     [SerializeField, InspectorName("常规方案")] private List<RegularLoadoutPlan> _regularPlans = new List<RegularLoadoutPlan>();
     [SerializeField, Min(1), InspectorName("启用方案编号")] private int _activeRegularPlanNumber = 1;
 
@@ -185,6 +187,8 @@ public sealed class PlayerLoadoutProfile
     public IReadOnlyList<string> BombMediumResourceIds { get { return _bombMediumResourceIds; } }
     public IReadOnlyList<string> BombHeavyResourceIds { get { return _bombHeavyResourceIds; } }
     public IReadOnlyList<RegularLoadoutPlan> RegularPlans { get { return _regularPlans; } }
+    public IReadOnlyList<string> BombTacticalThrowableResourceIds { get { return _bombTacticalThrowableResourceIds; } }
+    public IReadOnlyList<string> BombDamageThrowableResourceIds { get { return _bombDamageThrowableResourceIds; } }
     public int ActiveRegularPlanNumber { get { return _activeRegularPlanNumber; } }
 
     public static PlayerLoadoutProfile CreateDefault()
@@ -316,7 +320,8 @@ public sealed class PlayerLoadoutProfile
         AddUniqueTail(destination, orderedResourceIds, MaximumBombSelectionPerColumn);
     }
 
-    internal bool SetRegularPlan(int planNumber, string sidearmResourceId, string primaryResourceId)
+    internal bool SetRegularPlan(int planNumber, string sidearmResourceId, string primaryResourceId,
+        string tacticalThrowableResourceId = null, string damageThrowableResourceId = null)
     {
         if (string.IsNullOrWhiteSpace(sidearmResourceId) ||
             string.IsNullOrWhiteSpace(primaryResourceId) ||
@@ -330,7 +335,8 @@ public sealed class PlayerLoadoutProfile
             return false;
         }
         plan.Configure(sidearmResourceId.Trim(), primaryResourceId.Trim(),
-            plan.TacticalThrowableResourceId, plan.DamageThrowableResourceId);
+            string.IsNullOrWhiteSpace(tacticalThrowableResourceId) ? plan.TacticalThrowableResourceId : tacticalThrowableResourceId.Trim(),
+            string.IsNullOrWhiteSpace(damageThrowableResourceId) ? plan.DamageThrowableResourceId : damageThrowableResourceId.Trim());
         return true;
     }
 
@@ -423,15 +429,19 @@ public sealed class PlayerLoadoutProfile
             }
             usedNumbers[plan.PlanNumber] = true;
             if (IsUnavailable(plan.SidearmResourceId) ||
-                IsUnavailable(plan.PrimaryResourceId))
+                IsUnavailable(plan.PrimaryResourceId) ||
+                string.IsNullOrWhiteSpace(plan.TacticalThrowableResourceId) ||
+                string.IsNullOrWhiteSpace(plan.DamageThrowableResourceId))
             {
                 plan.Configure(
                     IsUnavailable(plan.SidearmResourceId)
                         ? DefaultSidearmResourceId : plan.SidearmResourceId,
                     IsUnavailable(plan.PrimaryResourceId)
                         ? DefaultPrimaryResourceId : plan.PrimaryResourceId,
-                    plan.TacticalThrowableResourceId,
-                    plan.DamageThrowableResourceId);
+                    string.IsNullOrWhiteSpace(plan.TacticalThrowableResourceId)
+                        ? "weapon.throwable.flash.data" : plan.TacticalThrowableResourceId,
+                    string.IsNullOrWhiteSpace(plan.DamageThrowableResourceId)
+                        ? "weapon.throwable.fragmentation.data" : plan.DamageThrowableResourceId);
             }
         }
         _regularPlans.Sort(ComparePlans);

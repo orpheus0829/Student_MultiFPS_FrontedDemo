@@ -13,6 +13,8 @@ public sealed class PlayerThrowableStatusCtrl : MonoBehaviour
         public float HoldDuration;
         public float MoveMultiplier;
         public float LookMultiplier;
+        public ThrowableEffectType EffectType;
+        public Vector3 SourcePosition;
     }
 
     private readonly List<Exposure> _exposures = new List<Exposure>();
@@ -23,10 +25,14 @@ public sealed class PlayerThrowableStatusCtrl : MonoBehaviour
     private float _moveMultiplier = 1f;
     private float _lookMultiplier = 1f;
     private float _opacity;
+    private ThrowableEffectType _dominantEffectType;
+    private Vector3 _dominantSourcePosition;
 
     public float MoveMultiplier { get { return _moveMultiplier; } }
     public float LookMultiplier { get { return _lookMultiplier; } }
     public float Opacity { get { return _opacity; } }
+    public ThrowableEffectType DominantEffectType { get { return _dominantEffectType; } }
+    public Vector3 DominantSourcePosition { get { return _dominantSourcePosition; } }
 
     private void Awake()
     {
@@ -50,7 +56,9 @@ public sealed class PlayerThrowableStatusCtrl : MonoBehaviour
     }
 
     public void Apply(float duration, float holdDuration, float moveMultiplier = 1f,
-        float lookMultiplier = 1f, float initialOpacity = 1f)
+        float lookMultiplier = 1f, float initialOpacity = 1f,
+        ThrowableEffectType effectType = ThrowableEffectType.Flash,
+        Vector3 sourcePosition = default)
     {
         if (!isActiveAndEnabled || _health && _health.IsDead || duration <= 0f)
         {
@@ -63,7 +71,9 @@ public sealed class PlayerThrowableStatusCtrl : MonoBehaviour
             Duration = duration,
             HoldDuration = Mathf.Clamp(holdDuration, 0f, duration),
             MoveMultiplier = Mathf.Clamp01(moveMultiplier),
-            LookMultiplier = Mathf.Clamp01(lookMultiplier)
+            LookMultiplier = Mathf.Clamp01(lookMultiplier),
+            EffectType = effectType,
+            SourcePosition = sourcePosition
         });
         RefreshStatus();
     }
@@ -73,6 +83,9 @@ public sealed class PlayerThrowableStatusCtrl : MonoBehaviour
         _opacity = 0f;
         _moveMultiplier = 1f;
         _lookMultiplier = 1f;
+        float dominantOpacity = 0f;
+        _dominantEffectType = ThrowableEffectType.Flash;
+        _dominantSourcePosition = transform.position;
         for (int i = _exposures.Count - 1; i >= 0; i--)
         {
             Exposure exposure = _exposures[i];
@@ -84,7 +97,14 @@ public sealed class PlayerThrowableStatusCtrl : MonoBehaviour
             }
             float fade = 1f - Mathf.Clamp01((elapsed - exposure.HoldDuration) /
                 Mathf.Max(0.001f, exposure.Duration - exposure.HoldDuration));
-            _opacity = Mathf.Max(_opacity, fade * exposure.InitialOpacity);
+            float opacity = fade * exposure.InitialOpacity;
+            if (opacity > dominantOpacity)
+            {
+                dominantOpacity = opacity;
+                _dominantEffectType = exposure.EffectType;
+                _dominantSourcePosition = exposure.SourcePosition;
+            }
+            _opacity = Mathf.Max(_opacity, opacity);
             _moveMultiplier = Mathf.Min(_moveMultiplier, exposure.MoveMultiplier);
             _lookMultiplier = Mathf.Min(_lookMultiplier, exposure.LookMultiplier);
         }
@@ -124,10 +144,13 @@ public sealed class PlayerThrowableStatusCtrl : MonoBehaviour
         _moveMultiplier = 1f;
         _lookMultiplier = 1f;
         _opacity = 0f;
+        _dominantEffectType = ThrowableEffectType.Flash;
+        _dominantSourcePosition = transform.position;
         if (_canvas)
         {
             _canvas.enabled = false;
         }
     }
+
 }
 

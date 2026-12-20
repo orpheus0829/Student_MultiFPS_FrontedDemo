@@ -773,6 +773,8 @@ public sealed class BombRules : MonoBehaviour
     {
         Vector3 explosionPosition = bomb ? bomb.transform.position : transform.position;
         BombExplosionEffect.Spawn(explosionPosition, _explosionVisualScale, this);
+        DroppedEquipmentEntity.ApplyAreaImpact(
+            explosionPosition, _explosionKillRadius, 100f, true, bomb ? bomb.transform : transform);
         KillActorsInExplosion(explosionPosition);
         BombExploded?.Invoke();
         CompleteRound(_attackerTeam);

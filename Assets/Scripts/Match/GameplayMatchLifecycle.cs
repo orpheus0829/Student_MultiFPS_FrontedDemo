@@ -145,6 +145,6 @@ public sealed class GameplayMatchLifecycle : MonoBehaviour
 
     public void ClearWorldDrops()
     {
-        DroppedWeaponEntity.ClearInScene(GameplaySimulation.GetScene(this));
+        DroppedEquipmentEntity.ClearInScene(GameplaySimulation.GetScene(this));
     }
 }

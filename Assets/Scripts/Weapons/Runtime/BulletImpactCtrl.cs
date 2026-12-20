@@ -104,16 +104,23 @@ public sealed class BulletImpactCtrl : MonoBehaviour
 
     public void ShowImpact(RaycastHit hit)
     {
-        if (!isActiveAndEnabled || !hit.collider)
+        ShowImpact(hit.collider, hit.point, hit.normal);
+    }
+
+    public void ShowImpact(Collider hitCollider, Vector3 hitPoint, Vector3 hitNormal)
+    {
+        if (!isActiveAndEnabled || !hitCollider ||
+            hitCollider.GetComponentInParent<DroppedEquipmentEntity>() ||
+            hitCollider.GetComponentInParent<ThrowableEffectBase>())
         {
             return;
         }
 
-        ImpactSurfaceType surface = ResolveSurface(hit.collider);
-        Vector3 position = hit.point + hit.normal * _surfaceOffset;
-        Quaternion rotation = Quaternion.LookRotation(hit.normal) *
+        ImpactSurfaceType surface = ResolveSurface(hitCollider);
+        Vector3 position = hitPoint + hitNormal * _surfaceOffset;
+        Quaternion rotation = Quaternion.LookRotation(hitNormal) *
             Quaternion.Euler(0f, 0f, GameplaySimulation.RangePresentation(this, 0f, 360f));
-        _ = ShowImpactAsync(surface, position, rotation, hit.collider.transform, _loadVersion);
+        _ = ShowImpactAsync(surface, position, rotation, hitCollider.transform, _loadVersion);
     }
 
     public void ShowDamageImpact(DamageResult result)

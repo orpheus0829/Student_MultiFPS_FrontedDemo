@@ -255,7 +255,7 @@ public sealed class BombEconomyService : MonoBehaviour
         }
 
         _buyWindowRoundIndex = _match.RoundIndex;
-        DroppedWeaponEntity.ClearAll();
+        DroppedEquipmentEntity.ClearAll();
         float buyWindowDuration = Mathf.Max(0f, _registry.GetFloat(
             "economy.buyWindowDuration",
             20f));

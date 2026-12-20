@@ -102,6 +102,22 @@ public sealed class CombatScore : MonoBehaviour
         if (_currentKillStreak > 1) statistics.StreakKills++;
     }
 
+    public void RecordThrowableEffect(ThrowableWeaponDefinitionSO definition)
+    {
+        if (!definition || definition.Basic.Category != WeaponCategory.Throwable ||
+            AccountWeaponProficiencyData.IsExcludedWeapon(definition.Basic.WeaponId))
+        {
+            return;
+        }
+
+        WeaponMatchStatistics statistics = GetOrCreateWeaponStatistics(
+            definition.Basic.WeaponId,
+            definition.Basic.WeaponName,
+            definition.Basic.SilhouetteResourceId,
+            definition.Basic.Category);
+        statistics.ThrowableEffectApplications++;
+    }
+
     public List<WeaponMatchStatistics> CaptureWeaponStatistics()
     {
         List<WeaponMatchStatistics> result = new List<WeaponMatchStatistics>(_weaponStatistics.Count);

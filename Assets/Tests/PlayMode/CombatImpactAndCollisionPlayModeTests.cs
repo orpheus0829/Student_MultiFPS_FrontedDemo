@@ -881,10 +881,10 @@ namespace GunDemo.Tests
             try
             {
                 GameObject liveDrop = NewObject("LiveLifecycleDrop");
-                liveDrop.AddComponent(RuntimeType("DroppedWeaponEntity"));
+                liveDrop.AddComponent(RuntimeType("DroppedEquipmentEntity"));
                 GameObject replayDrop = NewObject("ReplayLifecycleDrop");
                 SceneManager.MoveGameObjectToScene(replayDrop, replayScene);
-                replayDrop.AddComponent(RuntimeType("DroppedWeaponEntity"));
+                replayDrop.AddComponent(RuntimeType("DroppedEquipmentEntity"));
                 GameObject service = NewObject("ReplayLifecycle");
                 SceneManager.MoveGameObjectToScene(service, replayScene);
                 Component lifecycle = service.AddComponent(RuntimeType("GameplayMatchLifecycle"));

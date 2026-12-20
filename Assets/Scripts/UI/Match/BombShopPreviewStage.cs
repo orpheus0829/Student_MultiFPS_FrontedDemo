@@ -15,6 +15,7 @@ public sealed class BombShopPreviewStage
     private const float PistolDisplayScale = 0.56f;
     private const float RevolverDisplayScale = 0.6f;
     private const float OtherWeaponDisplayScale = 1.3f;
+    private const float ThrowablePreviewScaleMultiplier = 0.4f;
 
     private readonly PlayerWeaponInventoryCtrl _inventory;
     private readonly PlayerArmorCtrl _armor;
@@ -164,6 +165,16 @@ public sealed class BombShopPreviewStage
         {
             await ShowEquipmentAsync(false, true, version, true, true);
         }
+        else if (item.Kind == BombShopItemKind.TacticalThrowable ||
+            item.Kind == BombShopItemKind.DamageThrowable)
+        {
+            await ShowThrowableAsync(item.ResourceId, version, true);
+            if (version == _contentVersion)
+            {
+                ReleaseInstance(ref _armorCrate);
+                ReleaseInstance(ref _helmetCrate);
+            }
+        }
         else
         {
             await ShowWeaponAsync(item.ResourceId, version, true);
@@ -264,6 +275,60 @@ public sealed class BombShopPreviewStage
         }
     }
 
+    private async Task ShowThrowableAsync(
+        string resourceId,
+        int version,
+        bool showSelectionFilm)
+    {
+        ReleaseInstance(ref _weapon);
+        if (string.IsNullOrWhiteSpace(resourceId) || !_gunPos)
+        {
+            return;
+        }
+
+        ThrowableWeaponDefinitionSO data = null;
+        try
+        {
+            data = await _resources.LoadAsync<ThrowableWeaponDefinitionSO>(
+                resourceId);
+            if (!data || version != _contentVersion || !_root ||
+                string.IsNullOrWhiteSpace(data.ModelResourceId))
+            {
+                return;
+            }
+            GameObject instance = await _resources.InstantiateAsync(
+                data.ModelResourceId,
+                _gunPos,
+                false);
+            if (!instance)
+            {
+                return;
+            }
+            if (version != _contentVersion || !_root)
+            {
+                _resources.ReleaseInstance(instance);
+                return;
+            }
+            _weapon = instance;
+            PrepareDisplayObject(
+                _weapon,
+                _gunPos,
+                0.56f * ThrowablePreviewScaleMultiplier,
+                Quaternion.identity,
+                showSelectionFilm);
+        }
+        catch (Exception exception)
+        {
+            Debug.LogWarning("商店监控投掷物展示失败：" + exception.Message);
+        }
+        finally
+        {
+            if (data)
+            {
+                _resources.Release<ThrowableWeaponDefinitionSO>(resourceId);
+            }
+        }
+    }
     private async Task ShowEquipmentAsync(
         bool showArmor,
         bool showHelmet,
@@ -731,3 +796,6 @@ public sealed class BombShopPreviewStage
         return bounds;
     }
 }
+
+
+

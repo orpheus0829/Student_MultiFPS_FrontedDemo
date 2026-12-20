@@ -27,7 +27,7 @@ MonoBehaviour:
   _projectilePrefabResourceId: weapon.throwable.impact.prefab
   _warningIconResourceId: ui.throwable.impact.warning
   _fuseDuration: 2.5
-  _damage: 100
+  _damage: 95
   _effectRadius: 4
   _statusDuration: 0
   _elasticity: 0.08

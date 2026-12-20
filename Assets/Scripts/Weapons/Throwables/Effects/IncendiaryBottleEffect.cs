@@ -12,10 +12,20 @@ public sealed class IncendiaryBottleEffect : ThrowableEffectBase
         HideProjectile();
         if (!CreateBurnArea())
         {
+            CreateAirburstFlame();
             Destroy(gameObject);
             return;
         }
         StartCoroutine(BurnArea());
+    }
+
+    private void CreateAirburstFlame()
+    {
+        GameObject visualRoot = new GameObject("燃烧弹空爆火苗");
+        visualRoot.transform.SetPositionAndRotation(transform.position, Quaternion.identity);
+        IncendiaryFlameSpreadVisual visual = visualRoot.AddComponent<IncendiaryFlameSpreadVisual>();
+        visual.InitializeAirburst(Definition as IncendiaryBottleDefinitionSO, this);
+        ThrowableEffectLifetime.Attach(visualRoot, 2f, this, "throwable_incendiary_airburst");
     }
 
     protected override void OnCollisionEnter(Collision collision)

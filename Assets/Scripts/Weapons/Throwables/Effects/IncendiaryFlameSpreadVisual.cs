@@ -6,6 +6,8 @@ using UnityEngine;
 [DisallowMultipleComponent]
 public sealed class IncendiaryFlameSpreadVisual : MonoBehaviour
 {
+    private const int FlameSpawnBudgetPerFrame = 12;
+
     private struct SpreadCandidate
     {
         public Vector3 Offset;
@@ -38,6 +40,9 @@ public sealed class IncendiaryFlameSpreadVisual : MonoBehaviour
     private float _elapsed;
     private bool _centerSpawned;
     private bool _initialized;
+    private bool _airburst;
+    private int _spawnBudgetFrame = -1;
+    private int _flamesSpawnedThisFrame;
 
     public void Initialize(IncendiaryBottleDefinitionSO definition, Component owner)
     {
@@ -56,6 +61,12 @@ public sealed class IncendiaryFlameSpreadVisual : MonoBehaviour
         }
     }
 
+    public void InitializeAirburst(IncendiaryBottleDefinitionSO definition, Component owner)
+    {
+        _airburst = true;
+        Initialize(definition, owner);
+    }
+
     private async Task LoadFlamePrefabAsync()
     {
         try
@@ -71,10 +82,6 @@ public sealed class IncendiaryFlameSpreadVisual : MonoBehaviour
                 return;
             }
             _pool = ObjectPool.instance;
-            if (_pool)
-            {
-                _pool.Warmup(_flamePrefab, _definition.TargetFlameCount);
-            }
         }
         catch (Exception exception)
         {
@@ -116,6 +123,19 @@ public sealed class IncendiaryFlameSpreadVisual : MonoBehaviour
             return;
         }
 
+        if (_spawnBudgetFrame != Time.frameCount)
+        {
+            _spawnBudgetFrame = Time.frameCount;
+            _flamesSpawnedThisFrame = 0;
+        }
+
+        if (_airburst && !_centerSpawned)
+        {
+            _centerSpawned = true;
+            SpawnFlame(transform.position, 1f);
+            return;
+        }
+
         if (!_centerSpawned &&
             TryFindGround(Vector3.zero, 0f, out Vector3 centerPoint))
         {
@@ -126,6 +146,11 @@ public sealed class IncendiaryFlameSpreadVisual : MonoBehaviour
         for (int i = 0; i < _spreadCandidates.Count &&
             _flames.Count < _definition.TargetFlameCount; i++)
         {
+            if (_flamesSpawnedThisFrame >= FlameSpawnBudgetPerFrame)
+            {
+                break;
+            }
+
             SpreadCandidate candidate = _spreadCandidates[i];
             float distance = candidate.Offset.magnitude;
             if (candidate.Spawned || distance > _spreadDistance ||
@@ -232,7 +257,7 @@ public sealed class IncendiaryFlameSpreadVisual : MonoBehaviour
         return true;
     }
 
-    private void SpawnFlame(Vector3 position)
+    private void SpawnFlame(Vector3 position, float lifetimeOverride = -1f)
     {
         GameObject flame = _pool.Spawn(
             _flamePrefab,
@@ -247,7 +272,9 @@ public sealed class IncendiaryFlameSpreadVisual : MonoBehaviour
         flame.transform.localScale = Vector3.zero;
         float scale = NextFloat(0.85f, 1.15f);
         Vector3 targetScale = _flamePrefab.transform.localScale * scale;
-        float lifetime = Mathf.Max(0.1f, _definition.BurnDuration - _elapsed);
+        float lifetime = lifetimeOverride > 0f
+            ? lifetimeOverride
+            : Mathf.Max(0.1f, _definition.BurnDuration - _elapsed);
         _flames.Add(new FlameInstance
         {
             Object = flame,
@@ -257,6 +284,7 @@ public sealed class IncendiaryFlameSpreadVisual : MonoBehaviour
             Lifetime = lifetime,
             RotationSpeed = NextFloat(-25f, 25f)
         });
+        _flamesSpawnedThisFrame++;
         ThrowableEffectLifetime.Attach(
             flame,
             lifetime + 1f,

@@ -39,6 +39,7 @@ public sealed class PlayerLifeCtrl : MonoBehaviour
     private WeaponActionCtrl _weaponActionCtrl;
     private PlayerWeaponWorldInteractionCtrl _weaponWorldInteraction;
     private PlayerWeaponInventoryCtrl _weaponInventory;
+    private PlayerThrowableCtrl _throwableCtrl;
     private FirstPersonCameraCtrl _cameraCtrl;
     private FirstPersonCameraMotionCtrl _cameraMotionCtrl;
     private Camera _camera;
@@ -170,6 +171,7 @@ public sealed class PlayerLifeCtrl : MonoBehaviour
         TryGetComponent(out _weaponActionCtrl);
         TryGetComponent(out _weaponWorldInteraction);
         TryGetComponent(out _weaponInventory);
+        TryGetComponent(out _throwableCtrl);
         if (!_ragdoll)
         {
             TryGetComponent(out _ragdoll);
@@ -337,6 +339,7 @@ public sealed class PlayerLifeCtrl : MonoBehaviour
         SetHitboxesEnabled(true);
         _health.ResetHealth();
         _combatCtrl?.ResetAllAmmoToFull();
+        RefillRegularThrowables();
         _ = RestoreSpawnLoadoutAsync();
         if (_characterController)
         {
@@ -379,6 +382,7 @@ public sealed class PlayerLifeCtrl : MonoBehaviour
         _weaponActionCtrl?.CancelCurrentAction(WeaponActionCancelReason.Disabled, true);
         _health.ResetHealth();
         _combatCtrl?.ResetAllAmmoToFull();
+        RefillRegularThrowables();
         _ = RestoreSpawnLoadoutAsync();
         if (_characterController)
         {
@@ -454,6 +458,23 @@ public sealed class PlayerLifeCtrl : MonoBehaviour
             {
                 Debug.LogWarning($"{name} 复活战备恢复失败：{exception.Message}", this);
             }
+        }
+    }
+
+    private void RefillRegularThrowables()
+    {
+        if (!_throwableCtrl)
+        {
+            return;
+        }
+
+        GameplaySimulationContext simulation = GameplaySimulation.GetContext(this);
+        bool isBombMode = simulation != null
+            ? simulation.Mode == ModeKind.Bomb
+            : TryGetComponent(out BombEconomyPlayerCtrl economy) && economy.IsActive;
+        if (!isBombMode)
+        {
+            _throwableCtrl.RefillToCapacity();
         }
     }
 

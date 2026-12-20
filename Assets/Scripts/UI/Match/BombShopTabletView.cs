@@ -42,6 +42,10 @@ public sealed class BombShopTabletView : MonoBehaviour
     private Coroutine _loadingRoutine;
     private Coroutine _hoverExitRoutine;
     private bool _holdLoading;
+    private Canvas _sortingCanvas;
+    private bool _hasSortingCanvasSnapshot;
+    private bool _originalOverrideSorting;
+    private int _originalSortingOrder;
     private BombShopItemView _selectedItem;
     public event Action<string> ItemHovered;
     public event Action ItemHoverExited;
@@ -65,6 +69,7 @@ public sealed class BombShopTabletView : MonoBehaviour
 
     private void OnDestroy()
     {
+        RestoreSortingPriority();
         StopHoverExitRoutine();
         UnsubscribeSlots(_pistolSlots);
         UnsubscribeSlots(_lightSlots);
@@ -146,6 +151,7 @@ public sealed class BombShopTabletView : MonoBehaviour
     public void Open(bool showLoading, bool holdLoading = false)
     {
         gameObject.SetActive(true);
+        SetSortingPriority();
         if (_motionRoutine != null)
         {
             StopCoroutine(_motionRoutine);
@@ -171,6 +177,7 @@ public sealed class BombShopTabletView : MonoBehaviour
         if (immediate)
         {
             SetVisibleState(false);
+            RestoreSortingPriority();
             return;
         }
         _motionRoutine = StartCoroutine(AnimateVisibility(false));
@@ -215,8 +222,35 @@ public sealed class BombShopTabletView : MonoBehaviour
         if (!visible)
         {
             gameObject.SetActive(false);
+            RestoreSortingPriority();
         }
         _motionRoutine = null;
+    }
+
+    private void SetSortingPriority()
+    {
+        if (!_sortingCanvas)
+        {
+            _sortingCanvas = GetComponentInParent<Canvas>();
+            if (!_sortingCanvas) _sortingCanvas = GetComponentInChildren<Canvas>(true);
+        }
+        if (!_sortingCanvas) return;
+        if (!_hasSortingCanvasSnapshot)
+        {
+            _originalOverrideSorting = _sortingCanvas.overrideSorting;
+            _originalSortingOrder = _sortingCanvas.sortingOrder;
+            _hasSortingCanvasSnapshot = true;
+        }
+        _sortingCanvas.overrideSorting = true;
+        _sortingCanvas.sortingOrder = short.MaxValue;
+    }
+
+    private void RestoreSortingPriority()
+    {
+        if (!_sortingCanvas || !_hasSortingCanvasSnapshot) return;
+        _sortingCanvas.overrideSorting = _originalOverrideSorting;
+        _sortingCanvas.sortingOrder = _originalSortingOrder;
+        _hasSortingCanvasSnapshot = false;
     }
 
     private void StartLoading(bool showLoading)
@@ -450,6 +484,7 @@ public sealed class BombShopTabletView : MonoBehaviour
         BombShopItemView[][] columns =
         {
             _protectionSlots,
+            _throwableSlots,
             _pistolSlots,
             _lightSlots,
             _mediumSlots,
@@ -505,3 +540,5 @@ public sealed class BombShopTabletView : MonoBehaviour
         }
     }
 }
+
+

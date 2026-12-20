@@ -238,9 +238,9 @@ public sealed class LoadoutEditorInteraction : MonoBehaviour, IWorldInteraction
                 {
                     continue;
                 }
-                string spriteId = item.ResourceId.EndsWith(".data", StringComparison.Ordinal)
-                    ? item.ResourceId.Substring(0, item.ResourceId.Length - 5) + ".silhouette"
-                    : item.ResourceId + ".silhouette";
+                string spriteId = await ResolveSilhouetteResourceIdAsync(
+                    resources,
+                    item);
                 Sprite sprite = await resources.LoadAsync<Sprite>(spriteId);
                 if (_disposed || version != _loadVersion)
                 {
@@ -263,6 +263,41 @@ public sealed class LoadoutEditorInteraction : MonoBehaviour, IWorldInteraction
             }
         }
 
+        private static async Task<string> ResolveSilhouetteResourceIdAsync(
+            ResourceMgr resources,
+            BombShopItemConfig item)
+        {
+            if (item.Kind != BombShopItemKind.TacticalThrowable &&
+                item.Kind != BombShopItemKind.DamageThrowable)
+            {
+                return item.ResourceId.EndsWith(".data", StringComparison.Ordinal)
+                    ? item.ResourceId.Substring(0, item.ResourceId.Length - 5) + ".silhouette"
+                    : item.ResourceId + ".silhouette";
+            }
+
+            ThrowableWeaponDefinitionSO definition = null;
+            try
+            {
+                definition = await resources.LoadAsync<ThrowableWeaponDefinitionSO>(
+                    item.ResourceId);
+                if (definition &&
+                    !string.IsNullOrWhiteSpace(definition.Basic.SilhouetteResourceId))
+                {
+                    return definition.Basic.SilhouetteResourceId;
+                }
+            }
+            finally
+            {
+                if (definition)
+                {
+                    resources.Release<ThrowableWeaponDefinitionSO>(item.ResourceId);
+                }
+            }
+            return item.ResourceId.EndsWith(".data", StringComparison.Ordinal)
+                ? item.ResourceId.Substring(0, item.ResourceId.Length - 5) + ".silhouette"
+                : item.ResourceId + ".silhouette";
+        }
+
         private void HandlePanelCloseRequested(LoadoutEditorTabletView panel)
         {
             if (_disposed || panel != _panel)
@@ -278,3 +313,5 @@ public sealed class LoadoutEditorInteraction : MonoBehaviour, IWorldInteraction
         }
     }
 }
+
+

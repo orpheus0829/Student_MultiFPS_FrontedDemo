@@ -96,8 +96,8 @@ public static class SignalTargetResolver
             }
             else if (definition.TargetKind == SignalTargetKind.Weapon)
             {
-                DroppedWeaponEntity weapon = collider.GetComponentInParent<DroppedWeaponEntity>();
-                if (!weapon)
+                DroppedEquipmentEntity weapon = collider.GetComponentInParent<DroppedEquipmentEntity>();
+                if (!weapon || !weapon.IsWeapon)
                 {
                     continue;
                 }
@@ -190,7 +190,8 @@ public static class SignalTargetResolver
         for (int i = 0; i < hits.Length; i++)
         {
             Transform hit = hits[i].collider.transform;
-            if (hit.GetComponent<BodyHitbox>() || hit.GetComponentInParent<DroppedWeaponEntity>() || hit.GetComponentInParent<BombEntity>() ||
+            DroppedEquipmentEntity equipment = hit.GetComponentInParent<DroppedEquipmentEntity>();
+            if (hit.GetComponent<BodyHitbox>() || equipment && equipment.IsWeapon || hit.GetComponentInParent<BombEntity>() ||
                 hit.GetComponentInParent<CharacterHealth>())
             {
                 continue;

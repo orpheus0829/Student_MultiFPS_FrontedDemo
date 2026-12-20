@@ -88,7 +88,7 @@ public sealed class WorldInteractable : MonoBehaviour
             ResolveInteraction();
         }
 
-        if (GameplaySimulation.IsReplay(this) && !(_interaction is DroppedWeaponEntity) &&
+        if (GameplaySimulation.IsReplay(this) && !(_interaction is DroppedEquipmentEntity) &&
             !(_interaction is DoorRotationInteraction) && !(_interaction is BombDefuseInteraction))
         {
             return false;

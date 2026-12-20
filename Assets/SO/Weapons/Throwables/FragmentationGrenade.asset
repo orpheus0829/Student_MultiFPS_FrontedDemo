@@ -27,7 +27,7 @@ MonoBehaviour:
   _projectilePrefabResourceId: weapon.throwable.fragmentation.prefab
   _warningIconResourceId: ui.throwable.fragmentation.warning
   _fuseDuration: 2.5
-  _damage: 130
+  _damage: 120
   _effectRadius: 4
   _statusDuration: 0
   _elasticity: 0.08

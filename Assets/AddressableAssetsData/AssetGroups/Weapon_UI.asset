@@ -329,6 +329,14 @@ MonoBehaviour:
     - type.accessory
     - type.sprite
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 6f8345d332303764d8d36b1f2c520520
+    m_Address: ui.throwable.direction.arrow
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - type.sprite
+    - type.ui
+    - weapon.throwable
+    FlaggedDuringContentUpdateRestriction: 0
   m_ReadOnly: 0
   m_Settings: {fileID: 11400000, guid: 06debe68969ca7c418c169a0a1ed168b, type: 2}
   m_SchemaSet:

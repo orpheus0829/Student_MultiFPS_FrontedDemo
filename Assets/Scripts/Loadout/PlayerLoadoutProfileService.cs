@@ -151,12 +151,16 @@ public sealed class PlayerLoadoutProfileService
         int planNumber,
         string sidearmResourceId,
         string primaryResourceId,
+        string tacticalThrowableResourceId = null,
+        string damageThrowableResourceId = null,
         bool saveImmediately = true)
     {
         if (!_profile.SetRegularPlan(
                 planNumber,
                 sidearmResourceId,
-                primaryResourceId))
+                primaryResourceId,
+                tacticalThrowableResourceId,
+                damageThrowableResourceId))
         {
             return false;
         }

@@ -733,6 +733,8 @@ public sealed class PlayerWeaponInventoryCtrl : MonoBehaviour
         _weaponViewCtrl?.SetWeaponModelsVisible(true);
         BombSelectionChanged?.Invoke(false);
         ActiveSlotChanged?.Invoke(_currentIndex, resourceId);
+        _weaponActionCtrl.CancelCurrentAction(WeaponActionCancelReason.WeaponChanged, true);
+        _weaponActionCtrl.TryStartAction(WeaponActionType.Equip);
     }
 
     private void HandleActionCompleted(WeaponActionType actionType)

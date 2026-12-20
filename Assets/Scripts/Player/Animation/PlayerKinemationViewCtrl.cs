@@ -663,6 +663,15 @@ public sealed class PlayerKinemationViewCtrl : MonoBehaviour
             return;
         }
 
+        if (!_job.animator || _job.animator != _animator)
+        {
+            if (!TryPrepareSkeleton())
+            {
+                _isReady = false;
+                return;
+            }
+        }
+
         _recoilAnimation = _animator.GetComponent<RecoilAnimation>();
         if (!_recoilAnimation)
         {
@@ -1051,7 +1060,7 @@ public sealed class PlayerKinemationViewCtrl : MonoBehaviour
 
     private void StopActiveRecoil()
     {
-        if (_recoilAnimation && _recoilAnimation.RecoilData)
+        if (_isRecoilActive && _recoilAnimation && _recoilAnimation.RecoilData)
         {
             _recoilAnimation.Stop();
         }

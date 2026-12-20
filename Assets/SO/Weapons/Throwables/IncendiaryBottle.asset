@@ -27,7 +27,7 @@ MonoBehaviour:
   _projectilePrefabResourceId: weapon.throwable.incendiary.prefab
   _warningIconResourceId: ui.throwable.incendiary.warning
   _fuseDuration: 1.8
-  _damage: 35
+  _damage: 30
   _effectRadius: 3.5
   _statusDuration: 4
   _elasticity: 0.08

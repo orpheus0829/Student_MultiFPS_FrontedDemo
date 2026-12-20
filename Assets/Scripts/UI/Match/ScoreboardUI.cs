@@ -8,6 +8,7 @@ using UnityEngine;
 public sealed class ScoreboardUI : MonoBehaviour
 {
     private const string BombTimerIcon = "<size=80%><sprite name=\"c4\" tint=1></size>  ";
+    private const string PreparingMessage = "比赛准备中，请稍后.....";
 
     [Header("顶部比分（Prefab层级）")]
     [SerializeField] private GameObject _topScorePanel;
@@ -37,6 +38,7 @@ public sealed class ScoreboardUI : MonoBehaviour
     private bool _hasCrosshairVisibilitySnapshot;
     private bool _visible;
     private float _nextTopRefreshTime;
+    private TMP_Text _preparingText;
     private bool _postMatchForcedVisible;
     private bool _postMatchCinematic;
     private bool _postMatchInteractive;
@@ -94,6 +96,7 @@ public sealed class ScoreboardUI : MonoBehaviour
 
     private void Awake()
     {
+        CreatePreparingNotice();
         if (_roundTimerText && _bombTimerSpriteAsset)
         {
             _roundTimerText.spriteAsset = _bombTimerSpriteAsset;
@@ -119,9 +122,41 @@ public sealed class ScoreboardUI : MonoBehaviour
     private void Update()
     {
         TryBindLocalPlayer();
+        RefreshPreparingNotice();
         if (Time.unscaledTime < _nextTopRefreshTime) return;
         _nextTopRefreshTime = Time.unscaledTime + 0.1f;
         RefreshTopScore();
+    }
+
+    private void CreatePreparingNotice()
+    {
+        GameObject noticeObject = new GameObject("比赛准备中提示",
+            typeof(RectTransform), typeof(TextMeshProUGUI));
+        noticeObject.transform.SetParent(transform, false);
+        RectTransform rect = noticeObject.GetComponent<RectTransform>();
+        rect.anchorMin = new Vector2(0.5f, 0.62f);
+        rect.anchorMax = new Vector2(0.5f, 0.62f);
+        rect.pivot = new Vector2(0.5f, 0.5f);
+        rect.anchoredPosition = Vector2.zero;
+        rect.sizeDelta = new Vector2(900f, 92f);
+        _preparingText = noticeObject.GetComponent<TextMeshProUGUI>();
+        _preparingText.text = PreparingMessage;
+        _preparingText.font = _roundTimerText && _roundTimerText.font
+            ? _roundTimerText.font
+            : TMP_Settings.defaultFontAsset;
+        _preparingText.fontSize = 40f;
+        _preparingText.fontStyle = FontStyles.Bold;
+        _preparingText.alignment = TextAlignmentOptions.Center;
+        _preparingText.color = Color.white;
+        _preparingText.raycastTarget = false;
+        _preparingText.gameObject.SetActive(false);
+    }
+
+    private void RefreshPreparingNotice()
+    {
+        if (!_preparingText) return;
+        _preparingText.gameObject.SetActive(!_replayOverride && !_postMatchCinematic &&
+            _manager && _manager.State == MatchState.Preparing && _manager.Config != null);
     }
 
     private void OnDisable()

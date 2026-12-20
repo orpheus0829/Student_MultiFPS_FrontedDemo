@@ -462,6 +462,23 @@ public sealed class MyProfileMenuUI : MonoBehaviour
                     ? CreateDefaultWeaponProficiency(definition)
                     : CopyWeaponProficiency(saved, definition));
             }
+            IReadOnlyList<string> throwableIds = catalog.ThrowableResourceIds;
+            List<Task<ThrowableWeaponDefinitionSO>> throwableTasks =
+                new List<Task<ThrowableWeaponDefinitionSO>>(throwableIds.Count);
+            for (int i = 0; i < throwableIds.Count; i++)
+                throwableTasks.Add(_scope.LoadAsync<ThrowableWeaponDefinitionSO>(throwableIds[i]));
+            await Task.WhenAll(throwableTasks);
+            for (int i = 0; i < throwableTasks.Count; i++)
+            {
+                ThrowableWeaponDefinitionSO definition = throwableTasks[i].Result;
+                if (!definition || AccountWeaponProficiencyData.IsExcludedWeapon(
+                    definition.Basic.WeaponId)) continue;
+                AccountWeaponProficiency saved = FindWeaponProficiency(
+                    snapshot.WeaponProficiencies, definition.Basic.WeaponId);
+                allWeapons.Add(saved == null
+                    ? CreateDefaultWeaponProficiency(definition)
+                    : CopyWeaponProficiency(saved, definition));
+            }
             if (snapshot.WeaponProficiencies != null)
             {
                 for (int i = 0; i < snapshot.WeaponProficiencies.Count; i++)
@@ -491,7 +508,7 @@ public sealed class MyProfileMenuUI : MonoBehaviour
     }
 
     private static AccountWeaponProficiency CreateDefaultWeaponProficiency(
-        WeaponDefinitionSO definition)
+        WeaponDataSO definition)
     {
         return new AccountWeaponProficiency
         {
@@ -503,7 +520,7 @@ public sealed class MyProfileMenuUI : MonoBehaviour
     }
 
     private static AccountWeaponProficiency CopyWeaponProficiency(
-        AccountWeaponProficiency source, WeaponDefinitionSO definition)
+        AccountWeaponProficiency source, WeaponDataSO definition)
     {
         return new AccountWeaponProficiency
         {
@@ -516,6 +533,7 @@ public sealed class MyProfileMenuUI : MonoBehaviour
             Kills = source.Kills,
             Score = source.Score,
             StreakKills = source.StreakKills,
+            ThrowableEffectApplications = source.ThrowableEffectApplications,
             KillReasons = CopyReasonCounts(source.KillReasons)
         };
     }

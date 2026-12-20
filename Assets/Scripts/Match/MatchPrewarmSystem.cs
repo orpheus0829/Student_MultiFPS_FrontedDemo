@@ -640,8 +640,7 @@ public sealed class MatchPrewarmSystem : MonoBehaviour
             MatchParticipant participant = participants[i];
             PlayerThrowableCtrl throwable = participant != null && participant.Info
                 ? participant.Info.GetComponent<PlayerThrowableCtrl>() : null;
-            if (throwable && (throwable.TacticalThrowable == definition ||
-                throwable.DamageThrowable == definition))
+            if (throwable && throwable.CarriesDefinition(definition))
             {
                 count++;
             }

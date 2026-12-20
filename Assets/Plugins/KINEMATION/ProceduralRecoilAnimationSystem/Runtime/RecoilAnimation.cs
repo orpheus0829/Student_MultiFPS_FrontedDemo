@@ -353,7 +353,11 @@ namespace KINEMATION.ProceduralRecoilAnimationSystem.Runtime
             _cachedRecoil = _recoil;
             _targetRecoil = _recoil;
 
-            _stateMachine[_stateIndex].onStop.Invoke();
+            if (_stateMachine != null && _stateIndex >= 0 &&
+                _stateIndex < _stateMachine.Count && _stateMachine[_stateIndex].onStop != null)
+            {
+                _stateMachine[_stateIndex].onStop.Invoke();
+            }
             _isLooping = false;
         }
 

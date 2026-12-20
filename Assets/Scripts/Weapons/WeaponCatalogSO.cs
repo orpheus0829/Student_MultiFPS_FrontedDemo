@@ -6,11 +6,14 @@ public sealed class WeaponCatalogSO : ScriptableObject
 {
     [Header("枪械目录")]
     [SerializeField, ResourceId(typeof(WeaponDefinitionSO))] private List<string> _weaponResourceIds = new List<string>();
+    [SerializeField, ResourceId(typeof(ThrowableWeaponDefinitionSO))]
+    private List<string> _throwableResourceIds = new List<string>();
     [SerializeField, ResourceId(typeof(WeaponDefinitionSO))]
     private List<string> _unavailableForSelectionResourceIds = new List<string>();
     [SerializeField, ResourceId(typeof(WeaponDefinitionSO))] private string _defaultWeaponResourceId;
 
     public IReadOnlyList<string> WeaponResourceIds { get { return _weaponResourceIds; } }
+    public IReadOnlyList<string> ThrowableResourceIds { get { return _throwableResourceIds; } }
     public string DefaultWeaponResourceId { get { return _defaultWeaponResourceId; } }
 
     public bool IsSelectableResourceId(string resourceId)
@@ -68,6 +71,10 @@ public sealed class WeaponCatalogSO : ScriptableObject
         {
             _unavailableForSelectionResourceIds = new List<string>();
         }
+        if (_throwableResourceIds == null)
+        {
+            _throwableResourceIds = new List<string>();
+        }
         HashSet<string> seen = new HashSet<string>(System.StringComparer.Ordinal);
         for (int i = _weaponResourceIds.Count - 1; i >= 0; i--)
         {
@@ -85,6 +92,16 @@ public sealed class WeaponCatalogSO : ScriptableObject
             if (string.IsNullOrWhiteSpace(resourceId) || !seen.Add(resourceId))
             {
                 _unavailableForSelectionResourceIds.RemoveAt(i);
+            }
+        }
+
+        seen.Clear();
+        for (int i = _throwableResourceIds.Count - 1; i >= 0; i--)
+        {
+            string resourceId = _throwableResourceIds[i];
+            if (string.IsNullOrWhiteSpace(resourceId) || !seen.Add(resourceId))
+            {
+                _throwableResourceIds.RemoveAt(i);
             }
         }
 

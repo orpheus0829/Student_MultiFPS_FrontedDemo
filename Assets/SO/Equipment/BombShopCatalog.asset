@@ -153,5 +153,47 @@ MonoBehaviour:
     _resourceId: equipment.helmet.data
     _price: 350
     _sortOrder: 1
+  - _itemId: flash
+    _displayName: "\u95EA\u5149\u5F39"
+    _kind: 4
+    _column: 5
+    _resourceId: weapon.throwable.flash.data
+    _price: 250
+    _sortOrder: 0
+  - _itemId: stun
+    _displayName: "\u9707\u64BC\u5F39"
+    _kind: 4
+    _column: 5
+    _resourceId: weapon.throwable.stun.data
+    _price: 300
+    _sortOrder: 1
+  - _itemId: electric-pulse
+    _displayName: "\u7535\u80FD\u5F39"
+    _kind: 4
+    _column: 5
+    _resourceId: weapon.throwable.electric_pulse.data
+    _price: 350
+    _sortOrder: 2
+  - _itemId: fragmentation
+    _displayName: "\u7834\u7247\u624B\u96F7"
+    _kind: 5
+    _column: 5
+    _resourceId: weapon.throwable.fragmentation.data
+    _price: 400
+    _sortOrder: 3
+  - _itemId: impact
+    _displayName: "\u51B2\u51FB\u624B\u96F7"
+    _kind: 5
+    _column: 5
+    _resourceId: weapon.throwable.impact.data
+    _price: 450
+    _sortOrder: 4
+  - _itemId: incendiary
+    _displayName: "\u71C3\u70E7\u74F6"
+    _kind: 5
+    _column: 5
+    _resourceId: weapon.throwable.incendiary.data
+    _price: 500
+    _sortOrder: 5
   _armorCrateResourceId: prop.equipment.armor_crate
   _helmetCrateResourceId: prop.equipment.helmet_crate

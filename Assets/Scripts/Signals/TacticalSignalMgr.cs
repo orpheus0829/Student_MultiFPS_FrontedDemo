@@ -25,7 +25,7 @@ public sealed class SignalMessage
     internal SignalTargetKind TargetKind { get; set; }
     internal CharacterHealth TargetHealth { get; set; }
     internal BombEntity TargetBomb { get; set; }
-    internal DroppedWeaponEntity TargetWeapon { get; set; }
+    internal DroppedEquipmentEntity TargetWeapon { get; set; }
 }
 
 public sealed class TacticalSignalMgr : BaseMgr<TacticalSignalMgr>
@@ -172,7 +172,8 @@ public sealed class TacticalSignalMgr : BaseMgr<TacticalSignalMgr>
         {
             message.TargetHealth = message.FollowTarget.GetComponent<CharacterHealth>();
             message.TargetBomb = message.FollowTarget.GetComponent<BombEntity>();
-            message.TargetWeapon = message.FollowTarget.GetComponent<DroppedWeaponEntity>();
+            DroppedEquipmentEntity equipment = message.FollowTarget.GetComponent<DroppedEquipmentEntity>();
+            message.TargetWeapon = equipment && equipment.IsWeapon ? equipment : null;
         }
         _nextSendTimes[sender] = GameplaySimulation.UnscaledTime(sender) + catalog.Cooldown;
         PendingPublication = PublishAsync(message, definition);
@@ -273,8 +274,8 @@ public sealed class TacticalSignalMgr : BaseMgr<TacticalSignalMgr>
         }
         else if (message.TargetKind == SignalTargetKind.Weapon)
         {
-            DroppedWeaponEntity weapon = message.TargetWeapon;
-            valid &= weapon && weapon.isActiveAndEnabled;
+            DroppedEquipmentEntity weapon = message.TargetWeapon;
+            valid &= weapon && weapon.IsWeapon && weapon.isActiveAndEnabled;
         }
         if (!valid)
         {

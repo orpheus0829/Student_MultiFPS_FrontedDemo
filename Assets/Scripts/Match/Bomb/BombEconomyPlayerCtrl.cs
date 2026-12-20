@@ -24,6 +24,7 @@ public sealed class BombEconomyPlayerCtrl : MonoBehaviour
     private PlayerWeaponViewCtrl _view;
     private PlayerArmorCtrl _armor;
     private PlayerWeaponWorldInteractionCtrl _worldInteraction;
+    private PlayerEquipmentGrantCtrl _equipmentGrant;
     private PlayerCharacterModelCtrl _models;
     private readonly Dictionary<string, Sprite> _shopSprites =
         new Dictionary<string, Sprite>(StringComparer.Ordinal);
@@ -73,6 +74,7 @@ public sealed class BombEconomyPlayerCtrl : MonoBehaviour
         TryGetComponent(out _view);
         TryGetComponent(out _armor);
         TryGetComponent(out _worldInteraction);
+        _equipmentGrant = PlayerEquipmentGrantCtrl.GetOrAdd(gameObject);
         TryGetComponent(out _models);
         if (!_armor) _armor = gameObject.AddComponent<PlayerArmorCtrl>();
         _account = _service.Bind(participant);
@@ -119,11 +121,12 @@ public sealed class BombEconomyPlayerCtrl : MonoBehaviour
         {
             throwableReady = await AIWeaponLoadoutSelector.ConfigureRandomThrowableLoadoutAsync(throwable);
         }
-        else if (_loadoutSnapshot != null && throwable)
+        else if ((_loadoutSnapshot != null || _participant.Loadout != null) && throwable)
         {
+            PlayerLoadoutSnapshot snapshot = _loadoutSnapshot ?? _participant.Loadout;
             throwableReady = await throwable.ConfigureLoadoutAsync(
-                _loadoutSnapshot.BombTacticalThrowableResourceIds,
-                _loadoutSnapshot.BombDamageThrowableResourceIds);
+                snapshot.BombTacticalThrowableResourceIds,
+                snapshot.BombDamageThrowableResourceIds);
         }
         else
         {
@@ -278,6 +281,8 @@ public sealed class BombEconomyPlayerCtrl : MonoBehaviour
         await TryBuyEquipmentWithinBudgetAsync(
             BombShopItemKind.Helmet,
             RushProtectionReserve);
+        await TryBuyThrowableWithinBudgetAsync(BombShopItemKind.TacticalThrowable, 160, role, round);
+        await TryBuyThrowableWithinBudgetAsync(BombShopItemKind.DamageThrowable, 220, role, round);
     }
 
     private async Task BuyDefaultLoadoutAsync(AITacticalRole role, int round)
@@ -302,6 +307,8 @@ public sealed class BombEconomyPlayerCtrl : MonoBehaviour
         await TryBuyEquipmentWithinBudgetAsync(
             BombShopItemKind.Helmet,
             protectionReserve);
+        await TryBuyThrowableWithinBudgetAsync(BombShopItemKind.TacticalThrowable, protectionReserve, role, round);
+        await TryBuyThrowableWithinBudgetAsync(BombShopItemKind.DamageThrowable, protectionReserve + 60, role, round);
     }
 
     private async Task<bool> TryBuyPrimaryWithinBudgetAsync(
@@ -356,6 +363,14 @@ public sealed class BombEconomyPlayerCtrl : MonoBehaviour
             return false;
         }
 
+        return await TryPurchaseItemAsync(item);
+    }
+
+    private async Task<bool> TryBuyThrowableWithinBudgetAsync(
+        BombShopItemKind kind, int reserve, AITacticalRole role, int round)
+    {
+        if (!TrySelectShopItem(kind, BombShopColumn.Throwable, _account.Money - reserve,
+            role, round, string.Empty, out BombEconomyService.ShopItem item)) return false;
         return await TryPurchaseItemAsync(item);
     }
 
@@ -586,11 +601,9 @@ public sealed class BombEconomyPlayerCtrl : MonoBehaviour
         _transactionBusy = true;
         try
         {
-            bool success = _worldInteraction
-                ? await _worldInteraction.TryAcquireWeaponAsync(item.ResourceId)
-                : await _inventory.AddOrReplaceWeaponAsync(
-                    item.ResourceId,
-                    item.Kind == BombShopItemKind.Sidearm);
+            bool success = _equipmentGrant && await _equipmentGrant.GrantAsync(
+                item.Kind,
+                item.ResourceId);
             if (!success)
             {
                 _service.Refund(_playerInfo, item.Price);
@@ -614,18 +627,27 @@ public sealed class BombEconomyPlayerCtrl : MonoBehaviour
 
     private async Task<bool> AddThrowablePurchaseAsync(BombEconomyService.ShopItem item)
     {
-        PlayerThrowableCtrl throwable = GetComponent<PlayerThrowableCtrl>();
-        if (!throwable) return false;
-        System.Collections.Generic.List<string> tactical = new System.Collections.Generic.List<string>(throwable.TacticalThrowableResourceIds);
-        System.Collections.Generic.List<string> damage = new System.Collections.Generic.List<string>(throwable.DamageThrowableResourceIds);
-        System.Collections.Generic.List<string> target = item.Kind == BombShopItemKind.TacticalThrowable ? tactical : damage;
-        if (!target.Contains(item.ResourceId)) target.Add(item.ResourceId);
-        while (target.Count > 2) target.RemoveAt(0);
-        bool ready = await throwable.ConfigureLoadoutAsync(tactical, damage);
-        if (ready) RecordPurchase(item);
-        return ready;
+        if (_transactionBusy || !_equipmentGrant)
+        {
+            return false;
+        }
+        _transactionBusy = true;
+        try
+        {
+            bool ready = await _equipmentGrant.GrantAsync(
+                item.Kind,
+                item.ResourceId);
+            if (ready)
+            {
+                RecordPurchase(item);
+            }
+            return ready;
+        }
+        finally
+        {
+            _transactionBusy = false;
+        }
     }
-
     private async Task<bool> TryPurchaseEquipmentAsync(BombShopItemKind kind)
     {
         if (_transactionBusy || !_service.TryGetShopItem(kind, out BombEconomyService.ShopItem item))
@@ -651,7 +673,9 @@ public sealed class BombEconomyPlayerCtrl : MonoBehaviour
         _transactionBusy = true;
         try
         {
-            bool acquired = await PlayerOperationRouter.GetOrAdd(gameObject).AcquireEquipmentAsync(item.ResourceId);
+            bool acquired = _equipmentGrant && await _equipmentGrant.GrantAsync(
+                kind,
+                item.ResourceId);
             if (!this || !acquired)
             {
                 _service.Refund(_playerInfo, item.Price);
@@ -1230,3 +1254,7 @@ public sealed class BombEconomyPlayerCtrl : MonoBehaviour
             priceStyle);
     }
 }
+
+
+
+

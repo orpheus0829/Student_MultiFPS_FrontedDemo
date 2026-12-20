@@ -477,8 +477,7 @@ public class PlayerActionCtrl : MonoBehaviour
                 }
                 return true;
             case GJInputAction.JumpVault:
-                if (command.Phase == PlayerInputPhase.Started && !IsOperationLocked &&
-                    (!_throwableCtrl || !_throwableCtrl.IsThrowing))
+                if (command.Phase == PlayerInputPhase.Started && !IsOperationLocked)
                 {
                     _moveCtrl.TryJumpOrVault();
                     CommandReceived?.Invoke(command);

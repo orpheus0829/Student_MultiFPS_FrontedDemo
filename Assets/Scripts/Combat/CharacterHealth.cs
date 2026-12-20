@@ -25,6 +25,8 @@ public sealed class CharacterHealth : MonoBehaviour
         }
     }
 
+    public bool PreventLethalThrowableDamage { get; set; }
+
     public float CurrentHealth
     {
         get

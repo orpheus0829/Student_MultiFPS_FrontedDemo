@@ -619,12 +619,26 @@ public sealed class MatchInputReplayRunner : IDisposable
             for (int i = 0; i < bootstrap.DroppedWeapons.Count; i++)
             {
                 DroppedWeaponSimulationState state = bootstrap.DroppedWeapons[i];
-                WeaponDefinitionSO weapon = await _resources.LoadAsync<WeaponDefinitionSO>(state.WeaponResourceId);
+                GameObject model;
+                if (state.IsThrowable)
+                {
+                    ThrowableWeaponDefinitionSO throwable = await _resources.LoadAsync<ThrowableWeaponDefinitionSO>(
+                        state.ThrowableResourceId);
+                    if (_disposed || generation != _generation) return;
+                    if (!throwable) throw new InvalidOperationException(
+                        "找不到掉落投掷物数据：" + state.ThrowableResourceId);
+                    model = await _resources.LoadAsync<GameObject>(throwable.ModelResourceId);
+                }
+                else
+                {
+                    WeaponDefinitionSO weapon = await _resources.LoadAsync<WeaponDefinitionSO>(state.WeaponResourceId);
+                    if (_disposed || generation != _generation) return;
+                    if (!weapon) throw new InvalidOperationException("找不到掉落武器数据：" + state.WeaponResourceId);
+                    model = await _resources.LoadAsync<GameObject>(weapon.Resources.WorldModelPrefabResourceId);
+                }
                 if (_disposed || generation != _generation) return;
-                if (!weapon) throw new InvalidOperationException("找不到掉落武器数据：" + state.WeaponResourceId);
-                GameObject model = await _resources.LoadAsync<GameObject>(weapon.Resources.WorldModelPrefabResourceId);
-                if (_disposed || generation != _generation) return;
-                DroppedWeaponEntity entity = DroppedWeaponEntity.RestoreSimulationState(state, _simulation, model);
+                if (!model) throw new InvalidOperationException("找不到掉落装备模型资源。");
+                DroppedEquipmentEntity entity = DroppedEquipmentEntity.RestoreSimulationState(state, _simulation, model);
                 CacheReplayRenderers(entity.gameObject);
             }
         }

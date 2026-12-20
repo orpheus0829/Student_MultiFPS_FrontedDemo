@@ -6,6 +6,10 @@ using UnityEngine;
 [DisallowMultipleComponent]
 public abstract class ThrowableEffectBase : MonoBehaviour, IThrowableEffect
 {
+    private const string WarningArrowResourceId = "ui.throwable.direction.arrow";
+    private static readonly List<ThrowableEffectBase> ActiveEffects =
+        new List<ThrowableEffectBase>();
+    public static IReadOnlyList<ThrowableEffectBase> ActiveWarnings { get { return ActiveEffects; } }
     [SerializeField] private Rigidbody _rigidbody;
     [SerializeField] private Collider[] _colliders;
     private PhysicsMaterial[] _runtimeElasticMaterials;
@@ -14,11 +18,25 @@ public abstract class ThrowableEffectBase : MonoBehaviour, IThrowableEffect
 
     protected ThrowableWeaponDefinitionSO Definition { get { return _definition; } }
     protected PlayerInfo Instigator { get { return _instigator; } }
+    public Sprite WarningIconSprite { get { return _warningIconRenderer ? _warningIconRenderer.sprite : null; } }
+    public Sprite WarningArrowSprite { get { return _warningArrowRenderer ? _warningArrowRenderer.sprite : null; } }
+    public Vector3 WarningIconPosition { get { return _warningIconObject ? _warningIconObject.transform.position : transform.position; } }
+
+    public bool IsWarningVisibleFrom(Camera camera)
+    {
+        if (!camera || !isActiveAndEnabled || _hasDetonated || !_warningIconRenderer ||
+            !_warningIconRenderer.sprite) return false;
+        Vector3 offset = _warningIconObject.transform.position - camera.transform.position;
+        float distance = offset.magnitude;
+        return distance > 0.01f && !IsWarningIconOccluded(camera, offset / distance, distance);
+    }
     private ThrowableWeaponDefinitionSO _definition;
     private PlayerInfo _instigator;
     private bool _hasDetonated;
     private GameObject _warningIconObject;
     private SpriteRenderer _warningIconRenderer;
+    private GameObject _warningArrowObject;
+    private SpriteRenderer _warningArrowRenderer;
     private ResourceScope _warningResources;
     private readonly RaycastHit[] _warningVisibilityHits = new RaycastHit[16];
     private readonly Collider[] _effectOverlapColliders = new Collider[256];
@@ -41,9 +59,36 @@ public abstract class ThrowableEffectBase : MonoBehaviour, IThrowableEffect
         }
     }
 
+    protected virtual void OnEnable()
+    {
+        if (!ActiveEffects.Contains(this)) ActiveEffects.Add(this);
+    }
+
     protected virtual void OnDisable()
     {
+        ActiveEffects.Remove(this);
         SetWarningIconVisible(false);
+    }
+
+    public void DetonateFromImpact()
+    {
+        DetonateNow();
+    }
+
+    public static void ApplyAreaImpact(Vector3 origin, float radius, Transform source)
+    {
+        ThrowableEffectBase[] snapshot = ActiveEffects.ToArray();
+        for (int index = snapshot.Length - 1; index >= 0; index--)
+        {
+            ThrowableEffectBase effect = snapshot[index];
+            if (!effect || !effect.isActiveAndEnabled || effect._hasDetonated) continue;
+            Vector3 offset = effect.transform.position - origin;
+            float distance = offset.magnitude;
+            if (distance > radius || !HasClearImpactPath(
+                origin, effect.transform.position, effect.transform, source))
+                continue;
+            effect.DetonateFromImpact();
+        }
     }
     protected virtual void LateUpdate()
     {
@@ -105,6 +150,20 @@ public abstract class ThrowableEffectBase : MonoBehaviour, IThrowableEffect
                     this, "throwable_warning_icon");
             }
             _warningIconRenderer.sprite = sprite;
+            Sprite arrow = await scope.LoadAsync<Sprite>(WarningArrowResourceId);
+            if (this && !scope.IsDisposed && arrow && _warningIconObject)
+            {
+                if (!_warningArrowObject)
+                {
+                    _warningArrowObject = new GameObject("投掷物方向箭头");
+                    _warningArrowObject.transform.SetParent(_warningIconObject.transform, false);
+                    _warningArrowObject.transform.localPosition = Vector3.down * 0.32f;
+                    _warningArrowObject.transform.localScale = Vector3.one * 0.55f;
+                    _warningArrowRenderer = _warningArrowObject.AddComponent<SpriteRenderer>();
+                    _warningArrowRenderer.sortingOrder = 21;
+                }
+                _warningArrowRenderer.sprite = arrow;
+            }
             SetWarningIconVisible(!_hasDetonated && isActiveAndEnabled);
         }
         catch (System.Exception exception)
@@ -153,6 +212,15 @@ public abstract class ThrowableEffectBase : MonoBehaviour, IThrowableEffect
         SetWarningIconVisible(true);
         _warningIconObject.transform.rotation = Quaternion.LookRotation(
             viewCamera.transform.forward, viewCamera.transform.up);
+        if (_warningArrowObject)
+        {
+            Vector3 iconScreen = viewCamera.WorldToScreenPoint(_warningIconObject.transform.position);
+            Vector3 targetScreen = viewCamera.WorldToScreenPoint(transform.position);
+            Vector2 towardThrowable = new Vector2(
+                targetScreen.x - iconScreen.x, targetScreen.y - iconScreen.y);
+            float angle = Mathf.Atan2(towardThrowable.y, towardThrowable.x) * Mathf.Rad2Deg;
+            _warningArrowObject.transform.localRotation = Quaternion.Euler(0f, 0f, angle - 90f);
+        }
     }
 
     private void DestroyWarningIcon()
@@ -303,7 +371,14 @@ public abstract class ThrowableEffectBase : MonoBehaviour, IThrowableEffect
             float falloff = useDistanceFalloff
                 ? 1f - Mathf.Clamp01(distance / Mathf.Max(radius, 0.001f))
                 : 1f;
-            DamageRequest request = new DamageRequest(target, _definition.Damage * falloff * damageScale)
+            float requestedDamage = _definition.Damage * falloff * damageScale;
+            if (target.PreventLethalThrowableDamage)
+            {
+                requestedDamage = Mathf.Min(
+                    requestedDamage,
+                    Mathf.Max(0f, target.CurrentHealth - 1f));
+            }
+            DamageRequest request = new DamageRequest(target, requestedDamage)
             {
                 Instigator = _instigator,
                 RagdollImpulse = _definition.Basic.RagdollImpulse * falloff,
@@ -336,7 +411,8 @@ public abstract class ThrowableEffectBase : MonoBehaviour, IThrowableEffect
                 return false;
             }
 
-            status.Apply(_definition.StatusDuration, holdDuration, moveMultiplier, lookMultiplier, initialOpacity);
+            status.Apply(_definition.StatusDuration, holdDuration, moveMultiplier, lookMultiplier,
+                initialOpacity, _definition.EffectType, transform.position);
             return true;
         }, requireCameraVisibility);
     }
@@ -363,6 +439,12 @@ public abstract class ThrowableEffectBase : MonoBehaviour, IThrowableEffect
             if (applyEffect(target))
             {
                 NotifyEffectAppliedToTeammate(target);
+                if (_instigator && target.PlayerInfo &&
+                    CombatDamage.CanCreditKill(_instigator, target.PlayerInfo) &&
+                    _instigator.TryGetComponent(out CombatScore score))
+                {
+                    score.RecordThrowableEffect(_definition);
+                }
             }
         }
     }
@@ -419,7 +501,10 @@ public abstract class ThrowableEffectBase : MonoBehaviour, IThrowableEffect
         {
             RaycastHit hit = _effectVisibilityHits[index];
             if (!hit.collider || hit.transform.IsChildOf(transform) || hit.transform == cameraRoot ||
-                hit.transform.IsChildOf(cameraRoot) || hit.distance >= distance - 0.05f)
+                hit.transform.IsChildOf(cameraRoot) ||
+                hit.collider.GetComponentInParent<DroppedEquipmentEntity>() ||
+                hit.collider.GetComponentInParent<ThrowableEffectBase>() ||
+                hit.distance >= distance - 0.05f)
             {
                 continue;
             }
@@ -474,6 +559,8 @@ public abstract class ThrowableEffectBase : MonoBehaviour, IThrowableEffect
         {
             RaycastHit hit = _effectVisibilityHits[index];
             if (!hit.collider || hit.transform == transform || hit.transform.IsChildOf(transform) ||
+                hit.collider.GetComponentInParent<DroppedEquipmentEntity>() ||
+                hit.collider.GetComponentInParent<ThrowableEffectBase>() ||
                 hit.distance >= nearestDistance)
             {
                 continue;
@@ -538,10 +625,44 @@ public abstract class ThrowableEffectBase : MonoBehaviour, IThrowableEffect
             return;
         }
         _hasDetonated = true;
+        DroppedEquipmentEntity.ApplyAreaImpact(
+            transform.position, _definition.EffectRadius,
+            _definition.Basic.RagdollImpulse, _definition.Damage > 0f, transform);
         DestroyWarningIcon();
         ThrowableEffectAudio.Play(Definition, transform.position, this,
             _instigator ? _instigator.transform : transform);
         Detonate();
+    }
+
+    private static bool HasClearImpactPath(
+        Vector3 origin, Vector3 target, Transform targetRoot, Transform sourceRoot)
+    {
+        Vector3 offset = target - origin;
+        float distance = offset.magnitude;
+        if (distance <= 0.001f) return true;
+        RaycastHit[] hits = Physics.RaycastAll(origin, offset / distance, distance + 0.02f,
+            Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+        float nearestDistance = float.PositiveInfinity;
+        Transform nearestTransform = null;
+        for (int index = 0; index < hits.Length; index++)
+        {
+            RaycastHit hit = hits[index];
+            if (!hit.collider || sourceRoot &&
+                (hit.transform == sourceRoot || hit.transform.IsChildOf(sourceRoot)) ||
+                hit.collider.GetComponentInParent<DroppedEquipmentEntity>() ||
+                hit.collider.GetComponentInParent<ThrowableEffectBase>() &&
+                hit.transform != targetRoot && !hit.transform.IsChildOf(targetRoot) ||
+                hit.distance >= nearestDistance) continue;
+            nearestDistance = hit.distance;
+            nearestTransform = hit.transform;
+        }
+        return !nearestTransform || nearestTransform == targetRoot || nearestTransform.IsChildOf(targetRoot);
+    }
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void ResetActiveEffects()
+    {
+        ActiveEffects.Clear();
     }
 
     protected virtual void OnCollisionEnter(Collision collision)
@@ -740,6 +861,7 @@ public abstract class ThrowableEffectBase : MonoBehaviour, IThrowableEffect
     }
 
 }
+
 
 
 

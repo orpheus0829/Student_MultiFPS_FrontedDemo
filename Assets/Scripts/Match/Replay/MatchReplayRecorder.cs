@@ -153,7 +153,7 @@ public sealed class MatchReplayRecorder
         bootstrap.Bomb = MatchReplayBombBootstrap.Capture(manager.BombRuntime, _simulation);
         bootstrap.SpawnSequences = _simulation.CaptureSpawnSequences();
         bootstrap.ContinuationSequences = _simulation.CaptureContinuationSequences();
-        bootstrap.DroppedWeapons = DroppedWeaponEntity.CaptureSimulationStates(_simulation);
+        bootstrap.DroppedWeapons = DroppedEquipmentEntity.CaptureSimulationStates(_simulation);
         bootstrap.Projectiles = WeaponProjectileCtrl.CaptureSimulationStates(_simulation);
         _bootstraps.Add(bootstrap);
         _bootstrapInstructionIndices.Add(_instructions.Count);

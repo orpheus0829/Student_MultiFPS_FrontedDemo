@@ -63,12 +63,15 @@ public sealed class RangeWeaponSpawner : MonoBehaviour
     [SerializeField] private RangeWeaponSpawnOption[] _options;
     [SerializeField] private bool _spawnOnEnable = true;
     [SerializeField, Min(0f)] private float _spawnHeight = 0.8f;
-    private DroppedWeaponEntity _spawned;
+    [SerializeField, Min(1f), InspectorName("拾取物清理秒数")]
+    private float _pickupLifetimeSeconds = 999f;
+    private DroppedEquipmentEntity _spawned;
     private bool _spawning;
     private int _spawnVersion;
 
     private void OnValidate()
     {
+        _pickupLifetimeSeconds = Mathf.Max(1f, _pickupLifetimeSeconds);
         if (_options == null) return;
         for (int i = 0; i < _options.Length; i++)
         {
@@ -127,15 +130,16 @@ public sealed class RangeWeaponSpawner : MonoBehaviour
 
             if (option != null && option.Prefab)
             {
-                _spawned = DroppedWeaponEntity.CreateFromModel(
+                _spawned = DroppedEquipmentEntity.CreateFromModel(
                     option.Prefab, resourceId, magazineAmmo, reserveAmmo,
-                    position, rotation * data.Ik.WeaponRotationOffset, Vector3.zero);
+                    position, rotation * data.Ik.WeaponRotationOffset, Vector3.zero,
+                    data.Basic.Category, _pickupLifetimeSeconds);
             }
             else
             {
-                _spawned = await DroppedWeaponEntity.CreateFromResourceAsync(
-                    resourceId, magazineAmmo, reserveAmmo,
-                    position, rotation, Vector3.zero);
+                _spawned = await DroppedEquipmentEntity.CreateFromResourceAsync(
+                    resourceId, magazineAmmo, reserveAmmo, position, rotation,
+                    Vector3.zero, _pickupLifetimeSeconds);
             }
 
             if (this && version == _spawnVersion && !_spawned)

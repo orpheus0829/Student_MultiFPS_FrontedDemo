@@ -45,6 +45,8 @@ public sealed class AIPlayerCtrl : MonoBehaviour, IAIDifficultyControl, ISignalD
     private PlayerMeleeCombatCtrl _meleeCombatCtrl;
     private WeaponActionCtrl _weaponActionCtrl;
     private PlayerWeaponInventoryCtrl _inventory;
+    private PlayerThrowableCtrl _throwableCtrl;
+    private PlayerThrowableStatusCtrl _throwableStatus;
     private FirstPersonCameraCtrl _cameraCtrl;
     private CharacterHealth _health;
     private BombInteractCtrl _bombInteractCtrl;
@@ -79,6 +81,12 @@ public sealed class AIPlayerCtrl : MonoBehaviour, IAIDifficultyControl, ISignalD
     private Vector3 _worldInteractionApproachPoint;
     private WorldInteractable _worldInteractionTarget;
     private IAIModePatchSession _modePatchSession;
+    private bool _aiThrowableHeld;
+    private GJInputAction _aiThrowableAction;
+    private float _aiThrowableReleaseTime;
+    private Vector3 _aiThrowableAim;
+    private float _nextAiThrowableDecision;
+    private float _nextThrowableAimSearchTime;
 
     public AIDifficulty Difficulty { get { return _difficulty; } }
     public AIDifficultyProfile Profile { get { return _profile; } }
@@ -132,6 +140,8 @@ public sealed class AIPlayerCtrl : MonoBehaviour, IAIDifficultyControl, ISignalD
         TryGetComponent(out _meleeCombatCtrl);
         TryGetComponent(out _weaponActionCtrl);
         TryGetComponent(out _inventory);
+        TryGetComponent(out _throwableCtrl);
+        TryGetComponent(out _throwableStatus);
         TryGetComponent(out _health);
         if (!TryGetComponent(out _interactionCtrl))
         {
@@ -225,13 +235,18 @@ public sealed class AIPlayerCtrl : MonoBehaviour, IAIDifficultyControl, ISignalD
         EnrichCombatIntent(ref _intent);
         ApplyModeInteraction(ref _intent, !followsSignal);
         StabilizeCombatIntent(ref _intent);
+        ApplyEmptyWeaponApproach(ref _intent);
+        ApplyThrowableAvoidance(ref _intent);
+        ApplyThrowableStatusReaction(ref _intent);
         _motionActuator.PrepareLook(ref _intent);
-        _aimActuator.Tick(_intent, _weaponActionCtrl.CurrentWeaponData, Time.deltaTime);
+        float lookMultiplier = _throwableStatus ? _throwableStatus.LookMultiplier : 1f;
+        _aimActuator.Tick(_intent, _weaponActionCtrl.CurrentWeaponData,
+            Time.deltaTime * lookMultiplier);
+        TickThrowableUse(_intent);
         _fireActuator.Tick(
             _intent,
             _aimActuator.AngularError,
             _intent.ProtectedByCover);
-        ApplyEmptyWeaponApproach(ref _intent);
         _motionActuator.Tick(_intent, _profile);
     }
 
@@ -542,7 +557,7 @@ public sealed class AIPlayerCtrl : MonoBehaviour, IAIDifficultyControl, ISignalD
 
         float distance = _worldInteractionTarget.GetDistance(transform.position);
         bool isLootTarget = _worldInteractionTarget.TryGetInteraction(
-            out DroppedWeaponEntity _);
+            out DroppedEquipmentEntity _);
         if (distance > _worldInteractionTarget.InteractionRadius)
         {
             if (isLootTarget && _worldInteractionBestDistance - distance >=
@@ -615,7 +630,8 @@ public sealed class AIPlayerCtrl : MonoBehaviour, IAIDifficultyControl, ISignalD
 
             float distance = item.GetDistance(transform.position);
             if (allowLoot &&
-                item.TryGetInteraction(out DroppedWeaponEntity droppedWeapon) &&
+                item.TryGetInteraction(out DroppedEquipmentEntity droppedWeapon) &&
+                droppedWeapon.IsWeapon &&
                 distance <= GetLootSearchRadius() &&
                 ShouldLoot(droppedWeapon) &&
                 TryGetReachableLootDestination(item, out Vector3 approachPoint) &&
@@ -658,9 +674,9 @@ public sealed class AIPlayerCtrl : MonoBehaviour, IAIDifficultyControl, ISignalD
             return false;
         }
 
-        if (target.TryGetInteraction(out DroppedWeaponEntity droppedWeapon))
+        if (target.TryGetInteraction(out DroppedEquipmentEntity droppedWeapon))
         {
-            if (!allowLoot ||
+            if (!droppedWeapon.IsWeapon || !allowLoot ||
                 target.GetDistance(transform.position) > GetLootSearchRadius() ||
                 !ShouldLoot(droppedWeapon))
             {
@@ -694,9 +710,14 @@ public sealed class AIPlayerCtrl : MonoBehaviour, IAIDifficultyControl, ISignalD
         return false;
     }
 
-    private bool ShouldLoot(DroppedWeaponEntity droppedWeapon)
+    private bool ShouldLoot(DroppedEquipmentEntity droppedWeapon)
     {
-        if (!droppedWeapon || string.IsNullOrWhiteSpace(droppedWeapon.WeaponResourceId) ||
+        if (droppedWeapon && droppedWeapon.IsThrowable)
+        {
+            return true;
+        }
+        if (!droppedWeapon || !droppedWeapon.IsWeapon ||
+            string.IsNullOrWhiteSpace(droppedWeapon.WeaponResourceId) ||
             _inventory.IsSwitching)
         {
             return false;
@@ -722,7 +743,7 @@ public sealed class AIPlayerCtrl : MonoBehaviour, IAIDifficultyControl, ISignalD
 
     private bool HasCloserAiClaim(
         WorldInteractable item,
-        DroppedWeaponEntity droppedWeapon)
+        DroppedEquipmentEntity droppedWeapon)
     {
         float ownDistance = Vector3.SqrMagnitude(transform.position - item.transform.position);
         for (int i = 0; i < ActiveAI.Count; i++)
@@ -963,6 +984,180 @@ public sealed class AIPlayerCtrl : MonoBehaviour, IAIDifficultyControl, ISignalD
             _combatCtrl.MagazineAmmo <= 0 && _combatCtrl.ReserveAmmo <= 0;
     }
 
+    private void ApplyThrowableAvoidance(ref AIIntent intent)
+    {
+        if (_world == null || !_world.HasVisibleThrowable) return;
+        Vector3 toThrowable = _world.VisibleThrowablePosition - transform.position;
+        toThrowable.y = 0f;
+        float distance = toThrowable.magnitude;
+        if (distance <= 0.1f || distance > 18f) return;
+        if (_world.VisibleThrowableType == ThrowableEffectType.Flash)
+        {
+            Vector3 away = -toThrowable.normalized;
+            intent.HasLookPosition = true;
+            intent.LookPosition = transform.position + away * 4f + Vector3.up * 1.3f;
+            return;
+        }
+        Vector3 escape = transform.position - toThrowable.normalized *
+            (_profile.Difficulty == AIDifficulty.Hard ? 6f :
+                _profile.Difficulty == AIDifficulty.Normal ? 4.5f : 3.2f);
+        if (NavMesh.SamplePosition(escape, out NavMeshHit hit, 3f, NavMesh.AllAreas))
+        {
+            intent.HasMoveDestination = true;
+            intent.MoveDestination = hit.position;
+            intent.Sprint = true;
+            intent.CombatTactic = AICombatTactic.Withdraw;
+        }
+    }
+
+    private void ApplyThrowableStatusReaction(ref AIIntent intent)
+    {
+        if (!_throwableStatus || _throwableStatus.Opacity <= 0.1f)
+        {
+            return;
+        }
+
+        intent.Aim = false;
+        intent.Fire = false;
+        intent.Melee = false;
+        if (_throwableStatus.DominantEffectType != ThrowableEffectType.Flash)
+        {
+            return;
+        }
+
+        Vector3 away = transform.position - _throwableStatus.DominantSourcePosition;
+        away.y = 0f;
+        if (away.sqrMagnitude < 0.01f)
+        {
+            away = -transform.forward;
+        }
+        intent.HasLookPosition = true;
+        intent.LookPosition = transform.position + away.normalized * 4f + Vector3.up * 1.3f;
+    }
+
+    private void TickThrowableUse(AIIntent intent)
+    {
+        if (!_throwableCtrl || !_throwableCtrl.IsPrepared || !IsAlive)
+        {
+            _aiThrowableHeld = false;
+            _aiThrowableAim = Vector3.zero;
+            return;
+        }
+        if (_throwableStatus && _throwableStatus.Opacity > 0.1f)
+        {
+            if (_aiThrowableHeld)
+            {
+                _throwableCtrl.TryCancelThrowAndRestoreWeapon();
+                _aiThrowableHeld = false;
+                _aiThrowableAim = Vector3.zero;
+            }
+            return;
+        }
+        if (_aiThrowableHeld)
+        {
+            if (!_throwableCtrl.IsThrowing || _world.HasVisibleThrowable ||
+                intent.Target == null || !intent.Target.Actor)
+            {
+                _throwableCtrl.TryCancelThrowAndRestoreWeapon();
+                _aiThrowableHeld = false;
+                _aiThrowableAim = Vector3.zero;
+                return;
+            }
+            if (_aiThrowableAim == Vector3.zero && _throwableCtrl.CanPredictHeldThrow &&
+                Time.time >= _nextThrowableAimSearchTime)
+            {
+                _nextThrowableAimSearchTime = Time.time + 0.12f;
+                if (TryFindThrowableAim(intent.Target, out Vector3 predictedAim))
+                {
+                    _aiThrowableAim = predictedAim;
+                    _aiThrowableReleaseTime = Time.time +
+                        (_profile.Difficulty == AIDifficulty.Hard ? 0.15f :
+                            _profile.Difficulty == AIDifficulty.Normal ? 0.28f : 0.45f);
+                }
+            }
+            if (_aiThrowableAim != Vector3.zero)
+                _operations.SubmitAimDirection(_aiThrowableAim);
+            if (_aiThrowableAim != Vector3.zero && Time.time >= _aiThrowableReleaseTime)
+            {
+                Send(_aiThrowableAction, PlayerInputPhase.Canceled, Vector2.zero);
+                _aiThrowableHeld = false;
+                _aiThrowableAim = Vector3.zero;
+            }
+            else if (_aiThrowableAim == Vector3.zero && Time.time >= _aiThrowableReleaseTime)
+            {
+                _throwableCtrl.TryCancelThrowAndRestoreWeapon();
+                _aiThrowableHeld = false;
+            }
+            return;
+        }
+        if (_throwableCtrl.IsThrowing || _world.HasVisibleThrowable ||
+            Time.time < _nextAiThrowableDecision || intent.Target == null ||
+            !intent.Target.Visible || intent.Target.Distance < 5f)
+        {
+            return;
+        }
+        float chance = _profile.Difficulty == AIDifficulty.Easy ? 0.07f :
+            _profile.Difficulty == AIDifficulty.Normal ? 0.12f : 0.18f;
+        _nextAiThrowableDecision = Time.time + (_profile.Difficulty == AIDifficulty.Hard ? 8f :
+            _profile.Difficulty == AIDifficulty.Normal ? 11f : 15f);
+        if (UnityEngine.Random.value > chance)
+        {
+            return;
+        }
+        GJInputAction action = intent.Target.Distance > _profile.PreferredRange
+            ? GJInputAction.ThrowDamage
+            : GJInputAction.ThrowTactical;
+        if (action == GJInputAction.ThrowTactical && _throwableCtrl.TacticalCount <= 0)
+        {
+            action = GJInputAction.ThrowDamage;
+        }
+        if (action == GJInputAction.ThrowDamage && _throwableCtrl.DamageCount <= 0)
+        {
+            if (_throwableCtrl.TacticalCount <= 0) return;
+            action = GJInputAction.ThrowTactical;
+        }
+        Vector3 initialAim = (intent.Target.Actor.transform.position + Vector3.up -
+            (transform.position + Vector3.up * 1.15f)).normalized;
+        if (initialAim.sqrMagnitude < 0.001f) return;
+        _operations.SubmitAimDirection(initialAim);
+        _aiThrowableAction = action;
+        _aiThrowableHeld = true;
+        _aiThrowableAim = Vector3.zero;
+        _aiThrowableReleaseTime = Time.time + 2f;
+        _nextThrowableAimSearchTime = 0f;
+        Send(action, PlayerInputPhase.Started, Vector2.zero);
+    }
+
+    private bool TryFindThrowableAim(AITrackedTarget target, out Vector3 bestDirection)
+    {
+        bestDirection = Vector3.zero;
+        if (target == null || !target.Actor)
+        {
+            return false;
+        }
+        Vector3 origin = transform.position + Vector3.up * 1.15f;
+        Vector3 targetPosition = target.Actor.transform.position + Vector3.up * 1.0f;
+        Vector3 targetDirection = (targetPosition - origin).normalized;
+        Vector3 pitchAxis = Vector3.Cross(Vector3.up, targetDirection).normalized;
+        if (pitchAxis.sqrMagnitude < 0.001f) return false;
+        float bestMiss = float.PositiveInfinity;
+        for (int yaw = -8; yaw <= 8; yaw += 8)
+        {
+            for (int pitch = -45; pitch <= 35; pitch += 8)
+            {
+                Vector3 direction = Quaternion.AngleAxis(yaw, Vector3.up) *
+                    (Quaternion.AngleAxis(pitch, pitchAxis) * targetDirection);
+                if (!_throwableCtrl.TryPredictHeldThrow(direction, out Vector3 landing, out float radius))
+                    continue;
+                float miss = (landing - targetPosition).sqrMagnitude;
+                if (miss >= bestMiss || miss > radius * radius ||
+                    (landing - origin).sqrMagnitude < radius * radius) continue;
+                bestMiss = miss;
+                bestDirection = direction;
+            }
+        }
+        return bestDirection != Vector3.zero;
+    }
     private void ApplyEmptyWeaponApproach(ref AIIntent intent)
     {
         if (intent.Melee && intent.Target != null && intent.Target.Visible)
@@ -1208,3 +1403,5 @@ public sealed class AIPlayerCtrl : MonoBehaviour, IAIDifficultyControl, ISignalD
         }
     }
 }
+
+

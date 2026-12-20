@@ -19,6 +19,7 @@ public sealed class WeaponMatchStatistics
     public int Kills;
     public int Score;
     public int StreakKills;
+    public int ThrowableEffectApplications;
     public List<WeaponKillReasonCount> KillReasons = new List<WeaponKillReasonCount>();
 
     public int GetKillReasonCount(DamageKillReason reason)
@@ -65,6 +66,7 @@ public sealed class WeaponMatchStatistics
             Kills = Kills,
             Score = Score,
             StreakKills = StreakKills,
+            ThrowableEffectApplications = ThrowableEffectApplications,
             KillReasons = CloneReasons(KillReasons)
         };
     }
@@ -96,6 +98,7 @@ public sealed class AccountWeaponProficiency
     public int Kills;
     public long Score;
     public int StreakKills;
+    public int ThrowableEffectApplications;
     public List<WeaponKillReasonCount> KillReasons = new List<WeaponKillReasonCount>();
 
     public int Level
@@ -174,6 +177,7 @@ public sealed class AccountWeaponProficiency
         Kills += Math.Max(0, match.Kills);
         Score += Math.Max(0, match.Score);
         StreakKills += Math.Max(0, match.StreakKills);
+        ThrowableEffectApplications += Math.Max(0, match.ThrowableEffectApplications);
         if (KillReasons == null) KillReasons = new List<WeaponKillReasonCount>();
         if (match.KillReasons != null)
         {
@@ -209,6 +213,7 @@ public sealed class AccountWeaponProficiency
         long experience = Math.Max(0, match.Kills) * 100L;
         experience += Math.Max(0, match.Score) / 20L;
         experience += Math.Max(0, match.StreakKills) * 20L;
+        experience += Math.Max(0, match.ThrowableEffectApplications) * 20L;
         IReadOnlyList<IKillReasonRule> rules = KillReasonRegistry.Rules;
         for (int i = 0; i < rules.Count; i++)
             experience += Math.Max(0, match.GetKillReasonCount(rules[i].Reason)) *
@@ -247,6 +252,7 @@ public sealed class AccountWeaponProficiencyData
                 Kills = item.Kills,
                 Score = item.Score,
                 StreakKills = item.StreakKills,
+                ThrowableEffectApplications = item.ThrowableEffectApplications,
                 KillReasons = CloneReasonCounts(item.KillReasons)
             });
         }

@@ -83,6 +83,11 @@ public sealed class LobbyCombatModeInteraction : MonoBehaviour, IWorldInteractio
         try
         {
             GameObject replacement = Instantiate(prefab, spawn.position, spawn.rotation);
+            if (_targetMode == LobbyCombatMode.ShootingRange &&
+                replacement.TryGetComponent(out CharacterHealth rangePlayerHealth))
+            {
+                rangePlayerHealth.PreventLethalThrowableDamage = true;
+            }
             CopyRoomPlayerIdentity(current, replacement);
             bool modelApplied = await ApplyModelAsync(replacement, currentModelId);
             if (!modelApplied)

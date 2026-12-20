@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -28,6 +29,7 @@ public sealed class PlayerCombatHudUI : MonoBehaviour
     [SerializeField, Range(0f, 0.5f), InspectorName("濒死心跳幅度")] private float _breathingAmplitude = 0.26f;
 
     private CanvasGroup _hudGroup;
+    private RectTransform _offscreenWarningRoot;
     private Slider _healthSlider;
     private Image _healthBackground;
     private Image _healthFill;
@@ -47,10 +49,19 @@ public sealed class PlayerCombatHudUI : MonoBehaviour
     private WeaponActionCtrl _weaponAction;
     private WeaponCombatCtrl _weaponCombat;
     private PlayerArmorCtrl _armor;
+    private PlayerThrowableCtrl _throwable;
     private GameObject _boundPlayer;
     private MatchManager _matchManager;
     private ResourceMgr _resources;
     private string _loadedSilhouetteId;
+    private ResourceScope _throwableResources;
+    private readonly List<Image> _throwableIcons = new List<Image>(4);
+    private readonly List<string> _throwableDisplayIds = new List<string>(4);
+    private readonly List<string> _loadedThrowableIds = new List<string>(4);
+    private readonly List<Image> _offscreenThrowableWarnings = new List<Image>(8);
+    private readonly List<Image> _offscreenThrowableArrows = new List<Image>(8);
+    private int _throwableIconVersion;
+    private float _nextThrowableIconRefresh;
     private int _silhouetteLoadVersion;
     private float _targetDamageSeverity;
     private float _displayedDamageSeverity;
@@ -214,6 +225,16 @@ public sealed class PlayerCombatHudUI : MonoBehaviour
         }
 
         UpdateDamageOverlays();
+        if (Time.unscaledTime >= _nextThrowableIconRefresh)
+        {
+            _nextThrowableIconRefresh = Time.unscaledTime + 0.2f;
+            RefreshThrowableIcons();
+        }
+    }
+
+    private void LateUpdate()
+    {
+        RefreshOffscreenThrowableWarnings();
     }
 
     private void OnDestroy()
@@ -221,6 +242,8 @@ public sealed class PlayerCombatHudUI : MonoBehaviour
         UnbindMatchEvents();
         Unbind();
         ReleaseSilhouette();
+        _throwableResources?.Dispose();
+        _throwableResources = null;
         DestroyRuntimeSprite(_fallbackBloodSprite);
         DestroyRuntimeSprite(_fallbackGlowSprite);
     }
@@ -239,6 +262,7 @@ public sealed class PlayerCombatHudUI : MonoBehaviour
         _life = localPlayer.GetComponent<PlayerLifeCtrl>();
         _weaponAction = localPlayer.GetComponent<WeaponActionCtrl>();
         _weaponCombat = localPlayer.GetComponent<WeaponCombatCtrl>();
+        _throwable = localPlayer.GetComponent<PlayerThrowableCtrl>();
         _boundPlayer = localPlayer;
         if (!_health || !_life || !_weaponAction || !_weaponCombat)
         {
@@ -302,12 +326,14 @@ public sealed class PlayerCombatHudUI : MonoBehaviour
         _life = null;
         _weaponAction = null;
         _weaponCombat = null;
+        _throwable = null;
         _armor = null;
         _boundPlayer = null;
         _isBound = false;
         ClearDamageScreen();
         SetBombCarried(false);
         RefreshProtectionVisuals();
+        RefreshThrowableIcons();
     }
 
     private void BindMatchEvents()
@@ -416,6 +442,63 @@ public sealed class PlayerCombatHudUI : MonoBehaviour
         if (!image) return;
         if (visible && !image.gameObject.activeSelf) image.transform.SetAsLastSibling();
         image.gameObject.SetActive(visible);
+    }
+
+    private void RefreshThrowableIcons()
+    {
+        if (!_throwable || !_equipmentStatusRoot) return;
+        List<string> ids = new List<string>(4);
+        _throwable.CollectThrowableSilhouetteResourceIds(ids);
+        if (ids.Count > 4) ids.RemoveRange(4, ids.Count - 4);
+        if (SameIds(ids, _loadedThrowableIds)) return;
+        _loadedThrowableIds.Clear();
+        _loadedThrowableIds.AddRange(ids);
+        _ = LoadThrowableIconsAsync(ids, ++_throwableIconVersion);
+    }
+
+    private async System.Threading.Tasks.Task LoadThrowableIconsAsync(List<string> ids, int version)
+    {
+        _throwableResources?.Dispose();
+        _throwableResources = null;
+        for (int index = 0; index < _throwableIcons.Count; index++)
+            if (_throwableIcons[index]) _throwableIcons[index].gameObject.SetActive(false);
+        if (ids.Count == 0 || !this) return;
+        ResourceMgr manager = ResourceMgr.instance;
+        if (!manager) return;
+        ResourceScope scope = new ResourceScope(manager);
+        _throwableResources = scope;
+        for (int index = 0; index < ids.Count; index++)
+        {
+            if (version != _throwableIconVersion || scope.IsDisposed) return;
+            Sprite sprite = await scope.LoadAsync<Sprite>(ids[index]);
+            if (!this || version != _throwableIconVersion || scope.IsDisposed) return;
+            Image icon = index < _throwableIcons.Count ? _throwableIcons[index] : null;
+            if (!icon)
+            {
+                GameObject objectInstance = CreateUiObject("投掷物剪影_" + index, _equipmentStatusRoot);
+                icon = objectInstance.AddComponent<Image>();
+                icon.preserveAspect = true;
+                icon.raycastTarget = false;
+                RectTransform rect = icon.rectTransform;
+                rect.anchorMin = new Vector2(0f, 0.5f);
+                rect.anchorMax = new Vector2(0f, 0.5f);
+                rect.pivot = new Vector2(0f, 0.5f);
+                rect.sizeDelta = new Vector2(34f, 34f);
+                _throwableIcons.Add(icon);
+            }
+            icon.sprite = sprite;
+            icon.enabled = sprite;
+            icon.gameObject.SetActive(sprite);
+            icon.rectTransform.anchoredPosition = new Vector2(index * 38f, 0f);
+        }
+    }
+
+    private static bool SameIds(List<string> left, List<string> right)
+    {
+        if (left.Count != right.Count) return false;
+        for (int index = 0; index < left.Count; index++)
+            if (!string.Equals(left[index], right[index], StringComparison.Ordinal)) return false;
+        return true;
     }
 
     private void HandleDied()
@@ -547,6 +630,12 @@ public sealed class PlayerCombatHudUI : MonoBehaviour
     {
         GameObject root = CreateUiObject("战斗状态HUD", transform);
         Stretch(root.GetComponent<RectTransform>());
+        GameObject warningRoot = CreateUiObject("屏幕边缘投掷物警示层", root.transform);
+        _offscreenWarningRoot = warningRoot.GetComponent<RectTransform>();
+        Stretch(_offscreenWarningRoot);
+        Canvas warningCanvas = warningRoot.AddComponent<Canvas>();
+        warningCanvas.overrideSorting = true;
+        warningCanvas.sortingOrder = short.MaxValue - 1;
         _hudGroup = root.AddComponent<CanvasGroup>();
 
         _grayOverlay = CreateImage("半血以下灰幕", root.transform,
@@ -564,6 +653,95 @@ public sealed class PlayerCombatHudUI : MonoBehaviour
 
         BuildHealth(root.transform);
         BuildAmmo(root.transform);
+    }
+
+    private void RefreshOffscreenThrowableWarnings()
+    {
+        Camera camera = PlayerViewEndpoint.ActiveViewCamera;
+        PlayerMoveCtrl move = _boundPlayer ? _boundPlayer.GetComponent<PlayerMoveCtrl>() : null;
+        PlayerDataSO data = move ? move.PlayerData : null;
+        if (!_isBound || !camera || !data || data.ThrowableWarningUiDistance <= 0f)
+        {
+            SetOffscreenWarningsVisible(0);
+            return;
+        }
+
+        RectTransform root = _offscreenWarningRoot;
+        if (!root) return;
+        IReadOnlyList<ThrowableEffectBase> warnings = ThrowableEffectBase.ActiveWarnings;
+        int shown = 0;
+        for (int index = 0; index < warnings.Count; index++)
+        {
+            ThrowableEffectBase effect = warnings[index];
+            if (!effect || !GameplaySimulation.SameWorld(_boundPlayer.transform, effect) ||
+                Vector3.Distance(_boundPlayer.transform.position, effect.transform.position) >
+                    data.ThrowableWarningUiDistance || !effect.IsWarningVisibleFrom(camera)) continue;
+
+            Vector3 viewport = camera.WorldToViewportPoint(effect.WarningIconPosition);
+            if (viewport.z > 0f && viewport.x >= 0f && viewport.x <= 1f &&
+                viewport.y >= 0f && viewport.y <= 1f) continue;
+
+            Image warning = GetOffscreenWarning(shown++);
+            warning.sprite = effect.WarningIconSprite;
+            warning.enabled = warning.sprite;
+            Vector2 direction = new Vector2(viewport.x - 0.5f, viewport.y - 0.5f);
+            if (viewport.z <= 0f) direction = -direction;
+            if (direction.sqrMagnitude < 0.0001f) direction = Vector2.up;
+            direction.Normalize();
+            float horizontalLimit = Mathf.Max(50f, root.rect.width * 0.5f - 65f);
+            float verticalLimit = Mathf.Max(50f, root.rect.height * 0.5f - 65f);
+            float edgeScale = Mathf.Min(
+                horizontalLimit / Mathf.Max(0.0001f, Mathf.Abs(direction.x)),
+                verticalLimit / Mathf.Max(0.0001f, Mathf.Abs(direction.y)));
+            warning.rectTransform.anchoredPosition = direction * edgeScale;
+            Image arrow = _offscreenThrowableArrows[shown - 1];
+            arrow.sprite = effect.WarningArrowSprite;
+            arrow.enabled = arrow.sprite;
+            arrow.rectTransform.anchoredPosition = direction * edgeScale * 0.5f;
+            arrow.rectTransform.localRotation = Quaternion.Euler(
+                0f, 0f, Mathf.Atan2(direction.y, direction.x) * Mathf.Rad2Deg - 90f);
+        }
+        SetOffscreenWarningsVisible(shown);
+    }
+
+    private Image GetOffscreenWarning(int index)
+    {
+        while (_offscreenThrowableWarnings.Count <= index)
+        {
+            GameObject item = CreateUiObject(
+                "屏幕边缘投掷物警示_" + _offscreenThrowableWarnings.Count,
+                _offscreenWarningRoot);
+            Image image = item.AddComponent<Image>();
+            image.preserveAspect = true;
+            image.raycastTarget = false;
+            image.rectTransform.anchorMin = new Vector2(0.5f, 0.5f);
+            image.rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
+            image.rectTransform.pivot = new Vector2(0.5f, 0.5f);
+            image.rectTransform.sizeDelta = new Vector2(84f, 84f);
+            _offscreenThrowableWarnings.Add(image);
+            GameObject arrowObject = CreateUiObject("投掷物方向箭头", item.transform);
+            Image arrow = arrowObject.AddComponent<Image>();
+            arrow.preserveAspect = true;
+            arrow.raycastTarget = false;
+            arrow.rectTransform.anchorMin = new Vector2(0.5f, 0.5f);
+            arrow.rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
+            arrow.rectTransform.pivot = new Vector2(0.5f, 0.5f);
+            arrow.rectTransform.sizeDelta = new Vector2(36f, 84f);
+            arrow.sprite = null;
+            arrow.enabled = arrow.sprite;
+            _offscreenThrowableArrows.Add(arrow);
+        }
+        Image result = _offscreenThrowableWarnings[index];
+        result.gameObject.SetActive(true);
+        return result;
+    }
+
+
+    private void SetOffscreenWarningsVisible(int visibleCount)
+    {
+        for (int index = 0; index < _offscreenThrowableWarnings.Count; index++)
+            if (_offscreenThrowableWarnings[index])
+                _offscreenThrowableWarnings[index].gameObject.SetActive(index < visibleCount);
     }
 
     private void BuildHealth(Transform root)

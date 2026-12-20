@@ -15,7 +15,7 @@ namespace GunDemo.Tests
         {
             System.Type simulationType = System.Type.GetType("GameplaySimulation, Assembly-CSharp", true);
             System.Type contextType = System.Type.GetType("GameplaySimulationContext, Assembly-CSharp", true);
-            System.Type droppedType = System.Type.GetType("DroppedWeaponEntity, Assembly-CSharp", true);
+            System.Type droppedType = System.Type.GetType("DroppedEquipmentEntity, Assembly-CSharp", true);
             Scene sourceScene = SceneManager.CreateScene("DropCheckpointSource", new CreateSceneParameters(LocalPhysicsMode.Physics3D));
             Scene replayScene = SceneManager.CreateScene("DropCheckpointReplay", new CreateSceneParameters(LocalPhysicsMode.Physics3D));
             object source = System.Activator.CreateInstance(contextType, sourceScene, false, 1u);
@@ -66,7 +66,7 @@ namespace GunDemo.Tests
                 contextType.GetMethod("SetClock", new[] { typeof(float), typeof(float), typeof(float), typeof(double), typeof(double) })
                     .Invoke(replay, new object[] { 0f, 0f, 1f, replayStart + lifetime + 1d, replayStart + lifetime + 1d });
                 Assert.That(contextType.GetMethod("ExecuteStep").Invoke(replay,
-                    new object[] { id + "|DroppedWeaponEntity", "Update" }), Is.True);
+                    new object[] { id + "|DroppedEquipmentEntity", "Update" }), Is.True);
                 Assert.That(restored.gameObject.activeSelf, Is.False);
                 Assert.That(dropped.gameObject.activeSelf, Is.True);
             }
@@ -85,7 +85,7 @@ namespace GunDemo.Tests
         {
             System.Type simulationType = System.Type.GetType("GameplaySimulation, Assembly-CSharp", true);
             System.Type contextType = System.Type.GetType("GameplaySimulationContext, Assembly-CSharp", true);
-            System.Type droppedType = System.Type.GetType("DroppedWeaponEntity, Assembly-CSharp", true);
+            System.Type droppedType = System.Type.GetType("DroppedEquipmentEntity, Assembly-CSharp", true);
             Scene scene = SceneManager.CreateScene("DropLifetimeReplay",
                 new CreateSceneParameters(LocalPhysicsMode.Physics3D));
             object replay = System.Activator.CreateInstance(contextType, scene, true, 1u);
@@ -113,11 +113,11 @@ namespace GunDemo.Tests
                     string id = (string)state.GetType().GetField("ObjectId").GetValue(state);
                     clock.Invoke(replay, new object[] { 0f, 0f, 1f, 100d + lifetime - 0.01d, 100d + lifetime - 0.01d });
                     Assert.That(contextType.GetMethod("ExecuteStep").Invoke(replay,
-                        new object[] { id + "|DroppedWeaponEntity", "Update" }), Is.True);
+                        new object[] { id + "|DroppedEquipmentEntity", "Update" }), Is.True);
                     Assert.That(dropped.gameObject.activeSelf, Is.True);
                     clock.Invoke(replay, new object[] { 0f, 0f, 1f, 100d + lifetime + 0.01d, 100d + lifetime + 0.01d });
                     Assert.That(contextType.GetMethod("ExecuteStep").Invoke(replay,
-                        new object[] { id + "|DroppedWeaponEntity", "Update" }), Is.True);
+                        new object[] { id + "|DroppedEquipmentEntity", "Update" }), Is.True);
                     Assert.That(dropped.gameObject.activeSelf, Is.False);
                 }
             }
@@ -133,7 +133,7 @@ namespace GunDemo.Tests
         public IEnumerator ResourceDropUsesWorldModelRotationAndPickupCollider()
         {
             System.Type droppedType = System.Type.GetType(
-                "DroppedWeaponEntity, Assembly-CSharp");
+                "DroppedEquipmentEntity, Assembly-CSharp");
             System.Type interactableType = System.Type.GetType(
                 "WorldInteractable, Assembly-CSharp");
             Assert.That(droppedType, Is.Not.Null);
@@ -208,7 +208,7 @@ namespace GunDemo.Tests
         public IEnumerator PreparedDropAppearsOnlyAfterPublish()
         {
             System.Type droppedType = System.Type.GetType(
-                "DroppedWeaponEntity, Assembly-CSharp");
+                "DroppedEquipmentEntity, Assembly-CSharp");
             System.Type placementType = System.Type.GetType(
                 "WorldDropPlacement, Assembly-CSharp");
             Assert.That(droppedType, Is.Not.Null);

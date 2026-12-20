@@ -86,7 +86,7 @@ public sealed class WeaponProjectileCtrl : MonoBehaviour
         }
         if (TryFindInitialOverlap(out Collider overlappingCollider))
         {
-            ResolveCharacterHit(overlappingCollider, overlappingCollider.ClosestPoint(transform.position));
+            ResolveHit(overlappingCollider.ClosestPoint(transform.position), overlappingCollider);
             FinishFlight();
             return;
         }
@@ -404,7 +404,9 @@ public sealed class WeaponProjectileCtrl : MonoBehaviour
         }
 
         return !hitCollider.isTrigger || hitCollider.GetComponent<BodyHitbox>() ||
-            hitCollider.GetComponentInParent<CharacterHealth>();
+            hitCollider.GetComponentInParent<CharacterHealth>() ||
+            hitCollider.GetComponentInParent<DroppedEquipmentEntity>() ||
+            hitCollider.GetComponentInParent<ThrowableEffectBase>();
     }
 
     private bool TryFindInitialOverlap(out Collider overlappingCollider)
@@ -443,14 +445,39 @@ public sealed class WeaponProjectileCtrl : MonoBehaviour
 
     private void ResolveHit(RaycastHit hit)
     {
-        if (ResolveCharacterHit(hit.collider, hit.point))
+        ResolveHit(hit.point, hit.normal, hit.collider);
+    }
+
+    private void ResolveHit(Vector3 hitPoint, Collider hitCollider)
+    {
+        ResolveHit(hitPoint, -_direction, hitCollider);
+    }
+
+    private void ResolveHit(Vector3 hitPoint, Vector3 hitNormal, Collider hitCollider)
+    {
+        if (!hitCollider) return;
+        DroppedEquipmentEntity droppedEquipment = hitCollider.GetComponentInParent<DroppedEquipmentEntity>();
+        if (droppedEquipment)
+        {
+            droppedEquipment.ReceiveImpact(_direction, _ragdollImpulse, hitPoint);
+            return;
+        }
+
+        ThrowableEffectBase throwableEffect = hitCollider.GetComponentInParent<ThrowableEffectBase>();
+        if (throwableEffect)
+        {
+            throwableEffect.DetonateFromImpact();
+            return;
+        }
+
+        if (ResolveCharacterHit(hitCollider, hitPoint))
         {
             return;
         }
 
         if (_impactCtrl)
         {
-            _impactCtrl.ShowImpact(hit);
+            _impactCtrl.ShowImpact(hitCollider, hitPoint, hitNormal);
         }
     }
 

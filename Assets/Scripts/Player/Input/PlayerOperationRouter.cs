@@ -340,54 +340,18 @@ public sealed class PlayerOperationRouter : MonoBehaviour
             return;
         }
         BombShopItemKind kind = (BombShopItemKind)operation.IntValue;
-        if (kind == BombShopItemKind.Primary || kind == BombShopItemKind.Sidearm)
+        PlayerEquipmentGrantCtrl grant = PlayerEquipmentGrantCtrl.GetOrAdd(gameObject);
+        if (grant)
         {
-            if (_worldInteraction)
-            {
-                await _worldInteraction.TryAcquireWeaponAsync(operation.ResourceId);
-            }
-            else if (_inventory)
-            {
-                await _inventory.AddOrReplaceWeaponAsync(operation.ResourceId, kind == BombShopItemKind.Sidearm);
-            }
-            return;
+            await grant.GrantAsync(kind, operation.ResourceId);
         }
-        if (!_armor)
-        {
-            _armor = gameObject.AddComponent<PlayerArmorCtrl>();
-        }
-        await AcquireEquipmentAsync(operation.ResourceId);
     }
 
-    public async Task<bool> AcquireEquipmentAsync(string resourceId)
+    public Task<bool> AcquireEquipmentAsync(string resourceId)
     {
-        if (!_armor) _armor = gameObject.AddComponent<PlayerArmorCtrl>();
-        ResourceMgr resources = ResourceMgr.instance;
-        BombEquipmentDefinitionSO equipment = await GameplaySimulation.AwaitAsync(this,
-            resources.LoadAsync<BombEquipmentDefinitionSO>(resourceId), "purchase.equipment",
-            loaded => { if (loaded && resources) resources.Release<BombEquipmentDefinitionSO>(resourceId); });
-        try
-        {
-            if (!this || !equipment)
-            {
-                return false;
-            }
-            if (equipment.Kind == BombEquipmentKind.Armor)
-            {
-                _armor.EquipArmor(equipment.ArmorCapacity, equipment.BodyAbsorption);
-            }
-            else
-            {
-                _armor.EquipHelmet(equipment.HeadAbsorption);
-            }
-            return true;
-        }
-        finally
-        {
-            if (equipment)
-            {
-                resources.Release<BombEquipmentDefinitionSO>(resourceId);
-            }
-        }
+        PlayerEquipmentGrantCtrl grant = PlayerEquipmentGrantCtrl.GetOrAdd(gameObject);
+        return grant ? grant.GrantProtectionAsync(resourceId) :
+            Task.FromResult(false);
     }
 }
+

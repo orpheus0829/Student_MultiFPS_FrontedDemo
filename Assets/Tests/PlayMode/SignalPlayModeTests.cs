@@ -75,7 +75,7 @@ namespace GunDemo.Tests
             bomb.GetComponent<Rigidbody>().isKinematic = true;
             GameObject gun = NewObject("DroppedGun", sender.transform.position + Vector3.forward * 3f);
             gun.AddComponent<BoxCollider>();
-            gun.AddComponent(TypeOf("DroppedWeaponEntity"));
+            gun.AddComponent(TypeOf("DroppedEquipmentEntity"));
             Physics.SyncTransforms();
             Ray ray = new Ray(sender.transform.position, Vector3.forward);
             Assert.That(QuickId(sender, ray), Is.EqualTo("enemy"), "稍偏离准心的敌人须优先于近处C4和枪械");
@@ -175,7 +175,7 @@ namespace GunDemo.Tests
             Component sender = Actor(0, Vector3.one * 2800f);
             GameObject gun = NewObject("PDW90", sender.transform.position + Vector3.forward * 6f);
             gun.AddComponent<BoxCollider>();
-            Component entity = gun.AddComponent(TypeOf("DroppedWeaponEntity"));
+            Component entity = gun.AddComponent(TypeOf("DroppedEquipmentEntity"));
             Set(entity, "_weaponResourceId", "weapon.pdw90.data");
             Physics.SyncTransforms();
             object manager = SignalManager();

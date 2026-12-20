@@ -154,7 +154,7 @@ public sealed class GameplaySimulationContext
     }
     public int RoundIndex { get; set; }
     public ModeKind Mode { get; set; }
-    public float DroppedWeaponLifetimeSeconds { get; set; } = DroppedWeaponEntity.DefaultLifetimeSeconds;
+    public float DroppedWeaponLifetimeSeconds { get; set; } = DroppedEquipmentEntity.DefaultLifetimeSeconds;
     public bool IsPlayable { get; set; } = true;
     public bool PresentationSuppressed { get; set; }
     public string StepResolutionFailure { get; private set; }
@@ -936,7 +936,7 @@ public static class GameplaySimulation
             instance.GetComponent<Camera>() || instance.GetComponent<UnityEngine.EventSystems.EventSystem>() ||
             instance.GetComponent<TacticalSignalMgr>() || instance.GetComponent<WeaponProjectileCtrl>() ||
             instance.GetComponent<BulletImpactVisual>() || instance.GetComponent<BloodMistVisual>() ||
-            instance.GetComponent<DroppedWeaponEntity>() || instance.GetComponent<BombEntity>() ||
+            instance.GetComponent<DroppedEquipmentEntity>() || instance.GetComponent<BombEntity>() ||
             instance.GetComponent<GameplayMatchLifecycle>() ||
             instance.GetComponent<GameplaySimulationPhysicsDriver>();
     }

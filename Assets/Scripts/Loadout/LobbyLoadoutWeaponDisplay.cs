@@ -8,9 +8,13 @@ public sealed class LobbyLoadoutWeaponDisplay : MonoBehaviour
 {
     [SerializeField, InspectorName("主武器生成位置")] private Transform _primaryWeaponPoint;
     [SerializeField, InspectorName("副武器生成位置")] private Transform _sidearmWeaponPoint;
+    [SerializeField, InspectorName("战术道具生成位置")] private Transform _tacticalThrowablePoint;
+    [SerializeField, InspectorName("伤害道具生成位置")] private Transform _damageThrowablePoint;
 
     private readonly DisplaySlot _primary = new DisplaySlot();
     private readonly DisplaySlot _sidearm = new DisplaySlot();
+    private readonly DisplaySlot _tacticalThrowable = new DisplaySlot();
+    private readonly DisplaySlot _damageThrowable = new DisplaySlot();
     private RoomSessionCtrl _room;
     private PlayerLoadoutProfileService _profile;
     private Transform _loadingRoot;
@@ -25,7 +29,9 @@ public sealed class LobbyLoadoutWeaponDisplay : MonoBehaviour
         get
         {
             return isActiveAndEnabled && IsSlotLoadingComplete(_primary, _primaryWeaponPoint) &&
-                IsSlotLoadingComplete(_sidearm, _sidearmWeaponPoint);
+                IsSlotLoadingComplete(_sidearm, _sidearmWeaponPoint) &&
+                IsSlotLoadingComplete(_tacticalThrowable, _tacticalThrowablePoint) &&
+                IsSlotLoadingComplete(_damageThrowable, _damageThrowablePoint);
         }
     }
     public bool IsReady
@@ -33,7 +39,9 @@ public sealed class LobbyLoadoutWeaponDisplay : MonoBehaviour
         get
         {
             return isActiveAndEnabled && IsSlotReady(_primary, _primaryWeaponPoint) &&
-                IsSlotReady(_sidearm, _sidearmWeaponPoint);
+                IsSlotReady(_sidearm, _sidearmWeaponPoint) &&
+                IsSlotReady(_tacticalThrowable, _tacticalThrowablePoint) &&
+                IsSlotReady(_damageThrowable, _damageThrowablePoint);
         }
     }
 
@@ -63,6 +71,8 @@ public sealed class LobbyLoadoutWeaponDisplay : MonoBehaviour
         BindProfile(null);
         ClearSlot(_primary);
         ClearSlot(_sidearm);
+        ClearSlot(_tacticalThrowable);
+        ClearSlot(_damageThrowable);
         if (_loadingRoot)
         {
             Destroy(_loadingRoot.gameObject);
@@ -96,7 +106,9 @@ public sealed class LobbyLoadoutWeaponDisplay : MonoBehaviour
         BindProfile(profile);
         LoadingTask = Task.WhenAll(
             RefreshSlot(_primary, _primaryWeaponPoint, snapshot?.RegularPrimaryResourceId, accessories),
-            RefreshSlot(_sidearm, _sidearmWeaponPoint, snapshot?.RegularSidearmResourceId, accessories));
+            RefreshSlot(_sidearm, _sidearmWeaponPoint, snapshot?.RegularSidearmResourceId, accessories),
+            RefreshThrowableSlot(_tacticalThrowable, _tacticalThrowablePoint, snapshot?.RegularTacticalThrowableResourceId),
+            RefreshThrowableSlot(_damageThrowable, _damageThrowablePoint, snapshot?.RegularDamageThrowableResourceId));
     }
 
     private PlayerLoadoutSnapshot GetHostLoadout(out PlayerLoadoutProfileService profile,
@@ -162,6 +174,49 @@ public sealed class LobbyLoadoutWeaponDisplay : MonoBehaviour
         if (_profile != null)
         {
             _profile.ProfileChanged += Refresh;
+        }
+    }
+
+    private Task RefreshThrowableSlot(DisplaySlot slot, Transform target, string resourceId)
+    {
+        resourceId = resourceId ?? string.Empty;
+        if (slot.Target == target && string.Equals(slot.ResourceId, resourceId, StringComparison.Ordinal) && slot.LoadStarted)
+            return slot.Loading;
+        ClearSlot(slot);
+        slot.Target = target;
+        slot.ResourceId = resourceId;
+        if (!target || string.IsNullOrWhiteSpace(resourceId) || !ResourceMgr.instance) return Task.CompletedTask;
+        ResourceScope resources = new ResourceScope(ResourceMgr.instance);
+        slot.Resources = resources;
+        slot.LoadStarted = true;
+        slot.Loading = LoadThrowableSlotAsync(slot, resources, slot.Version, target, resourceId);
+        return slot.Loading;
+    }
+
+    private async Task LoadThrowableSlotAsync(DisplaySlot slot, ResourceScope resources,
+        int version, Transform target, string resourceId)
+    {
+        try
+        {
+            ThrowableWeaponDefinitionSO definition = await resources.LoadAsync<ThrowableWeaponDefinitionSO>(resourceId);
+            if (!CanComplete(slot, version, target, resources) || !definition ||
+                string.IsNullOrWhiteSpace(definition.ModelResourceId)) return;
+            GameObject instance = await resources.InstantiateAsync(definition.ModelResourceId, _loadingRoot);
+            if (!CanComplete(slot, version, target, resources) || !instance) return;
+            PrepareDisplay(instance, definition.Basic.WeaponId, target.gameObject.layer);
+            instance.transform.SetParent(target, false);
+            instance.transform.localPosition = Vector3.zero;
+            instance.transform.localRotation = Quaternion.identity;
+            instance.name = "展示_" + definition.Basic.WeaponId;
+            slot.Instance = instance;
+        }
+        finally
+        {
+            if (!CanComplete(slot, version, target, resources) || !slot.Instance)
+            {
+                resources.Dispose();
+                if (ReferenceEquals(slot.Resources, resources)) slot.Resources = null;
+            }
         }
     }
 

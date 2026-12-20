@@ -231,8 +231,11 @@ public sealed class PlayerMeleeCombatCtrl : MonoBehaviour
 
         _seenTargets.Clear();
         CharacterHealth bestTarget = null;
-        Vector3 bestPoint = Vector3.zero;
+        MonoBehaviour bestEquipment = null;
+        Vector3 bestCharacterPoint = Vector3.zero;
+        Vector3 bestEquipmentPoint = Vector3.zero;
         float bestScore = float.PositiveInfinity;
+        float bestEquipmentScore = float.PositiveInfinity;
         for (int i = 0; i < count; i++)
         {
             Collider candidate = _hitBuffer[i];
@@ -242,27 +245,42 @@ public sealed class PlayerMeleeCombatCtrl : MonoBehaviour
             }
 
             CharacterHealth target = candidate.GetComponentInParent<CharacterHealth>();
-            if (!target || target == _health || target.IsDead || !_seenTargets.Add(target))
+            if (target)
             {
+                if (target == _health || target.IsDead || !_seenTargets.Add(target)) continue;
+                Vector3 point = candidate.ClosestPoint(end);
+                float score = GetMeleeHitScore(origin, direction, point, melee);
+                if (score < bestScore && HasLineOfSight(origin, point, target.transform))
+                {
+                    bestScore = score;
+                    bestTarget = target;
+                    bestCharacterPoint = point;
+                }
                 continue;
             }
 
-            Vector3 point = candidate.ClosestPoint(end);
-            Vector3 offset = point - origin;
-            float forwardDistance = Vector3.Dot(offset, direction);
-            if (forwardDistance < -melee.Radius || forwardDistance > melee.Range + melee.Radius)
-            {
-                continue;
-            }
+            MonoBehaviour equipment = candidate.GetComponentInParent<DroppedEquipmentEntity>();
+            if (!equipment) equipment = candidate.GetComponentInParent<ThrowableEffectBase>();
+            if (!equipment) continue;
 
-            float lateralDistance = Vector3.Cross(direction, offset).magnitude;
-            float score = Mathf.Max(0f, forwardDistance) + lateralDistance * 0.35f;
-            if (score < bestScore && HasLineOfSight(origin, point, target))
+            Vector3 equipmentPoint = candidate.ClosestPoint(end);
+            float equipmentScore = GetMeleeHitScore(origin, direction, equipmentPoint, melee);
+            if (equipmentScore < bestEquipmentScore &&
+                HasLineOfSight(origin, equipmentPoint, equipment.transform))
             {
-                bestScore = score;
-                bestTarget = target;
-                bestPoint = point;
+                bestEquipmentScore = equipmentScore;
+                bestEquipment = equipment;
+                bestEquipmentPoint = equipmentPoint;
             }
+        }
+
+        if (bestEquipment && bestEquipmentScore < bestScore)
+        {
+            float impulse = _weaponData.Basic.RagdollImpulse;
+            DroppedEquipmentEntity dropped = bestEquipment as DroppedEquipmentEntity;
+            if (dropped) dropped.ReceiveImpact(direction, impulse, bestEquipmentPoint);
+            else (bestEquipment as ThrowableEffectBase)?.DetonateFromImpact();
+            return;
         }
 
         if (!bestTarget)
@@ -278,7 +296,7 @@ public sealed class PlayerMeleeCombatCtrl : MonoBehaviour
         request.SourceIconId = _weaponData.Basic.SilhouetteResourceId;
         request.SourceWeaponCategory = _weaponData.Basic.Category;
         request.RagdollImpulse = _weaponData.Basic.RagdollImpulse;
-        request.HitDistance = Vector3.Distance(origin, bestPoint);
+        request.HitDistance = Vector3.Distance(origin, bestCharacterPoint);
         request.BaseHitScore = damage.BaseHitScore;
         request.DamageScorePerHealth = damage.DamageScorePerHealth;
         request.WeaponScoreFactor = damage.WeaponScoreFactor;
@@ -293,14 +311,14 @@ public sealed class PlayerMeleeCombatCtrl : MonoBehaviour
             _moveCtrl && _moveCtrl.IsSliding,
             _moveCtrl && _moveCtrl.IsVaulting,
             _actionCtrl && _actionCtrl.IsAiming));
-        request.HitPoint = bestPoint;
+        request.HitPoint = bestCharacterPoint;
         request.HitDirection = direction;
         DamageResult result = CombatDamage.Apply(request);
         if (result.Outcome != DamageOutcome.Ignored && _hitEffectPrefab)
         {
             GameObject effect = Instantiate(
                 _hitEffectPrefab,
-                bestPoint,
+                bestCharacterPoint,
                 Quaternion.LookRotation(-direction, Vector3.up));
             GameplaySimulation.RegisterPresentation(this, effect);
             effect.transform.localScale = Vector3.one * _hitEffectScale;
@@ -309,7 +327,18 @@ public sealed class PlayerMeleeCombatCtrl : MonoBehaviour
         ImpactResolved?.Invoke(result);
     }
 
-    private bool HasLineOfSight(Vector3 origin, Vector3 point, CharacterHealth target)
+    private static float GetMeleeHitScore(
+        Vector3 origin, Vector3 direction, Vector3 point, WeaponMeleeData melee)
+    {
+        Vector3 offset = point - origin;
+        float forwardDistance = Vector3.Dot(offset, direction);
+        if (forwardDistance < -melee.Radius || forwardDistance > melee.Range + melee.Radius)
+            return float.PositiveInfinity;
+        float lateralDistance = Vector3.Cross(direction, offset).magnitude;
+        return Mathf.Max(0f, forwardDistance) + lateralDistance * 0.35f;
+    }
+
+    private bool HasLineOfSight(Vector3 origin, Vector3 point, Transform targetRoot)
     {
         Vector3 delta = point - origin;
         float distance = delta.magnitude;
@@ -329,7 +358,7 @@ public sealed class PlayerMeleeCombatCtrl : MonoBehaviour
             {
                 continue;
             }
-            return hit.GetComponentInParent<CharacterHealth>() == target;
+            return hit.transform == targetRoot || hit.transform.IsChildOf(targetRoot);
         }
         return true;
     }

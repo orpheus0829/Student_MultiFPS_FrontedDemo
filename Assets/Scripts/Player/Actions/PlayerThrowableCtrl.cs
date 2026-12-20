@@ -1,3 +1,4 @@
+using System;
 using System.Threading.Tasks;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -65,12 +66,17 @@ public sealed class PlayerThrowableCtrl : MonoBehaviour
     private GJInputAction _pendingThrow;
     private int _tacticalCount;
     private int _damageCount;
+    private int _activeThrowableIndex = -1;
     private Task _preparationTask = Task.CompletedTask;
 
     public int TacticalCount { get { return SumCounts(_tacticalCounts, _tacticalCount); } }
     public int DamageCount { get { return SumCounts(_damageCounts, _damageCount); } }
     public bool IsThrowing { get { return _isThrowing; } }
     public bool IsPrepared { get { return _isPrepared; } }
+    public bool CanPredictHeldThrow
+    {
+        get { return _activeDefinition && _projectile && _presentation && _presentation.IsActive && _throwInputHeld; }
+    }
     public ThrowableWeaponDefinitionSO TacticalThrowable { get { return _tacticalThrowable; } }
     public ThrowableWeaponDefinitionSO DamageThrowable { get { return _damageThrowable; } }
     public System.Collections.Generic.IReadOnlyList<string> TacticalThrowableResourceIds { get { return _tacticalThrowableResourceIds; } }
@@ -261,14 +267,207 @@ public sealed class PlayerThrowableCtrl : MonoBehaviour
         return true;
     }
 
+    public bool CarriesDefinition(ThrowableWeaponDefinitionSO definition)
+    {
+        return definition && (_tacticalThrowables.Contains(definition) || _damageThrowables.Contains(definition));
+    }
+
+    public void RefillToCapacity()
+    {
+        for (int i = 0; i < _tacticalCounts.Count; i++) _tacticalCounts[i] = GetCarryCount(_tacticalThrowables[i]);
+        for (int i = 0; i < _damageCounts.Count; i++) _damageCounts[i] = GetCarryCount(_damageThrowables[i]);
+    }
+
+    public void CollectThrowableSilhouetteResourceIds(System.Collections.Generic.List<string> ids)
+    {
+        CollectSilhouettes(_tacticalThrowables, _tacticalCounts, ids);
+        CollectSilhouettes(_damageThrowables, _damageCounts, ids);
+    }
+
+    private static void CollectSilhouettes(
+        System.Collections.Generic.List<ThrowableWeaponDefinitionSO> definitions,
+        System.Collections.Generic.List<int> counts, System.Collections.Generic.List<string> ids)
+    {
+        for (int i = 0; i < definitions.Count; i++)
+        {
+            string icon = definitions[i].Basic.SilhouetteResourceId;
+            if (string.IsNullOrWhiteSpace(icon)) continue;
+            for (int unit = 0; unit < counts[i]; unit++) ids.Add(icon);
+        }
+    }
+
+    public bool CanReceiveThrowable(string resourceId, ThrowableCategory category, int capacity)
+    {
+        if (!_isPrepared || (_life && _life.IsDead) || capacity <= 0) return false;
+        bool tactical = category == ThrowableCategory.Tactical;
+        var ids = tactical ? _tacticalThrowableResourceIds : _damageThrowableResourceIds;
+        var counts = tactical ? _tacticalCounts : _damageCounts;
+        var definitions = tactical ? _tacticalThrowables : _damageThrowables;
+        int index = ids.IndexOf(resourceId);
+        if (index >= 0) return counts[index] < capacity;
+        int typeLimit = GetThrowableTypeLimit();
+        if (ids.Count >= typeLimit) return false;
+        for (int i = 0; i < counts.Count && i < definitions.Count; i++)
+        {
+            if (counts[i] >= GetCarryCount(definitions[i])) return false;
+        }
+        return true;
+    }
+
+    public bool CanPickUpThrowable(string resourceId, ThrowableCategory category, int capacity)
+    {
+        return _isPrepared && !_isThrowing && !(_life && _life.IsDead) &&
+            !string.IsNullOrWhiteSpace(resourceId) && capacity > 0;
+    }
+
+    public bool TryGetThrowableToReplace(
+        string incomingResourceId,
+        ThrowableCategory category,
+        int capacity,
+        out string replacedResourceId,
+        out ThrowableWeaponDefinitionSO replacedDefinition,
+        out int replacedCount)
+    {
+        replacedResourceId = string.Empty;
+        replacedDefinition = null;
+        replacedCount = 0;
+        if (!_isPrepared || capacity <= 0) return false;
+
+        bool tactical = category == ThrowableCategory.Tactical;
+        var ids = tactical ? _tacticalThrowableResourceIds : _damageThrowableResourceIds;
+        var definitions = tactical ? _tacticalThrowables : _damageThrowables;
+        var counts = tactical ? _tacticalCounts : _damageCounts;
+        int incomingIndex = ids.IndexOf(incomingResourceId);
+        int replacementIndex = incomingIndex;
+        if (incomingIndex < 0)
+        {
+            replacementIndex = -1;
+            for (int i = 0; i < counts.Count && i < definitions.Count; i++)
+            {
+                if (counts[i] >= GetCarryCount(definitions[i]))
+                {
+                    replacementIndex = i;
+                    break;
+                }
+            }
+            if (replacementIndex < 0)
+            {
+                if (ids.Count < GetThrowableTypeLimit() || ids.Count == 0) return false;
+                replacementIndex = 0;
+            }
+        }
+        if (replacementIndex < 0 || replacementIndex >= definitions.Count ||
+            replacementIndex >= counts.Count) return false;
+
+        replacedResourceId = ids[replacementIndex];
+        replacedDefinition = definitions[replacementIndex];
+        replacedCount = Mathf.Max(0, counts[replacementIndex]);
+        return replacedDefinition && !string.IsNullOrWhiteSpace(replacedResourceId);
+    }
+
+    public async Task<bool> TryReceiveThrowableAsync(string resourceId, ThrowableWeaponDefinitionSO definition)
+    {
+        if (!definition || !CanReceiveThrowable(resourceId, definition.Category, GetCarryCount(definition))) return false;
+        ResourceScope scope = _resources;
+        if (scope == null || scope.IsDisposed) return false;
+        ThrowableWeaponDefinitionSO retained = await scope.LoadAsync<ThrowableWeaponDefinitionSO>(resourceId);
+        if (!this || !retained || scope != _resources) return false;
+        if (!CanReceiveThrowable(resourceId, retained.Category, GetCarryCount(retained)))
+        {
+            scope.Release<ThrowableWeaponDefinitionSO>(resourceId);
+            return false;
+        }
+
+        bool tactical = retained.Category == ThrowableCategory.Tactical;
+        var ids = tactical ? _tacticalThrowableResourceIds : _damageThrowableResourceIds;
+        var definitions = tactical ? _tacticalThrowables : _damageThrowables;
+        var counts = tactical ? _tacticalCounts : _damageCounts;
+        int index = ids.IndexOf(resourceId);
+        if (index >= 0)
+        {
+            scope.Release<ThrowableWeaponDefinitionSO>(resourceId);
+            counts[index]++;
+            return true;
+        }
+        ids.Add(resourceId);
+        definitions.Add(retained);
+        counts.Add(1);
+        if (tactical) _tacticalThrowable = definitions[0];
+        else _damageThrowable = definitions[0];
+        return true;
+    }
+
+    public async Task<bool> ReplaceThrowableAsync(
+        string incomingResourceId,
+        ThrowableWeaponDefinitionSO definition,
+        string replacedResourceId)
+    {
+        if (!_isPrepared || !definition || definition.CarryCount <= 0 ||
+            string.IsNullOrWhiteSpace(incomingResourceId) ||
+            string.IsNullOrWhiteSpace(replacedResourceId)) return false;
+        ResourceScope scope = _resources;
+        if (scope == null || scope.IsDisposed) return false;
+        ThrowableWeaponDefinitionSO retained = await scope.LoadAsync<ThrowableWeaponDefinitionSO>(incomingResourceId);
+        if (!this || !retained || scope != _resources || retained.Category != definition.Category)
+        {
+            if (retained && scope == _resources) scope.Release<ThrowableWeaponDefinitionSO>(incomingResourceId);
+            return false;
+        }
+
+        bool tactical = retained.Category == ThrowableCategory.Tactical;
+        var ids = tactical ? _tacticalThrowableResourceIds : _damageThrowableResourceIds;
+        var definitions = tactical ? _tacticalThrowables : _damageThrowables;
+        var counts = tactical ? _tacticalCounts : _damageCounts;
+        int replacedIndex = ids.IndexOf(replacedResourceId);
+        if (replacedIndex < 0 || replacedIndex >= definitions.Count || replacedIndex >= counts.Count)
+        {
+            scope.Release<ThrowableWeaponDefinitionSO>(incomingResourceId);
+            return false;
+        }
+
+        ids.RemoveAt(replacedIndex);
+        definitions.RemoveAt(replacedIndex);
+        counts.RemoveAt(replacedIndex);
+        if (!string.Equals(replacedResourceId, incomingResourceId, StringComparison.Ordinal))
+            scope.Release<ThrowableWeaponDefinitionSO>(replacedResourceId);
+        int incomingIndex = ids.IndexOf(incomingResourceId);
+        if (incomingIndex >= 0)
+        {
+            counts[incomingIndex] = 1;
+        }
+        else
+        {
+            ids.Add(incomingResourceId);
+            definitions.Add(retained);
+            counts.Add(1);
+        }
+        if (string.Equals(replacedResourceId, incomingResourceId, StringComparison.Ordinal))
+            scope.Release<ThrowableWeaponDefinitionSO>(incomingResourceId);
+        if (tactical)
+        {
+            _tacticalThrowable = _tacticalThrowables.Count > 0 ? _tacticalThrowables[0] : null;
+            _tacticalThrowableResourceId = _tacticalThrowableResourceIds.Count > 0
+                ? _tacticalThrowableResourceIds[0] : string.Empty;
+            _tacticalCount = SumCounts(_tacticalCounts, 0);
+        }
+        else
+        {
+            _damageThrowable = _damageThrowables.Count > 0 ? _damageThrowables[0] : null;
+            _damageThrowableResourceId = _damageThrowableResourceIds.Count > 0
+                ? _damageThrowableResourceIds[0] : string.Empty;
+            _damageCount = SumCounts(_damageCounts, 0);
+        }
+        return true;
+    }
+
     public async Task<bool> ConfigureLoadoutAsync(
         System.Collections.Generic.IEnumerable<string> tacticalResourceIds,
         System.Collections.Generic.IEnumerable<string> damageResourceIds)
     {
         _tacticalThrowableResourceIds = CopyIds(tacticalResourceIds);
         _damageThrowableResourceIds = CopyIds(damageResourceIds);
-        if (_tacticalThrowableResourceIds.Count > 0) _tacticalThrowableResourceId = _tacticalThrowableResourceIds[0];
-        if (_damageThrowableResourceIds.Count > 0) _damageThrowableResourceId = _damageThrowableResourceIds[0];
+        _tacticalThrowableResourceId = _tacticalThrowableResourceIds.Count > 0 ? _tacticalThrowableResourceIds[0] : string.Empty;
+        _damageThrowableResourceId = _damageThrowableResourceIds.Count > 0 ? _damageThrowableResourceIds[0] : string.Empty;
         _resources?.Dispose();
         _resources = null;
         _isPrepared = false;
@@ -299,16 +498,32 @@ public sealed class PlayerThrowableCtrl : MonoBehaviour
             _damageCounts.Clear();
             System.Collections.Generic.List<string> tacticalIds = GetConfiguredIds(_tacticalThrowableResourceIds, _tacticalThrowableResourceId);
             System.Collections.Generic.List<string> damageIds = GetConfiguredIds(_damageThrowableResourceIds, _damageThrowableResourceId);
+            var loadedTacticalIds = new System.Collections.Generic.List<string>();
+            var loadedDamageIds = new System.Collections.Generic.List<string>();
             for (int index = 0; index < tacticalIds.Count; index++)
             {
                 ThrowableWeaponDefinitionSO definition = await scope.LoadAsync<ThrowableWeaponDefinitionSO>(tacticalIds[index]);
-                if (definition) { _tacticalThrowables.Add(definition); _tacticalCounts.Add(GetCarryCount(definition)); }
+                if (!this || version != _version || scope.IsDisposed) return;
+                if (definition && definition.Category == ThrowableCategory.Tactical && !loadedTacticalIds.Contains(tacticalIds[index]))
+                {
+                    loadedTacticalIds.Add(tacticalIds[index]);
+                    _tacticalThrowables.Add(definition);
+                    _tacticalCounts.Add(GetCarryCount(definition));
+                }
             }
             for (int index = 0; index < damageIds.Count; index++)
             {
                 ThrowableWeaponDefinitionSO definition = await scope.LoadAsync<ThrowableWeaponDefinitionSO>(damageIds[index]);
-                if (definition) { _damageThrowables.Add(definition); _damageCounts.Add(GetCarryCount(definition)); }
+                if (!this || version != _version || scope.IsDisposed) return;
+                if (definition && definition.Category == ThrowableCategory.Damage && !loadedDamageIds.Contains(damageIds[index]))
+                {
+                    loadedDamageIds.Add(damageIds[index]);
+                    _damageThrowables.Add(definition);
+                    _damageCounts.Add(GetCarryCount(definition));
+                }
             }
+            _tacticalThrowableResourceIds = loadedTacticalIds;
+            _damageThrowableResourceIds = loadedDamageIds;
             _tacticalThrowable = _tacticalThrowables.Count > 0 ? _tacticalThrowables[0] : null;
             _damageThrowable = _damageThrowables.Count > 0 ? _damageThrowables[0] : null;
             _animation = await scope.LoadAsync<ThrowableAnimationSO>(_animationResourceId);
@@ -342,9 +557,7 @@ public sealed class PlayerThrowableCtrl : MonoBehaviour
                 _trajectoryMaterial.color = new Color(1f, 0.02f, 0.02f, 0.72f);
                 _trajectoryPreview.sharedMaterial = _trajectoryMaterial;
             }
-            _isPrepared = _tacticalThrowable && _damageThrowable && _clip && _rigPrefab &&
-                _tacticalThrowable.Category == ThrowableCategory.Tactical &&
-                _damageThrowable.Category == ThrowableCategory.Damage;
+            _isPrepared = _clip && _rigPrefab;
             _tacticalCount = SumCounts(_tacticalCounts, 0);
             _damageCount = SumCounts(_damageCounts, 0);
 
@@ -463,8 +676,16 @@ public sealed class PlayerThrowableCtrl : MonoBehaviour
     {
         Camera aimCamera = GetAimCamera();
         Transform aim = aimCamera ? aimCamera.transform : transform;
+        Vector3 forward = _cameraCtrl && _controlAuthority && !_controlAuthority.IsLocallyControlled
+            ? _cameraCtrl.GetLookDirection() : aim.forward;
+        return GetThrowVelocity(forward);
+    }
+
+    private Vector3 GetThrowVelocity(Vector3 forward)
+    {
+        Vector3 up = Quaternion.LookRotation(forward, Vector3.up) * Vector3.up;
         float radians = _animation.ThrowPitch * Mathf.Deg2Rad;
-        Vector3 throwDirection = aim.forward * Mathf.Cos(radians) + aim.up * Mathf.Sin(radians);
+        Vector3 throwDirection = forward * Mathf.Cos(radians) + up * Mathf.Sin(radians);
         float throwSpeed = _moveCtrl && _moveCtrl.PlayerData
             ? _moveCtrl.PlayerData.ThrowForce
             : _animation.ThrowSpeed;
@@ -511,7 +732,32 @@ public sealed class PlayerThrowableCtrl : MonoBehaviour
 
         float releaseAt = _animation.HolsterDuration + _animation.ReleaseTime;
         Vector3 position = _presentation.GetReleasePoseAt(releaseAt).position;
-        Vector3 velocity = GetThrowVelocity();
+        int pointCount = SimulateTrajectory(position, GetThrowVelocity());
+        _trajectoryPreview.positionCount = pointCount;
+        for (int index = 0; index < pointCount; index++)
+        {
+            _trajectoryPreview.SetPosition(index, _trajectoryPoints[index]);
+        }
+        float projectileWidth = _activeDefinition.ModelScale * 0.1f;
+        _trajectoryPreview.widthMultiplier = Mathf.Clamp(projectileWidth, 0.025f, 0.09f);
+        _trajectoryPreview.enabled = pointCount > 1;
+    }
+
+    public bool TryPredictHeldThrow(Vector3 aimDirection, out Vector3 endpoint, out float effectRadius)
+    {
+        endpoint = default;
+        effectRadius = 0f;
+        if (!CanPredictHeldThrow || aimDirection.sqrMagnitude < 0.001f) return false;
+        float releaseAt = _animation.HolsterDuration + _animation.ReleaseTime;
+        Vector3 position = _presentation.GetReleasePoseAt(releaseAt).position;
+        int pointCount = SimulateTrajectory(position, GetThrowVelocity(aimDirection.normalized));
+        endpoint = _trajectoryPoints[pointCount - 1];
+        effectRadius = _activeDefinition.EffectRadius;
+        return pointCount > 1;
+    }
+
+    private int SimulateTrajectory(Vector3 position, Vector3 velocity)
+    {
         Rigidbody projectileBody = _projectile ? _projectile.GetComponent<Rigidbody>() : null;
         float damping = projectileBody ? Mathf.Max(0f, projectileBody.linearDamping) : 0f;
         float projectileMass = projectileBody ? projectileBody.mass : 0.35f;
@@ -568,14 +814,7 @@ public sealed class PlayerThrowableCtrl : MonoBehaviour
             angularVelocity /= 1f + angularDamping * step;
         }
 
-        _trajectoryPreview.positionCount = pointCount;
-        for (int index = 0; index < pointCount; index++)
-        {
-            _trajectoryPreview.SetPosition(index, _trajectoryPoints[index]);
-        }
-        float projectileWidth = _activeDefinition.ModelScale * 0.1f;
-        _trajectoryPreview.widthMultiplier = Mathf.Clamp(projectileWidth, 0.025f, 0.09f);
-        _trajectoryPreview.enabled = pointCount > 1;
+        return pointCount;
     }
 
     private float GetPreviewRadius()
@@ -696,6 +935,12 @@ public sealed class PlayerThrowableCtrl : MonoBehaviour
     private static int GetCarryCount(ThrowableWeaponDefinitionSO definition)
     {
         return definition ? Mathf.Max(0, definition.CarryCount) : 0;
+    }
+
+    private int GetThrowableTypeLimit()
+    {
+        return TryGetComponent<BombEconomyPlayerCtrl>(out _)
+            ? PlayerLoadoutProfile.MaximumBombThrowableSelection : 1;
     }
 
     private static bool IsThrowAction(GJInputAction action)
