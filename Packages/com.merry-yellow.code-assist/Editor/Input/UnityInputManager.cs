@@ -21,7 +21,6 @@ namespace Meryel.UnityCodeAssist.Editor.Input
 
     internal class UnityInputManager
     {
-        //string yamlPath;
         TextReader? reader;
         InputManager? inputManager;
 
@@ -45,10 +44,6 @@ namespace Meryel.UnityCodeAssist.Editor.Input
 
                 case UnityEditor.SerializationMode.ForceBinary:
                     {
-                        // this approach will work for InputManager since its file size is small and limited
-                        // but in the future, we may need to switch to reading binary files for big files
-                        // like this https://github.com/Unity-Technologies/UnityDataTools
-                        // or this https://github.com/SeriousCache/UABE
                         var converted = GetOrCreateConvertedFile(yamlPath);
                         if (!File.Exists(converted))
                         {
@@ -96,14 +91,10 @@ namespace Meryel.UnityCodeAssist.Editor.Input
                 return;
             }
 
-            //var reader = new StreamReader(yamlPath);
             var deserializer = new YamlDotNet.Serialization.DeserializerBuilder()
-                //.WithTagMapping("tag:unity3d.com,2011:13", typeof(Class13Mapper))
-                .WithNodeTypeResolver(new Tag13Resolver()) // some users have "tag:yousandi.cn,2023:13" instead, so use a more generic approach
+                .WithNodeTypeResolver(new Tag13Resolver())
                 .IgnoreUnmatchedProperties()
                 .Build();
-            //serializer.Settings.RegisterTagMapping("tag:unity3d.com,2011:13", typeof(Class13));
-            //serializer.Settings.ComparerForKeySorting = null;
             Class13Mapper? result;
             try
             {
@@ -156,22 +147,11 @@ namespace Meryel.UnityCodeAssist.Editor.Input
             }
             catch (InvalidOperationException)
             {
-                // Occurs if user have switched active Input handling to Input System package in Player Settings.
                 joystickNames = Array.Empty<string>();
             }
 
             MQTTnetInitializer.Publisher?.SendInputManager(axisNames, axisInfos, buttonKeys, buttonAxis, joystickNames);
 
-            /*
-            MQTTnetInitializer.Publisher?.SendInputManager(
-                inputManager.Axes.Select(a => a.Name).Distinct().ToArray(),
-                inputManager.Axes.Select(a => a.positiveButton).ToArray(),
-                inputManager.Axes.Select(a => a.negativeButton).ToArray(),
-                inputManager.Axes.Select(a => a.altPositiveButton).ToArray(),
-                inputManager.Axes.Select(a => a.altNegativeButton).ToArray(),
-                UnityEngine.Input.GetJoystickNames()
-                );
-            */
 
         }
 
@@ -239,22 +219,12 @@ namespace Meryel.UnityCodeAssist.Editor.Input
             return convertedPath;
         }
 
-        /// <summary>
-        /// Gets a hash of the file using MD5.
-        /// </summary>
-        /// <param name="filePath"></param>
-        /// <returns></returns>
         public static string GetMD5Hash(string filePath)
         {
             using var md5 = MD5.Create();
             return GetHash(filePath, md5);
         }
 
-        /// <summary>
-        /// Gets a hash of the file using MD5.
-        /// </summary>
-        /// <param name="filePath"></param>
-        /// <returns></returns>
         public static string GetMD5Hash(Stream s)
         {
             using var md5 = new MD5CryptoServiceProvider();
@@ -271,7 +241,6 @@ namespace Meryel.UnityCodeAssist.Editor.Input
         {
             var hash = hasher.ComputeHash(s);
             var hashStr = Convert.ToBase64String(hash);
-            //return hashStr.TrimEnd('=');
             var hashStrAlphaNumeric = System.Text.RegularExpressions.Regex.Replace(hashStr, "[^A-Za-z0-9]", "");
             return hashStrAlphaNumeric;
         }
@@ -299,19 +268,13 @@ namespace Meryel.UnityCodeAssist.Editor.Input
         public string? altNegativeButton { get; set; }
         public string? altPositiveButton { get; set; }
 
-        //public float gravity { get; set; }
-        //public float dead { get; set; }
-        //public float sensitivity { get; set; }
         public string? gravity { get; set; }
         public string? dead { get; set; }
         public string? sensitivity { get; set; }
 
-        //public bool snap { get; set; }
         public int snap { get; set; }
-        //public bool invert { get; set; }
         public int invert { get; set; }
 
-        //public AxisType type { get; set; }
         public int type { get; set; }
 
         public int axis { get; set; }
@@ -407,11 +370,6 @@ namespace Meryel.UnityCodeAssist.Editor.Input
             set { map.m_UsePhysicalKeys = value ? 1 : 0; }
         }
 
-        /*public List<InputAxisMapper> Axes
-        {
-            get { return map.m_Axes; }
-            set { map.m_Axes = value; }
-        }*/
         public List<InputAxis> Axes => axes;
     }
 

@@ -10,13 +10,6 @@ namespace MagicaCloth2
 {
     static class NativeReferenceExtensions
     {
-        /// <summary>
-        /// カウンターにデータ数を追加してその追加前の開始インデックスを返す
-        /// この関数はスレッドセーフである
-        /// </summary>
-        /// <param name="counter"></param>
-        /// <param name="dataCount"></param>
-        /// <returns></returns>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         unsafe public static int MC2InterlockedStartIndex(ref this NativeReference<int> counter, int dataCount)
         {

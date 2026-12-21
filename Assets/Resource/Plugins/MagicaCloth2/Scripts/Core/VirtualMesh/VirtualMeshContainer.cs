@@ -6,9 +6,6 @@ using UnityEngine;
 
 namespace MagicaCloth2
 {
-    /// <summary>
-    /// VirtualMeshの共有部分と固有部分を１つにまとめた情報
-    /// </summary>
     public class VirtualMeshContainer : IDisposable
     {
         public VirtualMesh shareVirtualMesh;
@@ -29,10 +26,8 @@ namespace MagicaCloth2
             shareVirtualMesh?.Dispose();
         }
 
-        //=========================================================================================
         public bool hasUniqueData => uniqueData != null;
 
-        //=========================================================================================
         public int GetTransformCount()
         {
             if (hasUniqueData)

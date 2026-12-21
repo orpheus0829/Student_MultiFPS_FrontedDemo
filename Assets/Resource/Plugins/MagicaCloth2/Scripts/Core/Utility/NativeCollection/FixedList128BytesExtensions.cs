@@ -8,27 +8,14 @@ using UnityEngine;
 
 namespace MagicaCloth2
 {
-    //[BurstCompatible]
     public static class FixedList128BytesExtensions
     {
-        //=====================================================================
-        // Common
-        //=====================================================================
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static bool MC2IsCapacity<T>(ref this FixedList128Bytes<T> fixedList) where T : unmanaged, IEquatable<T>
         {
             return fixedList.Length >= fixedList.Capacity;
         }
 
-        //=====================================================================
-        // Set
-        //=====================================================================
-        /// <summary>
-        /// データが存在しない場合のみ追加する
-        /// </summary>
-        /// <typeparam name="T"></typeparam>
-        /// <param name="fixedList"></param>
-        /// <param name="item"></param>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static void MC2Set<T>(ref this FixedList128Bytes<T> fixedList, T item) where T : unmanaged, IEquatable<T>
         {
@@ -38,13 +25,6 @@ namespace MagicaCloth2
             }
         }
 
-        /// <summary>
-        /// データが存在しない場合のみ追加する
-        /// すでに容量が一杯の場合は警告を表示し追加しない。
-        /// </summary>
-        /// <typeparam name="T"></typeparam>
-        /// <param name="fixedList"></param>
-        /// <param name="item"></param>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static void MC2SetLimit<T>(ref this FixedList128Bytes<T> fixedList, T item) where T : unmanaged, IEquatable<T>
         {
@@ -59,13 +39,6 @@ namespace MagicaCloth2
             }
         }
 
-        /// <summary>
-        /// リストからデータを検索して削除する
-        /// 削除領域にはリストの最後のデータが移動する(SwapBack)
-        /// </summary>
-        /// <typeparam name="T"></typeparam>
-        /// <param name="fixedList"></param>
-        /// <param name="item"></param>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static void MC2RemoveItemAtSwapBack<T>(ref this FixedList128Bytes<T> fixedList, T item) where T : unmanaged, IEquatable<T>
         {
@@ -79,9 +52,6 @@ namespace MagicaCloth2
             }
         }
 
-        //=====================================================================
-        // Stack
-        //=====================================================================
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static void MC2Push<T>(ref this FixedList128Bytes<T> fixedList, T item) where T : unmanaged, IEquatable<T>
         {
@@ -97,9 +67,6 @@ namespace MagicaCloth2
             return item;
         }
 
-        //=====================================================================
-        // Queue
-        //=====================================================================
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static void MC2Enqueue<T>(ref this FixedList128Bytes<T> fixedList, T item) where T : unmanaged, IEquatable<T>
         {

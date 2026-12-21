@@ -364,9 +364,9 @@ public static class GunDemoAccessoryCliCommands
         {
             problems.Add("半球绳座的 Mesh 与材质必须位于正式挂件资源目录：" + path);
         }
-        if (settings.FindAssetEntry(AssetDatabase.AssetPathToGUID(path)) != null)
+        if (settings.FindAssetEntry(AssetDatabase.AssetPathToGUID(path)) == null)
         {
-            problems.Add("半球绳座内部依赖不应单独登记 Addressables：" + path);
+            problems.Add("半球绳座内部依赖尚未登记 Addressables：" + path);
         }
     }
 

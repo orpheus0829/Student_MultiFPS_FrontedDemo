@@ -36,7 +36,6 @@ namespace Meryel.UnityCodeAssist.Editor.Input
             var regexType = new Regex("^(\\s+)(\\w+)\\s+\\((\\w+)\\)$");
 
             var regexVectorSize = new Regex("(\\s+)size\\s+(\\d)+\\s+\\(int\\)");
-            //var regexVectorData = new Regex("(\\s+)data  \\(InputAxis\\)"); // remove InputAxis to make it more generic
 
             string curTextLine;
             var curTextLineNo = 3;
@@ -51,11 +50,9 @@ namespace Meryel.UnityCodeAssist.Editor.Input
                 curTextLineNo++;
 
 
-                // Skip empty lines
                 if (line.Length == 0)
                     continue;
 
-                // Check if type undeclared, scope goes down, indentation decrements
                 {
                     var indentationMatch = regexIndentation.Match(line);
                     if (indentationMatch.Success)
@@ -84,7 +81,6 @@ namespace Meryel.UnityCodeAssist.Editor.Input
                     }
                 }
 
-                // Skip size field of vectors
                 if (stack.TryPeek(out var curType1) && curType1.typeName == "vector")
                 {
                     var vectorSizeMatch = regexVectorSize.Match(line);
@@ -94,7 +90,6 @@ namespace Meryel.UnityCodeAssist.Editor.Input
                     }
                 }
 
-                // Read string fields
                 {
                     var stringMatch = regexString.Match(line);
                     if (stringMatch.Success)
@@ -104,7 +99,6 @@ namespace Meryel.UnityCodeAssist.Editor.Input
                     }
                 }
 
-                // Read bool/int/float/unsignedInt fields
                 {
                     var valueMatch = regexValue.Match(line);
                     if (valueMatch.Success)
@@ -114,7 +108,6 @@ namespace Meryel.UnityCodeAssist.Editor.Input
                     }
                 }
 
-                // Check if new type declared, scope goes up, indentation increases
                 {
                     var typeMatch = regexType.Match(line);
                     if (typeMatch.Success)
@@ -186,7 +179,6 @@ namespace Meryel.UnityCodeAssist.Editor.Input
             void Error(string message)
             {
                 var errorMessage = $"Text2Yaml error '{message}' at lineNo: {curTextLineNo}, line: '{curTextLine}' at {Environment.StackTrace}";
-                //throw new Exception(errorMessage);
                 Serilog.Log.Warning(errorMessage);
             }
 
@@ -197,7 +189,7 @@ namespace Meryel.UnityCodeAssist.Editor.Input
 
     public static partial class Extensions
     {
-        public static bool TryPeek<T>(this Stack<T> stack, /*[MaybeNullWhen(false)]*/ out T result)
+        public static bool TryPeek<T>(this Stack<T> stack,  out T result)
         {
             if (stack.Count > 0)
             {

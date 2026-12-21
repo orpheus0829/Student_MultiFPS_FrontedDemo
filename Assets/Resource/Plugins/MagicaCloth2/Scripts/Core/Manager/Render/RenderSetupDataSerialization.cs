@@ -10,9 +10,6 @@ namespace MagicaCloth2
 {
     public partial class RenderSetupData
     {
-        /// <summary>
-        /// PreBuildの共有部分保存データ
-        /// </summary>
         [System.Serializable]
         public class ShareSerializationData
         {
@@ -20,28 +17,23 @@ namespace MagicaCloth2
             public string name;
             public SetupType setupType;
 
-            // Mesh ---------------------------------------------------------------
             public Mesh originalMesh;
             public int vertexCount;
             public bool hasSkinnedMesh;
             public bool hasBoneWeight;
             public int skinRootBoneIndex;
             public int skinBoneCount;
-            // MeshDataでは取得できないメッシュ情報
             public List<Matrix4x4> bindPoseList;
             public byte[] bonesPerVertexArray;
             public byte[] boneWeightArray;
             public Vector3[] localPositions;
             public Vector3[] localNormals;
-            public Vector4[] localTangents; // option
+            public Vector4[] localTangents;
 
-            // Bone ---------------------------------------------------------------
             public BoneConnectionMode boneConnectionMode;
 
-            // Common -------------------------------------------------------------
             public int renderTransformIndex;
 
-            // --------------------------------------------------------------------
             public bool HasTangent => localTangents?.Length > 0;
         }
 
@@ -54,7 +46,6 @@ namespace MagicaCloth2
                 sdata.name = name;
                 sdata.setupType = setupType;
 
-                // Mesh
                 sdata.originalMesh = originalMesh;
                 sdata.vertexCount = vertexCount;
                 sdata.hasSkinnedMesh = hasSkinnedMesh;
@@ -69,10 +60,8 @@ namespace MagicaCloth2
                 if (originalMesh.HasVertexAttribute(UnityEngine.Rendering.VertexAttribute.Tangent))
                     sdata.localTangents = originalMesh.tangents;
 
-                // Bone
                 sdata.boneConnectionMode = boneConnectionMode;
 
-                // Common
                 sdata.renderTransformIndex = renderTransformIndex;
             }
             catch (Exception exception)
@@ -93,7 +82,6 @@ namespace MagicaCloth2
                 setup.name = sdata.name;
                 setup.setupType = sdata.setupType;
 
-                // Mesh
                 setup.originalMesh = sdata.originalMesh;
                 setup.vertexCount = sdata.vertexCount;
                 setup.hasSkinnedMesh = sdata.hasSkinnedMesh;
@@ -104,17 +92,13 @@ namespace MagicaCloth2
                 setup.bonesPerVertexArray = NativeArrayExtensions.MC2FromRawBytes<byte>(sdata.bonesPerVertexArray, Allocator.Persistent);
                 setup.boneWeightArray = NativeArrayExtensions.MC2FromRawBytes<BoneWeight1>(sdata.boneWeightArray, Allocator.Persistent);
 
-                // PreBuildではmeshDataArrayを生成しない
-                // その代わりに保存したlocalPositions/Normalsを復元する
                 setup.localPositions = new NativeArray<Vector3>(sdata.localPositions, Allocator.Persistent);
                 setup.localNormals = new NativeArray<Vector3>(sdata.localNormals, Allocator.Persistent);
                 if (sdata.HasTangent)
                     setup.localTangents = new NativeArray<Vector4>(sdata.localTangents, Allocator.Persistent);
 
-                // Bone
                 setup.boneConnectionMode = sdata.boneConnectionMode;
 
-                // Common
                 setup.renderTransformIndex = sdata.renderTransformIndex;
 
                 setup.result.SetSuccess();
@@ -128,22 +112,16 @@ namespace MagicaCloth2
             return setup;
         }
 
-        //=========================================================================================
-        /// <summary>
-        /// PreBuild固有部分の保存データ
-        /// </summary>
         [System.Serializable]
         public class UniqueSerializationData : ITransform
         {
             public ResultCode result;
 
-            // Mesh ---------------------------------------------------------------
             public Renderer renderer;
             public SkinnedMeshRenderer skinRenderer;
             public MeshFilter meshFilter;
             public Mesh originalMesh;
 
-            // Common -------------------------------------------------------------
             public List<Transform> transformList;
 
             public void GetUsedTransform(HashSet<Transform> transformSet)
@@ -182,13 +160,11 @@ namespace MagicaCloth2
             {
                 sdata.result = result;
 
-                // Mesh
                 sdata.renderer = renderer;
                 sdata.skinRenderer = skinRenderer;
                 sdata.meshFilter = meshFilter;
                 sdata.originalMesh = originalMesh;
 
-                // Common
                 sdata.transformList = new List<Transform>(transformList);
             }
             catch (Exception exception)

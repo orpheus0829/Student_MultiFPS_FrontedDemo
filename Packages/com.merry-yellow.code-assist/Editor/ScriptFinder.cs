@@ -18,37 +18,22 @@ using Serilog = Meryel.Serilog;
 namespace Meryel.UnityCodeAssist.Editor
 {
 
-    public class ScriptFinder //: MonoBehaviour
+    public class ScriptFinder
     {
 
         internal static Type? GetType123(string typeName)
         {
-            //**--
-            //**--
-            /*
-             * for performance,
-             * check assembly-csharp, assembly-csharp-editor, assembly-csharp-first-pass,assembly-csharp-editor-first-pass
-             * first, (then maybe asmdef dlls), then check mscorlib and other referenced dlls
-             */
 
 
-            //**--use typecache???
-            //TypeCache
 
-            //**--check this again
-            //https://github.com/Unity-Technologies/SuperScience/blob/main/Editor/GlobalNamespaceWatcher.cs
 
-            // Try Type.GetType() first. This will work with types defined
-            // by the Mono runtime, in the same assembly as the caller, etc.
             Type type = Type.GetType(typeName);
 
-            // If it worked, then we're done here
             if (type != null)
             {
                 return type;
             }
 
-            // Attempt to search for type on the loaded assemblies
 #if UNITY_6000_4_OR_NEWER
             var currentAssemblies = UnityEngine.Assemblies.CurrentAssemblies.GetLoadedAssemblies();
 #else
@@ -64,17 +49,13 @@ namespace Meryel.UnityCodeAssist.Editor
                 }
             }
 
-            // If we still haven't found the proper type, we can enumerate all of the
-            // loaded assemblies and see if any of them define the type
             var currentAssembly = Assembly.GetExecutingAssembly();
             var referencedAssemblies = currentAssembly.GetReferencedAssemblies();
             foreach (var assemblyName in referencedAssemblies)
             {
-                // Load the referenced assembly
                 var assembly = Assembly.Load(assemblyName);
                 if (assembly != null)
                 {
-                    // See if that assembly defines the named type
                     type = assembly.GetType(typeName);
                     if (type != null)
                     {
@@ -83,7 +64,6 @@ namespace Meryel.UnityCodeAssist.Editor
                 }
             }
 
-            // The type just couldn't be found...
             return null;
         }
 
@@ -96,8 +76,6 @@ namespace Meryel.UnityCodeAssist.Editor
 
             if (type == null)
             {
-                // Possibly a class has been created in Visual Studio, and these changes are not reflected in Unity domain yet
-                // We can force Unity to recompile and get the type, but since there will be no instance of that type, it won't be of any use, will be just a performance burden
                 Serilog.Log.Debug("{Type} type couldn't be found", typeName);
                 return false;
             }
@@ -130,10 +108,7 @@ namespace Meryel.UnityCodeAssist.Editor
 
             if (!isMonoBehaviour && !isScriptableObject)
             {
-                // Possibly a class's base class changed from none to MonoBehaviour in Visual Studio, and these changes are not reflected in Unity domain yet
-                // We can force Unity to recompile and get the type correctly, but since there will be no instance of that type, it won't be of any use, will be just a performance burden
                 Serilog.Log.Debug("{Type} is not a valid Unity object", type.ToString());
-                //requestVerboseType = true;
                 return null;
             }
 
@@ -154,11 +129,9 @@ namespace Meryel.UnityCodeAssist.Editor
                 return obj;
             
 
-            //**--check source code of this, for sorting
             var filteredArray = Selection.GetFiltered(type, SelectionMode.Unfiltered);
             if (filteredArray != null)
             {
-                //**--sort
                 foreach (var filtered in filteredArray)
                 {
                     obj = getObjectToSend(filtered, type);
@@ -169,18 +142,12 @@ namespace Meryel.UnityCodeAssist.Editor
 
 
 
-            //**--rest can be slow, try avoiding them, make own db etc
-            //**--can add a stop-wacher and add warning if slow as well
-            //**--can also cache the result
 
             try
             {
-                // UnityEngine.Object.FindObjectOfType is deprecated in new versions of Unity
 #if UNITY_2022_3 || UNITY_2023_1_OR_NEWER
-                // Object.FindAnyObjectOfType doesn't return Assets (for example meshes, textures, or prefabs), or inactive objects. It also doesn't return objects that have HideFlags.DontSave set.
                 obj = UnityEngine.Object.FindAnyObjectByType(type);
 #else
-                // Object.FindObjectOfType will not return Assets (meshes, textures, prefabs, ...) or inactive objects. It will not return an object that has HideFlags.DontSave set.
                 obj = UnityEngine.Object.FindObjectOfType(type);
 #endif
             }
@@ -196,20 +163,15 @@ namespace Meryel.UnityCodeAssist.Editor
             UnityEngine.Object[]? arr = null;
             try
             {
-                // This function can return any type of Unity object that is loaded, including game objects, prefabs, materials, meshes, textures, etc.
-                // Contrary to Object.FindObjectsOfType this function will also list disabled objects.
                 arr = Resources.FindObjectsOfTypeAll(type);
             }
             catch (Exception ex)
             {
-                //var isMonoBehaviour = type.IsSubclassOf(typeof(MonoBehaviour));
-                //var isScriptableObject = type.IsSubclassOf(typeof(ScriptableObject));
                 Serilog.Log.Warning(ex, "FindObjectsOfTypeAll failed for {Type}, mb:{isMB}, so:{isSO}", type.ToString(), isMonoBehaviour, isScriptableObject);
             }
 
             if (arr != null)
             {
-                //**--sort
                 foreach (var item in arr)
                 {
                     obj = getObjectToSend(item, type);
@@ -263,16 +225,11 @@ namespace Meryel.UnityCodeAssist.Editor
 
             static bool isTypeComponent(Type type)
             {
-                var componentType = typeof(Component);//**--cache these types
+                var componentType = typeof(Component);
                 if (type == componentType || type.IsSubclassOf(componentType))
                     return true;
 
-                // MonoBehaviour is Component, so below is unnecessary
-                //var monoBehaviourType = typeof(MonoBehaviour);
-                //if (type == monoBehaviourType || type.IsSubclassOf(monoBehaviourType))
-                //    return true;
                 
-                //else if(type is interface)//**--
 
                 return false;
             }
@@ -280,16 +237,12 @@ namespace Meryel.UnityCodeAssist.Editor
 
         public static void DENEMEEEE()
         {
-            //UnityEditor.SceneManagement.EditorSceneManager.all
-            //AssetDatabase.get
 
             foreach (var sceneGUID in AssetDatabase.FindAssets("t:Scene", new string[] { "Assets" }))
             {
                 var scenePath = AssetDatabase.GUIDToAssetPath(sceneGUID);
                 Debug.Log("scenePath: " + scenePath);
 
-                //EditorSceneManager.OpenScene(scenePath);
-                //var scene = EditorSceneManager.GetActiveScene();
             }
 
             var assets = AssetDatabase.FindAssets("Deneme_OtherScene");

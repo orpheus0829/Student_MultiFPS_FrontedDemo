@@ -14,7 +14,6 @@ using System.Threading;
 using System.Runtime.InteropServices;
 using Microsoft.Win32;
 
-//namespace BgTools.PlayerPrefsEditor
 namespace Meryel.UnityCodeAssist.Editor.Preferences
 {
     public class RegistryMonitor : IDisposable
@@ -46,46 +45,15 @@ namespace Meryel.UnityCodeAssist.Editor.Preferences
 
         #region Event handling
 
-        /// <summary>
-        /// Occurs when the specified registry key has changed.
-        /// </summary>
         public event EventHandler RegChanged;
 
-        /// <summary>
-        /// Raises the <see cref="RegChanged"/> event.
-        /// </summary>
-        /// <remarks>
-        /// <p>
-        /// <b>OnRegChanged</b> is called when the specified registry key has changed.
-        /// </p>
-        /// <note type="inheritinfo">
-        /// When overriding <see cref="OnRegChanged"/> in a derived class, be sure to call
-        /// the base class's <see cref="OnRegChanged"/> method.
-        /// </note>
-        /// </remarks>
         protected virtual void OnRegChanged()
         {
             RegChanged?.Invoke(this, null);
         }
 
-        /// <summary>
-        /// Occurs when the access to the registry fails.
-        /// </summary>
         public event ErrorEventHandler Error;
 
-        /// <summary>
-        /// Raises the <see cref="Error"/> event.
-        /// </summary>
-        /// <param name="e">The <see cref="Exception"/> which occured while watching the registry.</param>
-        /// <remarks>
-        /// <p>
-        /// <b>OnError</b> is called when an exception occurs while watching the registry.
-        /// </p>
-        /// <note type="inheritinfo">
-        /// When overriding <see cref="OnError"/> in a derived class, be sure to call
-        /// the base class's <see cref="OnError"/> method.
-        /// </note>
-        /// </remarks>
         protected virtual void OnError(Exception e)
         {
             Error?.Invoke(this, new ErrorEventArgs(e));
@@ -106,19 +74,11 @@ namespace Meryel.UnityCodeAssist.Editor.Preferences
 
         #endregion
 
-        /// <summary>
-        /// Initializes a new instance of the <see cref="RegistryMonitor"/> class.
-        /// </summary>
-        /// <param name="registryKey">The registry key to monitor.</param>
         public RegistryMonitor(RegistryKey registryKey)
         {
             InitRegistryKey(registryKey.Name);
         }
 
-        /// <summary>
-        /// Initializes a new instance of the <see cref="RegistryMonitor"/> class.
-        /// </summary>
-        /// <param name="name">The name.</param>
         public RegistryMonitor(string name)
         {
             if (name == null || name.Length == 0)
@@ -127,19 +87,11 @@ namespace Meryel.UnityCodeAssist.Editor.Preferences
             InitRegistryKey(name);
         }
 
-        /// <summary>
-        /// Initializes a new instance of the <see cref="RegistryMonitor"/> class.
-        /// </summary>
-        /// <param name="registryHive">The registry hive.</param>
-        /// <param name="subKey">The sub key.</param>
         public RegistryMonitor(RegistryHive registryHive, string subKey)
         {
             InitRegistryKey(registryHive, subKey);
         }
 
-        /// <summary>
-        /// Disposes this object.
-        /// </summary>
         public void Dispose()
         {
             Stop();
@@ -147,9 +99,6 @@ namespace Meryel.UnityCodeAssist.Editor.Preferences
             GC.SuppressFinalize(this);
         }
 
-        /// <summary>
-        /// Gets or sets the <see cref="RegChangeNotifyFilter">RegChangeNotifyFilter</see>.
-        /// </summary>
         public RegChangeNotifyFilter RegChangeNotifyFilter
         {
             get { return _regFilter; }
@@ -222,18 +171,11 @@ namespace Meryel.UnityCodeAssist.Editor.Preferences
 
         #endregion
 
-        /// <summary>
-        /// <b>true</b> if this <see cref="RegistryMonitor"/> object is currently monitoring;
-        /// otherwise, <b>false</b>.
-        /// </summary>
         public bool IsMonitoring
         {
             get { return _thread != null; }
         }
 
-        /// <summary>
-        /// Start monitoring.
-        /// </summary>
         public void Start()
         {
             if (_disposed)
@@ -250,9 +192,6 @@ namespace Meryel.UnityCodeAssist.Editor.Preferences
             }
         }
 
-        /// <summary>
-        /// Stops the monitoring thread.
-        /// </summary>
         public void Stop()
         {
             if (_disposed)
@@ -319,22 +258,12 @@ namespace Meryel.UnityCodeAssist.Editor.Preferences
         }
     }
 
-    /// <summary>
-    /// Filter for notifications reported by <see cref="RegistryMonitor"/>.
-    /// </summary>
     [Flags]
     public enum RegChangeNotifyFilter
     {
-        /// <summary>Notify the caller if a subkey is added or deleted.</summary>
         Key = 1,
-        /// <summary>Notify the caller of changes to the attributes of the key,
-        /// such as the security descriptor information.</summary>
         Attribute = 2,
-        /// <summary>Notify the caller of changes to a value of the key. This can
-        /// include adding or deleting a value, or changing an existing value.</summary>
         Value = 4,
-        /// <summary>Notify the caller of changes to the security descriptor
-        /// of the key.</summary>
         Security = 8,
     }
 }

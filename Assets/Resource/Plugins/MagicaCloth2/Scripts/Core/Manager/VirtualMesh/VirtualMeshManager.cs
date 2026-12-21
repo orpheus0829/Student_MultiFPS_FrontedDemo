@@ -10,164 +10,69 @@ using UnityEngine;
 
 namespace MagicaCloth2
 {
-    /// <summary>
-    /// VirtualMeshの管理マネージャ
-    /// </summary>
     public class VirtualMeshManager : IManager, IValid
     {
-        //=========================================================================================
-        // ■ProxyMesh
-        //=========================================================================================
-        // ■共通
-        /// <summary>
-        /// 対応するチームID
-        /// </summary>
         public ExNativeArray<short> teamIds;
 
-        /// <summary>
-        /// 頂点属性
-        /// </summary>
         public ExNativeArray<VertexAttribute> attributes;
 
-        /// <summary>
-        /// 頂点ごとの接続トライアングルインデックスと法線接線フリップフラグ（最大７つ）
-        /// これは法線を再計算するために用いられるもので７つあれば十分であると判断したもの。
-        /// そのため正確なトライアングル接続を表していない。
-        /// データは12-20bitのuintでパックされている
-        /// 12(hi) = 法線接線のフリップフラグ(法線:0x1,接線:0x2)。ONの場合フリップ。
-        /// 20(low) = トライアングルインデックス。
-        /// </summary>
         public ExNativeArray<FixedList32Bytes<uint>> vertexToTriangles;
 
-        /// <summary>
-        /// 頂点ごとの接続頂点インデックス
-        /// ※現在未使用
-        /// </summary>
-        //public ExNativeArray<uint> vertexToVertexIndexArray;
-        //public ExNativeArray<ushort> vertexToVertexDataArray;
 
-        /// <summary>
-        /// 頂点ごとのバインドポーズ
-        /// 頂点バインドにはスケール値は不要
-        /// </summary>
         public ExNativeArray<float3> vertexBindPosePositions;
         public ExNativeArray<quaternion> vertexBindPoseRotations;
 
-        /// <summary>
-        /// 各頂点の深さ(0.0-1.0)
-        /// </summary>
         public ExNativeArray<float> vertexDepths;
 
-        /// <summary>
-        /// 各頂点のルートインデックス(-1=なし)
-        /// </summary>
         public ExNativeArray<int> vertexRootIndices;
 
-        /// <summary>
-        /// 各頂点の親からの基準ローカル座標
-        /// </summary>
         public ExNativeArray<float3> vertexLocalPositions;
 
-        /// <summary>
-        /// 各頂点の親からの基準ローカル回転
-        /// </summary>
         public ExNativeArray<quaternion> vertexLocalRotations;
 
-        /// <summary>
-        /// 各頂点の親頂点インデックス(-1=なし)
-        /// </summary>
         public ExNativeArray<int> vertexParentIndices;
 
-        /// <summary>
-        /// 各頂点の子頂点インデックスリスト
-        /// </summary>
         public ExNativeArray<uint> vertexChildIndexArray;
         public ExNativeArray<ushort> vertexChildDataArray;
 
-        /// <summary>
-        /// 法線調整用回転
-        /// </summary>
         public ExNativeArray<quaternion> normalAdjustmentRotations;
 
-        /// <summary>
-        /// 各頂点の角度計算用のローカル回転
-        /// pitch/yaw個別制限はv1.0では実装しないので一旦停止させる
-        /// </summary>
-        //public ExNativeArray<quaternion> vertexAngleCalcLocalRotations;
 
-        /// <summary>
-        /// UV
-        /// VirtualMeshのUVはTangent計算用でありテクスチャマッピング用ではないので注意！
-        /// </summary>
         public ExNativeArray<float2> uv;
 
 
         public int ProxyVertexCount => teamIds?.Count ?? 0;
 
-        // ■トライアングル -----------------------------------------------------
         public ExNativeArray<short> triangleTeamIdArray;
 
-        /// <summary>
-        /// トライアングル頂点インデックス
-        /// </summary>
         public ExNativeArray<int3> triangles;
 
-        /// <summary>
-        /// トライアングル法線
-        /// </summary>
         public ExNativeArray<float3> triangleNormals;
 
-        /// <summary>
-        /// トライアングル接線
-        /// </summary>
         public ExNativeArray<float3> triangleTangents;
 
         public int ProxyTriangleCount => triangles?.Count ?? 0;
 
-        // ■エッジ -------------------------------------------------------------
         public ExNativeArray<short> edgeTeamIdArray;
 
-        /// <summary>
-        /// エッジ頂点インデックス
-        /// </summary>
         public ExNativeArray<int2> edges;
 
-        /// <summary>
-        /// エッジ固有フラグ(VirtualMesh.EdgeFlag_~)
-        /// </summary>
         public ExNativeArray<ExBitFlag8> edgeFlags;
 
         public int ProxyEdgeCount => edges?.Count ?? 0;
 
-        // ■ベースライン -------------------------------------------------------
-        /// <summary>
-        /// ベースラインごとのフラグ
-        /// </summary>
         public ExNativeArray<ExBitFlag8> baseLineFlags;
 
-        /// <summary>
-        /// ベースラインごとのチームID
-        /// </summary>
         public ExNativeArray<short> baseLineTeamIds;
 
-        /// <summary>
-        /// ベースラインごとのデータ開始インデックス
-        /// </summary>
         public ExNativeArray<ushort> baseLineStartDataIndices;
 
-        /// <summary>
-        /// ベースラインごとのデータ数
-        /// </summary>
         public ExNativeArray<ushort> baseLineDataCounts;
 
-        /// <summary>
-        /// ベースラインデータ（頂点インデックス）
-        /// </summary>
         public ExNativeArray<ushort> baseLineData;
 
         public int ProxyBaseLineCount => baseLineFlags?.Count ?? 0;
 
-        // ■メッシュ基本(共通) -------------------------------------------------
         public ExNativeArray<float3> localPositions;
         public ExNativeArray<float3> localNormals;
         public ExNativeArray<float3> localTangents;
@@ -177,17 +82,12 @@ namespace MagicaCloth2
 
         public int ProxyLocalPositionCount => localPositions?.Count ?? 0;
 
-        // ■BoneClothのみ -----------------------------------------------------
         public ExNativeArray<quaternion> vertexToTransformRotations;
 
-        // ■最終頂点姿勢
         public ExNativeArray<float3> positions;
         public ExNativeArray<quaternion> rotations;
 
-        //=========================================================================================
-        // ■MappingMesh
-        //=========================================================================================
-        public ExNativeArray<short> mappingIdArray; // (+1)されているので注意！
+        public ExNativeArray<short> mappingIdArray;
         public ExNativeArray<int> mappingReferenceIndices;
         public ExNativeArray<VertexAttribute> mappingAttributes;
         public ExNativeArray<float3> mappingLocalPositins;
@@ -196,26 +96,19 @@ namespace MagicaCloth2
         public ExNativeArray<VirtualMeshBoneWeight> mappingBoneWeights;
 #if MC2_DEBUG
         public ExNativeArray<float3> mappingPositions;
-        //public ExNativeArray<float3> mappingNormals;
-        //public ExNativeArray<float3> mappingTangents;
 #endif
 
         public int MappingVertexCount => mappingIdArray?.Count ?? 0;
 
-        //=========================================================================================
         bool isValid = false;
 
-        //=========================================================================================
         public void Dispose()
         {
             isValid = false;
 
-            // 作業バッファ
             teamIds?.Dispose();
             attributes?.Dispose();
             vertexToTriangles?.Dispose();
-            //vertexToVertexIndexArray?.Dispose();
-            //vertexToVertexDataArray?.Dispose();
             vertexBindPosePositions?.Dispose();
             vertexBindPoseRotations?.Dispose();
             vertexDepths?.Dispose();
@@ -226,13 +119,10 @@ namespace MagicaCloth2
             vertexChildIndexArray?.Dispose();
             vertexChildDataArray?.Dispose();
             normalAdjustmentRotations?.Dispose();
-            //vertexAngleCalcLocalRotations?.Dispose();
             uv?.Dispose();
             teamIds = null;
             attributes = null;
             vertexToTriangles = null;
-            //vertexToVertexIndexArray = null;
-            //vertexToVertexDataArray = null;
             vertexBindPosePositions = null;
             vertexBindPoseRotations = null;
             vertexDepths = null;
@@ -243,7 +133,6 @@ namespace MagicaCloth2
             vertexChildIndexArray = null;
             vertexChildDataArray = null;
             normalAdjustmentRotations = null;
-            //vertexAngleCalcLocalRotations = null;
             uv = null;
 
             triangleTeamIdArray?.Dispose();
@@ -303,8 +192,6 @@ namespace MagicaCloth2
             mappingBoneWeights?.Dispose();
 #if MC2_DEBUG
             mappingPositions?.Dispose();
-            //mappingNormals?.Dispose();
-            //mappingTangents?.Dispose();
 #endif
             mappingIdArray = null;
             mappingReferenceIndices = null;
@@ -324,14 +211,11 @@ namespace MagicaCloth2
         {
             Dispose();
 
-            // 作業バッファ
             const int capacity = 0;
             const bool create = true;
             teamIds = new ExNativeArray<short>(capacity, create);
             attributes = new ExNativeArray<VertexAttribute>(capacity, create);
             vertexToTriangles = new ExNativeArray<FixedList32Bytes<uint>>(capacity, create);
-            //vertexToVertexIndexArray = new ExNativeArray<uint>(capacity, create);
-            //vertexToVertexDataArray = new ExNativeArray<ushort>(capacity, create);
             vertexBindPosePositions = new ExNativeArray<float3>(capacity, create);
             vertexBindPoseRotations = new ExNativeArray<quaternion>(capacity, create);
             vertexDepths = new ExNativeArray<float>(capacity, create);
@@ -342,7 +226,6 @@ namespace MagicaCloth2
             vertexChildIndexArray = new ExNativeArray<uint>(capacity, create);
             vertexChildDataArray = new ExNativeArray<ushort>(capacity, create);
             normalAdjustmentRotations = new ExNativeArray<quaternion>(capacity, create);
-            //vertexAngleCalcLocalRotations = new ExNativeArray<quaternion>(capacity, create);
             uv = new ExNativeArray<float2>(capacity, create);
 
             triangleTeamIdArray = new ExNativeArray<short>(capacity, create);
@@ -381,8 +264,6 @@ namespace MagicaCloth2
             mappingBoneWeights = new ExNativeArray<VirtualMeshBoneWeight>(capacity, create);
 #if MC2_DEBUG
             mappingPositions = new ExNativeArray<float3>(capacity, create);
-            //mappingNormals = new ExNativeArray<float3>(capacity, create);
-            //mappingTangents = new ExNativeArray<float3>(capacity, create);
 #endif
 
             isValid = true;
@@ -393,10 +274,6 @@ namespace MagicaCloth2
             return isValid;
         }
 
-        //=========================================================================================
-        /// <summary>
-        /// プロキシメッシュをマネージャに登録する
-        /// </summary>
         public void RegisterProxyMesh(int teamId, VirtualMeshContainer proxyMeshContainer)
         {
             if (isValid == false)
@@ -405,22 +282,16 @@ namespace MagicaCloth2
             ref var tdata = ref MagicaManager.Team.GetTeamDataRef(teamId);
             var proxyMesh = proxyMeshContainer.shareVirtualMesh;
 
-            // mesh type
             tdata.proxyMeshType = proxyMesh.meshType;
 
-            // Transform
             tdata.proxyTransformChunk = MagicaManager.Bone.AddTransform(proxyMeshContainer, teamId);
 
-            // center transform
             tdata.centerTransformIndex = proxyMesh.centerTransformIndex + tdata.proxyTransformChunk.startIndex;
 
-            // 作業用バッファ
-            // 共通
             int vcnt = proxyMesh.VertexCount;
             tdata.proxyCommonChunk = teamIds.AddRange(vcnt, (short)teamId);
             attributes.AddRange(proxyMesh.attributes);
             vertexToTriangles.AddRange(proxyMesh.vertexToTriangles);
-            //vertexToVertexIndexArray.AddRange(proxyMesh.vertexToVertexIndexArray);
             vertexBindPosePositions.AddRange(proxyMesh.vertexBindPosePositions);
             vertexBindPoseRotations.AddRange(proxyMesh.vertexBindPoseRotations);
             vertexDepths.AddRange(proxyMesh.vertexDepths);
@@ -430,18 +301,13 @@ namespace MagicaCloth2
             vertexParentIndices.AddRange(proxyMesh.vertexParentIndices);
             vertexChildIndexArray.AddRange(proxyMesh.vertexChildIndexArray);
             normalAdjustmentRotations.AddRange(proxyMesh.normalAdjustmentRotations);
-            //vertexAngleCalcLocalRotations.AddRange(proxyMesh.vertexAngleCalcLocalRotations);
             uv.AddRange(proxyMesh.uv);
             positions.AddRange(vcnt);
             rotations.AddRange(vcnt);
 
-            // 頂点接続データ
-            //tdata.proxyVertexToVertexDataChunk = vertexToVertexDataArray.AddRange(proxyMesh.vertexToVertexDataArray);
 
-            // 子頂点データ
             tdata.proxyVertexChildDataChunk = vertexChildDataArray.AddRange(proxyMesh.vertexChildDataArray);
 
-            // トライアングル
             if (proxyMesh.TriangleCount > 0)
             {
                 tdata.proxyTriangleChunk = triangleTeamIdArray.AddRange(proxyMesh.TriangleCount, (short)teamId);
@@ -450,7 +316,6 @@ namespace MagicaCloth2
                 triangleTangents.AddRange(proxyMesh.TriangleCount);
             }
 
-            // エッジ（エッジは利用時のみ）
             if (proxyMesh.EdgeCount > 0)
             {
                 tdata.proxyEdgeChunk = edgeTeamIdArray.AddRange(proxyMesh.EdgeCount, (short)teamId);
@@ -458,7 +323,6 @@ namespace MagicaCloth2
                 edgeFlags.AddRange(proxyMesh.edgeFlags);
             }
 
-            // ベースライン
             if (proxyMesh.BaseLineCount > 0)
             {
                 tdata.baseLineChunk = baseLineFlags.AddRange(proxyMesh.baseLineFlags);
@@ -469,31 +333,21 @@ namespace MagicaCloth2
                 tdata.baseLineDataChunk = baseLineData.AddRange(proxyMesh.baseLineData);
             }
 
-            // メッシュ基本
             tdata.proxyMeshChunk = localPositions.AddRange(proxyMesh.localPositions);
             localNormals.AddRange(proxyMesh.localNormals);
             localTangents.AddRange(proxyMesh.localTangents);
             boneWeights.AddRange(proxyMesh.boneWeights);
 
-            // スキニング
             tdata.proxySkinBoneChunk = skinBoneTransformIndices.AddRange(proxyMesh.skinBoneTransformIndices);
             skinBoneBindPoses.AddRange(proxyMesh.skinBoneBindPoses);
 
-            // BoneClothのみ
             if (proxyMesh.meshType == VirtualMesh.MeshType.ProxyBoneMesh)
             {
                 tdata.proxyBoneChunk = vertexToTransformRotations.AddRange(proxyMesh.vertexToTransformRotations);
             }
 
-            // 頂点間の最大距離
-            //tdata.maxVertexDistance = proxyMesh.maxVertexDistance.Value;
-            //Debug.Log($"maxVertexDistance:{proxyMesh.maxVertexDistance.Value}");
-            //Debug.Log($"averageVertexDistance:{proxyMesh.averageVertexDistance.Value}");
         }
 
-        /// <summary>
-        /// プロキシメッシュをマネージャから解除する
-        /// </summary>
         public void ExitProxyMesh(int teamId)
         {
             if (isValid == false)
@@ -501,15 +355,12 @@ namespace MagicaCloth2
 
             ref var tdata = ref MagicaManager.Team.GetTeamDataRef(teamId);
 
-            // Transform
             MagicaManager.Bone.RemoveTransform(tdata.proxyTransformChunk);
             tdata.proxyTransformChunk.Clear();
 
-            // 作業用バッファ
-            teamIds.RemoveAndFill(tdata.proxyCommonChunk); // 0で埋める
-            attributes.RemoveAndFill(tdata.proxyCommonChunk); // 0で埋める
+            teamIds.RemoveAndFill(tdata.proxyCommonChunk);
+            attributes.RemoveAndFill(tdata.proxyCommonChunk);
             vertexToTriangles.Remove(tdata.proxyCommonChunk);
-            //vertexToVertexIndexArray.Remove(tdata.proxyCommonChunk);
             vertexBindPosePositions.Remove(tdata.proxyCommonChunk);
             vertexBindPoseRotations.Remove(tdata.proxyCommonChunk);
             vertexDepths.Remove(tdata.proxyCommonChunk);
@@ -519,29 +370,26 @@ namespace MagicaCloth2
             vertexParentIndices.Remove(tdata.proxyCommonChunk);
             vertexChildIndexArray.Remove(tdata.proxyCommonChunk);
             normalAdjustmentRotations.Remove(tdata.proxyCommonChunk);
-            //vertexAngleCalcLocalRotations.Remove(tdata.proxyCommonChunk);
             uv.Remove(tdata.proxyCommonChunk);
             positions.Remove(tdata.proxyCommonChunk);
             rotations.Remove(tdata.proxyCommonChunk);
             tdata.proxyCommonChunk.Clear();
 
-            //vertexToVertexDataArray.Remove(tdata.proxyVertexToVertexDataChunk);
-            //tdata.proxyVertexToVertexDataChunk.Clear();
 
             vertexChildDataArray.Remove(tdata.proxyVertexChildDataChunk);
             tdata.proxyVertexChildDataChunk.Clear();
 
-            triangleTeamIdArray.RemoveAndFill(tdata.proxyTriangleChunk, 0); // 0で埋める
+            triangleTeamIdArray.RemoveAndFill(tdata.proxyTriangleChunk, 0);
             triangles.Remove(tdata.proxyTriangleChunk);
             triangleNormals.Remove(tdata.proxyTriangleChunk);
             triangleTangents.Remove(tdata.proxyTriangleChunk);
             tdata.proxyTriangleChunk.Clear();
 
-            edgeTeamIdArray.RemoveAndFill(tdata.proxyEdgeChunk, 0); // 0で埋める
+            edgeTeamIdArray.RemoveAndFill(tdata.proxyEdgeChunk, 0);
             edges.Remove(tdata.proxyEdgeChunk);
             edgeFlags.Remove(tdata.proxyEdgeChunk);
 
-            baseLineFlags.RemoveAndFill(tdata.baseLineChunk); // 0で埋める
+            baseLineFlags.RemoveAndFill(tdata.baseLineChunk);
             baseLineTeamIds.Remove(tdata.baseLineChunk);
             baseLineStartDataIndices.Remove(tdata.baseLineChunk);
             baseLineDataCounts.Remove(tdata.baseLineChunk);
@@ -563,7 +411,6 @@ namespace MagicaCloth2
             vertexToTransformRotations.Remove(tdata.proxyBoneChunk);
             tdata.proxyBoneChunk.Clear();
 
-            // 同時に連動するマッピングメッシュも解放する
             var mappingList = MagicaManager.Team.teamMappingIndexArray[teamId];
             int mcnt = mappingList.Length;
             for (int i = 0; i < mcnt; i++)
@@ -573,13 +420,6 @@ namespace MagicaCloth2
             }
         }
 
-        //=========================================================================================
-        /// <summary>
-        /// マッピングメッシュをマネージャに登録する（チームにも登録される）
-        /// </summary>
-        /// <param name="cbase"></param>
-        /// <param name="mappingMesh"></param>
-        /// <returns></returns>
         public DataChunk RegisterMappingMesh(
             int teamId,
             VirtualMeshContainer mappingMeshContainer,
@@ -597,22 +437,18 @@ namespace MagicaCloth2
 
             var mappingMesh = mappingMeshContainer.shareVirtualMesh;
 
-            // transform
             var ct = mappingMeshContainer.GetCenterTransform();
             var c = MagicaManager.Bone.AddTransform(ct, new ExBitFlag8(TransformManager.Flag_Read | TransformManager.Flag_Enable), teamId);
             mdata.centerTransformIndex = c.startIndex;
 
-            // プロキシメッシュへの変換
             mdata.toProxyMatrix = mappingMesh.toProxyMatrix;
             mdata.toProxyRotation = mappingMesh.toProxyRotation;
 
-            // 登録インデックスが必要なので先に登録する
             c = MagicaManager.Team.mappingDataArray.Add(mdata);
             int mappingIndex = c.startIndex;
 
-            // 基本データ
             int vcnt = mappingMesh.VertexCount;
-            mdata.mappingCommonChunk = mappingIdArray.AddRange(vcnt, (short)(mappingIndex + 1)); // (+1)されるので注意！
+            mdata.mappingCommonChunk = mappingIdArray.AddRange(vcnt, (short)(mappingIndex + 1));
 
             mappingReferenceIndices.AddRange(mappingMesh.referenceIndices);
             mappingAttributes.AddRange(mappingMesh.attributes);
@@ -622,25 +458,19 @@ namespace MagicaCloth2
             mappingBoneWeights.AddRange(mappingMesh.boneWeights);
 #if MC2_DEBUG
             mappingPositions.AddRange(vcnt);
-            //mappingNormals.AddRange(vcnt);
-            //mappingTangents.AddRange(vcnt);
 #endif
 
-            // RenderMeshWorkデータと紐づけ
             mdata.renderDataWorkIndex = renderDataWorkIndex;
             ref var wdata = ref MagicaManager.Render.GetRenderDataWorkRef(renderDataWorkIndex);
             wdata.AddMappingIndex(mappingIndex);
 
-            // 再登録
             MagicaManager.Team.mappingDataArray[mappingIndex] = mdata;
             mappingList.MC2Set((short)mappingIndex);
 
-            // vmeshにも記録する
             mappingMesh.mappingId = mappingIndex;
 
             Develop.DebugLog($"RegisterMappingMesh. team:{teamId}, mappingIndex:{mappingIndex}");
 
-            // マッピングメッシュの登録チャンクを返す
             return mdata.mappingCommonChunk;
         }
 
@@ -653,10 +483,8 @@ namespace MagicaCloth2
             ref var mdata = ref MagicaManager.Team.mappingDataArray.GetRef(mappingIndex);
             ref var mappingList = ref MagicaManager.Team.GetTeamMappingRef(teamId);
 
-            // Transform解放
             MagicaManager.Bone.RemoveTransform(new DataChunk(mdata.centerTransformIndex, 1));
 
-            // 作業バッファ解放
             mappingIdArray.RemoveAndFill(mdata.mappingCommonChunk, 0);
             mappingReferenceIndices.Remove(mdata.mappingCommonChunk);
             mappingAttributes.Remove(mdata.mappingCommonChunk);
@@ -666,15 +494,11 @@ namespace MagicaCloth2
             mappingBoneWeights.Remove(mdata.mappingCommonChunk);
 #if MC2_DEBUG
             mappingPositions.Remove(mdata.mappingCommonChunk);
-            //mappingNormals.Remove(mdata.mappingCommonChunk);
-            //mappingTangents.Remove(mdata.mappingCommonChunk);
 #endif
 
-            // RenderMeshWorkデータとの紐づけ解除
             ref var wdata = ref MagicaManager.Render.GetRenderDataWorkRef(mdata.renderDataWorkIndex);
             wdata.RemoveMappingIndex(mappingIndex);
 
-            // チームから削除する
             mappingList.MC2RemoveItemAtSwapBack((short)mappingIndex);
 
             MagicaManager.Team.mappingDataArray.RemoveAndFill(new DataChunk(mappingIndex, 1));
@@ -682,21 +506,11 @@ namespace MagicaCloth2
             Develop.DebugLog($"ExitMappingMesh. team:{teamId}, mappingIndex:{mappingIndex}");
         }
 
-        //=========================================================================================
-        // Simulation
-        //=========================================================================================
-        /// <summary>
-        /// プロキシメッシュの頂点スキニングを行い座標・法線・接線を求める
-        /// [BoneCloth][MeshCloth]兼用
-        /// 姿勢はワールド座標で格納される
-        /// </summary>
         internal static void SimulationPreProxyMeshUpdate(
             DataChunk chunk,
-            // team
             int teamId,
             ref TeamManager.TeamData tdata,
 
-            // vmesh
             in NativeArray<VertexAttribute> attributes,
             in NativeArray<float3> localPositions,
             in NativeArray<float3> localNormals,
@@ -707,7 +521,6 @@ namespace MagicaCloth2
             ref NativeArray<float3> positions,
             ref NativeArray<quaternion> rotations,
 
-            // transform
             in NativeArray<float4x4> transformLocalToWorldMatrixArray
             )
         {
@@ -715,17 +528,13 @@ namespace MagicaCloth2
             if (pc.dataLength == 0)
                 return;
 
-            // ProxyMeshをスキニングして頂点姿勢を求める
-            //int vindex = pc.startIndex;
             int vindex = pc.startIndex + chunk.startIndex;
-            //int mvindex = tdata.proxyMeshChunk.startIndex;
             int mvindex = tdata.proxyMeshChunk.startIndex + chunk.startIndex;
             int sb_start = tdata.proxySkinBoneChunk.startIndex;
             int t_start = tdata.proxyTransformChunk.startIndex;
             float4x3 wpose = 0;
             float4x3 _pose = 0;
             float4x3 _lpose = 0;
-            //for (int k = 0; k < pc.dataLength; k++, vindex++, mvindex++)
             for (int k = 0; k < chunk.dataLength; k++, vindex++, mvindex++)
             {
                 var bw = boneWeights[mvindex];
@@ -743,19 +552,15 @@ namespace MagicaCloth2
                     float w = bw.weights[i];
 
                     _pose = _lpose;
-                    //Debug.Log($"[{mvindex}] lpos:{lpos}, lnor:{lnor}, ltan:{ltan}");
 
-                    // ボーンローカル空間に変換
                     int l_boneIndex = bw.boneIndices[i];
                     float4x4 bp = skinBoneBindPoses[sb_start + l_boneIndex];
                     _pose = math.mul(bp, _pose);
 
-                    // 現在のワールド空間に変換
                     int tindex = skinBoneTransformIndices[sb_start + l_boneIndex] + t_start;
                     var lw = transformLocalToWorldMatrixArray[tindex];
                     _pose = math.mul(lw, _pose);
 
-                    // ウエイト
                     wpose += _pose * w;
                 }
 
@@ -763,7 +568,6 @@ namespace MagicaCloth2
                 float3 wnor = wpose.c1.xyz;
                 float3 wtan = wpose.c2.xyz;
 
-                // バインドポーズにスケールが入るので単位化する必要がある
 #if MC2_DEBUG
                 Develop.Assert(math.length(wnor) > 0.0f);
                 Develop.Assert(math.length(wtan) > 0.0f);
@@ -775,20 +579,13 @@ namespace MagicaCloth2
                 positions[vindex] = wpos;
                 rotations[vindex] = wrot;
 
-                //Debug.Log($"[{teamId}] pv:{vindex}, wpos:{wpos}");
             }
         }
 
-        /// <summary>
-        /// クロスシミュレーションの結果をProxyMeshへ反映させる
-        /// ラインがある場合はベースラインごとに姿勢を整える
-        /// </summary>
         internal static void SimulationPostProxyMeshUpdateLine(
             DataChunk chunk,
-            // team
             ref TeamManager.TeamData tdata,
             ref ClothParameters param,
-            // vmesh
             ref NativeArray<VertexAttribute> attributes,
             ref NativeArray<float3> positions,
             ref NativeArray<quaternion> rotations,
@@ -802,41 +599,32 @@ namespace MagicaCloth2
             ref NativeArray<ushort> baseLineData
             )
         {
-            // ラインがある場合はベースラインごとに姿勢を整える
             if (tdata.baseLineChunk.IsValid)
             {
-                // parameter
-                float averageRate = param.rotationalInterpolation; // 回転平均化割合
+                float averageRate = param.rotationalInterpolation;
                 float rootInterpolation = param.rootRotation;
 
                 int s_vindex = tdata.proxyCommonChunk.startIndex;
                 int s_dataIndex = tdata.baseLineDataChunk.startIndex;
                 int s_childDataIndex = tdata.proxyVertexChildDataChunk.startIndex;
 
-                //int bindex = tdata.baseLineChunk.startIndex;
                 int bindex = tdata.baseLineChunk.startIndex + chunk.startIndex;
-                //for (int k = 0; k < tdata.baseLineChunk.dataLength; k++, bindex++)
                 for (int k = 0; k < chunk.dataLength; k++, bindex++)
                 {
-                    // ラインを含む場合のみ実行する
                     var bflag = baseLineFlags[bindex];
                     if (bflag.IsSet(VirtualMesh.BaseLineFlag_IncludeLine) == false)
                         continue;
 
-                    // ベースラインをルートから走査する
                     int dataIndex = baseLineStartIndices[bindex] + s_dataIndex;
                     int dataCnt = baseLineDataCounts[bindex];
                     for (int i = 0; i < dataCnt; i++, dataIndex++)
                     {
-                        // 自身を親とする
                         int vindex = baseLineData[dataIndex] + s_vindex;
                         var pos = positions[vindex];
                         var rot = rotations[vindex];
                         var attr = attributes[vindex];
 
-                        //Debug.Log($"p:[{vindex}] rot:[{rot}] wn:{MathUtility.ToNormal(rot)}, wt:{MathUtility.ToTangent(rot)}");
 
-                        // 子の情報
                         var pack = childIndexArray[vindex];
                         int cstart = DataUtility.Unpack12_20Low(pack);
                         int ccnt = DataUtility.Unpack12_20Hi(pack);
@@ -844,45 +632,30 @@ namespace MagicaCloth2
                         int movecnt = 0;
                         if (ccnt > 0)
                         {
-                            // 子への平均ベクトル
                             float3 ctv = 0;
                             float3 cv = 0;
 
-                            // 自身を基準に子の回転を求める、また子への平均ベクトルを加算する
                             for (int j = 0; j < ccnt; j++)
                             {
                                 int cvindex = childDataArray[s_childDataIndex + cstart + j] + s_vindex;
 
-                                // 子の属性
                                 var cattr = attributes[cvindex];
 
-                                // 子の座標
                                 var cpos = positions[cvindex];
 
-                                // 子の本来のベクトル
-                                // マイナススケール
                                 float3 tv = math.mul(rot, vertexLocalPositions[cvindex] * tdata.negativeScaleDirection);
-                                //float3 tv = math.mul(rot, vertexLocalPositions[cvindex]); // オリジナル
-                                //Debug.Log($"p:[{vindex}] c:[{cvindex}] tv:{tv}");
 
                                 ctv += tv;
 
                                 if (cattr.IsMove())
                                 {
-                                    // 子の現在ベクトル
                                     float3 v = cpos - pos;
                                     cv += v;
 
-                                    //Debug.Log($"p:[{vindex}] c:[{cvindex}] v:{v}");
 
-                                    // 回転
                                     var q = MathUtility.FromToRotation(tv, v);
 
-                                    // 子の姿勢を決定
-                                    // マイナススケール
                                     var crot = math.mul(rot, vertexLocalRotations[cvindex].value * tdata.negativeScaleQuaternionValue);
-                                    //var crot = math.mul(rot, vertexLocalRotations[cvindex]); // オリジナル
-                                    //Debug.Log($"c:[{cvindex}] crot:[{crot}] cwn:{MathUtility.ToNormal(crot)}, cwt:{MathUtility.ToTangent(crot)}");
 
                                     crot = math.mul(q, crot);
                                     rotations[cvindex] = crot;
@@ -891,20 +664,16 @@ namespace MagicaCloth2
                                 }
                                 else
                                 {
-                                    // 子が固定の場合
                                     cv += tv;
                                 }
                             }
 
-                            // 子がすべて固定の場合は回転調整を行わない
                             if (movecnt == 0)
                                 continue;
 
-                            // 子の移動方向変化に伴う回転調整
                             float t = attr.IsMove() ? averageRate : rootInterpolation;
                             var cq = MathUtility.FromToRotation(ctv, cv, t);
 
-                            // 自身の姿勢を確定させる
                             rot = math.mul(cq, rot);
                             rotations[vindex] = rot;
                         }
@@ -914,15 +683,9 @@ namespace MagicaCloth2
             }
         }
 
-        /// <summary>
-        /// クロスシミュレーションの結果をProxyMeshへ反映させる
-        /// トライアングルの法線と接線を求める
-        /// </summary>
         internal static void SimulationPostProxyMeshUpdateTriangle(
             DataChunk chunk,
-            // team
             ref TeamManager.TeamData tdata,
-            // vmesh
             ref NativeArray<float3> positions,
             ref NativeArray<int3> triangles,
             ref NativeArray<float3> triangleNormals,
@@ -931,19 +694,13 @@ namespace MagicaCloth2
             )
         {
 
-            // トライアングルがある場合はトライアングル接続情報から最終的な姿勢を求める
             if (tdata.TriangleCount > 0)
             {
-                // トライアングルの法線と接線を求める
-                // 座標系の変換は行わない
-                //int tindex = tdata.proxyTriangleChunk.startIndex;
                 int tindex = tdata.proxyTriangleChunk.startIndex + chunk.startIndex;
-                //for (int k = 0; k < tdata.proxyTriangleChunk.dataLength; k++, tindex++)
                 for (int k = 0; k < chunk.dataLength; k++, tindex++)
                 {
                     int3 tri = triangles[tindex];
 
-                    // トライアングル法線を求める
                     int start = tdata.proxyCommonChunk.startIndex;
                     var pos1 = positions[start + tri.x];
                     var pos2 = positions[start + tri.y];
@@ -954,7 +711,6 @@ namespace MagicaCloth2
                     {
                         float3 nor = cross / len;
 
-                        // マイナススケール
                         nor *= tdata.negativeScaleTriangleSign.x;
 
                         triangleNormals[tindex] = nor;
@@ -964,14 +720,12 @@ namespace MagicaCloth2
                         Debug.LogWarning("CalcTriangleNormalTangentJob.normal = 0!");
 #endif
 
-                    // トライアングル接線を求める
                     var uv1 = uvs[start + tri.x];
                     var uv2 = uvs[start + tri.y];
                     var uv3 = uvs[start + tri.z];
                     var tan = MathUtility.TriangleTangent(pos1, pos2, pos3, uv1, uv2, uv3);
                     if (math.lengthsq(tan) > 0.0f)
                     {
-                        // マイナススケール
                         tan *= tdata.negativeScaleTriangleSign.y;
 
                         triangleTangents[tindex] = tan;
@@ -984,15 +738,9 @@ namespace MagicaCloth2
             }
         }
 
-        /// <summary>
-        /// クロスシミュレーションの結果をProxyMeshへ反映させる
-        /// トライアングルの法線接線から頂点法線接線を平均化して求める
-        /// </summary>
         internal static void SimulationPostProxyMeshUpdateTriangleSum(
             DataChunk chunk,
-            // team
             ref TeamManager.TeamData tdata,
-            // vmesh
             ref NativeArray<quaternion> rotations,
             ref NativeArray<float3> triangleNormals,
             ref NativeArray<float3> triangleTangents,
@@ -1000,14 +748,9 @@ namespace MagicaCloth2
             ref NativeArray<quaternion> normalAdjustmentRotations
             )
         {
-            // トライアングルがある場合はトライアングル接続情報から最終的な姿勢を求める
             if (tdata.TriangleCount > 0)
             {
-                // トライアングルの法線接線から頂点法線接線を平均化して求める
-                // （ワールド座標空間）
-                //int vindex = tdata.proxyCommonChunk.startIndex;
                 int vindex = tdata.proxyCommonChunk.startIndex + chunk.startIndex;
-                //for (int k = 0; k < tdata.proxyCommonChunk.dataLength; k++, vindex++)
                 for (int k = 0; k < chunk.dataLength; k++, vindex++)
                 {
                     var tlist = vertexToTriangles[vindex];
@@ -1017,9 +760,6 @@ namespace MagicaCloth2
                         float3 tan = 0;
                         for (int i = 0; i < tlist.Length; i++)
                         {
-                            // 12-20bitのパックで格納されている
-                            // 12(hi) = 法線と接線のフリップフラグ
-                            // 20(low) = トライアングルインデックス
                             uint data = tlist[i];
                             int flipFlag = DataUtility.Unpack12_20Hi(data);
                             int tindex = DataUtility.Unpack12_20Low(data);
@@ -1028,9 +768,7 @@ namespace MagicaCloth2
                             nor += triangleNormals[tindex] * ((flipFlag & 0x1) == 0 ? 1 : -1);
                             tan += triangleTangents[tindex] * ((flipFlag & 0x2) == 0 ? 1 : -1);
                         }
-                        //Debug.Log($"Vertex:{vindex} nor:{nor}, tan:{tan}");
 
-                        // 法線０を考慮する。法線を０にするとポリゴンが欠けるため
                         float ln = math.length(nor);
                         float lt = math.length(tan);
                         if (ln > 1e-06f && lt > 1e-06f)
@@ -1041,14 +779,10 @@ namespace MagicaCloth2
                             float dot = math.dot(nor, tan);
                             if (dot != 1.0f && dot != -1.0f)
                             {
-                                // トライアングル回転は従法線から算出するように変更(v2.1.7)
                                 float3 binor = math.normalize(math.cross(nor, tan));
                                 var rot = quaternion.LookRotation(binor, nor);
 
-                                // 法線調整用回転を乗算する（不要な場合は単位回転が入っている）
-                                // マイナススケール
                                 rot = math.mul(rot, normalAdjustmentRotations[vindex].value * tdata.negativeScaleQuaternionValue);
-                                //rot = math.mul(rot, normalAdjustmentRotations[vindex]); // オリジナル
 
                                 rotations[vindex] = rot;
                             }
@@ -1058,47 +792,29 @@ namespace MagicaCloth2
             }
         }
 
-        /// <summary>
-        /// クロスシミュレーションの結果をProxyMeshへ反映させる
-        /// BoneClothの場合は頂点姿勢から連動するトランスフォームのワールド姿勢を計算する
-        /// </summary>
         internal static void SimulationPostProxyMeshUpdateWorldTransform(
             DataChunk chunk,
-            // team
             ref TeamManager.TeamData tdata,
-            // vmesh
             ref NativeArray<float3> positions,
             ref NativeArray<quaternion> rotations,
             ref NativeArray<quaternion> vertexToTransformRotations,
-            // transform
             ref NativeArray<float3> transformPositionArray,
             ref NativeArray<quaternion> transformRotationArray
             )
         {
-            // Transformパーティクル
             if (tdata.proxyMeshType == VirtualMesh.MeshType.ProxyBoneMesh)
             {
-                // Transformパーティクルの場合はvertexToTransform回転を乗算してTransformDataに情報を書き戻す
-                //int vindex = tdata.proxyCommonChunk.startIndex;
                 int vindex = tdata.proxyCommonChunk.startIndex + chunk.startIndex;
-                //for (int k = 0; k < tdata.proxyCommonChunk.dataLength; k++, vindex++)
                 for (int k = 0; k < chunk.dataLength; k++, vindex++)
                 {
-                    // pos/rotはワールド空間
                     var pos = positions[vindex];
                     var rot = rotations[vindex];
 
-                    // 本来のTransformの姿勢を求める回転を掛ける
-                    //int boneIndex = tdata.proxyBoneChunk.startIndex + k;
                     int boneIndex = tdata.proxyBoneChunk.startIndex + chunk.startIndex + k;
                     quaternion v2t = vertexToTransformRotations[boneIndex];
 
-                    // マイナススケール
                     rot = math.mul(rot, v2t.value * tdata.negativeScaleQuaternionValue);
-                    //rot = math.mul(rot, v2t); // オリジナル
 
-                    // ワールド姿勢
-                    //int tindex = tdata.proxyTransformChunk.startIndex + k;
                     int tindex = tdata.proxyTransformChunk.startIndex + chunk.startIndex + k;
                     transformPositionArray[tindex] = pos;
                     transformRotationArray[tindex] = rot;
@@ -1106,16 +822,10 @@ namespace MagicaCloth2
             }
         }
 
-        /// <summary>
-        /// BoneClothの場合はTransformのローカル姿勢を計算する
-        /// </summary>
         internal static void SimulationPostProxyMeshUpdateLocalTransform(
-            // team
             ref TeamManager.TeamData tdata,
-            // vmesh
             ref NativeArray<VertexAttribute> attributes,
             ref NativeArray<int> parentIndices,
-            // transform
             ref NativeArray<float3> transformPositionArray,
             ref NativeArray<quaternion> transformRotationArray,
             ref NativeArray<float3> transformScaleArray,
@@ -1123,14 +833,10 @@ namespace MagicaCloth2
             ref NativeArray<quaternion> transformLocalRotationArray
             )
         {
-            // Transformパーティクル
             if (tdata.proxyMeshType == VirtualMesh.MeshType.ProxyBoneMesh)
             {
-                // Transformパーティクルは親からのローカル姿勢を計算してTransformData情報に書き込む
                 int vindex = tdata.proxyCommonChunk.startIndex;
-                //vindex = tdata.proxyCommonChunk.startIndex + chunk.startIndex;
                 for (int k = 0; k < tdata.proxyCommonChunk.dataLength; k++, vindex++)
-                //for (int k = 0; k < chunk.dataLength; k++, vindex++)
                 {
                     int parentIndex = parentIndices[vindex];
                     if (parentIndex < 0)
@@ -1140,9 +846,7 @@ namespace MagicaCloth2
                     if (attr.IsMove() == false)
                         continue;
 
-                    // 親からのローカル姿勢を計算しトランスフォーム情報に書き込む
                     int tindex = tdata.proxyTransformChunk.startIndex + k;
-                    //int tindex = tdata.proxyTransformChunk.startIndex + chunk.startIndex + k;
                     int ptindex = tdata.proxyTransformChunk.startIndex + parentIndex;
                     var ppos = transformPositionArray[ptindex];
                     var prot = transformRotationArray[ptindex];
@@ -1155,12 +859,10 @@ namespace MagicaCloth2
                     var v = pos - ppos;
                     var lpos = math.mul(iprot, v);
 
-                    //Develop.Assert(pscl.x > 0.0f && pscl.y > 0.0f && pscl.z > 0.0f);
                     lpos /= pscl;
                     var lrot = math.mul(iprot, rot);
 #endif
 
-                    // マイナススケール
                     lrot = lrot.value * tdata.negativeScaleQuaternionValue;
 
                     transformLocalPositionArray[tindex] = lpos;
@@ -1169,9 +871,6 @@ namespace MagicaCloth2
             }
         }
 
-        /// <summary>
-        /// マッピングメッシュの頂点姿勢を連動するプロキシメッシュからスキニングして求める
-        /// </summary>
         internal JobHandle PostMappingMeshUpdateBatchSchedule(JobHandle jobHandle, int workerCount)
         {
             if (MagicaManager.Team.MappingCount == 0)
@@ -1181,33 +880,22 @@ namespace MagicaCloth2
             var bm = MagicaManager.Bone;
             var rm = MagicaManager.Render;
 
-            // マッピングメッシュの変換マトリックスを求める
             var calcMeshConvert_A_Job = new CalcMeshConvert_A_Job()
             {
-                // team
                 teamDataArray = tm.teamDataArray.GetNativeArray(),
-                // transform
                 transformPositionArray = bm.positionArray.GetNativeArray(),
                 transformRotationArray = bm.rotationArray.GetNativeArray(),
                 transformScaleArray = bm.scaleArray.GetNativeArray(),
-                // mapping
                 mappingDataArray = tm.mappingDataArray.GetNativeArray(),
-                // render mesh
                 renderDataWorkArray = rm.renderDataWorkArray.GetNativeArray(),
             };
             jobHandle = calcMeshConvert_A_Job.Schedule(tm.MappingCount, 1, jobHandle);
 
-            // マッピングメッシュの頂点姿勢をプロキシメッシュから逆スキニングして求める
-            // マッピングメッシュの頂点姿勢を書き込み用バッファに書き込む
-            // 必要があればボーンウエイトも書き込む
             var calcMeshConvert_B_Job = new CalcMeshConvert_B_Job()
             {
                 workerCount = workerCount,
-                // team
                 teamDataArray = tm.teamDataArray.GetNativeArray(),
-                // mapping
                 mappingDataArray = tm.mappingDataArray.GetNativeArray(),
-                //mappingIdArray = mappingIdArray.GetNativeArray(),
                 mappingAttributes = mappingAttributes.GetNativeArray(),
                 mappingLocalPositions = mappingLocalPositins.GetNativeArray(),
                 mappingLocalNormals = mappingLocalNormals.GetNativeArray(),
@@ -1215,16 +903,12 @@ namespace MagicaCloth2
                 mappingBoneWeights = mappingBoneWeights.GetNativeArray(),
 #if MC2_DEBUG
                 mappingPositions = mappingPositions.GetNativeArray(),
-                //mappingNormals = mappingNormals.GetNativeArray(),
-                //mappingTangents = mappingTangents.GetNativeArray(),
 #endif
                 mappingReferenceIndices = mappingReferenceIndices.GetNativeArray(),
-                // proxy
                 proxyPositions = positions.GetNativeArray(),
                 proxyRotations = rotations.GetNativeArray(),
                 proxyVertexBindPosePositions = vertexBindPosePositions.GetNativeArray(),
                 proxyVertexBindPoseRotations = vertexBindPoseRotations.GetNativeArray(),
-                // render mesh
                 renderDataWorkArray = rm.renderDataWorkArray.GetNativeArray(),
                 renderMeshPositions = rm.renderMeshPositions.GetNativeArray(),
                 renderMeshNormals = rm.renderMeshNormals.GetNativeArray(),
@@ -1233,12 +917,9 @@ namespace MagicaCloth2
             };
             jobHandle = calcMeshConvert_B_Job.Schedule(tm.MappingCount * workerCount, 1, jobHandle);
 
-            // レンダーメッシュデータの後処理
             var postRenderDataJob = new PostRenderMeshWorkDataBatchJob()
             {
-                // render mesh
                 renderDataWorkArray = rm.renderDataWorkArray.GetNativeArray(),
-                // mapping data
                 mappingDataArray = tm.mappingDataArray.GetNativeArray(),
             };
             jobHandle = postRenderDataJob.Schedule(rm.RenderDataWorkCount, 8, jobHandle);
@@ -1246,17 +927,12 @@ namespace MagicaCloth2
             return jobHandle;
         }
 
-        /// <summary>
-        /// プロキシメッシュからマッピングメッシュへの変換マトリックスを求める
-        /// </summary>
         [BurstCompile]
         struct CalcMeshConvert_A_Job : IJobParallelFor
         {
-            // team
             [Unity.Collections.ReadOnly]
             public NativeArray<TeamManager.TeamData> teamDataArray;
 
-            // transform
             [Unity.Collections.ReadOnly]
             public NativeArray<float3> transformPositionArray;
             [Unity.Collections.ReadOnly]
@@ -1264,14 +940,11 @@ namespace MagicaCloth2
             [Unity.Collections.ReadOnly]
             public NativeArray<float3> transformScaleArray;
 
-            // mapping
             public NativeArray<TeamManager.MappingData> mappingDataArray;
 
-            // render mesh
             [Unity.Collections.ReadOnly]
             public NativeArray<RenderManager.RenderDataWork> renderDataWorkArray;
 
-            // マッピングメッシュごと
             public void Execute(int index)
             {
                 var mdata = mappingDataArray[index];
@@ -1282,50 +955,34 @@ namespace MagicaCloth2
                 if (tdata.IsProcess == false)
                     return;
 
-                // RenderMeshWorkData
                 var wdata = renderDataWorkArray[mdata.renderDataWorkIndex];
                 if (wdata.UseCustomMesh == false)
                     return;
 
-                //=======================================================================
-                // ■マッピングメッシュとプロキシメッシュの座標変換マトリックスを求める
                 {
-                    // mapping
                     var pos = transformPositionArray[mdata.centerTransformIndex];
                     var rot = transformRotationArray[mdata.centerTransformIndex];
                     var scl = transformScaleArray[mdata.centerTransformIndex];
                     var irot = math.inverse(rot);
 
-                    // proxy
                     var ppos = transformPositionArray[tdata.centerTransformIndex];
                     var prot = transformRotationArray[tdata.centerTransformIndex];
                     var pscl = transformScaleArray[tdata.centerTransformIndex];
 
-                    // プロキシメッシュとマッピングメッシュの座標空間が等しいか判定
                     bool sameSpace = MathUtility.CompareTransform(pos, rot, scl, ppos, prot, pscl);
                     mdata.sameSpace = sameSpace;
-                    //Debug.Log($"sameSpace:{sameSpace}, scl:{scl}, pscl:{pscl}");
 
-                    // ワールド空間からマッピングメッシュへの座標空間変換
                     mdata.toMappingMatrix = math.inverse(MathUtility.LocalToWorldMatrix(pos, rot, scl));
                     mdata.toMappingRotation = irot;
 
-                    // マッピングメッシュ用のスケール比率
-                    // チームのステップ実行とは無関係に毎フレーム適用する必要があるためチームスケール比率と分離する
                     var initScaleLength = math.length(tdata.initScale);
                     Develop.Assert(initScaleLength > 0.0f);
                     mdata.scaleRatio = math.length(pscl) / initScaleLength;
                 }
 
-                //=======================================================================
-                // ■マッピングメッシュメッシュ頂点姿勢をプロキシメッシュから逆スキニングして求める
-                // 接線の有無
                 bool useTangent = tdata.IsTangent;
-                // ボーンウエイトの書き込み
                 bool modifyBoneWeight = wdata.HasBoneWeight && mdata.flag.IsSet(TeamManager.MappingDataFlag_ModifyBoneWeight);
 
-                //=======================================================================
-                // ■結果格納
                 mdata.flag.SetBits(TeamManager.MappingDataFlag_ChangePositionNormal, true);
                 mdata.flag.SetBits(TeamManager.MappingDataFlag_ChangeTangent, useTangent);
                 mdata.flag.SetBits(TeamManager.MappingDataFlag_ChangeBoneWeight, modifyBoneWeight);
@@ -1333,21 +990,14 @@ namespace MagicaCloth2
             }
         }
 
-        /// <summary>
-        /// マッピングメッシュの頂点姿勢をプロキシメッシュから逆スキニングして求める
-        /// マッピングメッシュの頂点姿勢を書き込み用バッファに書き込む
-        /// 必要があればボーンウエイトも書き込む
-        /// </summary>
         [BurstCompile]
         struct CalcMeshConvert_B_Job : IJobParallelFor
         {
             public int workerCount;
 
-            // team
             [Unity.Collections.ReadOnly]
             public NativeArray<TeamManager.TeamData> teamDataArray;
 
-            // mapping
             [Unity.Collections.ReadOnly]
             public NativeArray<TeamManager.MappingData> mappingDataArray;
             [Unity.Collections.ReadOnly]
@@ -1368,7 +1018,6 @@ namespace MagicaCloth2
             [Unity.Collections.ReadOnly]
             public NativeArray<int> mappingReferenceIndices;
 
-            // proxy mesh
             [Unity.Collections.ReadOnly]
             public NativeArray<float3> proxyPositions;
             [Unity.Collections.ReadOnly]
@@ -1378,7 +1027,6 @@ namespace MagicaCloth2
             [Unity.Collections.ReadOnly]
             public NativeArray<quaternion> proxyVertexBindPoseRotations;
 
-            // render mesh
             [Unity.Collections.ReadOnly]
             public NativeArray<RenderManager.RenderDataWork> renderDataWorkArray;
             [NativeDisableParallelForRestriction]
@@ -1393,10 +1041,8 @@ namespace MagicaCloth2
             [Unity.Collections.WriteOnly]
             public NativeArray<BoneWeight> renderMeshBoneWeights;
 
-            // マッピングメッシュごと
             public void Execute(int dataIndex)
             {
-                // チームIDとワーカーID
                 int localIndex = dataIndex / workerCount;
                 int workerIndex = dataIndex % workerCount;
 
@@ -1408,77 +1054,56 @@ namespace MagicaCloth2
                 if (tdata.IsProcess == false)
                     return;
 
-                // RenderMeshWorkData
                 var wdata = renderDataWorkArray[mdata.renderDataWorkIndex];
                 if (wdata.UseCustomMesh == false)
                     return;
 
-                // 範囲
                 var chunk = MathUtility.GetWorkerChunk(mdata.mappingCommonChunk.dataLength, workerCount, workerIndex);
                 if (chunk.IsValid == false)
                     return;
 
-                //=======================================================================
-                // ■マッピングメッシュメッシュ頂点姿勢をプロキシメッシュから逆スキニングして求める
-                // 接線の有無
                 bool useTangent = tdata.IsTangent;
-                // マイナススケール
                 float4 negativeScl = new float4(tdata.negativeScaleDirection, 1);
-                // ProxyMeshスケール
-                float3 proxyScl = tdata.initScale * mdata.scaleRatio; // 初期スケール x 現在のスケール比率
-                // ボーンウエイトの書き込み
+                float3 proxyScl = tdata.initScale * mdata.scaleRatio;
                 bool modifyBoneWeight = wdata.HasBoneWeight && mdata.flag.IsSet(TeamManager.MappingDataFlag_ModifyBoneWeight);
 
-                //int mvindex = mdata.mappingCommonChunk.startIndex;
                 int mvindex = mdata.mappingCommonChunk.startIndex + chunk.startIndex;
-                //for (int k = 0; k < mdata.mappingCommonChunk.dataLength; k++, mvindex++)
                 for (int k = 0; k < chunk.dataLength; k++, mvindex++)
                 {
-                    // 無効頂点は無視する
                     var attr = mappingAttributes[mvindex];
                     if (attr.IsInvalid())
                         continue;
 
-                    // 固定も書き込まない
                     if (attr.IsFixed())
                         continue;
 
-                    // マッピングメッシュ姿勢
                     float4x3 _pose = 0;
                     _pose.c0 = new float4(mappingLocalPositions[mvindex], 1);
                     _pose.c1 = new float4(mappingLocalNormals[mvindex], 0);
                     _pose.c2 = math.select(0, new float4(mappingLocalTangents[mvindex], 0), useTangent);
 
-                    // プロキシメッシュの座標空間に変換する
                     if (mdata.sameSpace == false)
                     {
-                        // 現在の姿勢ではなくマッピング時の姿勢で変換を行う
                         _pose = math.mul(mdata.toProxyMatrix, _pose);
                     }
 
-                    // マイナススケール
                     _pose *= new float4x3(negativeScl, negativeScl, negativeScl);
 
-                    // 以降計算はすべてプロキシメッシュのローカル空間で行う
                     var bw = mappingBoneWeights[mvindex];
                     int wcnt = bw.Count;
                     float4x3 _opose = 0;
-                    // ProxyMeshスケール
                     for (int i = 0; i < wcnt; i++)
                     {
                         float w = bw.weights[i];
 
                         int tvindex = bw.boneIndices[i] + tdata.proxyCommonChunk.startIndex;
 
-                        // バインドポーズの逆座標と逆回転
                         float3 bipos = proxyVertexBindPosePositions[tvindex];
                         quaternion birot = proxyVertexBindPoseRotations[tvindex];
 
-                        // マイナススケール
                         bipos *= tdata.negativeScaleDirection;
                         birot = birot.value * tdata.negativeScaleQuaternionValue;
 
-                        // quaternionからmatrixへの変換が重いのでここはそのまま
                         float3 pos = math.mul(birot, _pose.c0.xyz + bipos);
                         float3 nor = math.mul(birot, _pose.c1.xyz);
                         float3 tan = math.mul(birot, _pose.c2.xyz);
@@ -1486,42 +1111,29 @@ namespace MagicaCloth2
                         float3 ppos = proxyPositions[tvindex];
                         quaternion prot = proxyRotations[tvindex];
 
-                        // ワールド変換
-                        // quaternionからmatrixへの変換が重いのでここはそのまま
                         pos = math.mul(prot, pos * proxyScl) + ppos;
                         nor = math.mul(prot, nor);
                         tan = math.mul(prot, tan);
 
-                        // ウエイト
                         _opose.c0.xyz += pos * w;
                         _opose.c1.xyz += nor * w;
                         _opose.c2.xyz += tan * w;
                     }
 
-                    // ここまでのopos/orotはワールド空間
-                    // マッピングメッシュのローカル空間に変換する
                     _opose.c0.w = 1;
                     _opose = math.mul(mdata.toMappingMatrix, _opose);
 
 #if MC2_DEBUG
 
-                    // 結果格納
                     mappingPositions[mvindex] = _opose.c0.xyz;
-                    //mappingNormals[mvindex] = math.normalize(_opose.c1.xyz);
-                    //if (useTangent)
-                    //    mappingTangents[mvindex] = math.normalize(_opose.c2.xyz);
 #endif
 #if true
-                    // ■結果格納
-                    // 書き込む頂点インデックス
                     int buffIndex = mappingReferenceIndices[mvindex];
 
-                    // positoins / normals
                     int windex = wdata.renderMeshPositionAndNormalChunk.startIndex + buffIndex;
                     renderMeshPositions[windex] = _opose.c0.xyz;
                     renderMeshNormals[windex] = math.normalize(_opose.c1.xyz);
 
-                    // tangents
                     if (useTangent)
                     {
                         windex = wdata.renderMeshTangentChunk.startIndex + buffIndex;
@@ -1529,32 +1141,23 @@ namespace MagicaCloth2
                         renderMeshTangents[windex] = new float4(math.normalize(_opose.c2.xyz), tan.w);
                     }
 #endif
-                    // bone weights
                     if (modifyBoneWeight)
                     {
-                        // 使用頂点のウエイトはcenterTransform100%で書き込む
                         windex = wdata.renderMeshBoneWeightChunk.startIndex + buffIndex;
                         renderMeshBoneWeights[windex] = wdata.centerBoneWeight;
                     }
                 }
-                //Debug.Log($"[{index}] renderMeshPositions:start={mdata.renderMeshPositionAndNormalChunk.startIndex}, length={mdata.renderMeshPositionAndNormalChunk.dataLength}");
             }
         }
 
-        /// <summary>
-        /// レンダーメッシュデータの後処理
-        /// </summary>
         [BurstCompile]
         struct PostRenderMeshWorkDataBatchJob : IJobParallelFor
         {
-            // render mesh
             public NativeArray<RenderManager.RenderDataWork> renderDataWorkArray;
 
-            // mapping
             [NativeDisableParallelForRestriction]
             public NativeArray<TeamManager.MappingData> mappingDataArray;
 
-            // RenderDataWorkごと
             public void Execute(int windex)
             {
                 var wdata = renderDataWorkArray[windex];
@@ -1563,7 +1166,6 @@ namespace MagicaCloth2
                 if (wdata.UseCustomMesh == false)
                     return;
 
-                // 各種書き込みフラグを設定する
                 bool changePositionNormal = false;
                 bool changeTangent = false;
                 bool changeBoneWeight = false;
@@ -1587,13 +1189,12 @@ namespace MagicaCloth2
                     {
                         changeBoneWeight = true;
                         mdata.flag.SetBits(TeamManager.MappingDataFlag_ChangeBoneWeight, false);
-                        mdata.flag.SetBits(TeamManager.MappingDataFlag_ModifyBoneWeight, false); // Modifyフラグも消す
+                        mdata.flag.SetBits(TeamManager.MappingDataFlag_ModifyBoneWeight, false);
                     }
 
                     mappingDataArray[mindex] = mdata;
                 }
 
-                // 書き込みフラグ設定
                 wdata.flag.SetBits(RenderManager.RenderDataFlag_WritePositionNormal, changePositionNormal);
                 wdata.flag.SetBits(RenderManager.RenderDataFlag_WriteTangent, changeTangent);
                 wdata.flag.SetBits(RenderManager.RenderDataFlag_WriteBoneWeight, changeBoneWeight);
@@ -1602,7 +1203,6 @@ namespace MagicaCloth2
             }
         }
 
-        //=========================================================================================
         public void InformationLog(StringBuilder allsb)
         {
             StringBuilder sb = new StringBuilder();
@@ -1671,13 +1271,7 @@ namespace MagicaCloth2
                 sb.AppendLine($"    -mappingLocalPositins:{mappingLocalPositins.ToSummary()}");
                 sb.AppendLine($"    -mappingLocalNormals:{mappingLocalNormals.ToSummary()}");
                 sb.AppendLine($"    -mappingBoneWeights:{mappingBoneWeights.ToSummary()}");
-                //sb.AppendLine($"    -mappingPositions:{mappingPositions.ToSummary()}");
-                //sb.AppendLine($"    -mappingNormals:{mappingNormals.ToSummary()}");
 
-                //sb.AppendLine($"  [RenderMeshBuffer]");
-                //sb.AppendLine($"    -renderMeshPositions:{renderMeshPositions.ToSummary()}");
-                //sb.AppendLine($"    -renderMeshNormals:{renderMeshNormals.ToSummary()}");
-                //sb.AppendLine($"    -renderMeshTangents:{renderMeshTangents.ToSummary()}");
             }
             sb.AppendLine();
             Debug.Log(sb.ToString());

@@ -73,7 +73,6 @@ namespace KINEMATION.ProceduralRecoilAnimationSystem.Runtime
         public Quaternion OutRot { get; private set; }
         public Vector3 OutLoc { get; private set; }
         
-        // This property exists for compatibility reasons only.
         public RecoilAnimData RecoilData => recoilData;
         
         private float _fireRate;
@@ -118,7 +117,6 @@ namespace KINEMATION.ProceduralRecoilAnimationSystem.Runtime
         private Vector2 _pitchProgress;
         private Vector2 _upProgress;
         
-        // Controller recoil.
         private Vector2 _deltaInput;
         private Vector2 _compensation;
         private Vector2 _targetRecoil;
@@ -249,7 +247,6 @@ namespace KINEMATION.ProceduralRecoilAnimationSystem.Runtime
         {
             if (_isFiring)
             {
-                // Accumulate player delta input when firing.
                 _compensation.x += _deltaInput.x;
                 _compensation.y += _deltaInput.y;
             }
@@ -279,7 +276,6 @@ namespace KINEMATION.ProceduralRecoilAnimationSystem.Runtime
             OutRot = Quaternion.identity;
             OutLoc = Vector3.zero;
 
-            // 换枪时清空上一把枪的播放状态；仅重置输出会把旧枪的平滑后坐力继续带到新枪。
             _isFiring = false;
             _isPlaying = false;
             _isLooping = false;
@@ -328,7 +324,6 @@ namespace KINEMATION.ProceduralRecoilAnimationSystem.Runtime
             _targetRecoil.x += KAnimationSimulationClock.Range(this, recoilData.horizontalRecoil.x, recoilData.horizontalRecoil.y);
             _targetRecoil.y += KAnimationSimulationClock.Range(this, recoilData.verticalRecoil.x, recoilData.verticalRecoil.y);
             
-            //Iterate through each transition, if true execute
             for (int i = 0; i < _stateMachine.Count; i++)
             {
                 if (_stateMachine[i].checkCondition.Invoke())
@@ -437,12 +432,10 @@ namespace KINEMATION.ProceduralRecoilAnimationSystem.Runtime
             _targetRot = new Vector3(pitch, yaw, roll);
             _targetLoc = new Vector3(kickRight, kickUp, kick);
             
-            // Compute target progression.
             float adsScalar = isAiming ? recoilData.adsProgressAlpha : 1f;
             _pitchProgress.y += recoilData.pitchProgress.amount * adsScalar;
             _upProgress.y += recoilData.upProgress.amount * adsScalar;
             
-            // Compute target recoil sway.
             var recoilSway = recoilData.recoilSway;
 
             float value = KAnimationSimulationClock.Range(this, recoilSway.pitchSway.x, recoilSway.pitchSway.y);
@@ -459,7 +452,6 @@ namespace KINEMATION.ProceduralRecoilAnimationSystem.Runtime
             _playBack += KAnimationSimulationClock.DeltaTime(this) * recoilData.playRate;
             _playBack = Mathf.Clamp(_playBack, 0f, _lastFrameTime);
 
-            // Stop updating if the end is reached
             if (Mathf.Approximately(_playBack, _lastFrameTime))
             {
                 if (_isLooping)
@@ -482,7 +474,6 @@ namespace KINEMATION.ProceduralRecoilAnimationSystem.Runtime
                 CalculateTargetData();
             }
         
-            // Current playback position
             float lastPlayback = _playBack - KAnimationSimulationClock.DeltaTime(this) * recoilData.playRate;
             lastPlayback = Mathf.Max(lastPlayback, 0f);
 
@@ -663,7 +654,6 @@ namespace KINEMATION.ProceduralRecoilAnimationSystem.Runtime
 
             semiState.onStop = () =>
             {
-                //Intended to be empty
             };
 
             autoState.checkCondition = () => true;

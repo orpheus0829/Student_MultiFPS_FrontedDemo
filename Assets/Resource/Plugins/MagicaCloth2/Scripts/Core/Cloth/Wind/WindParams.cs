@@ -4,9 +4,6 @@
 
 namespace MagicaCloth2
 {
-    /// <summary>
-    /// 風の調整用パラメータ
-    /// </summary>
     public struct WindParams : IValid
     {
         public float influence;

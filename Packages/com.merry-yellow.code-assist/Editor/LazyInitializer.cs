@@ -23,7 +23,7 @@ namespace Meryel.UnityCodeAssist.Editor
 
         static LazyInitializer()
         {
-            counter = -5;// start initializing five frames later
+            counter = -5;
             EditorApplication.update += OnUpdate;
         }
 

@@ -4,9 +4,6 @@
 
 namespace MagicaCloth2
 {
-    /// <summary>
-    /// データカウントを返すインターフェース
-    /// </summary>
     interface ICount
     {
         int Count();

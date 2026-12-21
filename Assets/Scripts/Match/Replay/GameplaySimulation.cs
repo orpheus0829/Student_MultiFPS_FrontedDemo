@@ -491,8 +491,6 @@ public sealed class GameplaySimulationContext
             indices.Add(current.GetSiblingIndex());
             current = current.parent;
         }
-        // Explicit actor, spawn and service IDs always own their numeric child paths.
-        // A previously referenced map ancestor must not change how its child is addressed.
         if (UsesSceneMap && !IsReplay && instance.scene == Scene &&
             (!current || ancestorId.StartsWith(MatchReplayWorldPath.Prefix, StringComparison.Ordinal)))
         {

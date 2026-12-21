@@ -22,7 +22,6 @@ namespace Meryel.UnityCodeAssist.Editor.Input
         private static readonly Lazy<InputManagerMonitor> _instance = new Lazy<InputManagerMonitor>(() => new InputManagerMonitor());
         public static InputManagerMonitor Instance => _instance.Value;
 
-        //UnityInputManager inputManager;
 
 
         public InputManagerMonitor()
@@ -62,7 +61,6 @@ namespace Meryel.UnityCodeAssist.Editor.Input
             if (name == null || string.IsNullOrEmpty(name))
                 return string.Empty;
 
-            //axis.descriptiveName
             var axesWithName = axes.Where(a => a.Name == name);
 
             int threshold = 80;

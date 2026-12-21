@@ -6,9 +6,6 @@ using UnityEngine;
 
 namespace MagicaCloth2
 {
-    /// <summary>
-    /// Aboutダイアログ
-    /// </summary>
     public class AboutMenu : EditorWindow
     {
         [SerializeField]
@@ -22,7 +19,6 @@ namespace MagicaCloth2
 
         private const string webUrl = "https://magicasoft.jp/en/magica-cloth-2-2/";
 
-        //=========================================================================================
         [MenuItem("Tools/Magica Cloth2/About", false)]
         static void InitWindow()
         {
@@ -64,7 +60,6 @@ namespace MagicaCloth2
             EditorGUILayout.LabelField("Copyright © Magica Soft", myStyle);
             EditorGUILayout.LabelField("All Rights Reserved", myStyle);
 
-            //EditorGUILayout.LabelField(webUrl, myStyle);
 
             EditorGUILayout.Space();
             EditorGUILayout.Space();

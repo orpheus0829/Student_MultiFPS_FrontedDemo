@@ -5,9 +5,6 @@ using UnityEngine;
 
 namespace MagicaCloth2
 {
-    /// <summary>
-    /// 開発用ユーティリティ
-    /// </summary>
     public static class Develop
     {
         public static void Log(in object mes)
@@ -46,7 +43,6 @@ namespace MagicaCloth2
         [System.Diagnostics.Conditional("MC2_DEBUG")]
         public static void Assert(bool condition)
         {
-            // 何故かメッセージを追加すると機能しない..
             Debug.Assert(condition);
         }
     }

@@ -5,9 +5,6 @@ using UnityEditor;
 
 namespace MagicaCloth2
 {
-    /// <summary>
-    /// PlaneColliderのインスペクター拡張
-    /// </summary>
     [CustomEditor(typeof(MagicaPlaneCollider))]
     [CanEditMultipleObjects]
     public class MagicaPlaneColliderEditor : MagicaEditorBase
@@ -19,10 +16,8 @@ namespace MagicaCloth2
             serializedObject.Update();
             Undo.RecordObject(scr, "PlaneCollider");
 
-            // center
             EditorGUILayout.PropertyField(serializedObject.FindProperty("center"));
 
-            // Symmetry
             EditorGUILayout.Space();
             var symmetryModeProperty = serializedObject.FindProperty("symmetryMode");
             EditorGUILayout.PropertyField(symmetryModeProperty);

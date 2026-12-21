@@ -36,7 +36,6 @@ namespace Meryel.UnityCodeAssist.Editor
         {
             try
             {
-                // obj can be null
 
                 var globalObjectId = GlobalObjectId.GetGlobalObjectIdSlow(obj);
                 var objectGuid = globalObjectId.ToString();
@@ -44,7 +43,6 @@ namespace Meryel.UnityCodeAssist.Editor
             }
             catch (Exception ex)
             {
-                // OnBeforeSerialize of user scripts may raise exception
                 Serilog.Log.Warning(ex, "GetGlobalObjectIdSlow failed for obj {Obj}", obj);
                 return "GlobalObjectId_V1-0-00000000000000000000000000000000-0-0";
             }
@@ -65,7 +63,6 @@ namespace Meryel.UnityCodeAssist.Editor
 
             var processedShaders = new HashSet<Shader>();
 
-            // most of the time, there will be a single material, so initiate with capacity of 1
             var keywordsContainer = new List<string[]>(1);
             var passNamesContainer = new List<string[]>(1);
             var passIndicesContainer = new List<string[]>(1);
@@ -132,7 +129,6 @@ namespace Meryel.UnityCodeAssist.Editor
 
             static void GetExtendedTypeAndValue(int propertyId, UnityEngine.Rendering.ShaderPropertyType typeRaw, Material material, out Synchronizer.Model.Component_Material.MaterialPropertyType typeExtended, out string value)
             {
-                // Handle scalar types based on shader declaration
                 switch (typeRaw)
                 {
                     case UnityEngine.Rendering.ShaderPropertyType.Color:
@@ -219,14 +215,6 @@ namespace Meryel.UnityCodeAssist.Editor
                 GameObjectId = GetId(go)
             };
 
-            /*
-            var clips = AnimationUtility.GetAnimationClips(go);
-            data.Clips = new string[clips.Length];
-            for (int i = 0; i < clips.Length; i++)
-            {
-                data.Clips[i] = clips[i].name;
-            }
-            */
 
             var states = new List<string>();
             foreach (AnimationState state in animation)
@@ -274,8 +262,6 @@ namespace Meryel.UnityCodeAssist.Editor
                 for (var i = 0; i < parameterCount; i++)
                 {
                     curParameterIndex = i;
-                    // receiving error here, like "IndexOutOfRangeException: Index must be between 0 and 3",
-                    // probably user edits it while retrieving data
                     var parameter = animator.GetParameter(i);
                     data.ParameterIndices[i] = i.ToString();
                     data.ParameterNames[i] = parameter.name;
@@ -295,10 +281,8 @@ namespace Meryel.UnityCodeAssist.Editor
                 data.ParameterTypes = ResizeArray(data.ParameterTypes, parameterCount);
             }
 
-            // When you specify a state name, or the string used to generate a hash, it should include the name of the parent layer. For example, if you have a Bounce state in the Base Layer, the name is Base Layer.Bounce
-            // The name should be in the form Layer.Name or Layer.SubStateMachine.Name
             if (!GetAnimatorStateInfo(animator, out var states, out var transitions) ||
-                states == null || transitions == null) //for nullables
+                states == null || transitions == null)
                 return data;
 
             var stateCount = states.Count;
@@ -352,7 +336,6 @@ namespace Meryel.UnityCodeAssist.Editor
 
             return data;
 
-            //var events = clips.SelectMany(c => c.events);
 
             static T[] ResizeArray<T>(T[] array, int size)
             {
@@ -391,13 +374,11 @@ namespace Meryel.UnityCodeAssist.Editor
                 List<(AnimatorState state, string fullPath)> states,
                 List<(AnimatorTransition transition, string fullPath)> transitions)
             {
-                // for performance
                 if (depth > 4 || states.Count > 128)
                     return;
 
                 states.AddRange(stateMachine.states.Select(s => (s.state, curPath + "." + s.state.name)));
 
-                //var transitions = stateMachine.GetStateMachineTransitions(stateMachine);
                 transitions.AddRange(stateMachine.GetStateMachineTransitions(stateMachine).Select(t => (t, curPath + "." + t.name)));
 
                 foreach (var subStateMachine in stateMachine.stateMachines)
@@ -431,7 +412,7 @@ namespace Meryel.UnityCodeAssist.Editor
             static string[] getChildrenIds(GameObject g)
             {
                 var ids = new List<string>();
-                var limit = 10;//**--
+                var limit = 10;
                 foreach (Transform child in g.transform)
                 {
                     if (!child || !child.gameObject)
@@ -445,24 +426,8 @@ namespace Meryel.UnityCodeAssist.Editor
                 return ids.ToArray();
             }
 
-            //**--limit/10
             static string[] getComponents(GameObject g) =>
               g.GetComponents<Component>().Where(c => c).Select(c => c.GetType().FullName).Take(10).ToArray();
-            /*(string[] componentNames, Synchronizer.Model.ComponentData[] componentData) getComponents(GameObject g)
-            {
-                var components = g.GetComponents<Component>();
-                var names = components.Select(c => c.name).ToArray();
-
-                var data = new List<Synchronizer.Model.ComponentData>();
-                foreach (var comp in components)
-                {
-                    var name = comp.name;
-
-                    
-                }
-
-                return (names, data.ToArray());
-            }*/
         }
 
         internal static Synchronizer.Model.GameObject[]? ToSyncModelOfHierarchy(this GameObject go)
@@ -504,30 +469,9 @@ namespace Meryel.UnityCodeAssist.Editor
             if (!go)
                 return null;
 
-            var limit = 10;//**--
+            var limit = 10;
             return go.GetComponents<Component>().Where(c => c).Select(c => c.ToSyncModel(go)).Where(cd => cd != null).Take(limit).ToArray()!;
 
-            /*
-            var components = go.GetComponents<Component>();
-            var len = components.Count(c => c != null);
-            len = Math.Min(len, limit);//**--limit
-
-            var array = new Synchronizer.Model.ComponentData[len];
-
-            var arrayIndex = 0;
-            foreach (var component in components)
-            {
-                if (component == null)
-                    continue;
-
-                array[arrayIndex++] = component.ToSyncModel(go);
-
-                if (arrayIndex >= len)
-                    break;
-            }
-
-            return array;
-            */
         }
 
         internal static Synchronizer.Model.ComponentData? ToSyncModel(this Component component, GameObject go)
@@ -576,13 +520,12 @@ namespace Meryel.UnityCodeAssist.Editor
             return true;
         }
 
-        static void ShowFieldInfo(Type type)//, MonoImporter importer, List<string> names, List<Object> objects, ref bool didModify)
+        static void ShowFieldInfo(Type type)
         {
-            // Only show default properties for types that support it (so far only MonoBehaviour derived types)
             if (!IsTypeCompatible(type))
                 return;
 
-            ShowFieldInfo(type.BaseType);//, importer, names, objects, ref didModify);
+            ShowFieldInfo(type.BaseType);
 
             FieldInfo[] infos = type.GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly);
             foreach (FieldInfo field in infos)
@@ -594,19 +537,6 @@ namespace Meryel.UnityCodeAssist.Editor
                         continue;
                 }
 
-                /*
-                if (field.FieldType.IsSubclassOf(typeof(Object)) || field.FieldType == typeof(Object))
-                {
-                    Object oldTarget = importer.GetDefaultReference(field.Name);
-                    Object newTarget = EditorGUILayout.ObjectField(ObjectNames.NicifyVariableName(field.Name), oldTarget, field.FieldType, false);
-
-                    names.Add(field.Name);
-                    objects.Add(newTarget);
-
-                    if (oldTarget != newTarget)
-                        didModify = true;
-                }
-                */
 
                 if (field.FieldType.IsValueType && field.FieldType.IsPrimitive && !field.FieldType.IsEnum)
                 {
@@ -619,16 +549,15 @@ namespace Meryel.UnityCodeAssist.Editor
             }
         }
 
-        static void ShowFieldInfo(Type type, UnityEngine.Object unityObjectInstance, List<(string, string)> fields)//, MonoImporter importer, List<string> names, List<Object> objects, ref bool didModify)
+        static void ShowFieldInfo(Type type, UnityEngine.Object unityObjectInstance, List<(string, string)> fields)
         {
-            // Only show default properties for types that support it (so far only MonoBehaviour derived types)
             if (!IsTypeCompatible(type))
                 return;
 
             if (!unityObjectInstance)
                 return;
 
-            ShowFieldInfo(type.BaseType, unityObjectInstance, fields);//, importer, names, objects, ref didModify);
+            ShowFieldInfo(type.BaseType, unityObjectInstance, fields);
 
             FieldInfo[] infos = type.GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly);
             foreach (FieldInfo field in infos)
@@ -640,36 +569,21 @@ namespace Meryel.UnityCodeAssist.Editor
                         continue;
                 }
 
-                // check attribute [HideInInspector]
                 {
                     object[] attr = field.GetCustomAttributes(typeof(HideInInspector), true);
                     if (attr != null && attr.Length > 0)
                         continue;
                 }
 
-                // readonly
                 if (field.IsInitOnly)
                     continue;
 
 
-                /*
-                if (field.FieldType.IsSubclassOf(typeof(Object)) || field.FieldType == typeof(Object))
-                {
-                    Object oldTarget = importer.GetDefaultReference(field.Name);
-                    Object newTarget = EditorGUILayout.ObjectField(ObjectNames.NicifyVariableName(field.Name), oldTarget, field.FieldType, false);
-
-                    names.Add(field.Name);
-                    objects.Add(newTarget);
-
-                    if (oldTarget != newTarget)
-                        didModify = true;
-                }
-                */
 
                 if (field.FieldType.IsValueType && field.FieldType.IsPrimitive && !field.FieldType.IsEnum)
                 {
                     var val = field.GetValue(unityObjectInstance);
-                    fields.Add((field.Name, val.ToString()));//**--culture
+                    fields.Add((field.Name, val.ToString()));
                 }
                 else if (field.FieldType == typeof(string))
                 {

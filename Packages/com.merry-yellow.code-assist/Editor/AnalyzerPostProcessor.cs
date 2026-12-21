@@ -17,15 +17,11 @@ using Serilog = Meryel.Serilog;
 
 namespace Meryel.UnityCodeAssist.Editor
 {
-    // according to documentation, https://docs.unity3d.com/2023.2/Documentation/Manual/roslyn-analyzers.html
-    // if analyzers are under any asmdef file, they are bound to the asmdef's scope
-    // to declare out analyzers globally, had to write custom AssetPostprocessor and don't use "RoslynAnalyzer" asset label
 
     public class AnalyzerPostProcessor : AssetPostprocessor
     {
         public static string OnGeneratedCSProject(string path, string content)
         {
-            // do not add roslyn analyzers to Visual Studio projects for performance
             if (Assister.GetCodeEditor(false, out var isVisualStudio, out _, out _) && isVisualStudio)
                 return content;
 
@@ -47,13 +43,10 @@ namespace Meryel.UnityCodeAssist.Editor
 
             analyzerGroup.Append(NewLine);
             analyzerGroup.Append("  </ItemGroup>");
-            //analyzerGroup.Append(NewLine);
 
 
-            //content = Regex.Replace(content, $"[{NewLine}]*</Project>[{NewLine}]*", $"{analyzerGroup.ToString()}$&");
             var matches = Regex.Matches(content, $"[{NewLine}]*</Project>");
             var index = matches.LastOrDefault(m => m.Success)?.Index ?? -1;
-            //var index = content.LastIndexOf("</Project>");
 
             if (index >= 0)
                 content = content.Insert(index, analyzerGroup.ToString());

@@ -10,10 +10,6 @@ namespace MagicaCloth2
     [CanEditMultipleObjects]
     public class MagicaWindZoneEditor : MagicaEditorBase
     {
-        //=========================================================================================
-        /// <summary>
-        /// インスペクターGUI
-        /// </summary>
         public override void OnInspectorGUI()
         {
             var wind = target as MagicaWindZone;
@@ -33,7 +29,6 @@ namespace MagicaCloth2
             var modeProperty = serializedObject.FindProperty("mode");
             EditorGUILayout.PropertyField(modeProperty);
 
-            //var mode = (MagicaWindZone.Mode)modeProperty.enumValueIndex;
             if (wind.mode == MagicaWindZone.Mode.SphereDirection || wind.mode == MagicaWindZone.Mode.SphereRadial)
             {
                 var radiusProperty = serializedObject.FindProperty("radius");

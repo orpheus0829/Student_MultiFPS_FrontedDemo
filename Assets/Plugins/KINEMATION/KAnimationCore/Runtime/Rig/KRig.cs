@@ -24,7 +24,6 @@ namespace KINEMATION.KAnimationCore.Runtime.Rig
         }
     }
     
-    // Character skeleton asset.
     public class KRig : KRigBase
     {
         public UserInputConfig inputConfig;
@@ -61,7 +60,6 @@ namespace KINEMATION.KAnimationCore.Runtime.Rig
 
         private void OnEnable()
         {
-            // Force update rig depths for compatibility reasons.
             int count = rigHierarchy.Count;
             for (int i = 0; i < count; i++)
             {
@@ -100,7 +98,6 @@ namespace KINEMATION.KAnimationCore.Runtime.Rig
 
         public void RegisterRigObserver(Object newRigObserver)
         {
-            // Only register Rig Observers.
             IRigObserver observer = (IRigObserver) newRigObserver;
             if (observer == null) return;
             

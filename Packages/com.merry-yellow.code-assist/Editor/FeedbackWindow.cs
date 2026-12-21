@@ -23,7 +23,6 @@ namespace Meryel.UnityCodeAssist.Editor
         {
             MQTTnetInitializer.Publisher?.SendRequestInternalLog();
 
-            // Get existing open window or if none, make a new one:
             var window = GetWindow<FeedbackWindow>();
             window.Show();
 
@@ -35,9 +34,6 @@ namespace Meryel.UnityCodeAssist.Editor
 
         private void OnEnable()
         {
-            //**--icon
-            //var icon = AssetDatabase.LoadAssetAtPath<Texture>("Assets/Sprites/Gear.png");
-            //titleContent = new GUIContent("Code Assist", icon);
             titleContent = new GUIContent("Code Assist Feedback");
         }
 
@@ -70,7 +66,6 @@ namespace Meryel.UnityCodeAssist.Editor
 
             if (GUILayout.Button("Send Discord message"))
             {
-                //var uri = "discord://invites/2CgKHDq";
                 var uri = "https://discord.gg/2CgKHDq";
                 System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(uri));
             }
@@ -132,17 +127,14 @@ namespace Meryel.UnityCodeAssist.Editor
 
             if (System.Runtime.InteropServices.RuntimeInformation.IsOSPlatform(System.Runtime.InteropServices.OSPlatform.Windows))
             {
-                // Windows: highlight the file in Explorer
                 System.Diagnostics.Process.Start("explorer.exe", $"/select,\"{filePath}\"");
             }
             else if (System.Runtime.InteropServices.RuntimeInformation.IsOSPlatform(System.Runtime.InteropServices.OSPlatform.OSX))
             {
-                // macOS: reveal in Finder
                 System.Diagnostics.Process.Start("open", $"-R \"{filePath}\"");
             }
             else if (System.Runtime.InteropServices.RuntimeInformation.IsOSPlatform(System.Runtime.InteropServices.OSPlatform.Linux))
             {
-                // Linux: open containing folder in a common file manager
                 string? directory = System.IO.Path.GetDirectoryName(filePath);
                 if (directory == null)
                     return;
@@ -152,7 +144,7 @@ namespace Meryel.UnityCodeAssist.Editor
                 foreach (string manager in managers)
                 {
                     if (TryStart(manager, directory))
-                        return; // success
+                        return;
                 }
 
                 Serilog.Log.Error("No supported file manager found to open the directory at {Location}", nameof(ShowInFileExplorer));
@@ -162,7 +154,6 @@ namespace Meryel.UnityCodeAssist.Editor
                 Serilog.Log.Error("Unsupported OS platform at {Location}", nameof(ShowInFileExplorer));
             }
 
-            // static local function for cleaner structure
             static bool TryStart(string command, string args)
             {
                 try

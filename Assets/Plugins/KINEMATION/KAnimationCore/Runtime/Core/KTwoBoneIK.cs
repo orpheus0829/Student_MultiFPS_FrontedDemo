@@ -44,10 +44,6 @@ namespace KINEMATION.KAnimationCore.Runtime.Core
             float oldAbcAngle = KMath.TriangleAngle(acLen, abLen, bcLen);
             float newAbcAngle = KMath.TriangleAngle(atLen, abLen, bcLen);
 
-            // Bend normal strategy is to take whatever has been provided in the animation
-            // stream to minimize configuration changes, however if this is collinear
-            // try computing a bend normal given the desired target position.
-            // If this also fails, try resolving axis using hint if provided.
             Vector3 axis = Vector3.Cross(ab, bc);
             if (axis.sqrMagnitude < KMath.SqrEpsilon)
             {
@@ -70,7 +66,6 @@ namespace KINEMATION.KAnimationCore.Runtime.Core
             KTransform localTip = ikData.mid.GetRelativeTransform(ikData.tip, false);
             ikData.mid.rotation = deltaR * ikData.mid.rotation;
             
-            // Update child transform.
             ikData.tip = ikData.mid.GetWorldTransform(localTip, false);
             
             cPosition = ikData.tip.position;
@@ -80,7 +75,6 @@ namespace KINEMATION.KAnimationCore.Runtime.Core
             localTip = ikData.mid.GetRelativeTransform(ikData.tip, false);
             ikData.root.rotation = KMath.FromToRotation(ac, at) * ikData.root.rotation;
 
-            // Update child transforms.
             ikData.mid = ikData.root.GetWorldTransform(localMid, false);
             ikData.tip = ikData.mid.GetWorldTransform(localTip, false);
 

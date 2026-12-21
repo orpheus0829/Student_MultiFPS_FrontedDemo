@@ -53,7 +53,6 @@ namespace Meryel.UnityCodeAssist.Editor.Monitors
             if (IsDisabled)
                 return;
 
-            // ⬇ throttle to 0.1s
             var now = EditorApplication.timeSinceStartup;
             if (now - lastCheckTime < CheckInterval)
                 return;

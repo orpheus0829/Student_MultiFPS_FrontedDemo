@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 
-// 绑定期间只订阅该槽位的角色组件，角色无需知道对局或记录器的存在。
 internal sealed class MatchParticipantStateBinding : IDisposable
 {
     private readonly MatchParticipant _participant;

@@ -8,21 +8,11 @@ using UnityEngine;
 
 namespace MagicaCloth2
 {
-    /// <summary>
-    /// コストの昇順に４つまでデータを格納できる固定SortedList
-    /// コストは０以上でなければならない
-    /// 必ずコンストラクタでマイナスコストを指定してから利用すること
-    /// var dlist = new ExCostSortedList4(-1);
-    /// </summary>
     public struct ExCostSortedList4
     {
         internal float4 costs;
         internal int4 data;
 
-        /// <summary>
-        /// 必ずマイナス距離で初期化すること
-        /// </summary>
-        /// <param name="invalidCost"></param>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public ExCostSortedList4(float invalidCost)
         {
@@ -51,25 +41,21 @@ namespace MagicaCloth2
         {
             Debug.Assert(cost >= 0.0f);
 
-            // すでにデータが一杯で最大コストより上なら入らない
             if (costs[3] >= 0.0f && cost > costs[3])
                 return false;
 
 
-            // 距離の昇順で挿入する、最大数は４
             for (int i = 0; i < 4; i++)
             {
                 float d = costs[i];
                 if (d < 0.0f)
                 {
-                    // 追加
                     costs[i] = cost;
                     data[i] = item;
                     return true;
                 }
                 else if (cost < d)
                 {
-                    // 挿入
                     for (int j = 2; j >= i; j--)
                     {
                         costs[j + 1] = costs[j];
@@ -81,15 +67,9 @@ namespace MagicaCloth2
                 }
             }
 
-            // 入らない
             return false;
         }
 
-        //[MethodImpl(MethodImplOptions.AggressiveInlining)]
-        //public (float, int) Get(int index)
-        //{
-        //    return (costs[index], data[index]);
-        //}
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public bool Contains(int item)
@@ -102,11 +82,6 @@ namespace MagicaCloth2
             return false;
         }
 
-        /// <summary>
-        /// データ内のアイテムを検索してその登録インデックスを返す。(-1=なし)
-        /// </summary>
-        /// <param name="item"></param>
-        /// <returns></returns>
         public int indexOf(int item)
         {
             for (int i = 0; i < 4; i++)
@@ -118,10 +93,6 @@ namespace MagicaCloth2
             return -1;
         }
 
-        /// <summary>
-        /// データ内のアイテムを削除しデータを１つ詰める
-        /// </summary>
-        /// <param name="item"></param>
         public void RemoveItem(int item)
         {
             int itemIndex = -1;
@@ -144,9 +115,6 @@ namespace MagicaCloth2
             costs[3] = -1;
         }
 
-        /// <summary>
-        /// データ内の最小のコストを返す
-        /// </summary>
         public float MinCost
         {
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -156,9 +124,6 @@ namespace MagicaCloth2
             }
         }
 
-        /// <summary>
-        /// データ内の最大のコストを返す
-        /// </summary>
         public float MaxCost
         {
             [MethodImpl(MethodImplOptions.AggressiveInlining)]

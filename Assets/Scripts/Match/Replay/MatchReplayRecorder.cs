@@ -40,7 +40,6 @@ public sealed class MatchReplayRecorder
         if (!_recording || !_manager || _manager.State != MatchState.InRound || matchTime < _nextAnchorTime)
             return;
 
-        // 飞行、燃烧、致盲及尚未提交的异步操作必须从其发起操作重演。
         _nextAnchorTime = matchTime + AnchorRetryInterval;
         if (_simulation.HasPendingAsyncContinuations || ThrowableEffectBase.HasActiveEffects(_simulation.Scene) ||
             DroppedEquipmentEntity.HasPendingDetonations(_simulation.Scene) ||
@@ -386,7 +385,6 @@ public sealed class MatchReplayRecorder
             {
                 break;
             }
-            // 片段只需一个预演起点和片段内跨越的回合开局。
             if (i != originIndex && !_roundStartBootstraps[i]) continue;
             bootstrapIndices.Add(i, clipBootstraps.Count);
             clipBootstraps.Add(GetClipOrigin(i));

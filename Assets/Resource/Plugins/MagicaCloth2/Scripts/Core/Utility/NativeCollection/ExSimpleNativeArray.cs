@@ -10,12 +10,6 @@ using UnityEngine;
 
 namespace MagicaCloth2
 {
-    /// <summary>
-    /// サイズ拡張可能なNativeArray管理クラス
-    /// 領域が不足すると自動でサイズを拡張する
-    /// ただし領域の拡張のみで削除や領域の再利用はできない
-    /// </summary>
-    /// <typeparam name="T"></typeparam>
     public class ExSimpleNativeArray<T> : IDisposable where T : unmanaged
     {
         NativeArray<T> nativeArray;
@@ -23,18 +17,12 @@ namespace MagicaCloth2
         int count;
         int length;
 
-        //=========================================================================================
         public ExSimpleNativeArray()
         {
             count = 0;
             length = 0;
         }
 
-        /// <summary>
-        /// 領域を確保する
-        /// </summary>
-        /// <param name="dataLength"></param>
-        /// <param name="areaOnly">true=領域のみで利用カウントを進めない</param>
         public ExSimpleNativeArray(int dataLength, bool areaOnly = false) : this()
         {
             nativeArray = new NativeArray<T>(dataLength, Allocator.Persistent);
@@ -90,52 +78,28 @@ namespace MagicaCloth2
             }
         }
 
-        /// <summary>
-        /// 実際に使用されている要素数
-        /// </summary>
         public int Count => count;
 
-        /// <summary>
-        /// 確保されている配列の要素数
-        /// </summary>
         public int Length => length;
 
-        /// <summary>
-        /// 使用配列カウントを設定する
-        /// </summary>
-        /// <param name="newCount"></param>
         public void SetCount(int newCount)
         {
             Debug.Assert(newCount <= length && newCount >= 0);
             count = newCount;
         }
 
-        //=========================================================================================
-        /// <summary>
-        /// 領域のみ拡張する
-        /// すでにその長さの領域が確保されている場合は何もしない
-        /// </summary>
-        /// <param name="newLength"></param>
         public void SetLength(int newLength)
         {
             if (newLength > length)
                 Expand(newLength - length, force: true, copy: true);
         }
 
-        /// <summary>
-        /// サイズ分の空データを追加する
-        /// </summary>
-        /// <param name="dataLength"></param>
         public void AddRange(int dataLength)
         {
             Expand(dataLength);
             count += dataLength;
         }
 
-        /// <summary>
-        /// 配列データを追加する
-        /// </summary>
-        /// <param name="dataArray"></param>
         public void AddRange(T[] dataArray)
         {
             Debug.Assert(dataArray != null);
@@ -153,16 +117,11 @@ namespace MagicaCloth2
             {
                 int dataLength = dataArray.Length;
                 Expand(dataLength);
-                // copy
                 NativeArray<T>.Copy(dataArray, 0, nativeArray, count, dataLength);
                 count += dataLength;
             }
         }
 
-        /// <summary>
-        /// 配列データを追加する
-        /// </summary>
-        /// <param name="dataArray"></param>
         public void AddRange(T[] dataArray, int cnt)
         {
             Debug.Assert(dataArray != null);
@@ -173,7 +132,6 @@ namespace MagicaCloth2
                     nativeArray.Dispose();
 
                 nativeArray = new NativeArray<T>(cnt, Allocator.Persistent);
-                // copy
                 NativeArray<T>.Copy(dataArray, 0, nativeArray, 0, cnt);
                 length = cnt;
                 count = length;
@@ -182,17 +140,11 @@ namespace MagicaCloth2
             {
                 int dataLength = cnt;
                 Expand(dataLength);
-                // copy
                 NativeArray<T>.Copy(dataArray, 0, nativeArray, count, dataLength);
                 count += dataLength;
             }
         }
 
-        /// <summary>
-        /// 領域を確保し設定値で埋める（それなりのコストが発生するので注意！）
-        /// </summary>
-        /// <param name="dataLength"></param>
-        /// <param name="fillData"></param>
         public void AddRange(int dataLength, T fillData = default(T))
         {
             Expand(dataLength);
@@ -217,7 +169,6 @@ namespace MagicaCloth2
             {
                 int dataLength = narray.Length;
                 Expand(dataLength);
-                // copy
                 NativeArray<T>.Copy(narray, 0, nativeArray, count, dataLength);
                 count += dataLength;
             }
@@ -244,12 +195,6 @@ namespace MagicaCloth2
             AddRange(exarray.GetNativeArray());
         }
 
-        /// <summary>
-        /// 型は異なるが型のサイズは同じ配列を追加する。Vector3->float3など。
-        /// </summary>
-        /// <typeparam name="U"></typeparam>
-        /// <param name="array"></param>
-        /// <returns></returns>
         public unsafe void AddRange<U>(U[] array) where U : struct
         {
             Debug.Assert(array != null);
@@ -257,7 +202,6 @@ namespace MagicaCloth2
             int dataLength = array.Length;
             Expand(dataLength);
 
-            // copy
             int dstSize = UnsafeUtility.SizeOf<T>();
             ulong src_gcHandle;
             void* src_p = UnsafeUtility.PinGCArrayAndGetDataAddress(array, out src_gcHandle);
@@ -267,14 +211,6 @@ namespace MagicaCloth2
             count += dataLength;
         }
 
-        /// <summary>
-        /// 型もサイズも異なる配列を追加する。int[] -> int3[]など。
-        /// データはそのままメモリコピーされる。例えばint[]からint3[]へ追加すると次のようになる。
-        /// int[]{1, 2, 3, 4, 5, 6} => int3[]{{1, 2, 3}, {4, 5, 6}}
-        /// </summary>
-        /// <typeparam name="U"></typeparam>
-        /// <param name="array"></param>
-        /// <returns></returns>
         public unsafe void AddRangeTypeChange<U>(U[] array) where U : struct
         {
             Debug.Assert(array != null);
@@ -311,12 +247,6 @@ namespace MagicaCloth2
             count += dataLength;
         }
 
-        /// <summary>
-        /// 型もサイズも異なる配列を部分的にコピーする。Vector4[] -> float3など。
-        /// </summary>
-        /// <typeparam name="U"></typeparam>
-        /// <param name="array"></param>
-        /// <returns></returns>
         public unsafe void AddRangeStride<U>(U[] array) where U : struct
         {
             Debug.Assert(array != null);
@@ -340,12 +270,10 @@ namespace MagicaCloth2
         {
             if (Length == 0)
             {
-                // ある程度のバッファを確保
                 Expand(16);
             }
             else if (count == Length)
             {
-                // 倍に拡張する
                 Expand(Length);
             }
 
@@ -368,12 +296,6 @@ namespace MagicaCloth2
             NativeArray<U>.Copy(nativeArray.Reinterpret<U>(), array);
         }
 
-        /// <summary>
-        /// 型もサイズも異なる配列にデータをコピーする。
-        /// int3 -> int[]など
-        /// </summary>
-        /// <typeparam name="U"></typeparam>
-        /// <param name="array"></param>
         public unsafe void CopyToWithTypeChange<U>(U[] array) where U : struct
         {
             int srcSize = UnsafeUtility.SizeOf<T>();
@@ -388,12 +310,6 @@ namespace MagicaCloth2
             UnsafeUtility.ReleaseGCObject(dst_gcHandle);
         }
 
-        /// <summary>
-        /// 型もサイズも異なる配列にデータを断片的にコピーする。
-        /// float3 -> Vector4[]など。この場合はVector4にはxyzのみ書き込まれる。
-        /// </summary>
-        /// <typeparam name="U"></typeparam>
-        /// <param name="array"></param>
         public unsafe void CopyToWithTypeChangeStride<U>(U[] array) where U : struct
         {
             int srcSize = UnsafeUtility.SizeOf<T>();
@@ -433,25 +349,13 @@ namespace MagicaCloth2
             UnsafeUtility.MemCpyStride(dst_p, dstSize, src_p, srcSize, elementSize, dataLength);
         }
 
-        /// <summary>
-        /// 設定値で埋める（それなりのコストが発生するので注意！）
-        /// </summary>
-        /// <param name="startIndex"></param>
-        /// <param name="dataLength"></param>
-        /// <param name="fillData"></param>
         public void Fill(int startIndex, int dataLength, T fillData = default(T))
         {
-            // C#
-            //Parallel.For(0, dataLength, i =>
-            //{
-            //    nativeArray[startIndex + i] = fillData;
-            //});
             FillInternal(startIndex, dataLength, fillData);
         }
 
         unsafe void FillInternal(int start, int size, T fillData = default(T))
         {
-            //byte* dst_p = (byte*)nativeArray.GetUnsafePtr();
             void* dst_p = nativeArray.GetUnsafePtr();
             int index = start;
             for (int i = 0; i < size; i++, index++)
@@ -473,32 +377,16 @@ namespace MagicaCloth2
             }
         }
 
-        /// <summary>
-        /// Jobで利用する場合はこの関数でNativeArrayに変換して受け渡す
-        /// </summary>
-        /// <returns></returns>
         public NativeArray<T> GetNativeArray()
         {
             return nativeArray;
         }
 
-        /// <summary>
-        /// Jobで利用する場合はこの関数でNativeArrayに変換して受け渡す(型変更あり)
-        /// </summary>
-        /// <typeparam name="U"></typeparam>
-        /// <returns></returns>
         public NativeArray<U> GetNativeArray<U>() where U : struct
         {
             return nativeArray.Reinterpret<U>();
         }
 
-        //=========================================================================================
-        /// <summary>
-        /// 領域を拡張する（必要がなければ何もしない）
-        /// </summary>
-        /// <param name="dataLength"></param>
-        /// <param name="force">強制的に領域を追加</param>
-        /// <param name="copy">古いデータをコピーするかどうか</param>
         void Expand(int dataLength, bool force = false, bool copy = true)
         {
             int newlength = force ? length + dataLength : count + dataLength;
@@ -513,13 +401,10 @@ namespace MagicaCloth2
             }
             else if (newlength > Length)
             {
-                // 拡張
                 var newNativeArray = new NativeArray<T>(newlength, Allocator.Persistent);
 
-                // copy
                 if (copy)
                 {
-                    // コピーは使用分だけ
                     NativeArray<T>.Copy(nativeArray, newNativeArray, count);
                 }
 
@@ -546,10 +431,6 @@ namespace MagicaCloth2
             return sb.ToString();
         }
 
-        //=========================================================================================
-        /// <summary>
-        /// シリアライズデータ
-        /// </summary>
         [System.Serializable]
         public class SerializationData
         {
@@ -558,10 +439,6 @@ namespace MagicaCloth2
             public byte[] arrayBytes;
         }
 
-        /// <summary>
-        /// シリアライズする
-        /// </summary>
-        /// <returns></returns>
         public SerializationData Serialize()
         {
             var data = new SerializationData();
@@ -575,11 +452,6 @@ namespace MagicaCloth2
             return data;
         }
 
-        /// <summary>
-        /// デシリアライズする
-        /// </summary>
-        /// <param name="data"></param>
-        /// <returns></returns>
         public bool Deserialize(SerializationData data)
         {
             try

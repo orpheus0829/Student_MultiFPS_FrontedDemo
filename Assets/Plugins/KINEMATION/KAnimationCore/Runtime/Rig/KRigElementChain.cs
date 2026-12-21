@@ -25,7 +25,6 @@ namespace KINEMATION.KAnimationCore.Runtime.Rig
         }
     }
 
-    // A simplified version of the KRigElementChain, which contains transforms only.
     public class KTransformChain
     {
         public List<Transform> transformChain = new List<Transform>();

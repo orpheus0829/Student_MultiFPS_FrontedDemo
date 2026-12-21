@@ -2,10 +2,6 @@ using System;
 using System.Threading.Tasks;
 using UnityEngine;
 
-/// <summary>
-/// 统一向玩家派发装备。商店购买、靶场拿取、操作路由和掉落拾取都通过这里进入玩家持有状态。
-/// 费用、商店窗口和显示规则由调用方负责，本组件只负责实际派发。
-/// </summary>
 [DisallowMultipleComponent]
 public sealed class PlayerEquipmentGrantCtrl : MonoBehaviour
 {

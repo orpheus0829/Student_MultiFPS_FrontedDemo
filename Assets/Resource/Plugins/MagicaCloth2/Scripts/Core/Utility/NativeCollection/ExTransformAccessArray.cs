@@ -8,42 +8,20 @@ using UnityEngine.Jobs;
 
 namespace MagicaCloth2
 {
-    /// <summary>
-    /// 固定インデックス型の固定インデックスTransformAccessArray管理クラス
-    /// 一度確保したインデックスはズレない（ここ重要）
-    /// 同じトランスフォームに関しては参照カウンタでまとめる（TransformAccessArrayは重複を許さないため）
-    /// </summary>
     public class ExTransformAccessArray : IDisposable
     {
         TransformAccessArray transformArray;
 
-        /// <summary>
-        /// ネイティブリストの配列数
-        /// ※ジョブでエラーが出ないように事前に確保しておく
-        /// </summary>
         int nativeLength;
 
-        /// <summary>
-        /// 空インデックススタック
-        /// </summary>
         Queue<int> emptyStack;
 
-        /// <summary>
-        /// 使用インデックス辞書
-        /// </summary>
         Dictionary<int, int> useIndexDict;
 
-        /// <summary>
-        /// トランスフォームインデックス辞書
-        /// </summary>
         Dictionary<int, int> indexDict;
 
-        /// <summary>
-        /// トランスフォーム参照カウンタ辞書
-        /// </summary>
         Dictionary<int, int> referenceDict;
 
-        //=========================================================================================
         public ExTransformAccessArray(int capacity, int desiredJobCount = -1)
         {
             transformArray = new TransformAccessArray(capacity, desiredJobCount);
@@ -66,20 +44,11 @@ namespace MagicaCloth2
             nativeLength = 0;
         }
 
-        /// <summary>
-        /// TransformAccessArrayを取得する
-        /// </summary>
-        /// <returns></returns>
         public TransformAccessArray GetTransformAccessArray()
         {
             return transformArray;
         }
 
-        /// データ追加
-        /// 追加したインデックスを返す
-        /// </summary>
-        /// <param name="element"></param>
-        /// <returns></returns>
         public int Add(Transform element)
         {
             int index = 0;
@@ -88,20 +57,17 @@ namespace MagicaCloth2
 
             if (referenceDict.ContainsKey(id))
             {
-                // 参照カウンタ＋
                 referenceDict[id] = referenceDict[id] + 1;
                 return indexDict[id];
             }
 
             if (emptyStack.Count > 0)
             {
-                // 再利用
                 index = emptyStack.Dequeue();
                 transformArray[index] = element;
             }
             else
             {
-                // 新規
                 index = transformArray.length;
                 transformArray.Add(element);
             }
@@ -113,11 +79,6 @@ namespace MagicaCloth2
             return index;
         }
 
-        /// <summary>
-        /// データ削除
-        /// 削除されたインデックスは再利用される
-        /// </summary>
-        /// <param name="index"></param>
         public void Remove(int index)
         {
             if (useIndexDict.ContainsKey(index))
@@ -126,12 +87,10 @@ namespace MagicaCloth2
                 int cnt = referenceDict[id] - 1;
                 if (cnt > 0)
                 {
-                    // 参照カウンタ-
                     referenceDict[id] = cnt;
                     return;
                 }
 
-                // 削除
                 transformArray[index] = null;
                 emptyStack.Enqueue(index);
                 useIndexDict.Remove(index);
@@ -153,9 +112,6 @@ namespace MagicaCloth2
             return indexDict.ContainsKey(element.GetInstanceID());
         }
 
-        /// <summary>
-        /// データ使用量
-        /// </summary>
         public int Count
         {
             get
@@ -164,9 +120,6 @@ namespace MagicaCloth2
             }
         }
 
-        /// <summary>
-        /// データ配列数
-        /// </summary>
         public int Length
         {
             get
@@ -196,7 +149,6 @@ namespace MagicaCloth2
 
         public void Clear()
         {
-            // 配列数はそのままにクリアする
             foreach (var index in useIndexDict.Keys)
                 emptyStack.Enqueue(index);
             useIndexDict.Clear();

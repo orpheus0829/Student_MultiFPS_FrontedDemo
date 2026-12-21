@@ -440,7 +440,6 @@ public sealed class PlayerMoveCtrl : MonoBehaviour
     {
         if (isPressed && _isCrouching)
         {
-            // 疾跑是强制起身意图。头顶有障碍时保持蹲下，并拒绝进入疾跑。
             if (!TryStandUp())
             {
                 _sprintRequested = false;
@@ -460,7 +459,6 @@ public sealed class PlayerMoveCtrl : MonoBehaviour
             return false;
         }
 
-        // 跳跃同样是强制起身意图。起身失败时不消耗跳跃输入。
         if (_isCrouching && !TryStandUp())
         {
             return false;
@@ -920,8 +918,6 @@ public sealed class PlayerMoveCtrl : MonoBehaviour
         float clearanceHeight = requestedHeight > 0f ? requestedHeight : _standingHeight;
         float halfHeight = Mathf.Max(radius, clearanceHeight * heightScale * 0.5f);
 
-        // CharacterController.center 必须使用站立中心。使用当前 bounds.center 会把
-        // 蹲下后的偏移带进检测，导致空间足够时也误判为头顶有障碍。
         Vector3 scaledStandingCenter = Vector3.Scale(_standingCenter, transform.lossyScale);
         Vector3 center = targetPosition + scaledStandingCenter;
         Vector3 capsuleOffset = Vector3.up * (halfHeight - radius);

@@ -5,9 +5,6 @@ using UnityEditor;
 
 namespace MagicaCloth2
 {
-    /// <summary>
-    /// MagicaPlaneColliderのギズモ表示
-    /// </summary>
     public class MagicaPlaneColliderGizmoDrawer
     {
         [DrawGizmo(GizmoType.Active | GizmoType.NonSelected | GizmoType.InSelectionHierarchy)]

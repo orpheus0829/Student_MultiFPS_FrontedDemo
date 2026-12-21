@@ -27,9 +27,6 @@ using Newtonsoft = Meryel.UnityCodeAssist.Newtonsoft;
 #nullable enable
 
 
-//**--
-// can also do this for better clear, sometimes it gets locked
-// https://answers.unity.com/questions/704066/callback-before-unity-reloads-editor-assemblies.html#
 
 namespace Meryel.UnityCodeAssist.Editor
 {
@@ -41,7 +38,6 @@ namespace Meryel.UnityCodeAssist.Editor
 
         readonly Synchronizer.Model.Manager _syncMngr;
 
-        //public readonly List<Synchronizer.Model.Connect> clients;
         readonly System.Collections.Concurrent.ConcurrentDictionary<string, Synchronizer.Model.Connect> _clients;
 
         public IEnumerable<Synchronizer.Model.Connect> Clients => _clients.Values.Where(c => c.NodeKind != Synchronizer.Model.NodeKind.SemiClient_RoslynAnalyzer.ToString());
@@ -75,7 +71,6 @@ namespace Meryel.UnityCodeAssist.Editor
 #pragma warning disable IDE0056
                 string projectName = s[s.Length - 1];
 #pragma warning restore IDE0056
-                //Logg("project = " + projectName);
                 return projectName;
             }
         }
@@ -93,22 +88,12 @@ namespace Meryel.UnityCodeAssist.Editor
             var port = Synchronizer.Model.Utilities.GetPortForMQTTnet(Self!.ProjectPath);
 
 
-            // Create the options for our MQTT Broker
             MqttServerOptionsBuilder options = new MqttServerOptionsBuilder()
-                                                 // set endpoint to localhost
                                                  .WithDefaultEndpoint()
-                                                 // port used will be 707
                                                  .WithDefaultEndpointPort(port)
-                                                 // handler for new connections
-                                                 //.WithConnectionValidator(OnNewConnection)
-                                                 // handler for new messages
-                                                 //.WithApplicationMessageInterceptor(OnNewMessage)
 
-                                                 // disable ipv6 for linux (and possibly macos too), otherwise socket exception is thrown
                                                  .WithDefaultEndpointBoundIPV6Address(System.Net.IPAddress.None)
 
-                                                 // for preventing socket ex after server restart https://github.com/dotnet/MQTTnet/issues/494
-                                                 // System.Net.Sockets.SocketException (0x80004005): Only one usage of each socket address (protocol/network address/port) is normally permitted.
                                                  .WithTlsEndpointReuseAddress()
                                                  ;
 
@@ -129,7 +114,6 @@ namespace Meryel.UnityCodeAssist.Editor
 
             Serilog.Log.Debug("MQTTnet server initializing, constructed broker, port: {Port}", port);
 
-            // run without awaiting, on a new thread, otherwise might freeze editor
             _ = Task.Run(() => StartAndSendAsync(server));
 
             Serilog.Log.Debug("MQTTnet server initializing, initialized at {port} with {projectPath}", port, Self!.ProjectPath);
@@ -153,8 +137,6 @@ namespace Meryel.UnityCodeAssist.Editor
                     await startTask.ConfigureAwait(false);
                     Serilog.Log.Verbose("MQTTnet starting server {Hash}, started", hash);
 
-                    // need to sleep here, clients will take some time to start subscribing
-                    // https://github.com/zeromq/netmq/issues/482#issuecomment-182200323
                     await Task.Delay(1000);
                     Serilog.Log.Verbose("MQTTnet starting server {Hash}, delayed", hash);
 
@@ -179,9 +161,6 @@ namespace Meryel.UnityCodeAssist.Editor
             catch (System.Net.Sockets.SocketException socketEx)
             {
                 Serilog.Log.Error(socketEx, "Socket exception");
-                //Serilog.Log.Warning("Socket exception disposing pubSocket");
-                //broker.Dispose();
-                //broker = null;
                 return;
             }
             catch (Exception ex)
@@ -209,14 +188,13 @@ namespace Meryel.UnityCodeAssist.Editor
         {
             try
             {
-                // if server message
                 if (string.IsNullOrEmpty(arg.ClientId))
                     return Task.CompletedTask;
 
                 Serilog.Log.Verbose("mqttnet consume {topic} {content}", arg.ApplicationMessage.Topic, arg.ApplicationMessage.ConvertPayloadToString());
 
                 var topic = arg.ApplicationMessage.Topic;
-                var header = topic.Substring(3); // for "cs/" prefix
+                var header = topic.Substring(3);
                 var content = arg.ApplicationMessage.ConvertPayloadToString();
 
                 MainThreadDispatcher.Add(() => _syncMngr.ProcessMessage(header, content));
@@ -253,7 +231,6 @@ namespace Meryel.UnityCodeAssist.Editor
                     }
                     catch (ObjectDisposedException)
                     {
-                        // already disposed, ignore
                     }
                     Serilog.Log.Verbose("MQTTnet clearing server {Hash}, disposed", hash);
                 }
@@ -277,7 +254,6 @@ namespace Meryel.UnityCodeAssist.Editor
                             }
                             catch (ObjectDisposedException)
                             {
-                                // already disposed, ignore
                             }
                             Serilog.Log.Verbose("MQTTnet clearing server {Hash}, disposed after timeout", hash);
                         }
@@ -314,10 +290,8 @@ namespace Meryel.UnityCodeAssist.Editor
             if (server == null)
                 return;
 
-            // clear reference before async cleanup
             _broker = null;
 
-            // run without awaiting, on a new thread, otherwise might freeze editor
             _ = Task.Run(() => StopAndDisposeAsync(server));
 
             Serilog.Log.Debug("MQTTnet clearing, cleared");
@@ -326,21 +300,10 @@ namespace Meryel.UnityCodeAssist.Editor
         string SerializeObject<T>(T obj)
             where T : class
         {
-            // Odin cant serialize string arrays, https://github.com/TeamSirenix/odin-serializer/issues/26
-            //var buffer = OdinSerializer.SerializationUtility.SerializeValue<T>(obj, OdinSerializer.DataFormat.JSON);
-            //var str = System.Text.Encoding.UTF8.GetString(buffer, 0, buffer.Length);
 
-            // Newtonsoft works fine, but needs package reference
-            //var str = Newtonsoft.Json.JsonConvert.SerializeObject(obj);
 
-            // not working
-            //var str = EditorJsonUtility.ToJson(obj);
 
-            // needs nuget
-            //System.Text.Json.JsonSerializer;
 
-            //var str = TinyJson.JsonWriter.ToJson(obj);
-            //var str = Meryel.UnityCodeAssist.ProjectData.LitJson.JsonMapper.ToJson(obj);
             var str = Newtonsoft.Json.JsonConvert.SerializeObject(obj);
 
             return str;
@@ -365,15 +328,14 @@ namespace Meryel.UnityCodeAssist.Editor
             if (publisher != null && publisher.IsStarted)
             {
                 var applicationMessage = new MqttApplicationMessageBuilder()
-                    .WithTopic("sc/" + messageType) // sc/ => server->client message
+                    .WithTopic("sc/" + messageType)
                     .WithRetainFlag(false)
                     .WithQualityOfServiceLevel(MqttQualityOfServiceLevel.AtMostOnce)
                     .WithPayload(SerializeObject(content))
                     .Build();
 
                 var token = _cancellationTokenSource?.Token ?? default;
-                // publisher.InjectApplicationMessage(new InjectedMqttApplicationMessage(applicationMessage), cancellationTokenSource?.Token ?? default).GetAwaiter().GetResult();
-                _ = publisher.InjectApplicationMessage(new InjectedMqttApplicationMessage(applicationMessage), token); // fire and forget is okay since order of messages are not important anyway
+                _ = publisher.InjectApplicationMessage(new InjectedMqttApplicationMessage(applicationMessage), token);
             }
             else
                 Serilog.Log.Error("Publisher socket is null");
@@ -573,7 +535,6 @@ namespace Meryel.UnityCodeAssist.Editor
 
         public void SendComponentHumanTrait(string[] bones, string[] muscles)
         {
-            //var humanTrait = new Synchronizer.Model.Components.HumanTrait();
 
             var boneIndices = new string[bones.Length];
             var boneNames = new string[bones.Length];
@@ -699,26 +660,15 @@ namespace Meryel.UnityCodeAssist.Editor
 
         string Synchronizer.Model.IProcessor.Serialize<T>(T value)
         {
-            //return System.Text.Json.JsonSerializer.Serialize<T>(value);
-            //return Newtonsoft.Json.JsonConvert.SerializeObject(value);
             return SerializeObject(value);
         }
         T Synchronizer.Model.IProcessor.Deserialize<T>(string data)
         {
-            //return System.Text.Json.JsonSerializer.Deserialize<T>(data)!;
-            //return Newtonsoft.Json.JsonConvert.DeserializeObject<T>(data)!;
-            //return TinyJson.JsonParser.FromJson<T>(data)!;
-            //return Meryel.UnityCodeAssist.ProjectData.LitJson.JsonMapper.ToObject<T>(data);
             return Newtonsoft.Json.JsonConvert.DeserializeObject<T>(data)!;
 
-            //byte[] buffer = System.Text.Encoding.UTF8.GetBytes(data);
-            //T val = OdinSerializer.SerializationUtility.DeserializeValue<T>(buffer, OdinSerializer.DataFormat.JSON);
-            //return val;
         }
 
-        //**--make sure all Synchronizer.Model.IProcessor.Process methods are thread-safe
 
-        // a new client has connected
         void Synchronizer.Model.IProcessor.Process(Synchronizer.Model.Connect connect)
         {
             if (connect.ModelVersion != Self.ModelVersion)
@@ -737,7 +687,6 @@ namespace Meryel.UnityCodeAssist.Editor
             {
                 if (connect.LiteOrFull == "Lite")
                 {
-                    //**-- upgrade vsix to full here //**--//**--
                 }
             }
 
@@ -746,7 +695,6 @@ namespace Meryel.UnityCodeAssist.Editor
                 _clients[connect.ClientId] = connect;
             else
             {
-                // LiteOrFull field might be updated
                 client.ModelVersion = connect.ModelVersion;
                 client.ProjectPath = connect.ProjectPath;
                 client.ProjectName = connect.ProjectName;
@@ -763,7 +711,6 @@ namespace Meryel.UnityCodeAssist.Editor
             Assister.SendTagsAndLayers();
         }
 
-        // a new client is online and requesting connection
         void Synchronizer.Model.IProcessor.Process(Synchronizer.Model.RequestConnect requestConnect)
         {
             SendConnect();
@@ -803,19 +750,6 @@ namespace Meryel.UnityCodeAssist.Editor
         {
             SendConnectionInfo();
         }
-        /*
-        void Synchronizer.Model.IProcessor.Process(Synchronizer.Model.Layers layers)
-        {
-
-        }
-        void Synchronizer.Model.IProcessor.Process(Synchronizer.Model.Tags tags)
-        {
-
-        }
-        void Synchronizer.Model.IProcessor.Process(Synchronizer.Model.SortingLayers sortingLayers)
-        {
-
-        }*/
         void Synchronizer.Model.IProcessor.Process(Synchronizer.Model.StringArray stringArray)
         {
             Serilog.Log.Warning("Unity/Server shouldn't call Synchronizer.Model.IProcessor.Process(Synchronizer.Model.StringArray)");
@@ -880,7 +814,6 @@ namespace Meryel.UnityCodeAssist.Editor
         {
             var documentPath = requestScriptFast.DocumentPath;
 
-            //**--namespace?
             var possiblyDeclaredType = Path.GetFileNameWithoutExtension(documentPath);
 
             if (ScriptFinder.FindInstanceOfType(possiblyDeclaredType, documentPath, out var go, out var so))
@@ -902,7 +835,6 @@ namespace Meryel.UnityCodeAssist.Editor
 
         void Synchronizer.Model.IProcessor.Process(Synchronizer.Model.Handshake handshake)
         {
-            // Do nothing
         }
 
         void Synchronizer.Model.IProcessor.Process(Synchronizer.Model.RequestInternalLog requestInternalLog)
@@ -941,7 +873,6 @@ namespace Meryel.UnityCodeAssist.Editor
             if (requestUpdate.App != "Unity" && requestUpdate.App != "SystemBinariesForDotNetStandard20")
                 return;
 
-            // cannot import package in play mode, so delay it
             if (EditorApplication.isPlayingOrWillChangePlaymode)
             {
                 Serilog.Log.Information("Cannot import package in play mode, please exit play mode to update");
@@ -950,7 +881,6 @@ namespace Meryel.UnityCodeAssist.Editor
             }
             DelayedRequestUpdate = null;
 
-            // let unity update the package, don't unzip it, to prevent file already in use and other issues
             AssetDatabase.ImportPackage(requestUpdate.Path, requestUpdate.IsInteractive);
         }
 

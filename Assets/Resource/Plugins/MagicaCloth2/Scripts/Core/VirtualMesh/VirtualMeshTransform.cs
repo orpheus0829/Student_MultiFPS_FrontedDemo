@@ -8,35 +8,21 @@ using UnityEngine;
 
 namespace MagicaCloth2
 {
-    /// <summary>
-    /// VirtualMeshで利用されるTransform情報
-    /// スレッドからの利用を考えてデータをTransformから分離しておく
-    /// </summary>
     public struct VirtualMeshTransform
     {
-        /// <summary>
-        /// 識別名（最大２９文字）
-        /// </summary>
         public FixedString32Bytes name;
 
         public int index;
-        //public float3 localPosition;
-        //public quaternion localRotation;
-        //public float3 localScale;
         public float4x4 localToWorldMatrix;
         public float4x4 worldToLocalMatrix;
 
         public int parentIndex;
 
-        //=========================================================================================
         public VirtualMeshTransform(Transform t)
         {
             Debug.Assert(t);
             name = t.name.Substring(0, math.min(t.name.Length, 29));
             index = -1;
-            //localPosition = t.localPosition;
-            //localRotation = t.localRotation;
-            //localScale = t.localScale;
             localToWorldMatrix = t.localToWorldMatrix;
             worldToLocalMatrix = t.worldToLocalMatrix;
             parentIndex = -1;
@@ -61,16 +47,12 @@ namespace MagicaCloth2
             return mt;
         }
 
-        /// <summary>
-        /// ワールド座標原点
-        /// </summary>
         public static VirtualMeshTransform Origin
         {
             get
             {
                 var mt = new VirtualMeshTransform();
                 mt.name = "VirtualMesh Origin";
-                //mt.localScale = 1;
                 mt.localToWorldMatrix = float4x4.identity;
                 mt.worldToLocalMatrix = float4x4.identity;
                 mt.parentIndex = -1;
@@ -78,10 +60,6 @@ namespace MagicaCloth2
             }
         }
 
-        /// <summary>
-        /// ハッシュは名前から生成する
-        /// </summary>
-        /// <returns></returns>
         public override int GetHashCode()
         {
             return name.GetHashCode();
@@ -89,14 +67,10 @@ namespace MagicaCloth2
 
         public void Update(Transform t)
         {
-            //localPosition = t.localPosition;
-            //localRotation = t.localRotation;
-            //localScale = t.localScale;
             localToWorldMatrix = t.localToWorldMatrix;
             worldToLocalMatrix = t.worldToLocalMatrix;
         }
 
-        //=========================================================================================
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public float3 TransformPoint(float3 pos)
         {
@@ -147,11 +121,6 @@ namespace MagicaCloth2
             return math.mul(new quaternion(worldToLocalMatrix), rot);
         }
 
-        /// <summary>
-        /// このTransformのローカル座標をtoのローカル座標に変換するTransformを返す
-        /// </summary>
-        /// <param name="to"></param>
-        /// <returns></returns>
         public VirtualMeshTransform Transform(in VirtualMeshTransform to)
         {
             var mt = new VirtualMeshTransform()

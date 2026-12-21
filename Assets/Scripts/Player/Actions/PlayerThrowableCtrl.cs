@@ -22,7 +22,6 @@ public sealed class PlayerThrowableCtrl : MonoBehaviour
     private const float PreviewStepDuration = 0.02f;
     private const int ThirdPersonLayer = 8;
     private const int FirstPersonLayer = 9;
-    /// <summary>玩家数据未配置时，投掷动作在收枪段后的默认停留时长。</summary>
     private const float DefaultThrowableHoldTime = 0.315f;
     public const string TrajectoryMaterialResourceId = "material.throwable.trajectory_preview";
 
@@ -303,7 +302,6 @@ public sealed class PlayerThrowableCtrl : MonoBehaviour
             return;
         }
 
-        // 只改数量时保留手里的投掷物、长按状态和动作进度。
         ApplyCounts(state);
     }
 
@@ -653,7 +651,6 @@ public sealed class PlayerThrowableCtrl : MonoBehaviour
         }
     }
 
-    // 旧记录没有投掷更新或资源就绪时间，按渲染帧继续播放。
     private bool UsesAutomaticUpdates
     {
         get
@@ -788,7 +785,6 @@ public sealed class PlayerThrowableCtrl : MonoBehaviour
 
     private void CreateTrajectoryPreview()
     {
-        // Keep this renderer outside the player Animator hierarchy, which hides child renderers in first person.
         GameObject trajectoryObject = new GameObject("投掷轨迹预览");
         _trajectoryPreview = trajectoryObject.AddComponent<LineRenderer>();
         _trajectoryPreview.useWorldSpace = true;

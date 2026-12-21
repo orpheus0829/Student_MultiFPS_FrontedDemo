@@ -81,7 +81,6 @@ namespace KINEMATION.KAnimationCore.Runtime.Rig
         
         public void Initialize()
         {
-            // Register Virtual Elements.
             _virtualElements = new List<KVirtualElement>();
             KVirtualElement[] virtualElements = GetComponentsInChildren<KVirtualElement>();
 
@@ -90,7 +89,6 @@ namespace KINEMATION.KAnimationCore.Runtime.Rig
                 _virtualElements.Add(virtualElement);
             }
 
-            // Map the hierarchy indexes to the element names.
             _hierarchyMap = new Dictionary<string, int>();
 
             int count = hierarchy.Count;
@@ -119,13 +117,11 @@ namespace KINEMATION.KAnimationCore.Runtime.Rig
         {
             int index = rigElement.index;
             
-            // Invalid index, try to use the element name instead.
             if (index < 0 || index > hierarchy.Count - 1)
             {
                 index = _hierarchyMap[rigElement.name];
             }
 
-            // Total failure, return null.
             if (index < 0 || index > hierarchy.Count - 1)
             {
                 return null;

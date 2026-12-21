@@ -26,7 +26,6 @@ namespace Meryel.UnityCodeAssist.Editor.Shell
 #if UNITY_EDITOR_WIN
                 return "cmd.exe";
 #elif UNITY_EDITOR_OSX || UNITY_EDITOR_LINUX
-                //return "bash";
                 return System.IO.File.Exists("/bin/zsh") ? "/bin/zsh" : "/bin/bash";
 #else
                 Serilog.Log.Error("invalid platform");
@@ -35,7 +34,6 @@ namespace Meryel.UnityCodeAssist.Editor.Shell
             }
         }
 
-        // we are using unity actions for posterity in case we want to inspect those in-editor someday
         private static readonly List<UnityAction> ActionsQueue;
 
         static UnityEditorShell()
@@ -44,8 +42,6 @@ namespace Meryel.UnityCodeAssist.Editor.Shell
             EditorApplication.update += OnUpdate;
         }
 
-        // while running the Unity Editor update loop, we'll unqueue any tasks if such exist.
-        // actions can be 
         private static void OnUpdate()
         {
             while (ActionsQueue.Count > 0)
@@ -88,7 +84,6 @@ namespace Meryel.UnityCodeAssist.Editor.Shell
                 {
                     var processStartInfo = CreateProcessStartInfo(cmd);
 
-                    // in case the command was already killed from the editor when the thread was queued
                     if (shellCommandEditorToken.IsKillRequested)
                     {
                         return;
@@ -126,7 +121,6 @@ namespace Meryel.UnityCodeAssist.Editor.Shell
             processStartInfo.CreateNoWindow = true;
             processStartInfo.ErrorDialog = true;
             processStartInfo.UseShellExecute = false;
-            //processStartInfo.WorkingDirectory = options.WorkingDirectory == null ? "./" : options.WorkingDirectory;
             processStartInfo.RedirectStandardOutput = true;
             processStartInfo.RedirectStandardError = true;
             processStartInfo.RedirectStandardInput = true;
@@ -242,9 +236,6 @@ namespace Meryel.UnityCodeAssist.Editor.Shell
             OnExit?.Invoke(exitCode);
         }
 
-        /// <summary>
-        /// This method is intended for compiler use. Don't call it in your code.
-        /// </summary>
         public ShellCommandAwaiter GetAwaiter()
         {
             return new ShellCommandAwaiter(this);

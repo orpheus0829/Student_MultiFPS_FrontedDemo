@@ -6,9 +6,6 @@ using UnityEngine;
 
 namespace MagicaCloth2
 {
-    /// <summary>
-    /// ヒエラルキーへアイコンの表示
-    /// </summary>
     [InitializeOnLoad]
     public class DrawIconInHierarchy
     {
@@ -51,9 +48,6 @@ namespace MagicaCloth2
         }
     }
 
-    /// <summary>
-    /// テキストのサイズを取得
-    /// </summary>
     public static class GUIStyleExtensions
     {
         public static Vector2 CalcSize(this GUIStyle self, string text)

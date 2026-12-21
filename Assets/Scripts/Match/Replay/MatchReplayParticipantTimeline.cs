@@ -68,7 +68,6 @@ public sealed class MatchReplayParticipantEvent
     }
 }
 
-// 截取只读取回合初值和事件流。按写入顺序处理同帧的丢枪、换枪、补弹等连续变化。
 public static class MatchReplayParticipantTimeline
 {
     private sealed class State
@@ -195,7 +194,6 @@ public static class MatchReplayParticipantTimeline
             state.QueueOrder = request.QueueOrder;
             state.RespawnAt = initial.Clock.Time + request.RemainingTime;
         }
-        // 游标还区分同一帧中位于锚点前后的两个事件，时间戳本身无法区分。
         if (events == null) events = Array.Empty<MatchReplayParticipantEvent>();
         int firstEvent = Math.Max(0, Math.Min(initial.ParticipantEventCount, events.Count));
         int lastEvent = Math.Max(firstEvent, Math.Min(pose.ParticipantEventCount, events.Count));

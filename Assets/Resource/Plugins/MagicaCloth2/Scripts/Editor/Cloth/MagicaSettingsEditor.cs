@@ -9,10 +9,6 @@ namespace MagicaCloth2
     [CanEditMultipleObjects]
     public class MagicaSettingsEditor : MagicaEditorBase
     {
-        //=========================================================================================
-        /// <summary>
-        /// インスペクターGUI
-        /// </summary>
         public override void OnInspectorGUI()
         {
             var comp = target as MagicaSettings;

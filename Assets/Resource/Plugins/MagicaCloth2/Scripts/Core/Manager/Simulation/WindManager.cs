@@ -9,29 +9,18 @@ using UnityEngine;
 
 namespace MagicaCloth2
 {
-    /// <summary>
-    /// 風ゾーン管理マネージャ
-    /// </summary>
     public class WindManager : IManager, IValid
     {
-        public const int Flag_Valid = 0; // データの有効性
-        public const int Flag_Enable = 1; // 動作状態
-        public const int Flag_Addition = 2; // 加算風
+        public const int Flag_Valid = 0;
+        public const int Flag_Enable = 1;
+        public const int Flag_Addition = 2;
 
-        /// <summary>
-        /// 風ゾーンの管理データ
-        /// </summary>
         public struct WindData
         {
             public BitField32 flag;
 
             public MagicaWindZone.Mode mode;
 
-            /// <summary>
-            /// Global:(none)
-            /// Box   :(x, y, z)
-            /// Sphere:(radius, radius, radius)
-            /// </summary>
             public float3 size;
 
             public float main;
@@ -56,12 +45,8 @@ namespace MagicaCloth2
 
         bool isValid;
 
-        /// <summary>
-        /// WindIDとゾーンコンポーネントの関連辞書
-        /// </summary>
         Dictionary<int, MagicaWindZone> windZoneDict = new Dictionary<int, MagicaWindZone>();
 
-        //=========================================================================================
         public void Dispose()
         {
             isValid = false;
@@ -89,14 +74,12 @@ namespace MagicaCloth2
             return isValid;
         }
 
-        //=========================================================================================
         public int AddWind(MagicaWindZone windZone)
         {
             if (isValid == false || windZone == null)
                 return -1;
 
             var wind = new WindData();
-            // ★Enableフラグは立てない
             wind.flag.SetBits(Flag_Valid, true);
             var c = windDataArray.Add(wind);
 
@@ -126,13 +109,8 @@ namespace MagicaCloth2
             windDataArray[windId] = wind;
         }
 
-        //=========================================================================================
-        /// <summary>
-        /// 毎フレーム常に実行する更新
-        /// </summary>
         internal void AlwaysWindUpdate()
         {
-            // ジョブでは実行できない風ゾーンの更新
             foreach (var kv in windZoneDict)
             {
                 int windId = kv.Key;
@@ -143,7 +121,6 @@ namespace MagicaCloth2
 
                 var t = windZone.transform;
 
-                // コンポーネントデータのコピー
                 ref var wind = ref windDataArray.GetRef(windId);
                 wind.mode = windZone.mode;
                 switch (windZone.mode)
@@ -166,7 +143,6 @@ namespace MagicaCloth2
                 wind.worldScale = t.lossyScale;
                 wind.worldToLocalMatrix = t.worldToLocalMatrix;
 
-                // volume
                 float volume = 0;
                 switch (wind.mode)
                 {
@@ -188,17 +164,14 @@ namespace MagicaCloth2
                 if (windZone.IsDirection())
                 {
                     wind.worldWindDirection = windZone.GetWindDirection();
-                    //Debug.Log($"wdir:{wind.worldWindDirection}");
                 }
                 else
                 {
-                    // 減衰カーブ
                     wind.attenuation = DataUtility.ConvertAnimationCurve(windZone.attenuation);
                 }
             }
         }
 
-        //=========================================================================================
         public void InformationLog(StringBuilder allsb)
         {
             StringBuilder sb = new StringBuilder();

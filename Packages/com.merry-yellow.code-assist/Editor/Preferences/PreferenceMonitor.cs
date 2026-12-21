@@ -26,27 +26,20 @@ namespace Meryel.UnityCodeAssist.Editor.Preferences
         public static PreferenceMonitor InstanceOfPlayerPrefs => _instanceOfPlayerPrefs.Value;
         public static PreferenceMonitor InstanceOfEditorPrefs => _instanceOfEditorPrefs.Value;
 
-        //const int Limit = 128;
         const int Limit = 8192;
 
-        /// <summary>
-        /// PlayerPrefs or EditorPrefs
-        /// </summary>
         readonly bool isPlayerPrefs;
 
 #region ErrorValues
         private readonly int ERROR_VALUE_INT = int.MinValue;
         private readonly string ERROR_VALUE_STR = "<UCA_ERR_2407201713>";
-#endregion //ErrorValues
+#endregion
 
 #pragma warning disable CS0414
         private static string pathToPrefs = String.Empty;
         private static string platformPathPrefix = @"~";
 #pragma warning restore CS0414
 
-        //private string[] userDef;
-        //private string[] unityDef;
-        //private bool showSystemGroup = false;
 
         private SerializedObject? serializedObject;
         private ReorderableList? userDefList;
@@ -58,8 +51,6 @@ namespace Meryel.UnityCodeAssist.Editor.Preferences
 
 
         private bool updateView = false;
-        //private bool monitoring = false;
-        //private bool showLoadingIndicatorOverlay = false;
 
 
 #if UNITY_EDITOR_LINUX
@@ -121,8 +112,6 @@ namespace Meryel.UnityCodeAssist.Editor.Preferences
                 
             platformPathPrefix = @"~";
             entryAccessor = new MacPrefStorage(pathToPrefs);
-            //entryAccessor.StartLoadingDelegate = () => { showLoadingIndicatorOverlay = true; };
-            //entryAccessor.StopLoadingDelegate = () => { showLoadingIndicatorOverlay = false; };
 #elif UNITY_EDITOR_LINUX
             if (isPlayerPrefs)
                 pathToPrefs = @".config/unity3d/" + MakeValidFileName(PlayerSettings.companyName) + "/" + MakeValidFileName(PlayerSettings.productName) + "/prefs";
@@ -145,15 +134,11 @@ namespace Meryel.UnityCodeAssist.Editor.Preferences
             }
         }
 
-        // Handel view updates for monitored changes
-        // Necessary to avoid main thread access issue
         private void Update()
         {
             if (updateView)
             {
                 updateView = false;
-                //PrepareData();
-                //Repaint();
 
                 Serilog.Log.Debug("Updating preference {IsPlayerPrefs}", isPlayerPrefs);
 
@@ -294,14 +279,12 @@ namespace Meryel.UnityCodeAssist.Editor.Preferences
                 values[i] = string.Empty;
                 if (isPlayerPrefs)
                 {
-                    // Keys with ? causing problems, just ignore them
                     if (key.Contains("?"))
                         Serilog.Log.Debug("Invalid {PreferenceType} KEY WITH '?', '{Key}' at {Location}, str:{StringValue}, int:{IntegerValue}, float:{FloatValue}, bool:{BooleanValue}",
                             (isPlayerPrefs ? "PlayerPrefs" : "EditorPrefs"), key, nameof(GetKeyValues),
                             stringValue, intValue, floatValue, boolValue);
 
                     else
-                        // EditorPrefs gives error for some keys
                         Serilog.Log.Error("Invalid {PreferenceType} '{Key}' at {Location}, str:{StringValue}, int:{IntegerValue}, float:{FloatValue}, bool:{BooleanValue}",
                             (isPlayerPrefs ? "PlayerPrefs" : "EditorPrefs"), key, nameof(GetKeyValues),
                             stringValue, intValue, floatValue, boolValue);
@@ -334,9 +317,7 @@ namespace Meryel.UnityCodeAssist.Editor.Preferences
 
             string[] keys = entryAccessor.GetKeys(reloadKeys);
 
-            //keys.ToList().ForEach( e => { Debug.Log(e); } );
 
-            // Seperate keys int unity defined and user defined
             Dictionary<bool, List<string>> groups = keys
                 .GroupBy((key) => key.StartsWith("unity.") || key.StartsWith("UnityGraphicsQuality"))
                 .ToDictionary((g) => g.Key, (g) => g.ToList());
@@ -352,7 +333,6 @@ namespace Meryel.UnityCodeAssist.Editor.Preferences
             string normalizedFileName = unsafeFileName.Trim().Normalize(NormalizationForm.FormD);
             StringBuilder stringBuilder = new StringBuilder();
 
-            // We need to use a TextElementEmumerator in order to support UTF16 characters that may take up more than one char(case 1169358)
             TextElementEnumerator charEnum = StringInfo.GetTextElementEnumerator(normalizedFileName);
             while (charEnum.MoveNext())
             {

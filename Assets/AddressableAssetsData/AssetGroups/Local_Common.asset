@@ -491,6 +491,12 @@ MonoBehaviour:
     - audio.footstep
     - type.audio
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 96f77f673d2f56144b20da8f21761dc0
+    m_Address: audio.footstep.catalog
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - type.data
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 97ee5f63adf8c994caf9b8d87633fe0a
     m_Address: player.data
     m_ReadOnly: 0
@@ -517,6 +523,12 @@ MonoBehaviour:
     m_SerializedLabels:
     - type.data
     - type.match
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 99c9720ab356a0642a771bea13969a05
+    m_Address: scene.example
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - type.scene
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 9b8e97d310b3567418f133f0196e93fd
     m_Address: animation.player.crouch.idle

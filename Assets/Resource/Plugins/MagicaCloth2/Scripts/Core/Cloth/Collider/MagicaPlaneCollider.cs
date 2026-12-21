@@ -6,12 +6,6 @@ using UnityEngine;
 
 namespace MagicaCloth2
 {
-    /// <summary>
-    /// Planeコライダーコンポーネント
-    /// Y軸方向に対する無限平面
-    /// Plane Collider.
-    /// Infinite plane for the Y-axis direction.
-    /// </summary>
     [AddComponentMenu("MagicaCloth2/MagicaPlaneCollider")]
     [HelpURL("https://magicasoft.jp/en/mc2_planecollidercomponent/")]
     public class MagicaPlaneCollider : ColliderComponent

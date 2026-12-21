@@ -13,10 +13,8 @@ namespace MagicaCloth2
         {
             EditorGUI.BeginProperty(position, label, property);
 
-            // サイズ
             float lineHight = EditorGUIUtility.singleLineHeight;
 
-            // 子のフィールドをインデントしない 
             var indent = EditorGUI.indentLevel;
             EditorGUI.indentLevel = 0;
 
@@ -24,28 +22,22 @@ namespace MagicaCloth2
             var versionProperty = property.FindPropertyRelative("version");
             var resultProperty = property.FindPropertyRelative("buildResult.result");
 
-            // テキスト幅調整
             EditorGUIUtility.labelWidth = position.width;
 
-            // build Id
             string buildId = string.IsNullOrEmpty(buildIdProperty.stringValue) ? "(Empty)" : buildIdProperty.stringValue;
             EditorGUI.PrefixLabel(position, GUIUtility.GetControlID(FocusType.Passive), new GUIContent(buildId));
             position.y += lineHight;
 
-            // インデント＋１
             EditorGUI.indentLevel = indent + 1;
 
-            // result
             Define.Result ret = (Define.Result)resultProperty.enumValueIndex;
             var result = new ResultCode(ret);
             if (result.IsFaild() == false)
             {
-                // バージョン確認
                 if (versionProperty.intValue != Define.System.LatestPreBuildVersion)
                     result.SetError(Define.Result.PreBuildData_VersionMismatch);
             }
 
-            // result text
             var backColor = GUI.color;
             if (result.IsSuccess())
             {
@@ -59,7 +51,6 @@ namespace MagicaCloth2
             }
             GUI.color = backColor;
 
-            // インデントを元通りに戻します
             EditorGUI.indentLevel = indent;
 
             EditorGUI.EndProperty();

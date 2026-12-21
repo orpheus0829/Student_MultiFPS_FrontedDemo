@@ -9,12 +9,12 @@ namespace MagicaCloth2
     [System.Serializable]
     public class TransformRecordSerializeData : ITransform
     {
-        public Transform transform; // 利用しないが念の為に記録
+        public Transform transform;
         public Vector3 localPosition;
         public Quaternion localRotation;
         public Vector3 position;
         public Quaternion rotation;
-        public Vector3 scale; // lossy scale
+        public Vector3 scale;
         public Matrix4x4 localToWorldMatrix;
         public Matrix4x4 worldToLocalMatrix;
 
@@ -36,7 +36,6 @@ namespace MagicaCloth2
         {
             Debug.Assert(tr != null);
 
-            // 座標系のみ復元する
             tr.localPosition = localPosition;
             tr.localRotation = localRotation;
             tr.position = position;
@@ -59,7 +58,6 @@ namespace MagicaCloth2
         {
             int hash = 0;
 
-            // ローカル姿勢のみ
             hash += localPosition.GetHashCode();
             hash += localRotation.GetHashCode();
 

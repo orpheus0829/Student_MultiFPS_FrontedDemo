@@ -12,17 +12,6 @@ namespace MagicaCloth2
 {
     public static class JobUtility
     {
-        //=========================================================================================
-        /// <summary>
-        /// 配列をValueで埋めるジョブを発行します
-        /// ジェネリック型ジョブは明示的に型を<T>で指定する必要があるため型ごとに関数が発生します
-        /// </summary>
-        /// <typeparam name="T"></typeparam>
-        /// <param name="array"></param>
-        /// <param name="length"></param>
-        /// <param name="value"></param>
-        /// <param name="dependsOn"></param>
-        /// <returns></returns>
         public static JobHandle Fill(NativeArray<int> array, int length, int value, JobHandle dependsOn = new JobHandle())
         {
             var job = new FillJob<int>() { value = value, array = array, };
@@ -86,17 +75,6 @@ namespace MagicaCloth2
             }
         }
 
-        /// <summary>
-        /// 配列をValueで埋めるジョブを発行します(startIndexあり)
-        /// ジェネリック型ジョブは明示的に型を<T>で指定する必要があるため型ごとに関数が発生します
-        /// </summary>
-        /// <typeparam name="T"></typeparam>
-        /// <param name="array"></param>
-        /// <param name="startIndex"></param>
-        /// <param name="length"></param>
-        /// <param name="value"></param>
-        /// <param name="dependsOn"></param>
-        /// <returns></returns>
         public static JobHandle Fill(NativeArray<int> array, int startIndex, int length, int value, JobHandle dependsOn = new JobHandle())
         {
             var job = new FillJob2<int>() { value = value, startIndex = startIndex, array = array, };
@@ -139,14 +117,6 @@ namespace MagicaCloth2
             }
         }
 
-        //=========================================================================================
-        /// <summary>
-        /// 配列に連番を格納するジョブを発行します
-        /// </summary>
-        /// <param name="array"></param>
-        /// <param name="length"></param>
-        /// <param name="dependsOn"></param>
-        /// <returns></returns>
         public static JobHandle SerialNumber(NativeArray<int> array, int length, JobHandle dependsOn = new JobHandle())
         {
             var job = new SerialNumberJob()
@@ -178,16 +148,6 @@ namespace MagicaCloth2
             }
         }
 
-        //=========================================================================================
-        /// <summary>
-        /// NativeHashSetのキーをNativeListに変換するジョブを発行します
-        /// ジェネリック型ジョブは明示的に型を<T>で指定する必要があるため型ごとに関数が発生します
-        /// </summary>
-        /// <typeparam name="T"></typeparam>
-        /// <param name="hashSet"></param>
-        /// <param name="list"></param>
-        /// <param name="dependsOn"></param>
-        /// <returns></returns>
         public static JobHandle ConvertHashSetToNativeList(NativeParallelHashSet<int> hashSet, NativeList<int> list, JobHandle dependsOn = new JobHandle())
         {
             var job = new ConvertHashSetToListJob<int>() { hashSet = hashSet, list = list, };
@@ -211,24 +171,12 @@ namespace MagicaCloth2
             }
         }
 
-        //=========================================================================================
 #if false
-        /// <summary>
-        /// NativeMultiHashMapのキーをNativeListに変換するジョブを発行する
-        /// ジェネリック型ジョブは明示的に型を<T>で指定する必要があるため型ごとに関数が発生します
-        /// </summary>
-        /// <typeparam name="T"></typeparam>
-        /// <typeparam name="U"></typeparam>
-        /// <param name="hashMap"></param>
-        /// <param name="keyList"></param>
-        /// <param name="dependsOn"></param>
-        /// <returns></returns>
         public static JobHandle ConvertMultiHashMapKeyToNativeList(
             NativeParallelMultiHashMap<int2, int> hashMap,
             NativeList<int2> keyList,
             JobHandle dependsOn = new JobHandle())
         {
-            // todo:この処理は重い
             var job = new ConvertMultiHashMapKeyToListJob<int2, int>()
             {
                 hashMap = hashMap,
@@ -247,9 +195,8 @@ namespace MagicaCloth2
 
             public void Execute()
             {
-                var keySet = new NativeParallelHashSet<T>(hashMap.Count(), Allocator.Temp); // ここが問題となる可能性がある(unity2023.1.5事件)
-                var keyArray = hashMap.GetKeyArray(Allocator.Temp); // ここが問題となる可能性がある(unity2023.1.5事件)
-                // GetKeyArray()の結果はキーが重複しまた順不同なので注意！
+                var keySet = new NativeParallelHashSet<T>(hashMap.Count(), Allocator.Temp);
+                var keyArray = hashMap.GetKeyArray(Allocator.Temp);
                 for (int i = 0; i < keyArray.Length; i++)
                     keySet.Add(keyArray[i]);
 
@@ -259,15 +206,6 @@ namespace MagicaCloth2
         }
 #endif
 
-        //=========================================================================================
-        /// <summary>
-        /// NativeHashSetの内容をNativeListに変換するジョブを発行する
-        /// ジェネリック型ジョブは明示的に型を<T>で指定する必要があるため型ごとに関数が発生します
-        /// </summary>
-        /// <param name="hashSet"></param>
-        /// <param name="keyList"></param>
-        /// <param name="dependsOn"></param>
-        /// <returns></returns>
         public static JobHandle ConvertHashSetKeyToNativeList(
             NativeParallelHashSet<int2> hashSet,
             NativeList<int2> keyList,
@@ -296,21 +234,11 @@ namespace MagicaCloth2
 
             public void Execute()
             {
-                // 順不同なので注意！
                 foreach (var key in hashSet)
                     list.Add(key);
             }
         }
 
-        //=========================================================================================
-        /// <summary>
-        /// AABBを計算して返すジョブを発行する(NativeArray)
-        /// </summary>
-        /// <param name="positions"></param>
-        /// <param name="length"></param>
-        /// <param name="outAABB"></param>
-        /// <param name="dependsOn"></param>
-        /// <returns></returns>
         public static JobHandle CalcAABB(NativeArray<float3> positions, int length, NativeReference<AABB> outAABB, JobHandle dependsOn = new JobHandle())
         {
             var job = new CalcAABBJob()
@@ -333,13 +261,6 @@ namespace MagicaCloth2
             job.Run();
         }
 
-        /// <summary>
-        /// AABBを計算して返すジョブを発行する(NativeList)
-        /// </summary>
-        /// <param name="positions"></param>
-        /// <param name="outAABB"></param>
-        /// <param name="dependsOn"></param>
-        /// <returns></returns>
         public static JobHandle CalcAABB(NativeList<float3> positions, NativeReference<AABB> outAABB, JobHandle dependsOn = new JobHandle())
         {
             var job = new CalcAABBDeferJob()
@@ -397,8 +318,6 @@ namespace MagicaCloth2
                 return new AABB();
             }
 
-            //float3 min = 0;
-            //float3 max = 0;
             float3 min = float.MaxValue;
             float3 max = float.MinValue;
 
@@ -413,17 +332,6 @@ namespace MagicaCloth2
             return aabb;
         }
 
-        //=========================================================================================
-        /// <summary>
-        /// スフィアマッピングを行いUVを算出するジョブを発行する
-        /// このUVは接線計算用でありテクスチャ用ではないので注意！
-        /// </summary>
-        /// <param name="positions"></param>
-        /// <param name="length"></param>
-        /// <param name="aabb"></param>
-        /// <param name="outUVs"></param>
-        /// <param name="dependsOn"></param>
-        /// <returns></returns>
         public static JobHandle CalcUVWithSphereMapping(NativeArray<float3> positions, int length, NativeReference<AABB> aabb, NativeArray<float2> outUVs, JobHandle dependsOn = new JobHandle())
         {
             var job = new CalcUVJob()
@@ -459,7 +367,6 @@ namespace MagicaCloth2
 
             public void Execute(int index)
             {
-                // 中心位置からのスフィアマッピング
                 float3 lv = positions[index] - aabb.Value.Center;
                 lv = math.normalize(lv);
 
@@ -469,48 +376,36 @@ namespace MagicaCloth2
                 float v = math.dot(math.up(), lv);
                 v = math.clamp(math.unlerp(1.0f, -1.0f, v), 0.0f, 1.0f);
 
-                //float2 uv = new float2(u, v); // こちらは横方向ベースになる
-                float2 uv = new float2(v, u); // こちらは縦方向ベースになる
+                float2 uv = new float2(v, u);
 
 #if false
                 float len = math.length(lv);
-                float add = index * 0.001234f; // UVを微妙にずらすための加算値
+                float add = index * 0.001234f;
                 uv += len * 0.01f + add;
 #endif
 #if false
-                //float len = math.length(lv);
-                float add = index * 0.0001234f; // UVを微妙にずらすための加算値
-                //uv += len * 0.1f + add;
+                float add = index * 0.0001234f;
                 uv += add;
 #endif
 #if true
-                // 方向ベクトル上に同じUVが生成されてしまうのを避けるためUVに距離を加算してずらす
-                float add = index * 0.0001234f; // UVを微妙にずらすための加算値
+                float add = index * 0.0001234f;
 
-                // 頂点間のUVの間隔を広めに取り、同じUVが発生しないようにインデックスを使い微妙に値をずらす
                 uv = uv * 10.0f + add;
 #endif
 
-                //Debug.Log($"[{index}] {uv}");
                 uvs[index] = uv;
             }
         }
 
-        //=========================================================================================
-        /// <summary>
-        /// intデータを加算して新しい領域にコピーする
-        /// </summary>
         [BurstCompile]
         public struct AddIntDataCopyJob : IJobParallelFor
         {
             public int dstOffset;
             public int addData;
 
-            // src
             [Unity.Collections.ReadOnly]
             public NativeArray<int> srcData;
 
-            // dst
             [NativeDisableParallelForRestriction]
             [Unity.Collections.WriteOnly]
             public NativeArray<int> dstData;
@@ -524,20 +419,15 @@ namespace MagicaCloth2
             }
         }
 
-        /// <summary>
-        /// int2データを加算して新しい領域にコピーする
-        /// </summary>
         [BurstCompile]
         public struct AddInt2DataCopyJob : IJobParallelFor
         {
             public int dstOffset;
             public int2 addData;
 
-            // src
             [Unity.Collections.ReadOnly]
             public NativeArray<int2> srcData;
 
-            // dst
             [NativeDisableParallelForRestriction]
             [Unity.Collections.WriteOnly]
             public NativeArray<int2> dstData;
@@ -551,20 +441,15 @@ namespace MagicaCloth2
             }
         }
 
-        /// <summary>
-        /// int3データを加算して新しい領域にコピーする
-        /// </summary>
         [BurstCompile]
         public struct AddInt3DataCopyJob : IJobParallelFor
         {
             public int dstOffset;
             public int3 addData;
 
-            // src
             [Unity.Collections.ReadOnly]
             public NativeArray<int3> srcData;
 
-            // dst
             [NativeDisableParallelForRestriction]
             [Unity.Collections.WriteOnly]
             public NativeArray<int3> dstData;
@@ -578,15 +463,6 @@ namespace MagicaCloth2
             }
         }
 
-        //=========================================================================================
-        /// <summary>
-        /// 座標を変換するジョブを発行します
-        /// </summary>
-        /// <param name="positions"></param>
-        /// <param name="length"></param>
-        /// <param name="toM"></param>
-        /// <param name="dependsOn"></param>
-        /// <returns></returns>
         public static JobHandle TransformPosition(NativeArray<float3> positions, int length, in float4x4 toM, JobHandle dependsOn = new JobHandle())
         {
             var job = new TransformPositionJob() { toM = toM, positions = positions, };
@@ -638,13 +514,6 @@ namespace MagicaCloth2
             }
         }
 
-        //=========================================================================================
-        /// <summary>
-        /// スタートインデックス＋データ数とデータの２つの配列からHashMapを構築して返す
-        /// </summary>
-        /// <param name="indexArray"></param>
-        /// <param name="dataArray"></param>
-        /// <returns></returns>
         public static NativeParallelMultiHashMap<int, ushort> ToNativeMultiHashMap(in NativeArray<uint> indexArray, in NativeArray<ushort> dataArray)
         {
             var map = new NativeParallelMultiHashMap<int, ushort>(dataArray.Length, Allocator.Persistent);
@@ -687,13 +556,6 @@ namespace MagicaCloth2
             }
         }
 
-        //=========================================================================================
-        /// <summary>
-        /// NativeReferenceをクリアするジョブを発行する
-        /// </summary>
-        /// <param name="reference"></param>
-        /// <param name="jobHandle"></param>
-        /// <returns></returns>
         public static JobHandle ClearReference(NativeReference<int> reference, JobHandle jobHandle)
         {
             var job = new ClearReferenceJob()

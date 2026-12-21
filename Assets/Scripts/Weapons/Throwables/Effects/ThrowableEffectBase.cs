@@ -640,7 +640,6 @@ public abstract class ThrowableEffectBase : MonoBehaviour, IThrowableEffect
         {
             return;
         }
-        // 只记录真正的引爆时刻，避免模拟碰撞与引线各引爆一次。
         GameplaySimulationContext simulation = GameplaySimulation.GetContext(this);
         if (simulation != null && !simulation.UsesLegacyTiming &&
             !GameplaySimulation.BeginStep(this, nameof(DetonateNow))) return;
@@ -700,7 +699,6 @@ public abstract class ThrowableEffectBase : MonoBehaviour, IThrowableEffect
         ContactPoint contact = collision.GetContact(0);
         Vector3 normal = contact.normal;
         Vector3 incomingRelativeVelocity = collision.relativeVelocity;
-        // 法线保持表面朝外方向，将相对速度统一为进入碰撞面的方向。
         if (Vector3.Dot(incomingRelativeVelocity, normal) > 0f)
         {
             incomingRelativeVelocity = -incomingRelativeVelocity;

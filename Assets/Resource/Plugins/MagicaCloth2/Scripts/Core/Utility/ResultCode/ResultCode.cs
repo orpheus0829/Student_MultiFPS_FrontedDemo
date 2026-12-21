@@ -6,18 +6,12 @@ using UnityEngine;
 
 namespace MagicaCloth2
 {
-    /// <summary>
-    /// 様々な処理の結果
-    /// </summary>
     [System.Serializable]
     public struct ResultCode
     {
         [SerializeField]
         volatile Define.Result result;
 
-        /// <summary>
-        /// 警告：警告は１つのみ保持
-        /// </summary>
         [SerializeField]
         volatile Define.Result warning;
 
@@ -114,10 +108,6 @@ namespace MagicaCloth2
             return $"({(int)warning}) {warning}";
         }
 
-        /// <summary>
-        /// 結果コードに対する追加情報を取得する。ない場合はnullが返る。
-        /// </summary>
-        /// <returns></returns>
         public string GetResultInformation()
         {
             switch (result)

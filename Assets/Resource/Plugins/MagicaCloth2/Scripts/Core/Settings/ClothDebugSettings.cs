@@ -7,9 +7,6 @@ using UnityEngine;
 
 namespace MagicaCloth2
 {
-    /// <summary>
-    /// クロスのデバッグ表示設定
-    /// </summary>
     [System.Serializable]
     public class ClothDebugSettings
     {
@@ -20,9 +17,6 @@ namespace MagicaCloth2
             All,
         }
 
-        //=====================================================================
-        // ■公開するもの
-        //=====================================================================
         public bool enable = false;
         public bool ztest = false;
         public bool position = true;
@@ -37,12 +31,7 @@ namespace MagicaCloth2
         public bool inertiaCenter = true;
         public bool customSkinningBone = true;
 
-        //=====================================================================
-        // ■デバッグ用
-        //=====================================================================
 #if MC2_DEBUG
-        //[Space]
-        //[Header("[MC2_DEBUG]")]
         [Header("<<< MC2_DEBUG >>>")]
         [Range(0.003f, 0.1f)]
         public float pointSize = 0.01f;
@@ -54,8 +43,6 @@ namespace MagicaCloth2
         public bool friction = false;
         public bool staticFriction = false;
         public bool attribute = false;
-        //public bool verticalDistanceConstraint = false;
-        //public bool horizontalDistanceConstraint = false;
         public bool collisionNormal = false;
         public bool cellCube = false;
         public bool baseLinePos = false;
@@ -65,7 +52,6 @@ namespace MagicaCloth2
         public int triangleMaxIndex = 100000;
 #endif
 
-        //=========================================================================================
         public bool CheckParticleDrawing(int index)
         {
 #if MC2_DEBUG
@@ -102,11 +88,11 @@ namespace MagicaCloth2
 #endif
         }
 
-        public float GetLineSize() => 0.05f; // 固定
+        public float GetLineSize() => 0.05f;
 
-        public float GetInertiaCenterRadius() => 0.01f; // 固定
+        public float GetInertiaCenterRadius() => 0.01f;
 
-        public float GetCustomSkinningRadius() => 0.02f; // 固定
+        public float GetCustomSkinningRadius() => 0.02f;
 
         public bool IsReferOldPos()
         {

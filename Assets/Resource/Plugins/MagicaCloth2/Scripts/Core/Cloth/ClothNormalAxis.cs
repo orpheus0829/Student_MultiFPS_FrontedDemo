@@ -5,10 +5,6 @@ using UnityEngine;
 
 namespace MagicaCloth2
 {
-    /// <summary>
-    /// Axis to use as normal.
-    /// 法線として利用する軸
-    /// </summary>
     public enum ClothNormalAxis
     {
         [InspectorName("Right (red)")]

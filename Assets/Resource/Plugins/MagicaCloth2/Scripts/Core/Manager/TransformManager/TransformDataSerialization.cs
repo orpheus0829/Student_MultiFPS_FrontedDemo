@@ -10,9 +10,6 @@ namespace MagicaCloth2
 {
     public partial class TransformData
     {
-        /// <summary>
-        /// PreBuildの共有部分保存データ
-        /// </summary>
         [System.Serializable]
         public class ShareSerializationData
         {
@@ -58,10 +55,6 @@ namespace MagicaCloth2
             return tdata;
         }
 
-        //=========================================================================================
-        /// <summary>
-        /// PreBuild固有部分の保存データ
-        /// </summary>
         [System.Serializable]
         public class UniqueSerializationData : ITransform
         {

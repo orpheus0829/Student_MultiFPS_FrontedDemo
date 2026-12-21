@@ -136,10 +136,8 @@ namespace KINEMATION.FPSAnimationPack.Scripts.Weapon
             characterAnimator.runtimeAnimatorController = weaponSettings.characterController;
             recoilAnimation.Init(weaponSettings.recoilAnimData, weaponSettings.fireRate, fireMode);
             
-            // Reset the default pose to idle.
             characterAnimator.Play(IDLE, -1, 0f);
 
-            // Play the equip animation.
             if (weaponSettings.hasEquipOverride)
             {
                 characterAnimator.Play("IKMovement", -1, 0f);
@@ -147,7 +145,6 @@ namespace KINEMATION.FPSAnimationPack.Scripts.Weapon
                 return;
             }
             
-            // Play the curve-based equipping animation.
             characterAnimator.Play(EQUIP, -1, 0f);
         }
 

@@ -7,34 +7,16 @@ using Unity.Mathematics;
 
 namespace MagicaCloth2
 {
-    /// <summary>
-    /// Nativeバッファへのインターロック書き込み制御関連
-    /// </summary>
     public static class InterlockUtility
     {
-        /// <summary>
-        /// 固定小数点への変換倍率
-        /// </summary>
         internal const int ToFixed = 1000000;
 
-        /// <summary>
-        /// 少数への復元倍率
-        /// </summary>
         internal const float ToFloat = 0.000001f;
 
-        //=========================================================================================
-        /// <summary>
-        /// 集計バッファの指定インデックスにfloat3を固定小数点として加算しカウンタをインクリメントする
-        /// </summary>
-        /// <param name="index"></param>
-        /// <param name="add"></param>
-        /// <param name="cntPt"></param>
-        /// <param name="sumPt"></param>
         unsafe internal static void AddFloat3(int index, float3 add, int* cntPt, int* sumPt)
         {
             Interlocked.Increment(ref cntPt[index]);
             int3 iadd = (int3)(add * ToFixed);
-            //Debug.Log($"InterlockAdd [{index}]:{iadd}");
             index *= 3;
             for (int i = 0; i < 3; i++, index++)
             {
@@ -43,12 +25,6 @@ namespace MagicaCloth2
             }
         }
 
-        /// <summary>
-        /// 集計バッファの指定インデックスにfloat3を固定小数点として加算する（カウントは操作しない）
-        /// </summary>
-        /// <param name="index"></param>
-        /// <param name="add"></param>
-        /// <param name="sumPt"></param>
         unsafe internal static void AddFloat3(int index, float3 add, int* sumPt)
         {
             int3 iadd = (int3)(add * ToFixed);
@@ -83,11 +59,9 @@ namespace MagicaCloth2
 
             int dataIndex = index * 3;
 
-            // 集計
             float3 add = new float3(sumPt[dataIndex], sumPt[dataIndex + 1], sumPt[dataIndex + 2]);
             add /= count;
 
-            // データは固定小数点なので戻す
             add *= ToFloat;
 
             return add;
@@ -99,7 +73,6 @@ namespace MagicaCloth2
             int dataIndex = index * 3;
             float3 v = new float3(vecPt[dataIndex], vecPt[dataIndex + 1], vecPt[dataIndex + 2]);
 
-            // データは固定小数点なので戻す
             v *= ToFloat;
 
             return v;

@@ -25,7 +25,7 @@ public static class MatchContentConfigurator
         "Assets/Prefabs/Gameplay/SpawnProtectionBubble.prefab";
     public const string BattleField1ScenePath = "Assets/A_Scenes/BattleField1.unity";
     private const string BattleField1NavigationDataPath =
-        "Assets/A_Scenes/example/NavMesh-AI 复活区域.asset";
+        "Assets/A_Scenes/BattleField1/NavMesh-地图导航.asset";
     private const string MapNavigationName = "地图导航";
     private static readonly string[] AdditionalBattlefieldNames =
     {

@@ -10,13 +10,9 @@ using UnityEngine;
 
 namespace MagicaCloth2
 {
-    /// <summary>
-    /// クロスコンポーネントのギズモ表示
-    /// </summary>
     public static class ClothEditorUtility
     {
         public static readonly Color MovePointColor = new Color(0.8f, 0.8f, 0.8f, 0.8f);
-        //public static readonly Color MovePointColor = Color.white;
         public static readonly Color FixedPointColor = new Color(1.0f, 0.0f, 0.0f, 0.8f);
         public static readonly Color InvalidPointColor = new Color(0.0f, 0.0f, 0.0f, 0.8f);
         public static readonly Color AngleLimitConeColor = new Color(0.0f, 0.349f, 0.725f, 0.325f);
@@ -27,20 +23,15 @@ namespace MagicaCloth2
         public static readonly Color LineColor = Color.cyan;
         public static readonly Color SkininngLine = Color.yellow;
 
-        /// <summary>
-        /// クロスペイント時のギズモ表示設定
-        /// </summary>
         internal static readonly ClothDebugSettings PaintSettings = new ClothDebugSettings()
         {
             enable = true,
             position = false,
             collider = false,
-            //basicShape = true,
             animatedShape = true,
         };
 
 
-        //=========================================================================================
         static List<Vector3> positionBuffer0 = new List<Vector3>(1024);
         static List<Vector3> positionBuffer1 = new List<Vector3>(1024);
         static List<Vector3> positionBuffer2 = new List<Vector3>(1024);
@@ -48,13 +39,6 @@ namespace MagicaCloth2
         static List<int> segmentBuffer1 = new List<int>(2048);
         static List<int> segmentBuffer2 = new List<int>(2048);
 
-        //=========================================================================================
-        /// <summary>
-        /// 編集時のクロスデータの表示（すべてHandlesクラスで描画）
-        /// </summary>
-        /// <param name="editMesh"></param>
-        /// <param name="drawSettings"></param>
-        /// <param name="painting">頂点ペイント中はtrue</param>
         public static void DrawClothEditor(VirtualMeshContainer editMeshContainer, ClothDebugSettings drawSettings, ClothSerializeData serializeData, bool selected, bool direction, bool painting)
         {
             if (editMeshContainer == null || editMeshContainer.shareVirtualMesh == null || editMeshContainer.shareVirtualMesh.IsSuccess == false)
@@ -63,13 +47,11 @@ namespace MagicaCloth2
             if (drawSettings.enable == false || serializeData == null)
                 return;
 
-            // シーンカメラ
             var scam = SceneView.currentDrawingSceneView != null ? SceneView.currentDrawingSceneView.camera : null;
             if (scam == null)
                 return;
             var crot = scam.transform.rotation;
 
-            // 座標空間に合わせる
             var editMesh = editMeshContainer.shareVirtualMesh;
             var t = editMeshContainer.GetCenterTransform();
             if (t == null)
@@ -79,18 +61,16 @@ namespace MagicaCloth2
             Handles.lighting = true;
             Handles.matrix = t.localToWorldMatrix;
 
-            // シーンカメラ回転をローカル空間へ変換する
             crot = Quaternion.Inverse(t.rotation) * crot;
 
             int vcnt = editMesh.VertexCount;
             float worldToLocalScale = 1.0f / t.lossyScale.x;
             float drawPointSize = drawSettings.GetPointSize() * worldToLocalScale;
             float drawLineSize = drawSettings.GetLineSize() * worldToLocalScale;
-            float3 cdir = crot * Vector3.forward; // ローカルカメラ方向
+            float3 cdir = crot * Vector3.forward;
 
             float colorScale = selected ? 1.0f : 0.5f;
 
-            // position
             if (drawSettings.position || drawSettings.animatedPosition)
             {
                 using var pointList = new NativeList<ClothPainter.Point>(vcnt, Allocator.TempJob);
@@ -108,10 +88,8 @@ namespace MagicaCloth2
                 }
                 if (pointList.Length > 0)
                 {
-                    // カメラ距離でソート
                     ClothPainter.CalcPointCameraDistance(editMesh.localPositions.GetNativeArray(), 0, t.localToWorldMatrix, scam.transform.position, pointList);
 
-                    // 描画
                     int cnt = pointList.Length;
                     for (int i = 0; i < cnt; i++)
                     {
@@ -124,12 +102,10 @@ namespace MagicaCloth2
                         else if (attr.IsMove()) col = MovePointColor;
                         GizmoUtility.SetColor(col * colorScale, true);
 
-                        // radius
                         float depth = editMesh.vertexDepths[p.vindex];
                         var pos = editMesh.localPositions[p.vindex];
                         if (attr.IsDisableCollision())
                         {
-                            // コリジョン無効は固定サイズワイヤーフレーム表示
                             GizmoUtility.DrawSimpleWireSphere(pos, 0.01f, crot, true);
                         }
                         else
@@ -142,7 +118,6 @@ namespace MagicaCloth2
                 }
             }
 
-            // animated shape / shape
             if (drawSettings.animatedShape || drawSettings.shape)
             {
                 positionBuffer0.Clear();
@@ -161,17 +136,7 @@ namespace MagicaCloth2
 
                     int3 tri = editMesh.triangles[i];
 
-                    // attribute
-                    //if (drawSettings.animatedShape == false)
-                    //{
-                    //    var attr0 = editMesh.attributes[tri.x];
-                    //    var attr1 = editMesh.attributes[tri.y];
-                    //    var attr2 = editMesh.attributes[tri.y];
-                    //    if (attr0.IsInvalid() || attr1.IsInvalid() || attr2.IsInvalid())
-                    //        continue;
-                    //}
 
-                    // 方向性
                     if (direction)
                     {
                         var tn = MathUtility.TriangleNormal(editMesh.localPositions[tri.x], editMesh.localPositions[tri.y], editMesh.localPositions[tri.z]);
@@ -195,14 +160,6 @@ namespace MagicaCloth2
                 {
                     int2 line = editMesh.lines[i];
 
-                    // attribute
-                    //if (drawSettings.animatedShape == false)
-                    //{
-                    //    var attr0 = editMesh.attributes[line.x];
-                    //    var attr1 = editMesh.attributes[line.y];
-                    //    if (attr0.IsInvalid() || attr1.IsInvalid())
-                    //        continue;
-                    //}
 
                     segmentBuffer0.Add(line.x);
                     segmentBuffer0.Add(line.y);
@@ -210,7 +167,6 @@ namespace MagicaCloth2
                 Handles.DrawLines(positionBuffer0.ToArray(), segmentBuffer0.ToArray());
             }
 
-            // base line
             if (drawSettings.baseLine && editMesh.BaseLineCount > 0)
             {
                 GizmoUtility.SetColor(new Color(1.0f, 0.27f, 0.0f) * colorScale, true);
@@ -233,7 +189,6 @@ namespace MagicaCloth2
                 }
             }
 
-            // axis
             if (drawSettings.axis != ClothDebugSettings.DebugAxis.None || drawSettings.animatedAxis != ClothDebugSettings.DebugAxis.None)
             {
                 positionBuffer0.Clear();
@@ -248,21 +203,12 @@ namespace MagicaCloth2
                     if (drawSettings.CheckParticleDrawing(i) == false)
                         continue;
 
-                    // attribute
-                    //if (drawSettings.animatedAxis == ClothDebugSettings.DebugAxis.None)
-                    //{
-                    //    var attr = editMesh.attributes[i];
-                    //    if (attr.IsInvalid())
-                    //        continue;
-                    //}
 
                     var pos = editMesh.localPositions[i];
                     var rot = MathUtility.ToRotation(editMesh.localNormals[i], editMesh.localTangents[i]);
 
-                    // 基準軸の変換用ローカル回転
                     float len = drawLineSize;
 
-                    // 基準軸
                     bool xaxis = false, yaxis = false, zaxis = false;
                     if (drawSettings.axis == ClothDebugSettings.DebugAxis.Normal || drawSettings.animatedAxis == ClothDebugSettings.DebugAxis.Normal)
                     {
@@ -330,7 +276,6 @@ namespace MagicaCloth2
                 }
             }
 
-            // depth
             if (drawSettings.depth)
             {
                 for (int i = 0; i < vcnt; i++)
@@ -345,7 +290,6 @@ namespace MagicaCloth2
                 }
             }
 #if MC2_DEBUG
-            // number
             else if (drawSettings.particleNumber || drawSettings.localNumber)
             {
                 for (int i = 0; i < vcnt; i++)
@@ -357,7 +301,6 @@ namespace MagicaCloth2
                     Handles.Label(pos, i.ToString());
                 }
             }
-            // attribute
             else if (drawSettings.attribute)
             {
                 for (int i = 0; i < vcnt; i++)
@@ -370,7 +313,6 @@ namespace MagicaCloth2
                     Handles.Label(pos, $"0x{attr.Value:X2}");
                 }
             }
-            // triangle number
             else if (drawSettings.triangleNumber)
             {
                 int tcnt = editMesh.TriangleCount;
@@ -389,7 +331,6 @@ namespace MagicaCloth2
             }
 #endif
 
-            // inertia center
             if (painting == false && editMesh.CenterFixedPointCount > 0 && drawSettings.inertiaCenter)
             {
                 float3 pos = 0;
@@ -406,7 +347,6 @@ namespace MagicaCloth2
             Handles.matrix = Matrix4x4.identity;
             crot = scam.transform.rotation;
 
-            // custom skinning bone
             if (painting == false && serializeData.customSkinningSetting.enable && drawSettings.customSkinningBone)
             {
                 Handles.color = SkininngLine * colorScale;
@@ -431,7 +371,6 @@ namespace MagicaCloth2
                     }
                 }
 #else
-                // V2
                 for (int i = 0; i < boneList.Count; i++)
                 {
                     var bone1 = boneList[i];
@@ -444,11 +383,6 @@ namespace MagicaCloth2
             }
         }
 
-        /// <summary>
-        /// 実行時のクロスデータの表示（すべてHandlesクラスで描画）
-        /// </summary>
-        /// <param name="cprocess"></param>
-        /// <param name="drawSettings"></param>
         public static void DrawClothRuntime(ClothProcess cprocess, ClothDebugSettings drawSettings, bool selected)
         {
             if (cprocess == null || cprocess.IsValid() == false)
@@ -460,18 +394,15 @@ namespace MagicaCloth2
             if (MagicaManager.Team.ContainsTeamData(cprocess.TeamId) == false)
                 return;
 
-            // プロキシメッシュ
             var proxyMesh = cprocess.ProxyMeshContainer?.shareVirtualMesh;
             if (proxyMesh == null || proxyMesh.IsSuccess == false)
                 return;
 
-            // シーンカメラ
             var scam = SceneView.currentDrawingSceneView != null ? SceneView.currentDrawingSceneView.camera : null;
             if (scam == null)
                 return;
             var crot = scam.transform.rotation;
 
-            // チームデータ
             var tdata = MagicaManager.Team.GetTeamDataRef(cprocess.TeamId);
             var cdata = MagicaManager.Team.centerDataArray[cprocess.TeamId];
             int pcnt = tdata.ParticleCount;
@@ -480,7 +411,6 @@ namespace MagicaCloth2
             float drawPointSize = drawSettings.GetPointSize();
             float drawLineSize = drawSettings.GetLineSize();
 
-            // 座標空間に合わせる
             var t = cprocess.cloth.ClothTransform;
             if (t == null)
                 return;
@@ -492,10 +422,8 @@ namespace MagicaCloth2
             var sim = MagicaManager.Simulation;
             var vm = MagicaManager.VMesh;
 
-            // 座標参照先
             var positionArray = drawSettings.IsReferOldPos() ? sim.oldPosArray : sim.dispPosArray;
 
-            // position
             if (drawSettings.position)
             {
                 using var pointList = new NativeList<ClothPainter.Point>(pcnt, Allocator.TempJob);
@@ -513,10 +441,8 @@ namespace MagicaCloth2
                 }
                 if (pointList.Length > 0)
                 {
-                    // カメラ距離でソート
                     ClothPainter.CalcPointCameraDistance(positionArray.GetNativeArray(), pstart, float4x4.identity, scam.transform.position, pointList);
 
-                    // 描画
                     int cnt = pointList.Length;
                     for (int i = 0; i < cnt; i++)
                     {
@@ -527,7 +453,6 @@ namespace MagicaCloth2
 
                         var attr = vm.attributes[cvindex];
 
-                        // 無効属性は表示しない
                         if (attr.IsInvalid())
                             continue;
 
@@ -536,12 +461,10 @@ namespace MagicaCloth2
                         else if (attr.IsMove()) col = MovePointColor;
                         GizmoUtility.SetColor(col * colorScale, true);
 
-                        // radius
                         float depth = vm.vertexDepths[cvindex];
                         var pos = positionArray[pindex];
                         if (attr.IsDisableCollision())
                         {
-                            // コリジョン無効は固定サイズワイヤーフレーム表示
                             GizmoUtility.DrawSimpleWireSphere(pos, 0.01f, crot, true);
                         }
                         else
@@ -554,7 +477,6 @@ namespace MagicaCloth2
                 }
             }
 
-            // rotation axis / area
             if (drawSettings.axis != ClothDebugSettings.DebugAxis.None)
             {
                 positionBuffer0.Clear();
@@ -572,16 +494,14 @@ namespace MagicaCloth2
                     int pindex = pstart + i;
                     int cvindex = tdata.proxyCommonChunk.startIndex + i;
 
-                    // attribute
                     if (vm.attributes[cvindex].IsInvalid())
                         continue;
 
                     var pos = positionArray[pindex];
-                    var rot = vm.rotations[cvindex]; // 計算済みの前フレームの最終姿勢
+                    var rot = vm.rotations[cvindex];
 
                     float len = drawLineSize;
 
-                    // 基準軸
                     bool xaxis = false, yaxis = false, zaxis = false;
                     if (drawSettings.axis == ClothDebugSettings.DebugAxis.Normal)
                     {
@@ -650,7 +570,6 @@ namespace MagicaCloth2
             }
 
 #if MC2_DEBUG
-            // collision normal
             if (drawSettings.collisionNormal)
             {
                 GizmoUtility.SetColor(Color.yellow * colorScale, true);
@@ -670,7 +589,6 @@ namespace MagicaCloth2
             }
 #endif
 
-            // animated shape
             if (drawSettings.animatedShape)
             {
                 positionBuffer0.Clear();
@@ -678,7 +596,6 @@ namespace MagicaCloth2
                 for (int i = 0; i < pcnt; i++)
                 {
                     positionBuffer0.Add(sim.basePosArray[pstart + i]);
-                    //positionBuffer0.Add(sim.stepBasicPositionBuffer[pstart + i]);
                 }
 
                 GizmoUtility.SetColor(BaseTriangleColor, true);
@@ -691,9 +608,6 @@ namespace MagicaCloth2
                     int tindex = tdata.proxyTriangleChunk.startIndex + i;
                     int3 tri = vm.triangles[tindex];
 
-                    //int3 vtri = tri + tdata.proxyCommonChunk.startIndex;
-                    //if (vm.attributes[vtri.x].IsInvalid() || vm.attributes[vtri.y].IsInvalid() || vm.attributes[vtri.z].IsInvalid())
-                    //    continue;
 
                     segmentBuffer0.Add(tri.x);
                     segmentBuffer0.Add(tri.y);
@@ -716,7 +630,6 @@ namespace MagicaCloth2
                 Handles.DrawLines(positionBuffer0.ToArray(), segmentBuffer0.ToArray());
             }
 
-            // shape
             if (drawSettings.shape)
             {
                 positionBuffer0.Clear();
@@ -770,7 +683,6 @@ namespace MagicaCloth2
                 Handles.DrawLines(positionBuffer0.ToArray(), segmentBuffer0.ToArray());
             }
 
-            // base line
             if (drawSettings.baseLine && proxyMesh.BaseLineCount > 0)
             {
                 GizmoUtility.SetColor(new Color(1.0f, 0.27f, 0.0f) * colorScale, true);
@@ -793,7 +705,6 @@ namespace MagicaCloth2
                 }
             }
 
-            // animated position
             if (drawSettings.animatedPosition)
             {
                 for (int i = 0; i < pcnt; i++)
@@ -803,19 +714,13 @@ namespace MagicaCloth2
 
                     int pindex = tdata.particleChunk.startIndex + i;
 
-                    //int cvindex = tdata.proxyCommonChunk.startIndex + i;
-                    //var attr = vm.attributes[cvindex];
-                    //if (attr.IsInvalid())
-                    //    continue;
 
                     var pos = sim.basePosArray[pindex];
-                    //var pos = sim.stepBasicPositionBuffer[pindex];
                     GizmoUtility.SetColor(Color.cyan * colorScale, true);
                     GizmoUtility.DrawSphere(pos, drawPointSize, true);
                 }
             }
 
-            // animated axis
             if (drawSettings.animatedAxis != ClothDebugSettings.DebugAxis.None)
             {
                 float size = drawLineSize;
@@ -835,16 +740,10 @@ namespace MagicaCloth2
                     int pindex = tdata.particleChunk.startIndex + i;
                     int cvindex = tdata.proxyCommonChunk.startIndex + i;
 
-                    //var attr = vm.attributes[cvindex];
-                    //if (attr.IsInvalid())
-                    //    continue;
 
                     var pos = sim.basePosArray[pindex];
                     var rot = sim.baseRotArray[pindex];
-                    //var pos = sim.stepBasicPositionBuffer[pindex];
-                    //var rot = sim.stepBasicRotationBuffer[pindex];
 
-                    // 基準軸
                     bool xaxis = false, yaxis = false, zaxis = false;
                     if (drawSettings.animatedAxis == ClothDebugSettings.DebugAxis.Normal)
                     {
@@ -913,36 +812,14 @@ namespace MagicaCloth2
             }
 
 #if false
-            // distance constraint
-            //for (int k = 0; k < DistanceConstraint.TypeCount; k++)
             {
-                //bool drawFlag = false;
-                //switch (k)
-                //{
-                //    case DistanceConstraint.Type_Vertical: drawFlag = drawSettings.verticalDistanceConstraint; break;
-                //    case DistanceConstraint.Type_Horizontal: drawFlag = drawSettings.horizontalDistanceConstraint; break;
-                //}
-                //if (drawFlag == false)
-                //    continue;
 
                 var distanceConstraint = sim.distanceConstraint;
-                //var nData = distanceConstraint.nativeData[k];
 
                 var sc = tdata.distanceStartChunk;
                 var dc = tdata.distanceDataChunk;
                 if (sc.IsValid)
                 {
-                    //var col = Color.black;
-                    //switch (k)
-                    //{
-                    //    case DistanceConstraint.Type_Vertical:
-                    //        col = Color.yellow;
-                    //        break;
-                    //    case DistanceConstraint.Type_Horizontal:
-                    //        col = Color.red;
-                    //        break;
-                    //}
-                    //GizmoUtility.SetColor(col * colorScale, true);
 
                     positionBuffer0.Clear();
                     segmentBuffer0.Clear();
@@ -974,7 +851,6 @@ namespace MagicaCloth2
             }
 #endif
 
-            // depth
             if (drawSettings.depth)
             {
                 for (int i = 0; i < pcnt; i++)
@@ -994,13 +870,10 @@ namespace MagicaCloth2
                 }
             }
 #if MC2_DEBUG
-            // number
             else if (drawSettings.particleNumber || drawSettings.localNumber)
             {
                 for (int i = 0; i < pcnt; i++)
                 {
-                    //if (drawSettings.CheckParticleDrawing(i) == false)
-                    //    continue;
 
                     int pindex = tdata.particleChunk.startIndex + i;
                     var pos = positionArray[pindex];
@@ -1010,7 +883,6 @@ namespace MagicaCloth2
                         Handles.Label(pos, i.ToString());
                 }
             }
-            // attribute
             else if (drawSettings.attribute)
             {
                 for (int i = 0; i < pcnt; i++)
@@ -1026,7 +898,6 @@ namespace MagicaCloth2
                     Handles.Label(pos, $"0x{attr.Value:X2}");
                 }
             }
-            // friction
             else if (drawSettings.friction)
             {
                 for (int i = 0; i < pcnt; i++)
@@ -1043,7 +914,6 @@ namespace MagicaCloth2
                         Handles.Label(pos, $"{friction:0.##}");
                 }
             }
-            // static friction
             else if (drawSettings.staticFriction)
             {
                 for (int i = 0; i < pcnt; i++)
@@ -1060,7 +930,6 @@ namespace MagicaCloth2
                         Handles.Label(pos, $"{friction:0.##}");
                 }
             }
-            // triangle number
             else if (drawSettings.triangleNumber)
             {
                 int tcnt = tdata.proxyTriangleChunk.dataLength;
@@ -1078,7 +947,6 @@ namespace MagicaCloth2
                     Handles.Label(cen, i.ToString());
                 }
             }
-            // base line pos
             if (drawSettings.baseLinePos)
             {
                 var col = new Color(1.0f, 0.7f, 0.3f);
@@ -1096,12 +964,9 @@ namespace MagicaCloth2
             }
 #endif
 
-            // 空間を戻す
             Handles.matrix = Matrix4x4.identity;
             crot = scam.transform.rotation;
 
-            // 以下はワールド
-            // custom skinning bone
             if (cprocess.cloth.SerializeData.customSkinningSetting.enable && drawSettings.customSkinningBone)
             {
                 Handles.color = SkininngLine * colorScale;
@@ -1125,7 +990,6 @@ namespace MagicaCloth2
                     }
                 }
 #else
-                // V2
                 for (int i = 0; i < boneList.Count; i++)
                 {
                     var bone1 = boneList[i];
@@ -1138,7 +1002,6 @@ namespace MagicaCloth2
             }
 
 
-            // inertia center
             if (drawSettings.inertiaCenter)
             {
                 var pos = cdata.nowWorldPosition;
@@ -1149,12 +1012,6 @@ namespace MagicaCloth2
             }
 
 #if MC2_DEBUG
-            // cell cube
-            //if (drawSettings.cellCube)
-            //{
-            //    GizmoUtility.SetColor(Color.black * colorScale, true);
-            //    GizmoUtility.DrawWireCube(tdata.cubeWorldCenter, Quaternion.identity, Vector3.one * tdata.cubeSize, true);
-            //}
 #endif
         }
     }

@@ -8,9 +8,6 @@ using UnityEngine;
 
 namespace MagicaCloth2
 {
-    /// <summary>
-    /// 風ゾーン１つの情報
-    /// </summary>
     public struct TeamWindInfo : IValid
     {
         public int windId;
@@ -34,9 +31,6 @@ namespace MagicaCloth2
         }
     }
 
-    /// <summary>
-    /// チームに影響する風ゾーンと移動風の情報
-    /// </summary>
     public struct TeamWindData
     {
         public FixedList128Bytes<TeamWindInfo> windZoneList;
@@ -69,7 +63,6 @@ namespace MagicaCloth2
             int i = oldWindData.IndexOf(windInfo.windId);
             if (i >= 0)
             {
-                // 旧データに存在する場合はtimeを引き継ぐ
                 var oldWindInfo = oldWindData.windZoneList[i];
                 windInfo.time = oldWindInfo.time;
             }
@@ -92,19 +85,6 @@ namespace MagicaCloth2
             movingWind = wdata.movingWind;
         }
 
-        //public void DebugLog(int teamId)
-        //{
-        //    Debug.Log($"TeamWindData:{teamId}, zoneCnt:{ZoneCount}");
-        //    for (int i = 0; i < ZoneCount; i++)
-        //    {
-        //        windZoneList[i].DebugLog();
-        //    }
 
-        //    if (movingWind.IsValid())
-        //    {
-        //        Debug.Log("Moving");
-        //        movingWind.DebugLog();
-        //    }
-        //}
     }
 }

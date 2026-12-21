@@ -15,7 +15,6 @@ using Serilog = Meryel.Serilog;
 namespace Meryel.UnityCodeAssist.Editor
 {
 
-    // copied from Exporter.cs in VSIX
     public static class Cleanup
     {
         public static bool DoCleanup()
@@ -50,7 +49,6 @@ namespace Meryel.UnityCodeAssist.Editor
             if (File.Exists(filePath))
             {
                 Serilog.Log.Debug("Deleting file {File}", filePath);
-                //File.Delete(filePath);
                 DeleteFileAux(filePath);
                 Serilog.Log.Debug("Deleted file {File} {Exists}", filePath, File.Exists(filePath));
             }
@@ -58,7 +56,6 @@ namespace Meryel.UnityCodeAssist.Editor
             if (File.Exists(metaFilePath))
             {
                 Serilog.Log.Debug("Deleting meta file {File}", metaFilePath);
-                //File.Delete(metaFilePath);
                 DeleteFileAux(metaFilePath);
                 Serilog.Log.Debug("Deleted file {File} {Exists}", metaFilePath, File.Exists(metaFilePath));
             }
@@ -81,7 +78,6 @@ namespace Meryel.UnityCodeAssist.Editor
                 if (File.Exists(metaFilePath))
                 {
                     Serilog.Log.Debug("Deleting directory meta file {File}", metaFilePath);
-                    //File.Delete(metaFilePath);
                     DeleteFileAux(metaFilePath);
                     Serilog.Log.Debug("Deleted directory meta file {File} {Exists}", metaFilePath, File.Exists(metaFilePath));
                 }
@@ -104,28 +100,19 @@ namespace Meryel.UnityCodeAssist.Editor
         }
 
 
-        /// <summary>
-        /// Set Everyone Full Control permissions for selected directory
-        /// </summary>
-        /// <param name="dirName"></param>
-        /// <returns></returns>
         static bool SetEveryoneAccessToDirectory(string dirName, out string _lastError)
         {
 
             try
             {
-                // Make sure directory exists
                 if (Directory.Exists(dirName) == false)
                     throw new Exception(string.Format("Directory {0} does not exist, so permissions cannot be set.", dirName));
 
-                // Get directory access info
                 var dinfo = new DirectoryInfo(dirName);
                 var dSecurity = dinfo.GetAccessControl();
 
-                // Add the FileSystemAccessRule to the security settings. 
                 dSecurity.AddAccessRule(new FileSystemAccessRule(new SecurityIdentifier(WellKnownSidType.WorldSid, null), FileSystemRights.FullControl, InheritanceFlags.ObjectInherit | InheritanceFlags.ContainerInherit, PropagationFlags.NoPropagateInherit, AccessControlType.Allow));
 
-                // Set the access control
                 dinfo.SetAccessControl(dSecurity);
 
                 _lastError = String.Format("Everyone FullControl Permissions were set for directory {0}", dirName);
@@ -142,19 +129,6 @@ namespace Meryel.UnityCodeAssist.Editor
 
         }
 
-        /// <summary>
-        /// 
-        /// </summary>
-        /// <param name="solutionDirectory"></param>
-        /// <param name="cs_7_3_orLower"></param>
-        /// <param name="cs_8_0"></param>
-        /// <param name="cs_9_0_orHigher"></param>
-        /// <returns>
-        /// 7 if C# 7.3 or lower,
-        /// 8 if C# 8.0 (.netstandard2.0),
-        /// 9 if C# 9.0 (.netstandard2.1),
-        /// -1 if error
-        /// </returns>
         public static int GetCSharpVersionFromUnityProjectVersionFile(string? solutionDirectory)
         {
             if (string.IsNullOrEmpty(solutionDirectory))
@@ -170,7 +144,6 @@ namespace Meryel.UnityCodeAssist.Editor
             try
             {
                 readText = System.IO.File.ReadAllLines(projectVersionFilePath);
-                // format is m_EditorVersion: 2018.2.0b7
                 string[] versionText = readText[0].Split(' ');
                 version = versionText[1];
             }
@@ -186,8 +159,6 @@ namespace Meryel.UnityCodeAssist.Editor
                 return -1;
             }
 
-            // see my personal notes for Unity version X C# version table
-            // which is at OneNote->ShinSekai->CEPostRelease->UnityCompilerC#VersionTable
 
             if (version.StartsWith("5.") || version.StartsWith("2017.") ||
                 version.StartsWith("2018.") || version.StartsWith("2019.") || version.StartsWith("2020.1."))
@@ -206,7 +177,6 @@ namespace Meryel.UnityCodeAssist.Editor
 
         private static void TakeOwnership(string filename)
         {
-            // Remove read-only attribute
             File.SetAttributes(filename, File.GetAttributes(filename) & ~FileAttributes.ReadOnly);
 
             var security = new FileSecurity();
@@ -220,13 +190,9 @@ namespace Meryel.UnityCodeAssist.Editor
 
         private static void Cleanup1(string destination)
         {
-            // prior to version UCA.v.1.1.9, syncronizerModel and yamlDotNet dll files were located at ProjectPath/Assets/Plugins/CodeAssist/Editor/ExternalReferences/Release/netstandard2.0
-            // with version UCA.v.1.1.9 and newer versions, they are located at ProjectPath/Assets/Plugins/CodeAssist/Editor/ExternalReferences
-            // delete ProjectPath/Assets/Plugins/CodeAssist/Editor/ExternalReferences/Release
             var oldBinariesDirectory = Path.Combine(destination, "Plugins/CodeAssist/Editor/ExternalReferences/Release/netstandard2.0");
             if (Directory.Exists(oldBinariesDirectory))
             {
-                // dont just delete the directory for security reasons, instead delete binary files one by one
 
                 Serilog.Log.Debug("Old binaries directory exists at {Location}", oldBinariesDirectory);
 
@@ -254,15 +220,12 @@ namespace Meryel.UnityCodeAssist.Editor
             DeleteDirectoryAndItsMeta(oldBinariesDirectory2);
 
 
-            // also delete old vsix, it's now renamed as Meryel.UnityCodeAssist.VSIX.vsix
             var oldVsixFilePath = Path.Combine(destination, "Plugins/CodeAssist/UnityCodeAssistVSIX.vsix");
             DeleteFileAndItsMeta(oldVsixFilePath);
         }
 
         private static void Cleanup2(string destination)
         {
-            // with version 1.1.12, dll files has been customized (renamed and changed their namespace) (so that they dont conflict with user's other dll files, if he tries to use them)
-            // delete AsyncIO.dll, and use Meryel.UnityCodeAssist.AsyncIO.dll instead
             var files = new string[]
             {
                 "AsyncIO.dll",
@@ -283,9 +246,7 @@ namespace Meryel.UnityCodeAssist.Editor
 
         private static void Cleanup3(string destination, string solutionDirectory)
         {
-            // as it turns out, .netstandard2.1 does not need system binaries (for C#9.0, unity versions 2021.2 and newer)
 
-            //var cSharpVersion = CommonVS.VSCommonTools.GetCSharpVersionFromUnityProjectVersionFile(solutionDirectory);
             var cSharpVersion = GetCSharpVersionFromUnityProjectVersionFile(solutionDirectory);
             if (cSharpVersion < 9)
                 return;
@@ -310,8 +271,6 @@ namespace Meryel.UnityCodeAssist.Editor
 
         private static void Cleanup4(string destination)
         {
-            // with version 1.2, asset directory moved from Assets/Plugins/CodeAssist to Packages/com.merry-yellow.code-assist
-            // so remove all files from the old directory
 
             var directory = Path.Combine(destination, "Plugins/CodeAssist/Editor");
 
@@ -371,12 +330,6 @@ namespace Meryel.UnityCodeAssist.Editor
 @"FeedbackWindow.cs",
 @"Assister.cs",
 @"AboutWindow.cs",
-//@"TinyJson",
-//@"Preferences",
-//@"Logger",
-//@"Input",
-//@"ExternalReferences",
-//@"EditorCoroutines",
             };
 
             foreach (var c in content)

@@ -14,7 +14,6 @@ namespace MagicaCloth2
 #if MC2_DEBUG
     public static partial class VirtualMeshEditorUtility
     {
-        //=========================================================================================
         static List<Vector3> positionBuffer0 = new List<Vector3>(1024);
         static List<Vector3> positionBuffer1 = new List<Vector3>(1024);
         static List<Vector3> positionBuffer2 = new List<Vector3>(1024);
@@ -22,13 +21,7 @@ namespace MagicaCloth2
         static List<int> segmentBuffer1 = new List<int>(2048);
         static List<int> segmentBuffer2 = new List<int>(2048);
 
-        //=========================================================================================
 
-        /// <summary>
-        /// VirtualMeshのデバッグ表示（編集用）
-        /// </summary>
-        /// <param name="vmesh"></param>
-        /// <param name="debugSettings"></param>
         public static void DrawGizmos(VirtualMeshContainer cmesh, VirtualMeshDebugSettings debugSettings, bool selected, bool useHandles)
         {
             if (debugSettings.enable == false)
@@ -63,12 +56,6 @@ namespace MagicaCloth2
         }
 
 
-        /// <summary>
-        /// Proxy/Mappingメッシュのデバッグ表示（ランタイム用）
-        /// </summary>
-        /// <param name="cprocess"></param>
-        /// <param name="vmesh"></param>
-        /// <param name="debugSettings"></param>
         public static void DrawRuntimeGizmos(ClothProcess cprocess, bool isMapping, VirtualMeshContainer cmesh, VirtualMeshDebugSettings debugSettings, bool selected, bool useHandles)
         {
             if (cprocess == null || cprocess.IsValid() == false)
@@ -87,13 +74,11 @@ namespace MagicaCloth2
             if (t == null)
                 return;
 
-            // チームデータ
             ref var tdata = ref MagicaManager.Team.GetTeamDataRef(cprocess.TeamId);
 
             var tm = MagicaManager.Team;
             var vm = MagicaManager.VMesh;
 
-            // メッシュタイプにより参照するデータを切り替える
             var vmesh = cmesh.shareVirtualMesh;
             var attributes = vmesh.IsMapping ? vm.mappingAttributes : vm.attributes;
             var positions = vmesh.IsMapping ? vm.mappingPositions : vm.positions;
@@ -146,7 +131,6 @@ namespace MagicaCloth2
             NativeArray<float2> uvs
             )
         {
-            // 座標空間に合わせる
             if (isLocal)
             {
                 Handles.matrix = center.localToWorldMatrix;
@@ -159,16 +143,13 @@ namespace MagicaCloth2
                 Gizmos.matrix = Matrix4x4.identity;
             }
 
-            // シーンカメラ
             var scam = SceneView.currentDrawingSceneView?.camera;
             if (scam == null)
                 return;
             quaternion camRot = scam.transform.rotation;
-            //quaternion invCamRot = math.inverse(camRot);
             var vmesh = cmesh.shareVirtualMesh;
             int vcnt = vmesh.VertexCount;
 
-            // 表示スケール調整
             var scl = isLocal ? 1.0f / (center.lossyScale.magnitude / 1.7305f) : 1.0f;
             var drawPointSize = debugSettings.pointSize * scl;
             float drawAxisSize = debugSettings.lineSize * scl;
@@ -177,7 +158,6 @@ namespace MagicaCloth2
             bool hasUv = uvs.IsCreated && uvs.Length > 0;
             float colorScale = selected ? 1 : 0.5f;
 
-            // position
             if (debugSettings.position)
             {
                 for (int i = 0; i < vcnt; i++)
@@ -196,7 +176,6 @@ namespace MagicaCloth2
                 }
             }
 
-            // rotation axis
             if (debugSettings.axis && hasRotation)
             {
                 positionBuffer0.Clear();
@@ -232,18 +211,14 @@ namespace MagicaCloth2
                     segmentBuffer2.Add(i * 2 + 1);
                 }
 
-                // x
                 Handles.color = Color.red * colorScale;
                 Handles.DrawLines(positionBuffer0.ToArray(), segmentBuffer0.ToArray());
-                // y
                 Handles.color = Color.green * colorScale;
                 Handles.DrawLines(positionBuffer1.ToArray(), segmentBuffer1.ToArray());
-                // z
                 Handles.color = Color.blue * colorScale;
                 Handles.DrawLines(positionBuffer2.ToArray(), segmentBuffer2.ToArray());
             }
 
-            // bone weight
             if (debugSettings.boneWeight)
             {
                 for (int i = 0; i < vcnt; i++)
@@ -252,7 +227,7 @@ namespace MagicaCloth2
                         continue;
                     var pos = positions[vstart + i];
                     var bw = boneWeights[vstart + i];
-                    bw.boneIndices += boneWeightOffset; // グローバルインデックスに変換
+                    bw.boneIndices += boneWeightOffset;
                     bw.boneIndices.x = skinBoneTransformIndices[bw.boneIndices.x];
                     bw.boneIndices.y = skinBoneTransformIndices[bw.boneIndices.y];
                     bw.boneIndices.z = skinBoneTransformIndices[bw.boneIndices.z];
@@ -260,7 +235,6 @@ namespace MagicaCloth2
                     Handles.Label(pos, $"[{bw.boneIndices.x},{bw.boneIndices.y},{bw.boneIndices.z},{bw.boneIndices.w}] w({bw.weights.x:0.###}, {bw.weights.y:0.###}, {bw.weights.z:0.###}, {bw.weights.w:0.###})");
                 }
             }
-            // number
             else if (debugSettings.indexNumber)
             {
                 for (int i = 0; i < vcnt; i++)
@@ -271,12 +245,10 @@ namespace MagicaCloth2
                     Handles.Label(pos, i.ToString());
                 }
             }
-            // uv
             else if (debugSettings.uv)
             {
                 if (vmesh.IsProxy)
                 {
-                    // プロキシのみ
                     for (int i = 0; i < vcnt; i++)
                     {
                         if (i < debugSettings.vertexMinIndex || i > debugSettings.vertexMaxIndex)
@@ -287,7 +259,6 @@ namespace MagicaCloth2
                     }
                 }
             }
-            // depth
             else if (debugSettings.depth)
             {
                 if (vmesh.IsProxy)
@@ -305,7 +276,6 @@ namespace MagicaCloth2
                     }
                 }
             }
-            // root index
             else if (debugSettings.rootIndex)
             {
                 if (vmesh.IsProxy)
@@ -324,7 +294,6 @@ namespace MagicaCloth2
                     }
                 }
             }
-            // parent index
             else if (debugSettings.parentIndex)
             {
                 if (vmesh.IsProxy)
@@ -337,14 +306,12 @@ namespace MagicaCloth2
                                 continue;
                             var pos = positions[vstart + i];
                             int parentIndex = vmesh.vertexParentIndices[i];
-                            //if (parentIndex < 0)
                             Handles.Label(pos, $"{parentIndex}");
                         }
                     }
                 }
             }
 
-            // triangls
             if (debugSettings.triangle)
             {
                 positionBuffer0.Clear();
@@ -390,7 +357,6 @@ namespace MagicaCloth2
                 Handles.DrawLines(positionBuffer0.ToArray(), segmentBuffer0.ToArray());
             }
 
-            // line
             if (debugSettings.line)
             {
                 positionBuffer0.Clear();
@@ -410,7 +376,6 @@ namespace MagicaCloth2
                 Handles.DrawLines(positionBuffer0.ToArray(), segmentBuffer0.ToArray());
             }
 
-            // edge number
             if (debugSettings.edgeNumber)
             {
                 int ecnt = vmesh.EdgeCount;
@@ -426,7 +391,6 @@ namespace MagicaCloth2
                 }
             }
 
-            // triangle normal
             if (debugSettings.triangleNormal || debugSettings.triangleNumber || debugSettings.triangleTangent)
             {
                 positionBuffer0.Clear();
@@ -448,9 +412,6 @@ namespace MagicaCloth2
                     var c = MathUtility.TriangleCenter(pos1, pos2, pos3);
                     if (debugSettings.triangleNormal)
                     {
-                        //var dir = math.mul(invCamRot, n);
-                        //GizmoUtility.SetColor((dir.z < 0.0f ? colF : colB) * colorScale, useHandles);
-                        //GizmoUtility.DrawLine(c, c + n * drawAxisSize, useHandles);
                         positionBuffer0.Add(c);
                         positionBuffer0.Add(c + n * drawAxisSize);
                         segmentBuffer0.Add(i * 2);
@@ -483,10 +444,8 @@ namespace MagicaCloth2
                 }
             }
 
-            // base line
             if (vmesh.IsProxy)
             {
-                // プロキシのみ
                 if (debugSettings.baseLine && vmesh.BaseLineCount > 0)
                 {
                     GizmoUtility.SetColor(new Color(1.0f, 0.27f, 0.0f) * colorScale, useHandles);
@@ -500,7 +459,6 @@ namespace MagicaCloth2
                         {
                             var pos = positions[vstart + i];
                             var ppos = positions[vstart + pindex];
-                            //GizmoUtility.DrawLine(pos, ppos, useHandles);
                             positionBuffer0.Add(pos);
                             positionBuffer0.Add(ppos);
                             segmentBuffer0.Add(i * 2);
@@ -511,19 +469,15 @@ namespace MagicaCloth2
                 }
             }
 
-            // 空間を戻す
             Handles.matrix = Matrix4x4.identity;
             if (useHandles == false)
                 Gizmos.matrix = Matrix4x4.identity;
 
-            // bone name
             if (debugSettings.boneName)
             {
-                //int cnt = vmesh.transformData.Count;
                 int cnt = cmesh.GetTransformCount();
                 for (int i = 0; i < cnt; i++)
                 {
-                    //var t = vmesh.transformData.GetTransformFromIndex(i);
                     var t = cmesh.GetTransformFromIndex(i);
                     if (t)
                     {
@@ -534,5 +488,5 @@ namespace MagicaCloth2
             }
         }
     }
-#endif // MC_DEBUG
+#endif
 }

@@ -127,7 +127,6 @@ public sealed class MatchReplayRespawnRequestState
 [Serializable]
 public sealed class MatchReplayBootstrap
 {
-    // 只用于录制时确定事件前缀，导出的片段已经包含归并后的初始值。
     [NonSerialized] public int ParticipantEventCount;
     public bool UsesSceneMap;
     public List<MatchReplayDoorState> Doors = new List<MatchReplayDoorState>();

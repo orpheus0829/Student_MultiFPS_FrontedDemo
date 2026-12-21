@@ -335,7 +335,6 @@ public sealed class PlayerSpawnZone : MonoBehaviour
         RespawnRequest request = FindRespawn(life);
         if (request == null)
         {
-            // 队首离开时，后续请求的顺序标识仍然有效。
             request = new RespawnRequest { Life = life, QueueOrder = _nextRespawnOrder++ };
             _respawnQueue.Add(request);
         }

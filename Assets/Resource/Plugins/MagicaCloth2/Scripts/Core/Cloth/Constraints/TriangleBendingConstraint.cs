@@ -11,47 +11,27 @@ using UnityEngine;
 
 namespace MagicaCloth2
 {
-    /// <summary>
-    /// トライアングル曲げ制約
-    /// </summary>
     public class TriangleBendingConstraint : IDisposable
     {
-        /// <summary>
-        /// ボリュームとして処理する判定フラグ
-        /// </summary>
         const sbyte VOLUME_SIGN = 100;
 
         public enum Method
         {
             None = 0,
 
-            /// <summary>
-            /// ２面角による曲げ制御
-            /// ２面は初期の角度を保つように移動する。ただし角度のみなので±の近い方に曲る。
-            /// </summary>
             DihedralAngle = 1,
 
-            /// <summary>
-            /// 方向性ありの２面角曲げ制約
-            /// 初期姿勢を保つように復元する
-            /// </summary>
             DirectionDihedralAngle = 2,
         }
 
         [System.Serializable]
         public class SerializeData : IDataValidate
         {
-            /// <summary>
-            /// Restoring force (0.0 ~ 1.0)
-            /// [OK] Runtime changes.
-            /// [OK] Export/Import with Presets
-            /// </summary>
             [Range(0.0f, 1.0f)]
             public float stiffness;
 
             public SerializeData()
             {
-                //method = Method.DirectionDihedralAngle;
                 stiffness = 1.0f;
             }
 
@@ -64,7 +44,6 @@ namespace MagicaCloth2
             {
                 return new SerializeData()
                 {
-                    //method = method,
                     stiffness = stiffness,
                 };
             }
@@ -77,15 +56,12 @@ namespace MagicaCloth2
 
             public void Convert(SerializeData sdata)
             {
-                // モードはDirectionDihedralAngleに固定する
                 method = sdata.stiffness > Define.System.Epsilon ? Method.DirectionDihedralAngle : Method.None;
-                //method = sdata.stiffness > Define.System.Epsilon ? Method.DihedralAngle : Method.None;
 
                 stiffness = sdata.stiffness;
             }
         }
 
-        //=========================================================================================
         [System.Serializable]
         public class ConstraintData : IValid
         {
@@ -104,35 +80,15 @@ namespace MagicaCloth2
             }
         }
 
-        /// <summary>
-        /// トライアングルペアの４頂点をushortとしてulongにパッキングしたもの
-        ///   v2 +
-        ///     /|\
-        /// v0 + | + v1
-        ///     \|/
-        ///   v3 +
-        /// 上位ビットからv0-v1-v2-v3の順で並んでいる
-        /// </summary>
         public ExNativeArray<ulong> trianglePairArray;
 
-        /// <summary>
-        /// トライアングルペアごとの復元角度もしくはボリューム値
-        /// </summary>
         public ExNativeArray<float> restAngleOrVolumeArray;
 
-        /// <summary>
-        /// トライアングルペアごとの復元方向もしくはボリューム判定（VOLUME_SIGN(100)=このペアはボリュームである）
-        /// </summary>
         public ExNativeArray<sbyte> signOrVolumeArray;
 
-        //public int DataCount => trianglePairArray?.Count ?? 0;
 
-        /// <summary>
-        /// ボリューム計算の浮動小数点誤差を回避するための倍数
-        /// </summary>
         const float VolumeScale = 1000.0f;
 
-        //=========================================================================================
         public TriangleBendingConstraint()
         {
             trianglePairArray = new ExNativeArray<ulong>(0, true);
@@ -162,23 +118,12 @@ namespace MagicaCloth2
             return sb.ToString();
         }
 
-        //=========================================================================================
-        /// <summary>
-        /// 制約データの作成
-        /// </summary>
-        /// <param name="proxyMesh"></param>
-        /// <param name="parameters"></param>
-        /// <returns></returns>
         public static ConstraintData CreateData(VirtualMesh proxyMesh, in ClothParameters parameters)
         {
             var constraintData = new ConstraintData();
 
             try
             {
-                // アルゴリズムの有無にかかわらずトライアングルがあるなら生成する
-                //var method = parameters.triangleBendingConstraint.method;
-                //if (method == Method.None)
-                //    return null;
 
                 if (proxyMesh.TriangleCount == 0)
                     return null;
@@ -199,7 +144,6 @@ namespace MagicaCloth2
                 int vcnt = proxyMesh.VertexCount;
                 using var multiBuilder = new MultiDataBuilder<byte>(vcnt, vcnt * 2);
 
-                // エッジごとの接続トライアングルをループ
                 for (int k = 0; k < ecnt; k++)
                 {
                     int2 edge = proxyMesh.edges[k];
@@ -209,33 +153,20 @@ namespace MagicaCloth2
                     var triangles = proxyMesh.edgeToTriangles.MC2ToFixedList128Bytes(edge);
                     int tcnt = triangles.Length;
 
-                    // トライアングルの組み合わせ
                     for (int i = 0; i < tcnt - 1; i++)
                     {
-                        // 0
                         int tindex0 = triangles[i];
                         int3 tri0 = proxyMesh.triangles[tindex0];
 
                         for (int j = i + 1; j < tcnt; j++)
                         {
-                            // 1
                             int tindex1 = triangles[j];
                             int3 tri1 = proxyMesh.triangles[tindex1];
 
-                            // 対角点
                             int2 dp = MathUtility.GetRestTriangleVertex(tri0, tri1, edge);
 
-                            // 4点の構成
-                            // 頂点インデックス形成
-                            //   v2 +
-                            //     /|\
-                            // v0 + | + v1
-                            //     \|/
-                            //   v3 +
-                            // 2/3が共通の辺, 0/1が対角点
                             int4 vtx = new int4(dp.x, dp.y, edge.x, edge.y);
 
-                            // ４点がすべて固定ならば除外する
                             var attr0 = proxyMesh.attributes[vtx.x];
                             var attr1 = proxyMesh.attributes[vtx.y];
                             var attr2 = proxyMesh.attributes[vtx.z];
@@ -243,23 +174,20 @@ namespace MagicaCloth2
                             if (attr0.IsDontMove() && attr1.IsDontMove() && attr2.IsDontMove() && attr3.IsDontMove())
                                 continue;
 
-                            // １点でも無効なら除外する
                             if (attr0.IsInvalid() || attr1.IsInvalid() || attr2.IsInvalid() || attr3.IsInvalid())
                                 continue;
 
                             ulong pair = DataUtility.Pack64(vtx);
 
-                            // (1)TriangleBendingとして登録判定
                             float restData;
                             sbyte signFlag;
                             InitDihedralAngle(proxyMesh, vtx.x, vtx.y, vtx.z, vtx.w, out restData, out signFlag);
                             var degAngle = math.abs(math.degrees(restData));
-                            if (degAngle < Define.System.TriangleBendingMaxAngle) // 90度以上で登録すると不安定になる
+                            if (degAngle < Define.System.TriangleBendingMaxAngle)
                             {
                                 trianglePairList.Add(pair);
                                 restAngleOrVolumeList.Add(restData);
                                 signOrVolumeList.Add(signFlag);
-                                //Debug.Log($"rest angle:{math.degrees(restData)}, signFlag:{signFlag}");
 
                                 uint writeData = DataUtility.Pack32(
                                     multiBuilder.CountValuesForKey(vtx.x),
@@ -276,7 +204,6 @@ namespace MagicaCloth2
 
                                 bendingCount++;
                             }
-                            // (2)Volumeとして登録判定
                             if (degAngle >= Define.System.VolumeMinAngle && degAngle <= 179.0f)
                             {
                                 var sortPack = DataUtility.PackInt4(vtx);
@@ -304,16 +231,12 @@ namespace MagicaCloth2
 
                                     volumeCount++;
 
-                                    //Develop.DebugLog($"Volume Pair. edge:{edge}, tri:({tri0},{tri1}) restAngle:{degAngle}, restData:{restData}, signFlag:{signFlag}");
                                 }
                             }
-                            //if (math.all(tri0 - 243) == false || math.all(tri1 - 243) == false)
-                            //    Debug.Log($"Bend Triangle Pair. edge:{edge}, tri:({tri0},{tri1})");
                         }
                     }
                 }
 
-                // データ格納
                 constraintData.trianglePairArray = trianglePairList.Count > 0 ? trianglePairList.ToArray() : null;
                 constraintData.restAngleOrVolumeArray = restAngleOrVolumeList.Count > 0 ? restAngleOrVolumeList.ToArray() : null;
                 constraintData.signOrVolumeArray = signOrVolumeList.Count > 0 ? signOrVolumeList.ToArray() : null;
@@ -323,7 +246,6 @@ namespace MagicaCloth2
 
                 constraintData.result.SetSuccess();
 
-                //Develop.DebugLog($"TriangleBending:{bendingCount}, Volume:{volumeCount}");
             }
             catch (Exception exception)
             {
@@ -340,21 +262,18 @@ namespace MagicaCloth2
 
         static void InitVolume(VirtualMesh proxyMesh, int v0, int v1, int v2, int v3, out float volumeRest, out sbyte signFlag)
         {
-            // 0/1が対角点,2/3が共通辺
-            // ここは実行時とボリューム値を合わせるためワールド座標で計算する必要がある。
             float3 pos0 = MathUtility.TransformPoint(proxyMesh.localPositions[v0], proxyMesh.initLocalToWorld);
             float3 pos1 = MathUtility.TransformPoint(proxyMesh.localPositions[v1], proxyMesh.initLocalToWorld);
             float3 pos2 = MathUtility.TransformPoint(proxyMesh.localPositions[v2], proxyMesh.initLocalToWorld);
             float3 pos3 = MathUtility.TransformPoint(proxyMesh.localPositions[v3], proxyMesh.initLocalToWorld);
 
             volumeRest = (1.0f / 6.0f) * math.dot(math.cross(pos1 - pos0, pos2 - pos0), pos3 - pos0);
-            volumeRest *= VolumeScale; // 浮動小数点演算誤差回避
-            signFlag = VOLUME_SIGN; // Volume
+            volumeRest *= VolumeScale;
+            signFlag = VOLUME_SIGN;
         }
 
         static void InitDihedralAngle(VirtualMesh proxyMesh, int v0, int v1, int v2, int v3, out float restAngle, out sbyte signFlag)
         {
-            // 0/1が対角点,2/3が共通辺
             float3 pos0 = proxyMesh.localPositions[v0];
             float3 pos1 = proxyMesh.localPositions[v1];
             float3 pos2 = proxyMesh.localPositions[v2];
@@ -369,22 +288,13 @@ namespace MagicaCloth2
 
             restAngle = math.acos(dot);
 
-            // 方向性の算出
-            // 復元方向を正負のフラグとして格納する
             float3 e = pos3 - pos2;
             float dir = math.dot(math.cross(n1, n2), e);
             float sign = math.sign(dir);
-            //Debug.Assert(sign != 0);
-            //dihedralRestAngle *= sign;
 
             signFlag = sign < 0 ? (sbyte)-1 : (sbyte)1;
         }
 
-        //=========================================================================================
-        /// <summary>
-        /// 制約データを登録する
-        /// </summary>
-        /// <param name="cprocess"></param>
         internal void Register(ClothProcess cprocess)
         {
             if (cprocess?.bendingConstraintData?.IsValid() ?? false)
@@ -398,10 +308,6 @@ namespace MagicaCloth2
             }
         }
 
-        /// <summary>
-        /// 制約データを解除する
-        /// </summary>
-        /// <param name="cprocess"></param>
         internal void Exit(ClothProcess cprocess)
         {
             if (cprocess != null && cprocess.TeamId > 0)
@@ -416,26 +322,18 @@ namespace MagicaCloth2
             }
         }
 
-        //=========================================================================================
-        // Solver
-        //=========================================================================================
         internal unsafe static void SolverConstraint(
             DataChunk chunk,
             in float4 simulationPower,
-            // team
             ref TeamManager.TeamData tdata,
             ref ClothParameters param,
-            // vmesh
             ref NativeArray<VertexAttribute> attributes,
             ref NativeArray<float> depthArray,
-            // particle
             ref NativeArray<float3> nextPosArray,
             ref NativeArray<float> frictionArray,
-            // constraints
             ref NativeArray<ulong> trianglePairArray,
             ref NativeArray<float> restAngleOrVolumeArray,
             ref NativeArray<sbyte> signOrVolumeArray,
-            // buffer2
             ref NativeArray<float3> tempVectorBufferA,
             ref NativeArray<int> tempCountBuffer
             )
@@ -446,7 +344,6 @@ namespace MagicaCloth2
             if (tdata.bendingPairChunk.IsValid == false)
                 return;
 
-            // 剛性
             float stiffness = param.triangleBendingConstraint.stiffness;
             if (stiffness < 1e-06f)
                 return;
@@ -460,22 +357,15 @@ namespace MagicaCloth2
             int* sumPt = (int*)tempVectorBufferA.GetUnsafePtr();
             int* cntPt = (int*)tempCountBuffer.GetUnsafePtr();
 
-            // ■計算
-            // ベンドペアごと
-            //int pairIndex = tdata.bendingPairChunk.startIndex;
             int pairIndex = tdata.bendingPairChunk.startIndex + chunk.startIndex;
-            //for (int k = 0; k < tdata.bendingPairChunk.dataLength; k++, pairIndex++)
             for (int k = 0; k < chunk.dataLength; k++, pairIndex++)
             {
-                // トライアングルペア
                 var pairData = trianglePairArray[pairIndex];
                 int4 vertices = DataUtility.Unpack64(pairData);
-                //Debug.Log(vertices);
 
                 int4 pindex4 = vertices + p_start;
                 int4 vindex4 = vertices + v_start;
 
-                // 状態
                 float3x4 nextPosBuffer = 0;
                 float3x4 addPosBuffer = 0;
                 float4 invMassBuffer = 1;
@@ -490,46 +380,37 @@ namespace MagicaCloth2
                     invMassBuffer[i] = fix ? 0.01f : MathUtility.CalcInverseMass(friction, depth);
                 }
 
-                // データ
                 int l_index = pairIndex - tdata.bendingPairChunk.startIndex;
                 int dataIndex = tdata.bendingPairChunk.startIndex + l_index;
                 float restAngle = restAngleOrVolumeArray[dataIndex];
                 sbyte signOrVolume = signOrVolumeArray[dataIndex];
 
-                // メソッドごとの解決
                 bool result = false;
                 if (signOrVolume == VOLUME_SIGN)
                 {
-                    // Volume
-                    float volumeRest = restAngle * tdata.scaleRatio; // スケール倍率
+                    float volumeRest = restAngle * tdata.scaleRatio;
 
-                    // マイナススケール
                     volumeRest *= tdata.negativeScaleSign;
 
                     result = CalcVolume(nextPosBuffer, invMassBuffer, volumeRest, stiffness, ref addPosBuffer);
                 }
                 else
                 {
-                    // Triangle Bending
                     if (param.triangleBendingConstraint.method == Method.DihedralAngle)
                     {
-                        // 方向性なし二面角
                         result = CalcDihedralAngle(0, nextPosBuffer, invMassBuffer, restAngle, stiffness, ref addPosBuffer);
                     }
                     else if (param.triangleBendingConstraint.method == Method.DirectionDihedralAngle)
                     {
-                        // 方向性あり二面角
                         float sign = signOrVolume < 0 ? -1 : 1;
                         restAngle *= sign;
 
-                        // マイナススケール
                         restAngle *= tdata.negativeScaleSign;
 
                         result = CalcDihedralAngle(sign, nextPosBuffer, invMassBuffer, restAngle, stiffness, ref addPosBuffer);
                     }
                 }
 
-                // 集計バッファへ格納
                 if (result)
                 {
                     for (int i = 0; i < 4; i++)
@@ -543,14 +424,10 @@ namespace MagicaCloth2
 
         internal unsafe static void SumConstraint(
             DataChunk chunk,
-            // team
             ref TeamManager.TeamData tdata,
             ref ClothParameters param,
-            // vmesh
             ref NativeArray<VertexAttribute> attributes,
-            // particle
             ref NativeArray<float3> nextPosArray,
-            // buffer2
             ref NativeArray<float3> tempVectorBufferA,
             ref NativeArray<int> tempCountBuffer
             )
@@ -561,7 +438,6 @@ namespace MagicaCloth2
             if (tdata.bendingPairChunk.IsValid == false)
                 return;
 
-            // 剛性
             float stiffness = param.triangleBendingConstraint.stiffness;
             if (stiffness < 1e-06f)
                 return;
@@ -572,14 +448,10 @@ namespace MagicaCloth2
             int* sumPt = (int*)tempVectorBufferA.GetUnsafePtr();
             int* cntPt = (int*)tempCountBuffer.GetUnsafePtr();
 
-            // ■集計
-            // パーティクルごと
             int pindex = p_start + chunk.startIndex;
             int vindex = v_start + chunk.startIndex;
-            //for (int k = 0; k < tdata.particleChunk.dataLength; k++, pindex++, vindex++)
             for (int k = 0; k < chunk.dataLength; k++, pindex++, vindex++)
             {
-                // 移動のみ
                 if (attributes[vindex].IsDontMove() == false)
                 {
                     int cnt = cntPt[pindex];
@@ -588,14 +460,12 @@ namespace MagicaCloth2
                         int pindex2 = pindex * 3;
                         float3 add = new float3(sumPt[pindex2], sumPt[pindex2 + 1], sumPt[pindex2 + 2]);
                         add /= cnt;
-                        // データは固定小数点なので戻す
                         add *= InterlockUtility.ToFloat;
 
                         nextPosArray[pindex] = nextPosArray[pindex] + add;
                     }
                 }
 
-                // バッファクリア
                 tempCountBuffer[pindex] = 0;
                 tempVectorBufferA[pindex] = 0;
             }
@@ -620,7 +490,7 @@ namespace MagicaCloth2
             float invMass3 = invMassBuffer[3];
 
             float volume = (1.0f / 6.0f) * math.dot(math.cross(nextPos1 - nextPos0, nextPos2 - nextPos0), nextPos3 - nextPos0);
-            volume *= VolumeScale; // 浮動小数点演算誤差回避
+            volume *= VolumeScale;
 
             float3 grad0 = math.cross(nextPos1 - nextPos2, nextPos3 - nextPos2);
             float3 grad1 = math.cross(nextPos2 - nextPos0, nextPos3 - nextPos0);
@@ -632,7 +502,7 @@ namespace MagicaCloth2
                 invMass1 * math.lengthsq(grad1) +
                 invMass2 * math.lengthsq(grad2) +
                 invMass3 * math.lengthsq(grad3);
-            lambda *= VolumeScale; // 浮動小数点演算誤差回避
+            lambda *= VolumeScale;
 
             if (math.abs(lambda) < 1e-06f)
                 return false;
@@ -679,11 +549,8 @@ namespace MagicaCloth2
             float n1_lengsq = math.lengthsq(n1);
             float n2_lengsq = math.lengthsq(n2);
 
-            // 稀に発生する長さ０に対処
             if (n1_lengsq == 0.0f || n2_lengsq == 0.0f)
                 return false;
-            //Develop.Assert(n1_lengsq > 0.0f);
-            //Develop.Assert(n2_lengsq > 0.0f);
             n1 /= n1_lengsq;
             n2 /= n2_lengsq;
 
@@ -707,16 +574,13 @@ namespace MagicaCloth2
             if (lambda == 0.0f)
                 return false;
 
-            // 方向性
             float dirSign = math.sign(math.dot(math.cross(n1, n2), e));
             if (sign != 0)
             {
-                // 方向性あり(DirectionDihedralAngle)
                 phi *= dirSign;
             }
             else
             {
-                // 方向性なし(DihedralAngle)
                 lambda *= dirSign;
             }
 

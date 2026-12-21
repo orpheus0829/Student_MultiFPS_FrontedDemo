@@ -19,7 +19,7 @@ namespace Meryel.UnityCodeAssist.Editor
 {
     public class Assister
     {
-        public const string Version = "1.4.22"; //do NOT modify this line, except the number value, its being used by VSCode/Typescript for version detection (in exporter.ts.getVersionOfUnitySide())
+        public const string Version = "1.4.22";
 
 #if MERYEL_UCA_LITE_VERSION
         public const string Title = "Code Assist Lite";
@@ -39,8 +39,6 @@ namespace Meryel.UnityCodeAssist.Editor
         {
             EditorCoroutines.EditorCoroutineUtility.StartCoroutine(SyncAux(), MQTTnetInitializer.Publisher);
 
-            //MQTTnetInitializer.Publisher.SendConnect();
-            //Serilog.Log.Information("Code Assist is looking for more IDEs to connect to...");
 
             MQTTnetInitializer.Publisher?.SendAnalyticsEvent("Gui", "Synchronize_MenuItem");
         }
@@ -74,7 +72,7 @@ namespace Meryel.UnityCodeAssist.Editor
 
             MQTTnetInitializer.Publisher?.SendAnalyticsEvent("Gui", "FullVersion_MenuItem");
         }
-#endif // MERYEL_UCA_LITE_VERSION
+#endif
 
         [MenuItem("Tools/" + Title + "/Setup/Upgrade to full version", false, 65)]
         public static void Upgrade()
@@ -140,13 +138,6 @@ namespace Meryel.UnityCodeAssist.Editor
             
         }
 
-        /*
-        [MenuItem("Tools/" + Title + "/Setup/Update", false, 61)]
-        static void Update()
-        {
-            //UnityEditor.PackageManager.Client.
-        }
-        */
 
         [MenuItem("Tools/" + Title + "/Setup/Re-import package", false, 62)]
         static void RepairFiles()
@@ -154,8 +145,6 @@ namespace Meryel.UnityCodeAssist.Editor
             if (MQTTnetInitializer.Publisher?.Clients.Any() != true)
                 Serilog.Log.Information("No connected IDE found. Please start up Visual Studio or VS Code first");
 
-            //var cleanupPath = CommonTools.GetToolPath("CleanupObsoleteFiles.bat");
-            //Execute(cleanupPath);
             Cleanup.DoCleanup();
 
             MQTTnetInitializer.Publisher?.SendRequestUpdate("Unity", string.Empty, true);
@@ -204,11 +193,6 @@ namespace Meryel.UnityCodeAssist.Editor
                     if (showError && error != null)
                         Serilog.Log.Information(error);
 
-                    // other similar approaches
-                    // https://www.reddit.com/r/Unity3D/comments/s1joc6/help_with_generating_csproj_and_sln_for_github/
-                    // https://discussions.unity.com/t/manually-generate-sln-and-csproj-files/648686/6
-                    // https://discussions.unity.com/t/how-can-i-generate-csproj-files-during-continuous-integration-builds/842493/3
-                    // https://github.com/Unity-Technologies/UnityCsReference/blob/f45f297f342239326ea865a57a1bb8ddf93e38c6/Editor/Mono/CodeEditor/SyncVS.cs#L22
                     var t = ScriptFinder.GetType123("Microsoft.Unity.VisualStudio.Editor.Cli");
                     var m = t!.GetMethod("GenerateSolution", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic);
                     m.Invoke(null, null);
@@ -267,12 +251,9 @@ namespace Meryel.UnityCodeAssist.Editor
             var startInfo = new System.Diagnostics.ProcessStartInfo
             {
                 WindowStyle = System.Diagnostics.ProcessWindowStyle.Hidden,
-                //startInfo.FileName = GetExePath();
                 FileName = vsixPath,
-                //startInfo.Arguments = args;
                 UseShellExecute = false,
                 RedirectStandardOutput = true
-                //startInfo.WorkingDirectory = workingDirectoryPath;
             };
             var process = new System.Diagnostics.Process
             {
@@ -301,7 +282,6 @@ namespace Meryel.UnityCodeAssist.Editor
             MQTTnetInitializer.Publisher?.SendConnect();
             Serilog.Log.Information("Code Assist is looking for more IDEs to connect to...");
 
-            //yield return new WaitForSeconds(3);
             yield return new EditorCoroutines.EditorWaitForSeconds(3);
 
             var newClientCount = MQTTnetInitializer.Publisher?.Clients.Count() ?? 0;
@@ -348,19 +328,6 @@ namespace Meryel.UnityCodeAssist.Editor
 
             MQTTnetInitializer.Publisher?.SendSortingLayers(sortingNames, sortingIds, sortingValues);
 
-            /*
-            for (var i = 0; i < 32; i++)
-            {
-                var name = LayerMask.LayerToName(i);
-                if (!string.IsNullOrEmpty(name))
-                {
-                    Debug.Log(i + ":" + name);
-                }
-            }
-
-            if (ScriptFinder.FindGameObjectOfType("Deneme", out var go))
-                MQTTnetInitializer.Publisher.SendGameObject(go);
-            */
         }
 
         [MenuItem("Code Assist/Tag Check")]
@@ -386,7 +353,6 @@ namespace Meryel.UnityCodeAssist.Editor
         {
 
             var go = GameObject.Find("Deneme");
-            //var go = MonoBehaviour.FindObjectOfType<Deneme>().gameObject;
 
             MQTTnetInitializer.Publisher?.SendGameObject(go);
         }
@@ -418,7 +384,6 @@ namespace Meryel.UnityCodeAssist.Editor
         static void Undo2Test()
         {
 
-            //List<string> undoList, out int undoCursor
             var undoList = new List<string>();
             int undoCursor = int.MaxValue;
             var type = typeof(Undo);
@@ -444,24 +409,8 @@ namespace Meryel.UnityCodeAssist.Editor
             EditorUtility.RequestScriptReload();
         }
 
-        /*
-        [MenuItem("Code Assist/TEST")]
-        static void TEST()
-        {
-            //if (ScriptFinder.FindGameObjectOfType("Deneme_OtherScene", out var go))
-            if (ScriptFinder.FindInstanceOfType("Deneme_SO", out var go, out var so))
-            {
-                MQTTnetInitializer.Publisher.SendScriptableObject(so);
-            }
 
-            ScriptFinder.DENEMEEEE();
-
-
-
-        }
-        */
-
-#endif // MERYEL_DEBUG
+#endif
 
 
         public static void SendTagsAndLayers()
@@ -482,7 +431,6 @@ namespace Meryel.UnityCodeAssist.Editor
             MQTTnetInitializer.Publisher?.SendSortingLayers(sortingNames, sortingIds, sortingValues);
 
 #if UNITY_6000_0_OR_NEWER
-            // Version 6+ only, 2022.3 doesn't have class RenderingLayerMask, even though some renderingLayerMask fields/properties are declared
 
             var renderingLayerCount = RenderingLayerMask.GetRenderingLayerCount();
             var renderingLayerIndices = new string[renderingLayerCount];
@@ -494,7 +442,7 @@ namespace Meryel.UnityCodeAssist.Editor
             }
             MQTTnetInitializer.Publisher?.SendRenderingLayers(renderingLayerNames, renderingLayerIndices);
 
-#endif // UNITY_6000_0_OR_NEWER
+#endif
         }
 
         public static bool GetCodeEditor(bool checkVersion, out bool isVisualStudio, out bool isVisualStudioCode, out string? error)
@@ -555,23 +503,16 @@ namespace Meryel.UnityCodeAssist.Editor
         }
 
 
-        //https://www.geeksforgeeks.org/compare-two-version-numbers/amp/
         public static int VersionCompare(string v1, string v2)
         {
-            // vnum stores each numeric
 
-            // part of version
 
             int vnum1 = 0, vnum2 = 0;
 
-            // loop until both string are
-            // processed
 
             for (int i = 0, j = 0; (i < v1.Length || j < v2.Length);)
 
             {
-                // storing numeric part of
-                // version 1 in vnum1
                 while (i < v1.Length && v1[i] != '.')
                 {
 
@@ -579,9 +520,7 @@ namespace Meryel.UnityCodeAssist.Editor
 
                     i++;
                 }
-                // storing numeric part of
 
-                // version 2 in vnum2
 
                 while (j < v2.Length && v2[j] != '.')
                 {
@@ -594,9 +533,7 @@ namespace Meryel.UnityCodeAssist.Editor
                 if (vnum2 > vnum1)
                     return -1;
 
-                // if equal, reset variables and
 
-                // go for next numeric part
                 vnum1 = vnum2 = 0;
                 i++;
                 j++;

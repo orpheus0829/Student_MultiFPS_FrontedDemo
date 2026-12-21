@@ -93,14 +93,14 @@ namespace GunDemo.Tests
         }
 
         [Test]
-        public void KillFeedAtlasIsAddressableAndSourceIconsRemainBuildInputs()
+        public void KillFeedAtlasAndSourceIconsAreAddressable()
         {
             Assert.That(AssetDatabase.LoadAssetAtPath<Texture2D>(
                 "Assets/Resource/UI/KillIcons/KillSkull_White.png"), Is.Not.Null);
             Assert.That(AssetDatabase.LoadAssetAtPath<Texture2D>(
                 "Assets/Resource/UI/KillIcons/KillSkull_Red.png"), Is.Not.Null);
-            Assert.That(FindEntry("Assets/Resource/UI/KillIcons/KillSkull_White.png"), Is.Null);
-            Assert.That(FindEntry("Assets/Resource/UI/KillIcons/KillSkull_Red.png"), Is.Null);
+            AssertDependencyAddress("Assets/Resource/UI/KillIcons/KillSkull_White.png");
+            AssertDependencyAddress("Assets/Resource/UI/KillIcons/KillSkull_Red.png");
             AssertAddress("Assets/Resource/UI/KillFeed/KillFeedSpriteAsset.asset", "ui.killfeed.sprite_asset");
         }
 
@@ -153,11 +153,17 @@ namespace GunDemo.Tests
         }
 
         [Test]
-        public void RetiredMiyabiAssetsAreNotAddressable()
+        public void RetiredMiyabiAssetsUseDependencyAddresses()
         {
-            Assert.That(FindEntry("Assets/Prefabs/Characters/Models/Miyabi.prefab"), Is.Null);
-            Assert.That(FindEntry("Assets/Prefabs/Characters/Arms/Miyabi.prefab"), Is.Null);
-            Assert.That(FindEntry("Assets/SO/Player/Voice/MiyabiCombatVoice.asset"), Is.Null);
+            AssertDependencyAddress("Assets/Prefabs/Characters/Models/Miyabi.prefab");
+            AssertDependencyAddress("Assets/Prefabs/Characters/Arms/Miyabi.prefab");
+            AssertDependencyAddress("Assets/SO/Player/Voice/MiyabiCombatVoice.asset");
+        }
+
+        private static void AssertDependencyAddress(string path)
+        {
+            string extension = System.IO.Path.GetExtension(path).TrimStart('.');
+            AssertAddress(path, $"asset.{extension}.{AssetDatabase.AssetPathToGUID(path)}");
         }
 
         private static void AssertAddress(string assetPath, string expectedAddress)

@@ -8,9 +8,6 @@ using UnityEngine;
 namespace MagicaCloth2
 {
 #if MC2_DEBUG
-    /// <summary>
-    /// VirtualMeshのデバッグ表示設定
-    /// </summary>
     [System.Serializable]
     public class VirtualMeshDebugSettings
     {
@@ -50,5 +47,5 @@ namespace MagicaCloth2
         public int triangleMinIndex = 0;
         public int triangleMaxIndex = 100000;
     }
-#endif // MC2_DEBUG
+#endif
 }

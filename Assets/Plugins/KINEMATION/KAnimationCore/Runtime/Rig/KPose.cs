@@ -3,7 +3,6 @@ using KINEMATION.KAnimationCore.Runtime.Core;
 
 namespace KINEMATION.KAnimationCore.Runtime.Rig
 {
-    // Represents the space we will modify bone transform in.
     public enum ESpaceType
     {
         BoneSpace,
@@ -12,7 +11,6 @@ namespace KINEMATION.KAnimationCore.Runtime.Rig
         WorldSpace
     }
 
-    // Whether the operation is additive or absolute.
     public enum EModifyMode
     {
         Add,
@@ -20,7 +18,6 @@ namespace KINEMATION.KAnimationCore.Runtime.Rig
         Ignore
     }
     
-    // Represents the pose for the specific rig element.
     [Serializable]
     public struct KPose
     {

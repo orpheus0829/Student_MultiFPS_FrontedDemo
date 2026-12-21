@@ -6,10 +6,6 @@ using UnityEngine;
 
 namespace MagicaCloth2
 {
-    /// <summary>
-    /// VirtualMeshで利用される頂点のボーンウエイト
-    /// これはUnity.BoneWeight構造体を再マッピングしたもの
-    /// </summary>
     public struct VirtualMeshBoneWeight
     {
         public float4 weights;
@@ -24,9 +20,6 @@ namespace MagicaCloth2
             this.weights = weights;
         }
 
-        /// <summary>
-        /// 有効なウエイト数
-        /// </summary>
         public int Count
         {
             get
@@ -49,7 +42,6 @@ namespace MagicaCloth2
             if (weight < 1e-06f)
                 return;
 
-            // すでに登録済みならばウエイトのみ加算する
             int wcnt = 0;
             for (int i = 0; i < 4; i++)
             {
@@ -58,16 +50,13 @@ namespace MagicaCloth2
                     break;
                 if (boneIndices[i] == boneIndex)
                 {
-                    // ウエイト加算
                     w += weight;
                     weights[i] = w;
 
-                    // ソート
                     for (int j = i; j >= 1; j--)
                     {
                         if (weights[j] > weights[j - 1])
                         {
-                            // swap
                             w = weights[j - 1];
                             weights[j - 1] = weights[j];
                             weights[j] = w;
@@ -84,7 +73,6 @@ namespace MagicaCloth2
             }
 
 
-            // すでに登録されているウエイトより大きければ挿入する
             for (int i = 0; i < 4; i++)
             {
                 float w = weights[i];
@@ -96,7 +84,6 @@ namespace MagicaCloth2
                 }
                 else if (weight > w)
                 {
-                    // 挿入
                     for (int j = 2; j >= i; j--)
                     {
                         weights[j + 1] = weights[j];
@@ -120,9 +107,6 @@ namespace MagicaCloth2
             }
         }
 
-        /// <summary>
-        /// ウエイトを合計１に調整する
-        /// </summary>
         public void AdjustWeight()
         {
             if (IsValid == false)

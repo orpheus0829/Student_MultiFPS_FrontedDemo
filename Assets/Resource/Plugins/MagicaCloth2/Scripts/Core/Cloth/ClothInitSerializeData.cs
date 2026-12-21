@@ -6,9 +6,6 @@ using UnityEngine;
 
 namespace MagicaCloth2
 {
-    /// <summary>
-    /// 初期化データ
-    /// </summary>
     [System.Serializable]
     public class ClothInitSerializeData : ITransform
     {
@@ -67,7 +64,6 @@ namespace MagicaCloth2
                 if (clothSetupDataList.Count != rendererCount)
                     return new ResultCode(Define.Result.InitSerializeData_SetupCountMismatch);
 
-                // 各レンダラー情報の検証
                 for (int i = 0; i < rendererCount; i++)
                 {
                     if (clothSetupDataList[i].DataValidateMeshCloth(sdata.sourceRenderers[i]) == false)
@@ -91,12 +87,9 @@ namespace MagicaCloth2
                     return new ResultCode(Define.Result.InitSerializeData_BoneSpringSetupValidationError);
             }
 
-            // カスタムスキニングボーン
             if (sdata.customSkinningSetting.skinningBones.Count != customSkinningBoneRecords.Count)
                 return new ResultCode(Define.Result.InitSerializeData_CustomSkinningBoneCountMismatch);
 
-            // V1かつMeshClothかつSkinnedMeshRendererの場合のみ、(Clone)メッシュ利用時は無効とする
-            // これは(Clone)メッシュを再度加工することによりボーンウエイトなどのデータがおかしくなりエラーが発生するため
             if (initVersion <= 1 && clothType == ClothProcess.ClothType.MeshCloth)
             {
                 for (int i = 0; i < sdata.sourceRenderers.Count; i++)
@@ -119,7 +112,7 @@ namespace MagicaCloth2
             List<RenderSetupData> setupList
             )
         {
-            initVersion = InitDataVersion; // version
+            initVersion = InitDataVersion;
 
             clothType = sdata.clothType;
 
@@ -129,7 +122,6 @@ namespace MagicaCloth2
             this.normalAdjustmentTransformRecord = new TransformRecordSerializeData();
             this.normalAdjustmentTransformRecord.Serialize(normalAdjustmentTransformRecord);
 
-            // カスタムスキニングボーン
             customSkinningBoneRecords = new List<TransformRecordSerializeData>();
             int bcnt = sdata.customSkinningSetting.skinningBones.Count;
             for (int i = 0; i < bcnt; i++)
@@ -140,7 +132,6 @@ namespace MagicaCloth2
                 customSkinningBoneRecords.Add(trs);
             }
 
-            // setup data
             clothSetupDataList = new List<RenderSetupSerializeData>();
             if (setupList != null && setupList.Count > 0)
             {
@@ -177,10 +168,6 @@ namespace MagicaCloth2
 
         int GetLocalHash()
         {
-            // ローカルハッシュ
-            // ・編集用メッシュが再構築されるたびにこのハッシュで保存チェックされる
-            // ・各種カウント＋配列数
-            // ・Transformの姿勢は無視する。ただし階層構造の変更は見る
             int hash = 0;
             hash += initVersion * 9876;
             hash += (int)clothType * 5656;
@@ -194,11 +181,6 @@ namespace MagicaCloth2
 
         int GetGlobalHash()
         {
-            // グローバルハッシュ
-            // ・頂点ペイント終了時にこのハッシュで保存チェックされる
-            // ・保存チェックにはローカルハッシュも含まれる
-            // ・Transformのローカル姿勢を見る(localPosition/localRotation/localScale)
-            // ・ただしSetupDataのinitRenderScaleのみワールドスケールをチェックする
             int hash = 0;
             hash += clothTransformRecord?.GetGlobalHash() ?? 0;
             hash += normalAdjustmentTransformRecord?.GetGlobalHash() ?? 0;

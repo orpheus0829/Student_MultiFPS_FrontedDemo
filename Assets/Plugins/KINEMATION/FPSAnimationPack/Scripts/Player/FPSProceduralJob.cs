@@ -12,14 +12,12 @@ namespace KINEMATION.FPSAnimationPack.Scripts.Player
         public float rightArmIkWeight;
         public float adsWeight;
         
-        // Bone references.
         public IKTransforms rightArm;
         public IKTransforms leftArm;
         public Transform skeletonRoot;
         public Transform weaponBone;
         public Transform weaponBoneAdditive;
         
-        // Ads.
         public Transform aimPointTransform;
         public KTransform additiveAdsPose;
         public Transform cameraSocket;
@@ -31,7 +29,6 @@ namespace KINEMATION.FPSAnimationPack.Scripts.Player
         public RecoilAnimation recoilAnimation;
         public Animator animator;
         
-        // Handles.
         private TransformSceneHandle _rootHandle;
         private TransformStreamHandle _skeletonRootHandle;
         private TransformSceneHandle _cameraSocketHandle;
@@ -228,8 +225,6 @@ namespace KINEMATION.FPSAnimationPack.Scripts.Player
         private void SolveTwoBoneIK(AnimationStream stream, IKTransforms ikTransforms,
             KTransform target, float weight)
         {
-            // Do not run a solver at zero weight: near-collinear limbs can still produce
-            // unstable intermediate rotations before the weighted result is written back.
             if (weight <= 0.0001f) return;
 
             KTwoBoneIkData data = new KTwoBoneIkData()

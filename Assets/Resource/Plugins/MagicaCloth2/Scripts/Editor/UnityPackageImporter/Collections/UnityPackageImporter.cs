@@ -7,9 +7,6 @@ using UnityEngine;
 
 namespace MagicaCloth2UPMImporterCollections
 {
-    /// <summary>
-    /// 必要なUnityPackageの自動インストール
-    /// </summary>
     [InitializeOnLoad]
     public static class UnityPackageImporter
     {
@@ -18,7 +15,6 @@ namespace MagicaCloth2UPMImporterCollections
             Install("com.unity.burst");
             Install("com.unity.mathematics");
             Install("com.unity.collections");
-            //Install("com.unity.burst@1.4.11");
         }
 
         public static bool Install(string id)

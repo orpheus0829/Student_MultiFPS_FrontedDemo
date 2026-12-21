@@ -12,21 +12,16 @@ namespace MagicaCloth2
         {
             ResultCode result = new ResultCode();
 
-            // スケール値チェック
             var scl = cloth.transform.lossyScale;
             if (Mathf.Approximately(scl.x, 0.0f) || Mathf.Approximately(scl.y, 0.0f) || Mathf.Approximately(scl.z, 0.0f))
             {
-                // スケール値がゼロ
                 result.SetError(Define.Result.Init_ScaleIsZero);
             }
             else if (scl.x < 0.0f || scl.y < 0.0f || scl.z < 0.0f)
             {
-                // 負のスケール
-                // 負のスケールでの初期化は、事前構築もしくは初期化データありの場合許可する
                 var sdata2 = cloth.GetSerializeData2();
                 if (sdata2.preBuildData.UsePreBuild() || (sdata2.initData?.HasData() ?? false))
                 {
-                    // ただし許可されるのは一軸フリップのみ
                     int flipCount = (scl.x < 0.0f ? 1 : 0) + (scl.y < 0.0f ? 1 : 0) + (scl.z < 0.0f ? 1 : 0);
                     if (flipCount != 1)
                     {
@@ -40,10 +35,9 @@ namespace MagicaCloth2
             {
                 float diff1 = Mathf.Abs(1.0f - scl.x / scl.y);
                 float diff2 = Mathf.Abs(1.0f - scl.x / scl.z);
-                const float diffTolerance = 0.01f; // 誤差(1%)
+                const float diffTolerance = 0.01f;
                 if (diff1 > diffTolerance || diff2 > diffTolerance)
                 {
-                    // 一様スケールではない
                     result.SetWarning(Define.Result.Init_NonUniformScale);
                 }
             }
@@ -55,7 +49,6 @@ namespace MagicaCloth2
         {
             result.SetProcess();
 
-            // シリアライズデータ(1)の検証
             if (cloth.SerializeData.IsValid() == false)
             {
                 if (cloth.SerializeData.VerificationResult == Define.Result.Empty)
@@ -67,7 +60,6 @@ namespace MagicaCloth2
             cloth.SerializeData.DataValidate();
             cloth.serializeData2.DataValidate();
 
-            // 初期化実行
             Init();
             if (result.IsError())
                 return false;
@@ -77,18 +69,16 @@ namespace MagicaCloth2
 
         internal bool GenerateBoneClothSelection()
         {
-            // セレクションデータの構築
             var setupData = boneClothSetupData;
-            int tcnt = setupData.skinBoneCount; // パーティクルトランスフォーム総数
+            int tcnt = setupData.skinBoneCount;
             var selectionData = new SelectionData(tcnt);
             for (int i = 0; i < tcnt; i++)
             {
                 float3 lpos = math.transform(setupData.initRenderWorldtoLocal, setupData.transformPositions[i]);
                 selectionData.positions[i] = lpos;
-                selectionData.attributes[i] = VertexAttribute.Move; // 移動で初期化
+                selectionData.attributes[i] = VertexAttribute.Move;
             }
 
-            // 最大接続距離
             float maxLength = 0;
             for (int i = 0; i < tcnt; i++)
             {
@@ -101,7 +91,6 @@ namespace MagicaCloth2
             }
             selectionData.maxConnectionDistance = maxLength;
 
-            // ルートを固定に設定
             foreach (var rt in cloth.SerializeData.rootBones)
             {
                 if (rt)
@@ -111,7 +100,7 @@ namespace MagicaCloth2
                 }
             }
 
-            selectionData.userEdit = true; // 念のため
+            selectionData.userEdit = true;
             cloth.GetSerializeData2().selectionData = selectionData;
 
             return true;

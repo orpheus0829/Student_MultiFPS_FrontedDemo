@@ -21,7 +21,6 @@ namespace Meryel.UnityCodeAssist.Editor
 
         public static void Display()
         {
-            // Get existing open window or if none, make a new one:
             var window = GetWindow<AboutWindow>();
             window.Show();
 
@@ -32,9 +31,6 @@ namespace Meryel.UnityCodeAssist.Editor
 
         private void OnEnable()
         {
-            //**--icon
-            //var icon = AssetDatabase.LoadAssetAtPath<Texture>("Assets/Sprites/Gear.png");
-            //titleContent = new GUIContent("Code Assist", icon);
             titleContent = new GUIContent("Code Assist About");
         }
 
@@ -50,9 +46,9 @@ namespace Meryel.UnityCodeAssist.Editor
 
 #if MERYEL_UCA_LITE_VERSION
             EditorGUILayout.LabelField($"License type: Lite", styleLabel, GUILayout.ExpandWidth(true));
-#else // MERYEL_UCA_LITE_VERSION
+#else
             EditorGUILayout.LabelField($"License type: Full", styleLabel, GUILayout.ExpandWidth(true));
-#endif // MERYEL_UCA_LITE_VERSION
+#endif
 
             if (GUILayout.Button("Update"))
             {

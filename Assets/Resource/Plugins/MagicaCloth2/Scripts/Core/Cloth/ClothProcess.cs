@@ -14,17 +14,10 @@ using UnityEngine;
 
 namespace MagicaCloth2
 {
-    /// <summary>
-    /// MagicaClothコンポーネントの処理
-    /// </summary>
     public partial class ClothProcess
     {
-        //=========================================================================================
         static readonly ProfilerMarker initClothProfiler = new ProfilerMarker("InitCloth");
 
-        /// <summary>
-        /// 初期化（必ずアニメーションの実行前に行う）
-        /// </summary>
         internal void Init()
         {
             Debug.Assert(cloth);
@@ -35,14 +28,12 @@ namespace MagicaCloth2
 
             try
             {
-                // すでに破棄されている場合はエラーとする。再初期化はできない
                 if (isDestory)
                 {
                     Develop.LogError($"Already destroyed components cannot be reinitialized.");
                     throw new OperationCanceledException();
                 }
 
-                // すでに初期化済みならスキップ
                 if (IsState(State_InitComplete))
                 {
                     throw new OperationCanceledException();
@@ -53,17 +44,14 @@ namespace MagicaCloth2
 
                 SetState(State_Valid, false);
 
-                // アニメーション用プロパティ初期化
                 cloth.InitAnimationProperty();
 
-                // クロスを生成するための最低限の情報が揃っているかチェックする
                 if (sdata.IsValid() == false)
                 {
                     result.SetResult(sdata.VerificationResult);
                     throw new OperationCanceledException();
                 }
 
-                // クロスの状態検証
                 var statusResult = GenerateStatusCheck();
                 result.Merge(statusResult);
                 if (statusResult.IsError())
@@ -73,7 +61,6 @@ namespace MagicaCloth2
 
                 SetState(State_InitComplete, true);
 
-                // PreBuildデータの利用と検証
                 bool usePreBuildData = sdata2.preBuildData.UsePreBuild();
                 SharePreBuildData sharePreBuildData = null;
                 if (usePreBuildData)
@@ -89,12 +76,10 @@ namespace MagicaCloth2
                     sharePreBuildData = sdata2.preBuildData.GetSharePreBuildData();
                 }
 
-                // 初期化データの利用と検証
                 bool useInitData = false;
 #if !MC2_DISABLE_INITDATA
                 if (usePreBuildData == false && sdata2.initData != null && sdata2.initData.HasData())
                 {
-                    // 初期化データ検証
                     InitDataResult = sdata2.initData.DataValidate(this);
                     useInitData = InitDataResult.IsSuccess();
                     if (InitDataResult.IsSuccess())
@@ -107,51 +92,39 @@ namespace MagicaCloth2
                 }
 #endif
 
-                // 基本情報
                 clothType = sdata.clothType;
                 reductionSettings = sdata.reductionSetting;
                 parameters = sdata.GetClothParameters();
 
-                // 初期トランスフォーム状態
                 clothTransformRecord = new TransformRecord(cloth.ClothTransform, read: useInitData == false);
                 if (usePreBuildData)
                 {
-                    // Pre-Buildでは編集時スケールを復元する
                     clothTransformRecord.scale = sharePreBuildData.buildScale;
                 }
                 if (useInitData)
                 {
-                    // initDataから復元
                     sdata2.initData.clothTransformRecord.Deserialize(clothTransformRecord);
                 }
 
-                // 法線調整用トランスフォーム
                 normalAdjustmentTransformRecord = new TransformRecord(
                     sdata.normalAlignmentSetting.adjustmentTransform ?
                     sdata.normalAlignmentSetting.adjustmentTransform :
                     cloth.ClothTransform, read: useInitData == false);
                 if (useInitData)
                 {
-                    // initDataから復元
                     sdata2.initData.normalAdjustmentTransformRecord.Deserialize(normalAdjustmentTransformRecord);
                 }
 
-                // PreBuildデータの登録
                 PreBuildManager.ShareDeserializationData sharePreBuildDeserializeData = usePreBuildData ? MagicaManager.PreBuild.RegisterPreBuildData(sharePreBuildData, true) : null;
                 UniquePreBuildData uniquePreBuildData = usePreBuildData ? sdata2.preBuildData.uniquePreBuildData : null;
 
-                // レンダラーとセットアップ情報の初期化
-                // なおセットアップ情報はVirtualMeshを生成するためのものなのでベイク構築時は不要
                 if (clothType == ClothType.MeshCloth)
                 {
-                    // MeshCloth
-                    // 必要なレンダラーを登録する
                     for (int i = 0; i < sdata.sourceRenderers.Count; i++)
                     {
                         var ren = sdata.sourceRenderers[i];
                         if (ren)
                         {
-                            // PreBuildではセットアップ情報を復元する
                             RenderSetupData setup = null;
                             RenderSetupData.UniqueSerializationData uniquePreBuildSetupData = null;
                             if (usePreBuildData)
@@ -167,7 +140,6 @@ namespace MagicaCloth2
                                 }
                             }
 
-                            // 初期化データの参照
                             RenderSetupSerializeData initSetupData = useInitData ? sdata2.initData.clothSetupDataList[i] : null;
 
                             int handle = AddRenderer(ren, setup, uniquePreBuildSetupData, initSetupData);
@@ -187,7 +159,6 @@ namespace MagicaCloth2
                 }
                 else if (clothType == ClothType.BoneCloth && usePreBuildData == false)
                 {
-                    // BoneCloth
                     CreateBoneRenderSetupData(
                         useInitData ? sdata2.initData : null,
                         clothType, sdata.rootBones, null, sdata.connectionMode
@@ -195,36 +166,28 @@ namespace MagicaCloth2
                 }
                 else if (clothType == ClothType.BoneSpring && usePreBuildData == false)
                 {
-                    // BoneSpring
-                    // BoneSpringではLine接続のみ
                     CreateBoneRenderSetupData(
                         useInitData ? sdata2.initData : null,
                         clothType, sdata.rootBones, sdata.colliderCollisionConstraint.collisionBones, RenderSetupData.BoneConnectionMode.Line
                         );
                 }
 
-                // カスタムスキニングのボーン情報
                 int bcnt = sdata.customSkinningSetting.skinningBones.Count;
                 for (int i = 0; i < bcnt; i++)
                 {
                     var tr = new TransformRecord(sdata.customSkinningSetting.skinningBones[i], read: useInitData == false);
                     if (useInitData)
                     {
-                        // initDataから復元
                         sdata2.initData.customSkinningBoneRecords[i].Deserialize(tr);
                     }
                     customSkinningBoneRecords.Add(tr);
                 }
 
-                // 同期コンポーネントの解決と作業バッファへの登録
                 var syncPartnerCloth = cloth.SyncPartnerCloth;
                 if (syncPartnerCloth)
                 {
-                    // partner
                     MagicaManager.Team.comp2SyncPartnerCompMap.Add(cloth.GetInstanceID(), syncPartnerCloth.GetInstanceID());
 
-                    // top
-                    // デッドロック対策
                     var c = syncPartnerCloth;
                     while (c)
                     {
@@ -245,7 +208,6 @@ namespace MagicaCloth2
                 SetState(State_InitSuccess, true);
                 SetState(State_Verification, true);
 
-                // この時点でクロスコンポーネントが非アクティブの場合は破棄監視リストに登録する
                 if (cloth.isActiveAndEnabled == false)
                     MagicaManager.Team.AddMonitoringProcess(this);
             }
@@ -269,12 +231,6 @@ namespace MagicaCloth2
                 Develop.DebugLogError($"Cloth Initialize failure! [{cloth.name}] : {result.GetResultString()}");
         }
 
-        /// <summary>
-        /// MeshClothの利用を登録する（メインスレッドのみ）
-        /// これはAwake()などのアニメーションの前に実行すること
-        /// </summary>
-        /// <param name="ren"></param>
-        /// <returns>レンダー情報ハンドル</returns>
         int AddRenderer(
             Renderer ren,
             RenderSetupData referenceSetupData,
@@ -290,7 +246,6 @@ namespace MagicaCloth2
             int handle = ren.GetInstanceID();
             if (renderHandleList.Contains(handle) == false)
             {
-                // レンダラーの利用開始
                 handle = MagicaManager.Render.AddRenderer(ren, referenceSetupData, referenceUniqueSetupData, referenceInitSetupData);
                 if (handle != 0)
                 {
@@ -305,12 +260,6 @@ namespace MagicaCloth2
             return handle;
         }
 
-        /// <summary>
-        /// BoneClothの利用を開始する（メインスレッドのみ）
-        /// これはAwake()などのアニメーションの前に実行すること
-        /// </summary>
-        /// <param name="rootTransforms"></param>
-        /// <param name="connectionMode"></param>
         void CreateBoneRenderSetupData(
             ClothInitSerializeData initData,
             ClothType ctype,
@@ -319,7 +268,6 @@ namespace MagicaCloth2
             RenderSetupData.BoneConnectionMode connectionMode
             )
         {
-            // BoneCloth用のセットアップデータ作成
             boneClothSetupData = new RenderSetupData(
                 initData != null ? initData.clothSetupDataList[0] : null,
                 ctype == ClothType.BoneSpring ? RenderSetupData.SetupType.BoneSpring : RenderSetupData.SetupType.BoneCloth,
@@ -331,9 +279,6 @@ namespace MagicaCloth2
                 );
         }
 
-        /// <summary>
-        /// 有効化
-        /// </summary>
         internal void StartUse()
         {
             if (MagicaManager.IsPlaying() == false)
@@ -343,9 +288,6 @@ namespace MagicaCloth2
             UpdateUse();
         }
 
-        /// <summary>
-        /// 無効化
-        /// </summary>
         internal void EndUse()
         {
             if (MagicaManager.IsPlaying() == false)
@@ -357,17 +299,13 @@ namespace MagicaCloth2
 
         internal void UpdateUse()
         {
-            // 有効状態判定
             bool now = IsState(State_Component) && IsState(State_Verification);
 
-            // 切り替え
             {
                 SetState(State_Enable, now);
 
-                // チーム
                 MagicaManager.Team.SetEnable(TeamId, now);
 
-                // レンダラー
                 if (renderHandleList != null)
                 {
                     foreach (int renderHandle in renderHandleList)
@@ -381,35 +319,19 @@ namespace MagicaCloth2
             }
         }
 
-        /// <summary>
-        /// パラメータ/データの変更通知
-        /// </summary>
         internal void DataUpdate()
         {
-            // パラメータ検証
             cloth.SerializeData.DataValidate();
             cloth.serializeData2.DataValidate();
 
-            // パラメータ変更（実行時のみ）
             if (MagicaManager.IsPlaying())
             {
-                // ここでは変更フラグのみ立てる
-                //SetState(State_ParameterDirty, true);
                 MagicaManager.Team.parameterDirtyList.Add(this);
             }
         }
 
-        //=========================================================================================
-        /// <summary>
-        /// 構築を開始し完了後に自動実行する
-        /// </summary>
         internal bool StartRuntimeBuild()
         {
-            // ビルド開始
-            // -コンポーネントが有効であること
-            // -初期化済みであること
-            // -ビルドがまだ実行されていないこと
-            // -ベイクデータを利用しないこと
             if (IsValid() && IsState(State_InitSuccess) && IsState(State_Build) == false && IsState(State_UsePreBuild) == false)
             {
                 result.SetProcess();
@@ -426,10 +348,6 @@ namespace MagicaCloth2
             }
         }
 
-        /// <summary>
-        /// 自動構築（コンポーネントのStart()で呼ばれる）
-        /// </summary>
-        /// <returns></returns>
         internal bool AutoBuild()
         {
             bool ret;
@@ -447,45 +365,34 @@ namespace MagicaCloth2
                 {
                     ret = StartRuntimeBuild();
                     if (ret)
-                        buildComplate = false; // OnBuildCompleteはランタイム構築後に呼ばれる
+                        buildComplate = false;
                 }
             }
 
-            // ビルド完了イベント
             if (buildComplate && cloth != null)
                 cloth.OnBuildComplete?.Invoke(cloth, ret);
 
             return ret;
         }
 
-        /// <summary>
-        /// 実行時構築タスク
-        /// </summary>
-        /// <param name="ct"></param>
-        /// <returns></returns>
         async Task RuntimeBuildAsync(CancellationToken ct)
         {
             isBuild = true;
             Develop.DebugLog($"Build start : {Name}");
             result.SetProcess();
 
-            // 作成されたレンダラー情報
             var renderMeshInfos = new List<RenderMeshInfo>();
 
-            // ProxyMesh
             VirtualMesh proxyMesh = null;
 
             try
             {
-                // ■メインスレッド
                 var sdata = cloth.SerializeData;
                 var sdata2 = cloth.GetSerializeData2();
 
-                // 少し時間を開けてから処理を開始する
                 await Task.Delay(5);
                 ct.ThrowIfCancellationRequested();
 
-                // 同期対象がいる場合は相手の一時停止カウンターを加算する
                 if (cloth.SyncPartnerCloth)
                 {
                     var sync = cloth.SyncPartnerCloth;
@@ -496,11 +403,9 @@ namespace MagicaCloth2
                     }
                 }
 
-                // 頂点属性配列の利用確認
                 bool useManualVertexAttribute = false;
                 if (sdata.clothType == ClothType.MeshCloth && sdata2.vertexAttributeList != null && sdata2.vertexAttributeList.Count > 0)
                 {
-                    // 頂点属性配列の検証
                     if (sdata2.vertexAttributeList.Count != renderHandleList.Count)
                     {
                         result.SetError(Define.Result.CreateCloth_VertexAttributeListCountMismatch);
@@ -525,7 +430,6 @@ namespace MagicaCloth2
                     useManualVertexAttribute = true;
                 }
 
-                // ペイントマップデータの利用確認と作成（これはメインスレッドでのみ作成可能）
                 bool usePaintMap = false;
                 var paintMapDataList = new List<PaintMapData>();
                 if (sdata.clothType == ClothType.MeshCloth && sdata.paintMode != ClothSerializeData.PaintMode.Manual && useManualVertexAttribute == false)
@@ -545,11 +449,8 @@ namespace MagicaCloth2
                     usePaintMap = true;
                 }
 
-                // セレクションデータ
-                // ペイントマップ指定もしくは頂点属性指定の場合は空で初期化
                 SelectionData selectionData = (usePaintMap || useManualVertexAttribute) ? new SelectionData() : sdata2.selectionData.Clone();
 
-                // BoneCloth/BoneSpringでシリアライズ２にTransformと属性辞書がある場合はIDと属性の辞書に変換（スレッドではアクセスできないため）
                 Dictionary<int, VertexAttribute> boneAttributeDict = null;
                 if (sdata2.boneAttributeDict.Count > 0)
                 {
@@ -563,22 +464,18 @@ namespace MagicaCloth2
                     }
                 }
 
-                // ■スレッド
                 await Task.Run(() =>
                 {
-                    // 作業用メッシュ
                     VirtualMesh renderMesh = null;
 
                     try
                     {
-                        // プロキシメッシュ作成
                         ct.ThrowIfCancellationRequested();
                         proxyMesh = new VirtualMesh("Proxy");
                         proxyMesh.result.SetProcess();
                         List<int> copyRenderHandleList = null;
                         if (clothType == ClothType.MeshCloth)
                         {
-                            // MeshClothではクロストランスフォームを追加しておく
                             proxyMesh.SetTransform(clothTransformRecord);
 
                             lock (lockObject)
@@ -587,33 +484,26 @@ namespace MagicaCloth2
                             }
                         }
 
-                        // セレクションデータの有無
                         bool isValidSelection = selectionData?.IsValid() ?? false;
 
-                        // MeshCloth/BoneClothで処理が一部異なる
                         if (clothType == ClothType.MeshCloth)
                         {
-                            // ■MeshCloth
                             if (renderHandleList.Count == 0)
                             {
                                 result.SetError(Define.Result.ClothProcess_InvalidRenderHandleList);
                                 throw new MagicaClothProcessingException();
                             }
 
-                            //--------------------------------------------------------------------
-                            // mesh import + selection + merge
                             for (int i = 0; i < copyRenderHandleList.Count; i++)
                             {
                                 ct.ThrowIfCancellationRequested();
 
                                 int renderHandle = copyRenderHandleList[i];
 
-                                // レンダーメッシュ作成
                                 var renderData = MagicaManager.Render.GetRendererData(renderHandle);
                                 renderMesh = new VirtualMesh($"[{renderData.Name}]");
                                 renderMesh.result.SetProcess();
 
-                                // import -------------------------------------------------
                                 renderMesh.ImportFrom(renderData, sdata.GetUvChannel());
                                 if (renderMesh.IsError)
                                 {
@@ -622,13 +512,10 @@ namespace MagicaCloth2
                                 }
                                 Develop.DebugLog($"(IMPORT) {renderMesh}");
 
-                                // selection ----------------------------------------------
                                 SelectionData renderSelectionData = selectionData;
 
-                                // MeshClothで頂点属性指定がある場合はセレクションデータを生成する
                                 if (useManualVertexAttribute)
                                 {
-                                    // セレクションデータ生成
                                     var ret = GenerateSelectionDataFromVertexAttributeData(clothTransformRecord, renderMesh, sdata2.vertexAttributeList[i], out renderSelectionData);
                                     Develop.DebugLog($"Generate selection from vertex attribute data. {ret.GetResultString()}");
                                     if (ret.IsError())
@@ -637,14 +524,11 @@ namespace MagicaCloth2
                                         throw new MagicaClothProcessingException();
                                     }
 
-                                    // セレクションデータ結合
                                     selectionData.Merge(renderSelectionData);
                                 }
 
-                                // MeshClothでペイントテクスチャ指定の場合はセレクションデータを生成する
                                 if (usePaintMap)
                                 {
-                                    // renderMeshからセレクションデータ生成
                                     var ret = GenerateSelectionDataFromPaintMap(clothTransformRecord, renderMesh, paintMapDataList[i], out renderSelectionData);
                                     Develop.DebugLog($"Generate selection from paint map. {ret.GetResultString()}");
                                     if (ret.IsError())
@@ -653,21 +537,16 @@ namespace MagicaCloth2
                                         throw new MagicaClothProcessingException();
                                     }
 
-                                    // セレクションデータ結合
                                     selectionData.Merge(renderSelectionData);
                                 }
                                 isValidSelection = selectionData?.IsValid() ?? false;
 
-                                // メッシュの切り取り
                                 ct.ThrowIfCancellationRequested();
                                 if (renderSelectionData?.IsValid() ?? false)
                                 {
-                                    // 余白
                                     float mergin = renderMesh.CalcSelectionMergin(reductionSettings);
                                     mergin = math.max(mergin, Define.System.MinimumGridSize);
 
-                                    // セレクション情報から切り取りの実行
-                                    // ペイントマップの場合はレンダラーごとのセレクションデータで切り取り
                                     renderMesh.SelectionMesh(renderSelectionData, clothTransformRecord.localToWorldMatrix, mergin);
                                     if (renderMesh.IsError)
                                     {
@@ -678,19 +557,13 @@ namespace MagicaCloth2
                                 }
                                 ct.ThrowIfCancellationRequested();
 
-                                // レンダーメッシュの作成完了
                                 renderMesh.result.SetSuccess();
 
-                                // merge --------------------------------------------------
                                 proxyMesh.AddMesh(renderMesh);
 
-                                // レンダーメッシュ情報を作成
                                 var info = new RenderMeshInfo();
-                                //info.mixHash = mixHash;
                                 info.renderHandle = renderHandle;
                                 info.renderMeshContainer = new VirtualMeshContainer(renderMesh);
-                                //info.renderMeshPositionAndNormalChunk = renderData.renderMeshPositionAndNormalChunk;
-                                //info.renderMeshTangentChunk = renderData.renderMeshTangentChunk;
                                 info.renderDataWorkIndex = renderData.renderDataWorkIndex;
                                 renderMesh = null;
                                 renderMeshInfos.Add(info);
@@ -699,8 +572,6 @@ namespace MagicaCloth2
                         }
                         else if (clothType == ClothType.BoneCloth || clothType == ClothType.BoneSpring)
                         {
-                            // ■BoneCloth
-                            // import
                             proxyMesh.ImportFrom(boneClothSetupData, 0);
                             if (proxyMesh.IsError)
                             {
@@ -709,16 +580,13 @@ namespace MagicaCloth2
                             }
                             Develop.DebugLog($"(IMPORT) {proxyMesh}");
 
-                            // セレクションデータが存在しない場合は簡易作成する
                             if (isValidSelection == false)
                             {
                                 selectionData = new SelectionData(proxyMesh, float4x4.identity);
                                 if (selectionData.Count > 0)
                                 {
-                                    // まずすべて移動設定
                                     selectionData.Fill(VertexAttribute.Move);
 
-                                    // 次にルートのみ固定
                                     foreach (int id in boneClothSetupData.rootTransformIdList)
                                     {
                                         int rootIndex = boneClothSetupData.GetTransformIndexFromId(id);
@@ -728,7 +596,6 @@ namespace MagicaCloth2
                                 }
                             }
 
-                            // Transformと属性辞書がある場合はそれに従って属性を書き換える
                             if (boneAttributeDict != null)
                             {
                                 foreach (var kv in boneAttributeDict)
@@ -742,8 +609,6 @@ namespace MagicaCloth2
                             }
                         }
 
-                        //--------------------------------------------------------------------
-                        // reduction (MeshClothのみ)
                         if (clothType == ClothType.MeshCloth && proxyMesh.VertexCount > 1)
                         {
                             ct.ThrowIfCancellationRequested();
@@ -761,14 +626,11 @@ namespace MagicaCloth2
                         }
                         if (proxyMesh.joinIndices.IsCreated == false)
                         {
-                            // 元の頂点から結合頂点へのインデックスを初期化
                             ct.ThrowIfCancellationRequested();
                             proxyMesh.joinIndices = new Unity.Collections.NativeArray<int>(proxyMesh.VertexCount, Unity.Collections.Allocator.Persistent);
-                            JobUtility.SerialNumberRun(proxyMesh.joinIndices, proxyMesh.VertexCount); // 連番をつける
+                            JobUtility.SerialNumberRun(proxyMesh.joinIndices, proxyMesh.VertexCount);
                         }
 
-                        //--------------------------------------------------------------------
-                        // optimization
                         ct.ThrowIfCancellationRequested();
                         proxyMesh.Optimization();
                         if (proxyMesh.IsError)
@@ -778,11 +640,8 @@ namespace MagicaCloth2
                         }
                         Develop.DebugLog($"(OPTIMIZE) {proxyMesh}");
 
-                        //--------------------------------------------------------------------
-                        // attribute
                         if (isValidSelection)
                         {
-                            // セレクションデータから頂点属性を付与する
                             proxyMesh.ApplySelectionAttribute(selectionData);
                             if (proxyMesh.IsError)
                             {
@@ -791,8 +650,6 @@ namespace MagicaCloth2
                             }
                         }
 
-                        //--------------------------------------------------------------------
-                        // proxy mesh（属性決定後に実行）
                         ct.ThrowIfCancellationRequested();
                         {
                             proxyMesh.ConvertProxyMesh(sdata, clothTransformRecord, customSkinningBoneRecords, normalAdjustmentTransformRecord);
@@ -804,8 +661,6 @@ namespace MagicaCloth2
                             Develop.DebugLog($"(PROXY) {proxyMesh}");
                         }
 
-                        //--------------------------------------------------------------------
-                        // ProxyMeshの最終チェック
                         if (proxyMesh.VertexCount > Define.System.MaxProxyMeshVertexCount)
                         {
                             result.SetError(Define.Result.ProxyMesh_Over32767Vertices);
@@ -822,8 +677,6 @@ namespace MagicaCloth2
                             throw new MagicaClothProcessingException();
                         }
 
-                        //--------------------------------------------------------------------
-                        // finish
                         ct.ThrowIfCancellationRequested();
                         if (proxyMesh.IsError)
                         {
@@ -833,8 +686,6 @@ namespace MagicaCloth2
                         proxyMesh.result.SetSuccess();
                         Develop.DebugLog("CreateProxyMesh finish!");
 
-                        //-------------------------------------------------------------------
-                        // Mapping(MeshClothのみ)
                         if (clothType == ClothType.MeshCloth)
                         {
                             foreach (var info in renderMeshInfos)
@@ -868,16 +719,13 @@ namespace MagicaCloth2
                     }
                     finally
                     {
-                        // この時点で作業用renderMeshが存在する場合は中断されているので開放する
                         renderMesh?.Dispose();
                     }
                 }, ct);
 
-                // ■メインスレッド
-                // 同期対象がいる場合は相手の初期化完了を待つ
                 ct.ThrowIfCancellationRequested();
                 if (cloth == null)
-                    throw new OperationCanceledException(); // キャンセル扱いにする
+                    throw new OperationCanceledException();
                 var syncCloth = cloth.SyncPartnerCloth;
                 if (syncCloth != null)
                 {
@@ -896,10 +744,9 @@ namespace MagicaCloth2
                 }
                 Develop.DebugLog($"Sync complete : {Name}");
 
-                // ■メインスレッド
                 ct.ThrowIfCancellationRequested();
                 if (cloth == null)
-                    throw new OperationCanceledException(); // キャンセル扱いにする
+                    throw new OperationCanceledException();
                 if (IsValid() == false)
                 {
                     result.SetError(Define.Result.ClothProcess_Invalid);
@@ -911,17 +758,12 @@ namespace MagicaCloth2
                     throw new MagicaClothProcessingException();
                 }
 
-                // パラメータ変更フラグ
-                //SetState(State_ParameterDirty, true);
 
-                // ■スレッド
                 ct.ThrowIfCancellationRequested();
                 await Task.Run(() =>
                 {
-                    // ■クロスデータの作成
                     try
                     {
-                        // 距離制約(Distance)
                         ct.ThrowIfCancellationRequested();
                         distanceConstraintData = DistanceConstraint.CreateData(proxyMesh, parameters);
                         if (distanceConstraintData != null && distanceConstraintData.result.IsError())
@@ -930,7 +772,6 @@ namespace MagicaCloth2
                             throw new MagicaClothProcessingException();
                         }
 
-                        // 曲げ制約(Bending)
                         ct.ThrowIfCancellationRequested();
                         bendingConstraintData = TriangleBendingConstraint.CreateData(proxyMesh, parameters);
                         if (bendingConstraintData != null && bendingConstraintData.result.IsError())
@@ -939,7 +780,6 @@ namespace MagicaCloth2
                             throw new MagicaClothProcessingException();
                         }
 
-                        // 慣性制約(Inertia)
                         ct.ThrowIfCancellationRequested();
                         inertiaConstraintData = InertiaConstraint.CreateData(proxyMesh, parameters);
                         if (inertiaConstraintData != null && inertiaConstraintData.result.IsError())
@@ -968,19 +808,15 @@ namespace MagicaCloth2
                 }, ct);
 
 
-                // ■メインスレッド
                 ct.ThrowIfCancellationRequested();
                 if (cloth == null)
-                    throw new OperationCanceledException(); // キャンセル扱いにする
+                    throw new OperationCanceledException();
 
-                // 登録
                 lock (lockObject)
                 {
-                    // ProxyMesh登録
                     ProxyMeshContainer = new VirtualMeshContainer(proxyMesh);
                     proxyMesh = null;
 
-                    // チーム登録
                     TeamId = MagicaManager.Cloth.AddCloth(this, parameters);
                     if (TeamId <= 0)
                     {
@@ -988,24 +824,19 @@ namespace MagicaCloth2
                         throw new MagicaClothProcessingException();
                     }
 
-                    // パラメータ変更フラグ
                     MagicaManager.Team.parameterDirtyList.Add(this);
 
-                    // プロキシメッシュ登録
                     MagicaManager.VMesh.RegisterProxyMesh(TeamId, ProxyMeshContainer);
                     MagicaManager.Simulation.RegisterProxyMesh(this);
 
-                    // コライダー登録
                     MagicaManager.Collider.Register(this);
                 }
 
-                // 制約データ登録
                 ct.ThrowIfCancellationRequested();
                 MagicaManager.Simulation.RegisterConstraint(this);
 
                 lock (lockObject)
                 {
-                    // マッピングメッシュ登録
                     if (clothType == ClothType.MeshCloth)
                     {
                         foreach (var info in renderMeshInfos)
@@ -1014,11 +845,8 @@ namespace MagicaCloth2
 
                             if (renderMesh.IsError == false && renderMesh.IsMapping)
                             {
-                                // マッピングメッシュのデータ検証
-                                // ここまでの時間経過でRendererが消滅しているなどの状況があり得るため
                                 if (renderMesh.IsValid())
                                 {
-                                    // MappingMesh登録
                                     info.mappingChunk = MagicaManager.VMesh.RegisterMappingMesh(
                                         TeamId,
                                         info.renderMeshContainer,
@@ -1029,7 +857,6 @@ namespace MagicaCloth2
                         }
                     }
 
-                    // レンダラー情報を登録
                     foreach (var info in renderMeshInfos)
                     {
                         renderMeshInfoList.Add(info);
@@ -1038,10 +865,8 @@ namespace MagicaCloth2
                 }
                 ct.ThrowIfCancellationRequested();
 
-                // チームの有効状態の設定
                 UpdateUse();
 
-                // ビルド完了
                 result.SetSuccess();
                 SetState(State_Running, true);
 
@@ -1057,7 +882,6 @@ namespace MagicaCloth2
             {
                 result.SetCancel();
                 result.DebugLog();
-                //Debug.LogWarning($"Cancel!");
             }
             catch (Exception exception)
             {
@@ -1066,14 +890,12 @@ namespace MagicaCloth2
             }
             finally
             {
-                // この時点でデータが存在する場合は失敗しているので破棄する
                 foreach (var info in renderMeshInfos)
                 {
                     info?.renderMeshContainer?.Dispose();
                 }
                 proxyMesh?.Dispose();
 
-                // 同期対象がいる場合は相手の一時停止カウンターを減算する
                 if (cloth != null && cloth.SyncPartnerCloth)
                 {
                     var sync = cloth.SyncPartnerCloth;
@@ -1084,34 +906,22 @@ namespace MagicaCloth2
                     }
                 }
 
-                // ビルド完了
                 isBuild = false;
 
-                // この時点でコンポーネントが削除されている場合は破棄する
                 if (isDestory)
                 {
                     DisposeInternal();
-                    //Debug.LogWarning($"Delay Dispose!");
                 }
                 else if (cloth != null)
                 {
                     if (result.IsFaild())
                         Develop.LogError($"Cloth runtime build failure! [{cloth.name}] : {result.GetResultString()}");
 
-                    // ビルド完了イベント
                     cloth.OnBuildComplete?.Invoke(cloth, result.IsSuccess());
                 }
             }
         }
 
-        /// <summary>
-        /// ペイントマップからセレクションデータを構築する
-        /// </summary>
-        /// <param name="clothTransformRecord"></param>
-        /// <param name="renderMesh"></param>
-        /// <param name="paintMapData"></param>
-        /// <param name="selectionData"></param>
-        /// <returns></returns>
         public ResultCode GenerateSelectionDataFromPaintMap(
             TransformRecord clothTransformRecord, VirtualMesh renderMesh, PaintMapData paintMapData, out SelectionData selectionData
             )
@@ -1122,25 +932,20 @@ namespace MagicaCloth2
 
             try
             {
-                // ペイントマップのチェック
                 if (paintMapData == null)
                 {
                     result.SetError(Define.Result.CreateCloth_PaintMapCountMismatch);
                     throw new MagicaClothProcessingException();
                 }
 
-                // セレクションデータバッファ作成
                 int vcnt = renderMesh.VertexCount;
                 using var positionList = new NativeArray<float3>(vcnt, Allocator.TempJob);
                 using var attributeList = new NativeArray<VertexAttribute>(vcnt, Allocator.TempJob);
 
-                // レンダーメッシュのUV値からペイントマップをフェッチしてセレクションデータを作成
-                // 座標はクロス空間に変換する
                 var toM = MathUtility.Transform(renderMesh.initLocalToWorld, clothTransformRecord.worldToLocalMatrix);
                 int2 xySize = new int2(paintMapData.paintMapWidth, paintMapData.paintMapHeight);
                 using var paintData = new NativeArray<Color32>(paintMapData.paintData, Allocator.TempJob);
 
-                // Burstにより属性マップからセレクションデータを設定
                 var job = new GenerateSelectionJob()
                 {
                     offset = 0,
@@ -1153,17 +958,14 @@ namespace MagicaCloth2
                     attributeReadFlag = paintMapData.paintReadFlag,
                     attributeMapData = paintData,
 
-                    uvs = renderMesh.uv.GetNativeArray(), // レンダーメッシュインポート直後は元のメッシュuvが入っている
+                    uvs = renderMesh.uv.GetNativeArray(),
                     vertexs = renderMesh.localPositions.GetNativeArray(),
                 };
                 job.Run(vcnt);
 
-                // セレクションデータ設定
                 selectionData.positions = positionList.ToArray();
                 selectionData.attributes = attributeList.ToArray();
-                // 最大距離はプロキシメッシュの座標空間に変換する
                 selectionData.maxConnectionDistance = MathUtility.TransformDistance(renderMesh.maxVertexDistance.Value, toM);
-                //Develop.DebugLog($"GenerateSelectionDataFromPaintMap. maxConnectionDistance:{selectionData.maxConnectionDistance}, renderMesh.maxVertexDistance:{renderMesh.maxVertexDistance.Value}");
                 selectionData.userEdit = true;
 
                 result.SetSuccess();
@@ -1209,36 +1011,27 @@ namespace MagicaCloth2
             {
                 float2 uv = uvs[vindex];
 
-                // uv値を(0.0 ~ 0.99999..)範囲に変換する
                 uv = (uv % 1.0f) + 1.0f;
                 uv = uv % 1.0f;
 
                 int2 xy = (int2)(uv * xySize);
                 Color32 col = attributeMapData[xy.y * attributeMapWidth + xy.x];
 
-                // 属性判定
-                const byte border = 32; // 127
+                const byte border = 32;
                 var attr = new VertexAttribute();
                 if (attributeReadFlag.IsSet(PaintMapData.ReadFlag_Move) && col.g > border)
                     attr.SetFlag(VertexAttribute.Flag_Move, true);
                 else if (attributeReadFlag.IsSet(PaintMapData.ReadFlag_Fixed) && col.r > border)
                     attr.SetFlag(VertexAttribute.Flag_Fixed, true);
                 if (attributeReadFlag.IsSet(PaintMapData.ReadFlag_Limit) && col.b <= border)
-                    attr.SetFlag(VertexAttribute.Flag_InvalidMotion, true); // 塗りつぶしていない箇所が無効
+                    attr.SetFlag(VertexAttribute.Flag_InvalidMotion, true);
 
-                // 設定
-                var pos = math.transform(toM, vertexs[vindex]); // クロスコンポーネント空間に変換
+                var pos = math.transform(toM, vertexs[vindex]);
                 positionList[offset + vindex] = pos;
                 attributeList[offset + vindex] = attr;
             }
         }
 
-        /// <summary>
-        /// ペイントマップからテクスチャデータを取得してその情報をリストで返す
-        /// ミップマップが存在する場合は約128x128サイズ以下のミップマップを採用する
-        /// この処理はメインスレッドでしか動作せず、またそれなりの負荷がかかるので注意！
-        /// </summary>
-        /// <returns></returns>
         public ResultCode GeneratePaintMapDataList(List<PaintMapData> dataList)
         {
             var result = new ResultCode();
@@ -1248,7 +1041,6 @@ namespace MagicaCloth2
             {
                 int mapCount = cloth.SerializeData.paintMaps.Count;
 
-                // テクスチャ読み込みフラグ
                 var readFlag = new ExBitFlag8(PaintMapData.ReadFlag_Fixed | PaintMapData.ReadFlag_Move);
                 if (cloth.SerializeData.paintMode == ClothSerializeData.PaintMode.Texture_Fixed_Move_Limit)
                     readFlag.SetFlag(PaintMapData.ReadFlag_Limit, true);
@@ -1270,7 +1062,7 @@ namespace MagicaCloth2
                     int height = paintMap.height;
                     int pixelCount = width * height;
                     int mip = 1;
-                    while (mip < paintMap.mipmapCount && pixelCount > 16384) // 128 x 128 = 16384
+                    while (mip < paintMap.mipmapCount && pixelCount > 16384)
                     {
                         mip++;
                         pixelCount /= 4;
@@ -1279,10 +1071,6 @@ namespace MagicaCloth2
                     }
                     Develop.DebugLog($"[{paintMap.name}] target mipmap:{mip - 1} ,pixelCount:{pixelCount}, w:{width}, h:{height}");
 
-                    // ピクセルデータの取得
-                    // !現状CPU側から圧縮テクスチャのピクセルデータを取得するにはこの方法しかない。
-                    // !GetPixelData()ではRGB32/RGBA32以外のフォーマットに対応できない。
-                    // !この関数はメインスレッドでしか動作せず、また処理負荷もそれなりにあるので注意！(128x128で0.3msほど)
                     var data = new PaintMapData();
                     data.paintData = paintMap.GetPixels32(mip - 1);
                     Develop.DebugLog($"paintMapData:{data.paintData.Length}");
@@ -1307,14 +1095,6 @@ namespace MagicaCloth2
             return result;
         }
 
-        /// <summary>
-        /// 頂点属性データ配列からセレクションデータを構築する
-        /// </summary>
-        /// <param name="clothTransformRecord"></param>
-        /// <param name="renderMesh"></param>
-        /// <param name="vertexAttributeArray"></param>
-        /// <param name="selectionData"></param>
-        /// <returns></returns>
         public ResultCode GenerateSelectionDataFromVertexAttributeData(
             TransformRecord clothTransformRecord, VirtualMesh renderMesh, VertexAttribute[] vertexAttributeArray, out SelectionData selectionData
             )
@@ -1325,21 +1105,15 @@ namespace MagicaCloth2
 
             try
             {
-                // セレクションデータバッファ作成
                 int vcnt = renderMesh.VertexCount;
                 using var positionList = new NativeArray<float3>(vcnt, Allocator.TempJob);
-                //using var attributeList = new NativeArray<VertexAttribute>(vcnt, Allocator.TempJob);
 
-                // 頂点座標をクロス空間に変換する
                 var toM = MathUtility.Transform(renderMesh.initLocalToWorld, clothTransformRecord.worldToLocalMatrix);
                 JobUtility.TransformPositionRun(renderMesh.localPositions.GetNativeArray(), positionList, vcnt, toM);
 
-                // セレクションデータ設定
                 selectionData.positions = positionList.ToArray();
-                selectionData.attributes = vertexAttributeArray; // 参照のみ
-                // 最大距離はプロキシメッシュの座標空間に変換する
+                selectionData.attributes = vertexAttributeArray;
                 selectionData.maxConnectionDistance = MathUtility.TransformDistance(renderMesh.maxVertexDistance.Value, toM);
-                //Develop.DebugLog($"GenerateSelectionDataFromPaintMap. maxConnectionDistance:{selectionData.maxConnectionDistance}, renderMesh.maxVertexDistance:{renderMesh.maxVertexDistance.Value}");
                 selectionData.userEdit = true;
 
                 result.SetSuccess();
@@ -1358,15 +1132,10 @@ namespace MagicaCloth2
             return result;
         }
 
-        //=========================================================================================
         static readonly ProfilerMarker preBuildProfiler = new ProfilerMarker("ClothProcess.PreBuild");
         static readonly ProfilerMarker preBuildDeserializationProfiler = new ProfilerMarker("ClothProcess.PreBuild.Deserialization");
         static readonly ProfilerMarker preBuildRegistrationProfiler = new ProfilerMarker("ClothProcess.PreBuild.Registration");
 
-        /// <summary>
-        /// PreBuildデータによる即時構築
-        /// </summary>
-        /// <returns></returns>
         internal bool PreBuildDataConstruction()
         {
             if (IsState(State_UsePreBuild) == false)
@@ -1374,7 +1143,6 @@ namespace MagicaCloth2
             if (IsState(State_InitSuccess) == false)
                 return false;
 
-            // 構築開始
             Develop.DebugLog($"Pre-Build start [{cloth.name}]");
             preBuildProfiler.Begin();
 
@@ -1387,17 +1155,14 @@ namespace MagicaCloth2
 
             try
             {
-                // 固有部分データ
                 var uniquePreBuildData = sdata2.preBuildData.uniquePreBuildData;
 
-                // 共有部分データ
                 var preBuildDeserializeData = MagicaManager.PreBuild.GetPreBuildData(sdata2.preBuildData.GetSharePreBuildData());
 
                 try
                 {
                     preBuildDeserializationProfiler.Begin();
 
-                    // ProxyMesh復元
                     proxyMeshContainer = new VirtualMeshContainer(preBuildDeserializeData.proxyMesh);
                     if (proxyMeshContainer.shareVirtualMesh.IsError)
                     {
@@ -1406,7 +1171,6 @@ namespace MagicaCloth2
                     }
                     proxyMeshContainer.uniqueData = uniquePreBuildData.proxyMesh;
 
-                    // RenderMesh復元
                     for (int i = 0; i < preBuildDeserializeData.renderMeshList.Count; i++)
                     {
                         var renderMeshContainer = new VirtualMeshContainer(preBuildDeserializeData.renderMeshList[i]);
@@ -1419,7 +1183,6 @@ namespace MagicaCloth2
                         renderMeshContainer.uniqueData = uniquePreBuildData.renderMeshList[i];
                     }
 
-                    // 制約データ復元
                     inertiaConstraintData = preBuildDeserializeData.inertiaConstraintData;
                     distanceConstraintData = preBuildDeserializeData.distanceConstraintData;
                     bendingConstraintData = preBuildDeserializeData.bendingConstraintData;
@@ -1433,19 +1196,14 @@ namespace MagicaCloth2
                     preBuildDeserializationProfiler.End();
                 }
 
-                // パラメータ変更フラグ
-                //SetState(State_ParameterDirty, true);
 
-                // 登録
                 try
                 {
                     preBuildRegistrationProfiler.Begin();
 
-                    // ProxyMesh登録
                     ProxyMeshContainer = proxyMeshContainer;
                     proxyMeshContainer = null;
 
-                    // チーム登録
                     TeamId = MagicaManager.Cloth.AddCloth(this, parameters);
                     if (TeamId <= 0)
                     {
@@ -1453,20 +1211,15 @@ namespace MagicaCloth2
                         throw new MagicaClothProcessingException();
                     }
 
-                    // パラメータ変更フラグ
                     MagicaManager.Team.parameterDirtyList.Add(this);
 
-                    // プロキシメッシュ登録
                     MagicaManager.VMesh.RegisterProxyMesh(TeamId, ProxyMeshContainer);
                     MagicaManager.Simulation.RegisterProxyMesh(this);
 
-                    // コライダー登録
                     MagicaManager.Collider.Register(this);
 
-                    // 制約データ登録
                     MagicaManager.Simulation.RegisterConstraint(this);
 
-                    // マッピングメッシュ登録
                     for (int i = 0; i < renderMeshContainerList.Count; i++)
                     {
                         var renderMeshContainer = renderMeshContainerList[i];
@@ -1475,21 +1228,17 @@ namespace MagicaCloth2
                         {
                             renderMeshContainerList[i] = null;
 
-                            // レンダーハンドル
                             int renderHandle = renderHandleList[i];
                             var renderData = MagicaManager.Render.GetRendererData(renderHandle);
 
-                            // MappingMesh登録
                             var mappingChunk = MagicaManager.VMesh.RegisterMappingMesh(
                                 TeamId,
                                 renderMeshContainer,
                                 renderData.renderDataWorkIndex
                                 );
 
-                            // 完了
                             renderMesh.result.SetSuccess();
 
-                            // レンダラー情報を登録
                             var info = new RenderMeshInfo()
                             {
                                 renderHandle = renderHandle,
@@ -1501,7 +1250,6 @@ namespace MagicaCloth2
                         }
                     }
 
-                    // チームの有効状態の設定
                     UpdateUse();
                 }
                 catch
@@ -1513,7 +1261,6 @@ namespace MagicaCloth2
                     preBuildRegistrationProfiler.End();
                 }
 
-                // ビルド完了
                 result.SetSuccess();
                 SetState(State_Running, true);
 
@@ -1532,13 +1279,10 @@ namespace MagicaCloth2
             }
             finally
             {
-                // この時点でデータが存在する場合は失敗しているので破棄する
                 renderMeshContainerList.ForEach(x => x?.Dispose());
                 renderMeshContainerList.Clear();
                 proxyMeshContainer?.Dispose();
 
-                // ビルド完了
-                //Develop.DebugLog($"PreBuild Construction Complate.[{cloth.name}] result:{result.GetResultString()}");
                 if (result.IsFaild())
                     Develop.LogError($"Cloth Pre-Build construction failure! [{cloth.name}] : {result.GetResultString()}");
                 else
@@ -1550,15 +1294,10 @@ namespace MagicaCloth2
             return result.IsSuccess();
         }
 
-        //=========================================================================================
-        /// <summary>
-        /// カリング連動アニメーターとレンダラーを更新
-        /// </summary>
         internal void UpdateCullingAnimatorAndRenderers()
         {
             var cullingSettings = cloth.SerializeData.cullingSettings;
 
-            // 連動アニメーター更新
             if (cullingSettings.cameraCullingMode == CullingSettings.CameraCullingMode.AnimatorLinkage
                 || cullingSettings.cameraCullingMethod == CullingSettings.CameraCullingMethod.AutomaticRenderer
                 || cloth.SerializeData.updateMode == ClothUpdateMode.AnimatorLinkage)
@@ -1566,22 +1305,15 @@ namespace MagicaCloth2
                 interlockingAnimator = cloth.GetComponentInParent<Animator>();
             }
 
-            // 連動レンダラー更新
             if (cullingSettings.cameraCullingMethod == CullingSettings.CameraCullingMethod.AutomaticRenderer && interlockingAnimator)
             {
-                // ★GetComponentsInChildrenのコストはキャラクタ100体で1msほど。
-                // ★もしコストが問題となるようならばキャッシュする
                 interlockingAnimatorRenderers.Clear();
                 interlockingAnimator.GetComponentsInChildren<Renderer>(interlockingAnimatorRenderers);
             }
         }
 
-        /// <summary>
-        /// 保持しているレンダーデータに対して更新を指示する
-        /// </summary>
         internal void UpdateRendererUse()
         {
-            // 対応するレンダーデータに更新を指示する
             renderHandleList.ForEach(handle => MagicaManager.Render.GetRendererData(handle).UpdateUse(this, 0));
         }
     }

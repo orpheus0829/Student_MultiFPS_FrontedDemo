@@ -6,9 +6,6 @@ using UnityEngine;
 
 namespace MagicaCloth2
 {
-    /// <summary>
-    /// PreBuildデータの固有部分
-    /// </summary>
     [System.Serializable]
     public class UniquePreBuildData : ITransform
     {
@@ -20,7 +17,6 @@ namespace MagicaCloth2
         public VirtualMesh.UniqueSerializationData proxyMesh;
         public List<VirtualMesh.UniqueSerializationData> renderMeshList = new List<VirtualMesh.UniqueSerializationData>();
 
-        //=========================================================================================
         public ResultCode DataValidate()
         {
             if (version != Define.System.LatestPreBuildVersion)

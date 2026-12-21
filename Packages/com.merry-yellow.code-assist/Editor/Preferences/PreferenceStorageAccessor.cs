@@ -23,7 +23,6 @@ using Serilog = Meryel.Serilog;
 #nullable enable
 
 
-//namespace BgTools.PlayerPrefsEditor
 namespace Meryel.UnityCodeAssist.Editor.Preferences
 {
     public abstract class PreferenceStorageAccessor
@@ -105,8 +104,6 @@ namespace Meryel.UnityCodeAssist.Editor.Preferences
                 }
             }
 
-            // Clean <key>_h3320113488 nameing
-            //cachedData = cachedData.Select((key) => { return key.Substring(0, key.LastIndexOf("_h", StringComparison.Ordinal)); }).ToArray();
             for (int i = 0; i < cachedData.Length; i++)
             {
                 var indexOfSuffix = cachedData[i].LastIndexOf("_h", StringComparison.Ordinal);
@@ -218,16 +215,13 @@ namespace Meryel.UnityCodeAssist.Editor.Preferences
                 Filter = Path.GetFileName(prefPath)
             };
 
-            // MAC delete the old and create a new file instead of updating
             fileWatcher.Created += OnWatchedFileChanged;
         }
 
         protected override void FetchKeysFromSystem()
         {
-            // Workaround to avoid incomplete tmp phase from MAC OS
             foreach (FileInfo info in prefsDirInfo.GetFiles())
             {
-                // Check if tmp PlayerPrefs file exist
                 if (info.FullName.Contains(prefsFileNameWithoutExtension) && !info.FullName.EndsWith(".plist"))
                 {
                     StartLoadingDelegate?.Invoke();

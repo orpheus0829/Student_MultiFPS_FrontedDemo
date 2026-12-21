@@ -9,14 +9,8 @@ using UnityEngine;
 
 namespace MagicaCloth2
 {
-    /// <summary>
-    /// PreBuildの管理マネージャ
-    /// </summary>
     public class PreBuildManager : IManager, IValid
     {
-        /// <summary>
-        /// 共有ビルドデータの復元データ
-        /// </summary>
         internal class ShareDeserializationData : IDisposable
         {
             internal string buildId;
@@ -75,7 +69,6 @@ namespace MagicaCloth2
 
                 try
                 {
-                    // データ検証
                     var validataResult = sharePreBuilddata.DataValidate();
                     if (validataResult.IsFaild())
                     {
@@ -83,7 +76,6 @@ namespace MagicaCloth2
                         throw new MagicaClothProcessingException();
                     }
 
-                    // Deserialize
                     foreach (var sdata in sharePreBuilddata.renderSetupDataList)
                     {
                         renderSetupDataList.Add(RenderSetupData.ShareDeserialize(sdata));
@@ -136,7 +128,6 @@ namespace MagicaCloth2
         Dictionary<SharePreBuildData, ShareDeserializationData> deserializationDict = new Dictionary<SharePreBuildData, ShareDeserializationData>();
         bool isValid = false;
 
-        //=========================================================================================
         public void Dispose()
         {
             foreach (var kv in deserializationDict)
@@ -187,16 +178,8 @@ namespace MagicaCloth2
             allsb.Append(sb);
         }
 
-        //=========================================================================================
         static readonly ProfilerMarker deserializationProfiler = new ProfilerMarker("PreBuild.Deserialization");
 
-        /// <summary>
-        /// PreBuildDataをデシリアライズし登録する
-        /// すでに登録されていた場合は参照カウンタを加算する
-        /// </summary>
-        /// <param name="sdata"></param>
-        /// <param name="referenceIncrement"></param>
-        /// <returns></returns>
         internal ShareDeserializationData RegisterPreBuildData(SharePreBuildData sdata, bool referenceIncrement)
         {
             if (isValid == false)
@@ -207,9 +190,7 @@ namespace MagicaCloth2
             if (deserializationDict.ContainsKey(sdata) == false)
             {
                 deserializationProfiler.Begin();
-                //var span = new TimeSpan($"Deserialization [{sdata.buildId}]");
 
-                // new
                 var data = new ShareDeserializationData();
                 data.buildId = sdata.buildId;
 
@@ -218,14 +199,12 @@ namespace MagicaCloth2
                 deserializationDict.Add(sdata, data);
 
                 deserializationProfiler.End();
-                //span.Log();
 
                 Develop.DebugLog($"RegisterPreBuildData.Deserialize [{sdata.buildId}] F:{Time.frameCount}");
             }
 
             var ddata = deserializationDict[sdata];
 
-            // reference counter
             if (referenceIncrement)
                 ddata.referenceCount++;
 
@@ -245,11 +224,6 @@ namespace MagicaCloth2
             return null;
         }
 
-        /// <summary>
-        /// PreBuildDataのデシリアライズデータを解除する
-        /// 参照カウンタが０でも破棄はしない
-        /// </summary>
-        /// <param name="sdata"></param>
         internal void UnregisterPreBuildData(SharePreBuildData sdata)
         {
             if (isValid == false)
@@ -261,7 +235,6 @@ namespace MagicaCloth2
             {
                 var ddata = deserializationDict[sdata];
 
-                // reference counter
                 ddata.referenceCount--;
 
                 Develop.DebugLog($"UnregisterPreBuildData [{sdata.buildId}] C:{ddata.referenceCount} F:{Time.frameCount}");
@@ -272,9 +245,6 @@ namespace MagicaCloth2
             }
         }
 
-        /// <summary>
-        /// 未使用のデシリアライズデータをすべて破棄する
-        /// </summary>
         internal void UnloadUnusedData()
         {
             var removeKeys = new List<SharePreBuildData>();

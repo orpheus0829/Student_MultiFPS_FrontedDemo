@@ -11,7 +11,6 @@ namespace MagicaCloth2
 {
     public class MenuItemScript
     {
-        //=========================================================================================
         [MenuItem("GameObject/Create Other/Magica Cloth2/Magica Cloth", priority = 200)]
         static void AddMagicaCloth()
         {
@@ -25,7 +24,6 @@ namespace MagicaCloth2
         {
             var obj = AddObject("Magica Sphere Collider", true, true);
             var comp = obj.AddComponent<MagicaSphereCollider>();
-            //comp.size = new Vector3(0.1f, 0.1f, 0.1f);
             comp.SetSize(new Vector3(0.1f, 0.1f, 0.1f));
             Selection.activeGameObject = obj;
         }
@@ -35,7 +33,6 @@ namespace MagicaCloth2
         {
             var obj = AddObject("Magica Capsule Collider", true, true);
             var comp = obj.AddComponent<MagicaCapsuleCollider>();
-            //comp.size = new Vector3(0.05f, 0.05f, 0.3f);
             comp.SetSize(new Vector3(0.05f, 0.05f, 0.3f));
             comp.direction = MagicaCapsuleCollider.Direction.Y;
             comp.radiusSeparation = false;
@@ -66,11 +63,6 @@ namespace MagicaCloth2
             Selection.activeGameObject = obj;
         }
 
-        /// <summary>
-        /// ヒエラルキーにオブジェクトを１つ追加する
-        /// </summary>
-        /// <param name="objName"></param>
-        /// <returns></returns>
         static GameObject AddObject(string objName, bool addParentName, bool autoScale = false)
         {
             var parent = Selection.activeGameObject;
@@ -93,7 +85,6 @@ namespace MagicaCloth2
             return obj;
         }
 
-        //=========================================================================================
         [MenuItem("Tools/Magica Cloth2/Manager information", false)]
         static async void DispClothManagerInfo()
         {
@@ -191,7 +182,6 @@ namespace MagicaCloth2
                 preBuildManager.InformationLog(allsb);
             }
 
-            // file
             DateTime dt = DateTime.Now;
             var filename = dt.ToString("yyyy-MM-dd-HHmm-ss");
             StreamWriter sw = new StreamWriter($"./MagicaCloth2_SysInfo_{filename}.txt", false);
@@ -200,20 +190,16 @@ namespace MagicaCloth2
             sw.Close();
         }
 
-        //=========================================================================================
-        // インスペクターのコンテキストメニュー
         [MenuItem("CONTEXT/MagicaCloth/Rebuild InitData")]
         private static void SampleMenu(MenuCommand menuCommand)
         {
-            // 初期化データをクリアして再構築する
             var cloth = menuCommand.context as MagicaCloth;
             if (cloth)
             {
                 cloth.GetSerializeData2().initData.Clear();
                 EditorUtility.SetDirty(cloth);
 
-                // 編集用メッシュの再構築
-                ClothEditorManager.RegisterComponent(cloth, GizmoType.Active, true); // 強制更新
+                ClothEditorManager.RegisterComponent(cloth, GizmoType.Active, true);
 
                 Develop.Log($"[{cloth.name}] Initialization data rebuilt.");
             }

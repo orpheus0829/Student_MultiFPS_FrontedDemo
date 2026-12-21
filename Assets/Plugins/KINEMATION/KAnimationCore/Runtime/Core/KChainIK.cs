@@ -19,11 +19,9 @@ namespace KINEMATION.KAnimationCore.Runtime.Core
     {
         public static bool SolveFABRIK(ref ChainIKData ikData)
         {
-            // If the target is unreachable
             var rootToTargetDir = ikData.target - ikData.positions[0];
             if (rootToTargetDir.sqrMagnitude > KMath.Square(ikData.maxReach))
             {
-                // Line up chain towards target
                 var dir = rootToTargetDir.normalized;
                 for (int i = 1; i < ikData.positions.Length; ++i)
                 {
@@ -43,8 +41,6 @@ namespace KINEMATION.KAnimationCore.Runtime.Core
 
                 do
                 {
-                    // Forward reaching phase
-                    // Set tip to target and propagate displacement to rest of chain
                     ikData.positions[tipIndex] = ikData.target;
                     for (int i = tipIndex - 1; i > -1; --i)
                     {
@@ -53,8 +49,6 @@ namespace KINEMATION.KAnimationCore.Runtime.Core
                                                     ikData.lengths[i]);
                     }
                     
-                    // Backward reaching phase
-                    // Set root back at it's original position and propagate displacement to rest of chain
                     ikData.positions[0] = rootPos;
                     for (int i = 1; i < ikData.positions.Length; ++i)
                         ikData.positions[i] = ikData.positions[i - 1] +

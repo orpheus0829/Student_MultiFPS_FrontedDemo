@@ -7,7 +7,6 @@ using Vector3 = UnityEngine.Vector3;
 
 namespace KINEMATION.KAnimationCore.Runtime.Core
 {
-    // Struct alternative for Transform.
     [Serializable]
     public struct KTransform
     {
@@ -47,7 +46,6 @@ namespace KINEMATION.KAnimationCore.Runtime.Core
             scale = t.localScale;
         }
         
-        // Linearly interpolates translation and scale. Spherically interpolates rotation.
         public static KTransform Lerp(KTransform a, KTransform b, float alpha)
         {
             Vector3 outPos = Vector3.Lerp(a.position, b.position, alpha);
@@ -62,7 +60,6 @@ namespace KINEMATION.KAnimationCore.Runtime.Core
             return Lerp(a, b, KCurves.Ease(0f, 1f, alpha, easeMode));
         }
 
-        // Frame-rate independent interpolation.
         public static KTransform ExpDecay(KTransform a, KTransform b, float speed, float deltaTime)
         {
             return Lerp(a, b, KMath.ExpDecayAlpha(speed, deltaTime));
@@ -80,7 +77,6 @@ namespace KINEMATION.KAnimationCore.Runtime.Core
             return result;
         }
 
-        // Returns a point relative to this transform.
         public Vector3 InverseTransformPoint(Vector3 worldPosition, bool useScale)
         {
             Vector3 result = Quaternion.Inverse(rotation) * (worldPosition - position);
@@ -93,7 +89,6 @@ namespace KINEMATION.KAnimationCore.Runtime.Core
             return result;
         }
 
-        // Returns a vector relative to this transform.
         public Vector3 InverseTransformVector(Vector3 worldDirection, bool useScale)
         {
             Vector3 result = Quaternion.Inverse(rotation) * worldDirection;
@@ -106,7 +101,6 @@ namespace KINEMATION.KAnimationCore.Runtime.Core
             return result;
         }
 
-        // Converts a local position from this transform to world.
         public Vector3 TransformPoint(Vector3 localPosition, bool useScale)
         {
             if (useScale)
@@ -117,7 +111,6 @@ namespace KINEMATION.KAnimationCore.Runtime.Core
             return position + rotation * localPosition;
         }
 
-        // Converts a local vector from this transform to world.
         public Vector3 TransformVector(Vector3 localDirection, bool useScale)
         {
             if (useScale)
@@ -128,7 +121,6 @@ namespace KINEMATION.KAnimationCore.Runtime.Core
             return rotation * localDirection;
         }
 
-        // Returns a transform relative to this transform.
         public KTransform GetRelativeTransform(KTransform worldTransform, bool useScale)
         {
             return new KTransform()
@@ -139,7 +131,6 @@ namespace KINEMATION.KAnimationCore.Runtime.Core
             };
         }
 
-        // Converts a local transform to world.
         public KTransform GetWorldTransform(KTransform localTransform, bool useScale)
         {
             return new KTransform()

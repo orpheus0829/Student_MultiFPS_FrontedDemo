@@ -14,8 +14,6 @@ public static class MatchReplayWorldPath
 {
     internal const string Prefix = "map/";
 
-    // Each simulation owns its map identity cache. Only parents on a requested path
-    // need their immediate children indexed. Never descend into a sibling subtree.
     internal sealed class Index
     {
         private readonly Dictionary<Transform, string> _paths = new Dictionary<Transform, string>();
@@ -72,8 +70,6 @@ public static class MatchReplayWorldPath
             {
                 return string.Empty;
             }
-            // Old clips can contain duplicate paths for temporary effects. Reject
-            // ambiguity only when the path belongs to a persistent map object.
             if (string.IsNullOrEmpty(objectId))
             {
                 throw new InvalidOperationException("操作回放世界路径重复：" + path);

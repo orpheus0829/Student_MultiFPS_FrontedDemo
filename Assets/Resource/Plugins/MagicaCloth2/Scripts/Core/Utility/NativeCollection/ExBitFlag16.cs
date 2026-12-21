@@ -5,9 +5,6 @@ using System.Runtime.CompilerServices;
 
 namespace MagicaCloth2
 {
-    /// <summary>
-    /// 16ビットフラグ
-    /// </summary>
     [System.Serializable]
     public struct ExBitFlag16
     {
@@ -23,11 +20,6 @@ namespace MagicaCloth2
             Value = 0;
         }
 
-        /// <summary>
-        /// フラグ設定（ビット直指定）
-        /// </summary>
-        /// <param name="flag"></param>
-        /// <param name="sw"></param>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public void SetFlag(ushort flag, bool sw)
         {
@@ -37,11 +29,6 @@ namespace MagicaCloth2
                 Value = (ushort)(Value & ~flag);
         }
 
-        /// <summary>
-        /// フラグ判定（ビット直指定）
-        /// </summary>
-        /// <param name="flag"></param>
-        /// <returns></returns>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public bool IsSet(ushort flag)
         {

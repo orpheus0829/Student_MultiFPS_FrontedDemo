@@ -8,14 +8,8 @@ namespace MagicaCloth2
     [System.Serializable]
     public class CheckSliderSerializeData
     {
-        /// <summary>
-        /// slider value.
-        /// </summary>
         public float value;
 
-        /// <summary>
-        /// Use
-        /// </summary>
         public bool use;
 
         public CheckSliderSerializeData()

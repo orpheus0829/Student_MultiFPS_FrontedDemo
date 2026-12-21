@@ -5,9 +5,6 @@ using System;
 
 namespace MagicaCloth2
 {
-    /// <summary>
-    /// 時間計測クラス
-    /// </summary>
     public class TimeSpan
     {
         string name = string.Empty;
@@ -32,7 +29,6 @@ namespace MagicaCloth2
 
         public void Finish()
         {
-            //etime = DateTime.Now;
             if (isFinish == false)
             {
                 etime = DateTime.Now;
@@ -54,7 +50,6 @@ namespace MagicaCloth2
 
         public override string ToString()
         {
-            //return $"TimeSpan [{name}] : {TotalSeconds()}(s)";
             return $"TimeSpan [{name}] : {TotalMilliSeconds()}(ms)";
         }
 

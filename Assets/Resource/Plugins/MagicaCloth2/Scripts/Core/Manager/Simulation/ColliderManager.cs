@@ -10,22 +10,10 @@ using UnityEngine;
 
 namespace MagicaCloth2
 {
-    /// <summary>
-    /// コライダーの管理
-    /// MC1と違いコライダーはパーティクルとは別に管理される
-    /// コライダーはチームごとに分けて管理される。
-    /// 同じコライダーをチームAとチームBが共有していたとしてもそれぞれ別のコライダーとして登録される。
-    /// </summary>
     public class ColliderManager : IManager, IValid
     {
-        /// <summary>
-        /// チームID
-        /// </summary>
         public ExNativeArray<short> teamIdArray;
 
-        /// <summary>
-        /// コライダー種類(最大15まで)
-        /// </summary>
         public enum ColliderType : byte
         {
             None = 0,
@@ -40,9 +28,6 @@ namespace MagicaCloth2
             Box = 9,
         }
 
-        /// <summary>
-        /// シンメトリータイプ(最大15まで)
-        /// </summary>
         public enum SymmetryType : byte
         {
             None = 0,
@@ -52,78 +37,38 @@ namespace MagicaCloth2
             XYZ_Symmetry = 4,
         }
 
-        /// <summary>
-        /// フラグ(16bit)
-        /// (0~3:4bit)コライダー種類
-        /// (4~7:4bit)シンメトリータイプ
-        /// (8~15:8bit)フラグ
-        /// </summary>
-        public const ushort Flag_Valid = 0x0100;    // データの有無
-        public const ushort Flag_Enable = 0x0200;   // 有効状態
-        public const ushort Flag_Reset = 0x0400;    // 位置リセット
-        public const ushort Flag_Reverse = 0x0800;  // 方向逆転
-        public const ushort Flag_Symmetry = 0x1000; // シンメトリー
-        public const ushort Flag_SymmetryReverse = 0x2000;  // シンメトリーによる方向フリップ
-        public const ushort Flag_ScaleSuspend = 0x4000; // 極小スケールによる機能停止
+        public const ushort Flag_Valid = 0x0100;
+        public const ushort Flag_Enable = 0x0200;
+        public const ushort Flag_Reset = 0x0400;
+        public const ushort Flag_Reverse = 0x0800;
+        public const ushort Flag_Symmetry = 0x1000;
+        public const ushort Flag_SymmetryReverse = 0x2000;
+        public const ushort Flag_ScaleSuspend = 0x4000;
         public ExNativeArray<ExBitFlag16> flagArray;
 
-        /// <summary>
-        /// トランスフォームからの中心ローカルオフセット位置
-        /// </summary>
         public ExNativeArray<float3> centerArray;
 
-        /// <summary>
-        /// コライダーのサイズ情報
-        /// Sphere(x:半径)
-        /// Capsule(x:始点半径, y:終点半径, z:長さ)
-        /// Box(x:サイズX, y:サイズY, z:サイズZ)
-        /// </summary>
         public ExNativeArray<float3> sizeArray;
 
-        /// <summary>
-        /// 現フレーム姿勢
-        /// トランスフォームからスナップされた姿勢（ワールド）
-        /// センターオフセットも計算される
-        /// </summary>
         public ExNativeArray<float3> framePositions;
         public ExNativeArray<quaternion> frameRotations;
         public ExNativeArray<float3> frameScales;
 
-        /// <summary>
-        /// １つ前のフレーム姿勢（ワールド）
-        /// </summary>
         public ExNativeArray<float3> oldFramePositions;
         public ExNativeArray<quaternion> oldFrameRotations;
 
-        /// <summary>
-        /// 現ステップでの姿勢（ワールド）
-        /// </summary>
         public ExNativeArray<float3> nowPositions;
         public ExNativeArray<quaternion> nowRotations;
 
-        /// <summary>
-        /// 前ステップでの姿勢（ワールド）
-        /// </summary>
         public ExNativeArray<float3> oldPositions;
         public ExNativeArray<quaternion> oldRotations;
 
-        /// <summary>
-        /// シンメトリー用のメインコライダーへのローカルインデックス配列
-        /// </summary>
         public ExNativeArray<int> mainColliderIndices;
 
-        /// <summary>
-        /// 登録コライダーコンポーネント
-        /// 現在はデバッグ用
-        /// </summary>
         HashSet<ColliderComponent> colliderSet = new HashSet<ColliderComponent>();
 
         bool isValid = false;
 
-        //=========================================================================================
-        /// <summary>
-        /// ステップごとの作業データ
-        /// </summary>
         internal struct WorkData
         {
             public AABB aabb;
@@ -136,7 +81,6 @@ namespace MagicaCloth2
 
         internal ExNativeArray<WorkData> workDataArray;
 
-        //=========================================================================================
         public void Dispose()
         {
             isValid = false;
@@ -209,22 +153,14 @@ namespace MagicaCloth2
             return isValid;
         }
 
-        //=========================================================================================
-        /// <summary>
-        /// チームにコライダー領域を登録する
-        /// 最初から最大コライダー数で領域を初期化しておく
-        /// </summary>
-        /// <param name="cprocess"></param>
         public void Register(ClothProcess cprocess)
         {
             if (isValid == false)
                 return;
 
-            // コライダー数
             int cnt = cprocess.cloth.SerializeData.colliderCollisionConstraint.ColliderLength;
             if (cnt > 0)
             {
-                // シンメトリーも考慮した初期コライダーの数を算出する
                 var clist = cprocess.cloth.SerializeData.colliderCollisionConstraint.colliderList;
                 int activeCount = 0;
                 clist.ForEach(x =>
@@ -232,9 +168,7 @@ namespace MagicaCloth2
                     if (x)
                         activeCount += x.symmetryMode != ColliderSymmetryMode.None ? 2 : 1;
                 });
-                //Debug.Log($"[{cprocess.cloth.name}] ActiveColliderCount:{activeCount}");
 
-                // 初期コライダーの領域確保
                 int teamId = cprocess.TeamId;
                 ref var tdata = ref MagicaManager.Team.GetTeamDataRef(teamId);
                 tdata.colliderChunk = teamIdArray.AddRange(activeCount, (short)teamId);
@@ -253,10 +187,9 @@ namespace MagicaCloth2
                 workDataArray.AddRange(activeCount);
                 mainColliderIndices.AddRange(activeCount);
                 Transform t = cprocess.cloth.ClothTransform;
-                tdata.colliderTransformChunk = MagicaManager.Bone.AddTransform(activeCount, teamId, t); // 領域のみ
+                tdata.colliderTransformChunk = MagicaManager.Bone.AddTransform(activeCount, teamId, t);
                 tdata.colliderCount = 0;
 
-                // 初期コライダー登録
                 for (int i = 0; i < clist.Count; i++)
                 {
                     var col = clist[i];
@@ -266,10 +199,6 @@ namespace MagicaCloth2
             }
         }
 
-        /// <summary>
-        /// チームからコライダー領域を解除する
-        /// </summary>
-        /// <param name="cprocess"></param>
         public void Exit(ClothProcess cprocess)
         {
             if (isValid == false)
@@ -277,14 +206,12 @@ namespace MagicaCloth2
 
             int teamId = cprocess.TeamId;
 
-            // コライダー解除
             foreach (var col in cprocess.colliderDict.Keys)
             {
                 if (col)
                 {
                     if (col.Exit(teamId))
                     {
-                        // 利用者０
                         colliderSet.Remove(col);
                     }
                 }
@@ -294,8 +221,8 @@ namespace MagicaCloth2
             ref var tdata = ref MagicaManager.Team.GetTeamDataRef(teamId);
 
             var c = tdata.colliderChunk;
-            teamIdArray.RemoveAndFill(c); // 0クリア
-            flagArray.RemoveAndFill(c); // 0クリア
+            teamIdArray.RemoveAndFill(c);
+            flagArray.RemoveAndFill(c);
             centerArray.Remove(c);
             sizeArray.Remove(c);
             framePositions.Remove(c);
@@ -313,38 +240,26 @@ namespace MagicaCloth2
             tdata.colliderChunk.Clear();
             tdata.colliderCount = 0;
 
-            // コライダートランスフォーム解除
             MagicaManager.Bone.RemoveTransform(tdata.colliderTransformChunk);
             tdata.colliderTransformChunk.Clear();
         }
 
-        //=========================================================================================
-        /// <summary>
-        /// コライダーのリスト内容を更新する
-        /// これはMagicaClothコンポーネント側のコライダーリストが変更された場合
-        /// つまりパラメータの変更ではない
-        /// </summary>
-        /// <param name="cprocess"></param>
         internal void UpdateColliders(ClothProcess cprocess)
         {
             if (isValid == false)
                 return;
 
-            // ここではコライダーリストへのコンポーネント追加削除だけで、シンメトリーなどの切り替えは考慮しなくていい
             var clist = cprocess.cloth.SerializeData.colliderCollisionConstraint.colliderList;
 
-            // 現在の登録コライダーと比較し不要なコライダーを削除する
             var keys = cprocess.colliderDict.Keys.ToList();
             foreach (ColliderComponent col in keys)
             {
                 if (col && clist.Contains(col) == false)
                 {
-                    // コライダー削除
                     RemoveCollider(col, cprocess.TeamId);
                 }
             }
 
-            // 現在の登録コライダーと比較し必要なコライダーを追加する
             foreach (var col in clist)
             {
                 if (col && cprocess.colliderDict.ContainsKey(col) == false)
@@ -354,11 +269,6 @@ namespace MagicaCloth2
             }
         }
 
-        /// <summary>
-        /// コライダーの個別登録
-        /// </summary>
-        /// <param name="cprocess"></param>
-        /// <param name="col"></param>
         void AddCollider(ClothProcess cprocess, ColliderComponent col)
         {
             if (isValid == false)
@@ -366,26 +276,22 @@ namespace MagicaCloth2
             if (col == null)
                 return;
             if (cprocess.colliderDict.ContainsKey(col))
-                return; // すでに追加済み
+                return;
 
             ref var tdata = ref MagicaManager.Team.GetTeamDataRef(cprocess.TeamId);
             Debug.Assert(tdata.IsValid);
 
-            // Main
             AddColliderInternal(ref tdata, cprocess, col, false);
             colliderSet.Add(col);
 
-            // Symmetry
-            col.SetActiveSymmetryMode(firstOnly: true); // シンメトリー情報更新
+            col.SetActiveSymmetryMode(firstOnly: true);
             AddColliderInternal(ref tdata, cprocess, col, true);
 
-            // コライダーコンポーネント側にも登録する（紐づけ）
             col.Register(cprocess.TeamId);
         }
 
         void AddColliderInternal(ref TeamManager.TeamData tdata, ClothProcess cprocess, ColliderComponent col, bool isSymmetry)
         {
-            // シンメトリーの有効性
             if (isSymmetry)
             {
                 if (col.ActiveSymmetryMode == ColliderSymmetryMode.None)
@@ -396,10 +302,8 @@ namespace MagicaCloth2
 
             int teamId = cprocess.TeamId;
 
-            // 領域拡張
             if (tdata.colliderChunk.IsValid == false)
             {
-                // 新規確保
                 int newCount = Define.System.ExpandedColliderCount;
                 tdata.colliderChunk = teamIdArray.AddRange(newCount, (short)cprocess.TeamId);
                 flagArray.AddRange(newCount, default);
@@ -417,17 +321,15 @@ namespace MagicaCloth2
                 workDataArray.AddRange(newCount);
                 mainColliderIndices.AddRange(newCount);
                 Transform t = cprocess.cloth.ClothTransform;
-                tdata.colliderTransformChunk = MagicaManager.Bone.AddTransform(newCount, cprocess.TeamId, t); // 領域のみ
+                tdata.colliderTransformChunk = MagicaManager.Bone.AddTransform(newCount, cprocess.TeamId, t);
                 tdata.colliderCount = 0;
             }
             else if (tdata.UseColliderCount == tdata.colliderChunk.dataLength)
             {
-                // コライダー配列のキャパシティ上限なら拡張する
-                // 拡張
                 int newCount = tdata.colliderChunk.dataLength + Define.System.ExpandedColliderCount;
                 var oldColliderChunk = tdata.colliderChunk;
                 tdata.colliderChunk = teamIdArray.Expand(oldColliderChunk, newCount);
-                flagArray.ExpandAndFill(oldColliderChunk, newCount); // 旧領域のフラグはクリアする必要あり
+                flagArray.ExpandAndFill(oldColliderChunk, newCount);
                 centerArray.Expand(oldColliderChunk, newCount);
                 sizeArray.Expand(oldColliderChunk, newCount);
                 framePositions.Expand(oldColliderChunk, newCount);
@@ -442,35 +344,28 @@ namespace MagicaCloth2
                 workDataArray.Expand(oldColliderChunk, newCount);
                 mainColliderIndices.Expand(oldColliderChunk, newCount);
 
-                // コライダートランスフォーム拡張
                 var oldColliderTransformChunk = tdata.colliderTransformChunk;
                 tdata.colliderTransformChunk = MagicaManager.Bone.Expand(oldColliderTransformChunk, newCount);
             }
 
-            // 追加インデックス
             int localIndex = tdata.UseColliderCount;
             int arrayIndex = tdata.colliderChunk.startIndex + localIndex;
             int transformIndex = tdata.colliderTransformChunk.startIndex + localIndex;
 
-            // フラグ
             var flag = new ExBitFlag16();
             flag = DataUtility.SetColliderType(flag, col.GetColliderType());
             flag.SetFlag(Flag_Valid, true);
             flag.SetFlag(Flag_Enable, col.isActiveAndEnabled);
             flag.SetFlag(Flag_Reset, true);
             flag.SetFlag(Flag_Reverse, col.IsReverseDirection());
-            // ワールド姿勢
             var ct = col.transform;
             float3 pos = float3.zero;
             quaternion rot = quaternion.identity;
             float3 scl = 1;
             float3 center = col.center;
-            // 登録トランスフォーム
             Transform target = ct;
             if (isSymmetry)
             {
-                // シンメトリー
-                // ここでは姿勢計算は不要。方向性のみでよい。
                 SymmetryType symType;
                 switch (col.ActiveSymmetryMode)
                 {
@@ -492,7 +387,6 @@ namespace MagicaCloth2
                 }
                 flag = DataUtility.SetSymmetryType(flag, symType);
 
-                // 方向性
                 float direction = 1.0f;
                 if (col is MagicaCapsuleCollider)
                 {
@@ -517,19 +411,16 @@ namespace MagicaCloth2
                     }
                 }
 
-                // フラグ
                 flag.SetFlag(Flag_Symmetry, true);
                 flag.SetFlag(Flag_SymmetryReverse, direction < 0.0f);
 
-                // 登録トランスフォーム
                 target = col.ActiveSymmetryTarget;
             }
 
-            // マネージャへ登録
             teamIdArray[arrayIndex] = (short)teamId;
             flagArray[arrayIndex] = flag;
             centerArray[arrayIndex] = center;
-            sizeArray[arrayIndex] = math.max(col.GetSize(), 0.0001f); // 念のため
+            sizeArray[arrayIndex] = math.max(col.GetSize(), 0.0001f);
             framePositions[arrayIndex] = pos;
             frameRotations[arrayIndex] = rot;
             frameScales[arrayIndex] = scl;
@@ -541,14 +432,12 @@ namespace MagicaCloth2
             oldRotations[arrayIndex] = rot;
             mainColliderIndices[arrayIndex] = 0;
 
-            // ClothProcessにコライダーコンポーネントを登録
             if (cprocess.colliderDict.ContainsKey(col))
             {
                 int2 data = cprocess.colliderDict[col];
                 if (isSymmetry)
                 {
                     data.y = localIndex;
-                    // メインコライダーローカルインデックスを記録
                     mainColliderIndices[arrayIndex] = data.x;
                 }
                 else
@@ -561,7 +450,6 @@ namespace MagicaCloth2
                 cprocess.colliderDict.Add(col, new int2(localIndex, 0));
             }
 
-            // トランスフォーム登録
             bool t_enable = cprocess.IsEnable && flag.IsSet(Flag_Enable);
             var tflag = new ExBitFlag8(TransformManager.Flag_Read);
             tflag.SetFlag(TransformManager.Flag_Enable, t_enable);
@@ -571,12 +459,6 @@ namespace MagicaCloth2
         }
 
 
-        /// <summary>
-        /// コライダーを削除する
-        /// 削除領域は生存する最後尾のデータと入れ替えられる(SwapBack)
-        /// </summary>
-        /// <param name="teamId"></param>
-        /// <param name="localIndex"></param>
         internal void RemoveCollider(ColliderComponent col, int teamId)
         {
             if (isValid == false)
@@ -584,16 +466,12 @@ namespace MagicaCloth2
             if (col == null || teamId == 0)
                 return;
 
-            // Symmetry
             RemoveColliderInternal(col, teamId, true);
 
-            // Main
             RemoveColliderInternal(col, teamId, false);
 
-            // コライダーコンポーネント側からも削除登録する（紐づけ解除）
             if (col.Exit(teamId))
             {
-                // 利用者０
                 colliderSet.Remove(col);
             }
         }
@@ -618,7 +496,7 @@ namespace MagicaCloth2
             if (isSymmetry)
             {
                 if (data.y == 0)
-                    return; // シンメトリーコライダーなし
+                    return;
                 localIndex = data.y;
             }
 
@@ -631,7 +509,6 @@ namespace MagicaCloth2
 
             if (arrayIndex < swapArrayIndex)
             {
-                // remove swap back
                 flagArray[arrayIndex] = flagArray[swapArrayIndex];
                 teamIdArray[arrayIndex] = teamIdArray[swapArrayIndex];
                 centerArray[arrayIndex] = centerArray[swapArrayIndex];
@@ -650,11 +527,9 @@ namespace MagicaCloth2
                 flagArray[swapArrayIndex] = default;
                 teamIdArray[swapArrayIndex] = 0;
 
-                // transform
                 MagicaManager.Bone.CopyTransform(swapTransformIndex, transformIndex);
                 MagicaManager.Bone.SetTransform(null, default, swapTransformIndex, 0);
 
-                // cprocess
                 var ckeys = cprocess.colliderDict.Keys.ToList();
                 foreach (ColliderComponent kcol in ckeys)
                 {
@@ -676,11 +551,9 @@ namespace MagicaCloth2
             }
             else
             {
-                // remove
                 flagArray[arrayIndex] = default;
                 teamIdArray[arrayIndex] = 0;
 
-                // transform
                 MagicaManager.Bone.SetTransform(null, default, transformIndex, 0);
             }
             if (isSymmetry)
@@ -689,17 +562,11 @@ namespace MagicaCloth2
                 data.x = 0;
             cprocess.colliderDict[col] = data;
             if (data.x == 0 && data.y == 0 && isSymmetry == false)
-                cprocess.colliderDict.Remove(col); // コライダー削除
+                cprocess.colliderDict.Remove(col);
 
             tdata.colliderCount--;
         }
 
-        /// <summary>
-        /// 有効状態の変更
-        /// </summary>
-        /// <param name="teamId"></param>
-        /// <param name="index"></param>
-        /// <param name="sw"></param>
         internal void EnableCollider(ColliderComponent col, int teamId, bool sw)
         {
             if (IsValid() == false)
@@ -712,32 +579,25 @@ namespace MagicaCloth2
             if (cprocess.colliderDict.ContainsKey(col) == false)
                 return;
 
-            // メイン、シンメトリーの２つをチェック
             int2 data = cprocess.colliderDict[col];
             for (int i = 0; i < 2; i++)
             {
                 int localIndex = data[i];
                 if (i == 1 && localIndex == 0)
-                    continue; // シンメトリーのindex0はデータなし
+                    continue;
 
                 int arrayIndex = tdata.colliderChunk.startIndex + localIndex;
                 var flag = flagArray[arrayIndex];
                 flag.SetFlag(Flag_Enable, sw);
-                flag.SetFlag(Flag_Reset, true); // Enable/Disableどちらでもリセット
+                flag.SetFlag(Flag_Reset, true);
                 flagArray[arrayIndex] = flag;
 
-                // トランスフォーム有効状態
                 int transformIndex = tdata.colliderTransformChunk.startIndex + localIndex;
                 bool t_enable = cprocess.IsEnable && flag.IsSet(Flag_Enable);
                 MagicaManager.Bone.EnableTransform(transformIndex, t_enable);
             }
         }
 
-        /// <summary>
-        /// チーム有効状態変更に伴うコライダー状態の変更
-        /// </summary>
-        /// <param name="teamId"></param>
-        /// <param name="sw"></param>
         internal void EnableTeamCollider(int teamId)
         {
             if (IsValid() == false)
@@ -755,24 +615,15 @@ namespace MagicaCloth2
                 int arrayIndex = tdata.colliderChunk.startIndex + i;
                 int transformIndex = c.startIndex + i;
 
-                // フラグ
                 var flag = flagArray[arrayIndex];
-                //flag.SetFlag(Flag_Enable, sw); // コライダーのEnableフラグはコライダー固有のものなので変更する必要はない
-                flag.SetFlag(Flag_Reset, true); // Enable/Disableどちらでもリセット
+                flag.SetFlag(Flag_Reset, true);
                 flagArray[arrayIndex] = flag;
 
-                // 有効状態
                 bool t_enable = teamEnable && flag.IsSet(Flag_Enable);
                 MagicaManager.Bone.EnableTransform(transformIndex, t_enable);
             }
         }
 
-        /// <summary>
-        /// コライダーコンポーネントのパラメータ変更を反映する
-        /// シンメトリーの変更なども反映させる
-        /// </summary>
-        /// <param name="col"></param>
-        /// <param name="teamId"></param>
         internal void UpdateParameters(ColliderComponent col, int teamId, bool changeSymmetry)
         {
             if (IsValid() == false)
@@ -786,9 +637,6 @@ namespace MagicaCloth2
                 return;
             int2 data = cprocess.colliderDict[col];
 
-            // Main
-            // メインコライダーは変更のみ考える
-            // メインは削除されることはない。Transformの変更もない。
             int localIndex = data.x;
             int arrayIndex = tdata.colliderChunk.startIndex + localIndex;
             var flag = flagArray[arrayIndex];
@@ -796,24 +644,17 @@ namespace MagicaCloth2
             flag.SetFlag(Flag_Reverse, col.IsReverseDirection());
             flagArray[arrayIndex] = flag;
             centerArray[arrayIndex] = col.center;
-            sizeArray[arrayIndex] = math.max(col.GetSize(), 0.0001f); // 念のため
+            sizeArray[arrayIndex] = math.max(col.GetSize(), 0.0001f);
 
-            // Symmetry
             if (col.ActiveSymmetryMode != ColliderSymmetryMode.None && col.ActiveSymmetryTarget != null)
             {
-                // シンメトリーあり
                 if (changeSymmetry)
                 {
-                    // シンメトリーのモードまたはターゲットの変更
-                    // 一旦削除して再度追加する
                     RemoveColliderInternal(col, teamId, true);
                     AddColliderInternal(ref tdata, cprocess, col, true);
-                    //Debug.Log($"remove and add symmetry.");
                 }
                 else if (data.y > 0)
                 {
-                    // シンメトリーのモードおよびターゲットは変更されていない
-                    // パラメータの変更のみ
                     localIndex = data.y;
                     arrayIndex = tdata.colliderChunk.startIndex + localIndex;
                     flag = flagArray[arrayIndex];
@@ -821,32 +662,19 @@ namespace MagicaCloth2
                     flag.SetFlag(Flag_Reverse, col.IsReverseDirection());
                     flagArray[arrayIndex] = flag;
                     centerArray[arrayIndex] = col.center;
-                    sizeArray[arrayIndex] = math.max(col.GetSize(), 0.0001f); // 念のため
-                    //Debug.Log($"modify symmetry parameter only.");
+                    sizeArray[arrayIndex] = math.max(col.GetSize(), 0.0001f);
                 }
             }
             else
             {
-                // シンメトリーなし
-                // 既存のシンメトリーコライダーが存在する場合は削除する
                 RemoveColliderInternal(col, teamId, true);
-                //Debug.Log($"remove symmetry.");
             }
         }
 
-        //=========================================================================================
-        // Simulation
-        //=========================================================================================
-        /// <summary>
-        /// シミュレーション更新前処理
-        /// コライダー姿勢の読み取り
-        /// </summary>
         internal static void SimulationPreUpdate(
             DataChunk chunk,
-            // team
             ref TeamManager.TeamData tdata,
             ref InertiaConstraint.CenterData cdata,
-            // collider
             ref NativeArray<ExBitFlag16> flagArray,
             ref NativeArray<float3> centerArray,
             ref NativeArray<float3> framePositions,
@@ -859,7 +687,6 @@ namespace MagicaCloth2
             ref NativeArray<float3> oldPositions,
             ref NativeArray<quaternion> oldRotations,
             ref NativeArray<int> mainColliderIndices,
-            // transform
             ref NativeArray<float3> transformPositionArray,
             ref NativeArray<quaternion> transformRotationArray,
             ref NativeArray<float3> transformScaleArray,
@@ -868,10 +695,7 @@ namespace MagicaCloth2
             ref NativeArray<float3> transformLocalScaleArray
             )
         {
-            // コライダーごと
-            //int index = tdata.colliderChunk.startIndex;
             int index = tdata.colliderChunk.startIndex + chunk.startIndex;
-            //for (int i = 0; i < tdata.colliderChunk.dataLength; i++, index++)
             for (int i = 0; i < chunk.dataLength; i++, index++)
             {
                 var flag = flagArray[index];
@@ -882,7 +706,6 @@ namespace MagicaCloth2
                 int l_index = index - tdata.colliderChunk.startIndex;
                 int t_index = tdata.colliderTransformChunk.startIndex + l_index;
 
-                // ほぼ０スケールは極小スケールに変換し無効化させる
                 bool isZeroScale = false;
                 float3 pscl = transformScaleArray[t_index];
                 for (int j = 0; j < 3; j++)
@@ -896,13 +719,11 @@ namespace MagicaCloth2
                 }
                 flag.SetFlag(Flag_ScaleSuspend, isZeroScale);
 
-                // コライダー姿勢（ワールド）
                 float3 wpos;
                 quaternion wrot;
                 float3 wscl;
                 if (flag.IsSet(Flag_Symmetry))
                 {
-                    // Symmetry
                     int mainLocalIndex = mainColliderIndices[index];
                     int mainTransformIndex = tdata.colliderTransformChunk.startIndex + mainLocalIndex;
                     float3 lpos = transformLocalPositionArray[mainTransformIndex];
@@ -936,46 +757,35 @@ namespace MagicaCloth2
                             break;
                     }
 
-                    // シンメトリー先の親
                     float3 ppos = transformPositionArray[t_index];
                     quaternion prot = transformRotationArray[t_index];
-                    //float3 pscl = transformScaleArray[t_index];
 
-                    // マイナススケール
                     float3 sclSign = math.sign(pscl);
                     float3 sclEulerSign = 1;
                     if (pscl.x < 0 || pscl.y < 0 || pscl.z < 0)
                         sclEulerSign = sclSign * -1;
 
-                    // シンメトリーコライダーの姿勢
                     wpos = MathUtility.TransformPoint(lpos, ppos, prot, pscl);
                     wrot = math.mul(prot, quaternion.Euler(math.radians(lerot * sclEulerSign)));
                     wscl = pscl * lscl;
 
-                    // オフセット
                     wpos += math.mul(wrot, center * sclSign) * wscl * sclSign;
                 }
                 else
                 {
-                    // Main
                     wpos = transformPositionArray[t_index];
                     wrot = transformRotationArray[t_index];
-                    //wscl = transformScaleArray[t_index];
                     wscl = pscl;
 
-                    // マイナススケール
                     float3 sclSign = math.sign(wscl);
 
-                    // オフセット
                     wpos += math.mul(wrot, center * sclSign) * wscl * sclSign;
                 }
 
-                // 格納
                 framePositions[index] = wpos;
                 frameRotations[index] = wrot;
                 frameScales[index] = wscl;
 
-                // リセット処理
                 if (tdata.IsReset || flag.IsSet(Flag_Reset) || isZeroScale)
                 {
                     oldFramePositions[index] = wpos;
@@ -989,7 +799,6 @@ namespace MagicaCloth2
                 }
                 else if (tdata.IsInertiaShift || tdata.IsNegativeScaleTeleport)
                 {
-                    // 慣性全体シフト
                     var oldFramePosition = oldFramePositions[index];
                     var oldFrameRotation = oldFrameRotations[index];
                     var nowPosition = nowPositions[index];
@@ -997,14 +806,9 @@ namespace MagicaCloth2
                     var oldPosition = oldPositions[index];
                     var oldRotation = oldRotations[index];
 
-                    // マイナススケール
                     if (tdata.IsNegativeScaleTeleport)
                     {
-                        // 本体のスケール反転に合わせてシミュレーションに影響が出ないように必要な座標系を同様に軸反転させる
-                        // コライダーはセンター空間で反転させる
-                        // 回転に関してはパーティクルとは異なり法線接線をスケール方向により反転させて組み直す
 
-                        // センター空間軸反転用マトリックス
                         float4x4 negativeM = cdata.negativeScaleMatrix;
 
                         oldFramePosition = MathUtility.TransformPoint(oldFramePosition, negativeM);
@@ -1019,9 +823,6 @@ namespace MagicaCloth2
 
                     if (tdata.IsInertiaShift)
                     {
-                        // cdata.frameComponentShiftVector : 全体シフトベクトル
-                        // cdata.frameComponentShiftRotation : 全体シフト回転
-                        // cdata.oldComponentWorldPosition : フレーム移動前のコンポーネント中心位置
 
                         float3 prevFrameWorldPosition = cdata.oldComponentWorldPosition;
 
@@ -1043,16 +844,13 @@ namespace MagicaCloth2
                     oldRotations[index] = oldRotation;
                 }
 
-                // フラグ書き戻し
                 flagArray[index] = flag;
             }
         }
 
         internal static void SimulationStartStep(
-            // team
             ref TeamManager.TeamData tdata,
             ref InertiaConstraint.CenterData cdata,
-            // collider
             ref NativeArray<ExBitFlag16> flagArray,
             ref NativeArray<float3> sizeArray,
             ref NativeArray<float3> framePositions,
@@ -1067,7 +865,6 @@ namespace MagicaCloth2
             ref NativeArray<WorkData> workDataArray
             )
         {
-            // コライダーごと
             int cindex = tdata.colliderChunk.startIndex;
             for (int i = 0; i < tdata.colliderChunk.dataLength; i++, cindex++)
             {
@@ -1075,26 +872,20 @@ namespace MagicaCloth2
                 if (flag.IsSet(Flag_Valid) == false || flag.IsSet(Flag_Enable) == false || flag.IsSet(Flag_ScaleSuspend))
                     continue;
 
-                // 今回のシミュレーションステップでの姿勢を求める
                 float3 pos = math.lerp(oldFramePositions[cindex], framePositions[cindex], tdata.frameInterpolation);
                 quaternion rot = math.slerp(oldFrameRotations[cindex], frameRotations[cindex], tdata.frameInterpolation);
-                rot = math.normalize(rot); // 必要
+                rot = math.normalize(rot);
                 nowPositions[cindex] = pos;
                 nowRotations[cindex] = rot;
-                //Debug.Log($"cpos:{pos}, coldpos:{oldPos}");
 
-                // コライダー慣性シフト
-                // old姿勢をシフトさせる
                 var oldpos = oldPositions[cindex];
                 var oldrot = oldRotations[cindex];
 
-                // ローカル慣性シフト
                 oldpos = math.lerp(oldpos, pos, cdata.stepMoveInertiaRatio);
                 oldrot = math.slerp(oldrot, rot, cdata.stepRotationInertiaRatio);
                 oldPositions[cindex] = oldpos;
                 oldRotations[cindex] = math.normalize(oldrot);
 
-                // ステップ作業データの構築
                 var type = DataUtility.GetColliderType(flag);
                 var work = new WorkData();
                 var csize = sizeArray[cindex];
@@ -1103,76 +894,57 @@ namespace MagicaCloth2
                 work.rot = rot;
                 if (type == ColliderType.Sphere)
                 {
-                    // radius
-                    float radius = csize.x * math.abs(cscl.x); // X軸のみを見る
+                    float radius = csize.x * math.abs(cscl.x);
                     work.radius = radius;
 
-                    // aabb
                     var aabb = new AABB(math.min(oldpos, pos), math.max(oldpos, pos));
                     aabb.Expand(radius);
                     work.aabb = aabb;
 
-                    // oldpos
                     work.oldPos.c0 = oldpos;
 
-                    // nextpos
                     work.nextPos.c0 = pos;
                 }
                 else if (type >= ColliderType.CapsuleX_Center && type <= ColliderType.CapsuleZ_Start)
                 {
-                    // 中央揃え
                     bool alignedCenter = type >= ColliderType.CapsuleX_Center && type <= ColliderType.CapsuleZ_Center;
 
-                    // 方向性
                     float3 dir = (type == ColliderType.CapsuleX_Center || type == ColliderType.CapsuleX_Start) ? math.right()
                         : (type == ColliderType.CapsuleY_Center || type == ColliderType.CapsuleY_Start) ? math.up()
                         : math.forward();
 
-                    // スケール
-                    //float scl = math.dot(math.abs(cscl), dir); // dirの軸のスケールを使用する
 
-                    // マイナススケール
-                    float scl0 = math.dot(cscl, dir); // dirの軸のスケールを使用する
-                    dir *= math.sign(scl0); // 方向反転
+                    float scl0 = math.dot(cscl, dir);
+                    dir *= math.sign(scl0);
                     float scl = math.abs(scl0);
 
-                    // 逆方向
                     if (flag.IsSet(Flag_Reverse))
                         dir = -dir;
 
-                    // シンメトリーによる方向性
                     if (flag.IsSet(Flag_Symmetry) && flag.IsSet(Flag_SymmetryReverse))
                         dir = -dir;
 
-                    // x = 始点半径
-                    // y = 終点半径
-                    // z = 長さ
                     csize *= scl;
 
                     float sr = csize.x;
                     float er = csize.y;
                     float length = csize.z;
 
-                    // 長さ
                     float slen = alignedCenter ? length * 0.5f : 0.0f;
                     float elen = alignedCenter ? length * 0.5f : (length - sr);
                     slen = math.max(slen - sr, 0.0f);
                     elen = math.max(elen - er, 0.0f);
 
-                    // 移動前カプセル始点と終点
                     float3 soldpos = oldpos + math.mul(oldrot, dir * slen);
                     float3 eoldpos = oldpos - math.mul(oldrot, dir * elen);
 
-                    // 移動後カプセル始点と終点
                     float3 spos = pos + math.mul(rot, dir * slen);
                     float3 epos = pos - math.mul(rot, dir * elen);
 
-                    // AABB
                     var aabbC = new AABB(math.min(soldpos, spos) - sr, math.max(soldpos, spos) + sr);
                     var aabbC1 = new AABB(math.min(eoldpos, epos) - er, math.max(eoldpos, epos) + er);
                     aabbC.Encapsulate(aabbC1);
 
-                    // 格納
                     work.aabb = aabbC;
                     work.radius = new float2(sr, er);
                     work.oldPos = new float3x2(soldpos, eoldpos);
@@ -1180,12 +952,9 @@ namespace MagicaCloth2
                 }
                 else if (type == ColliderType.Plane)
                 {
-                    // 押し出し法線方向をoldposに格納する
-                    // マイナススケール
                     float3 dir = math.up();
-                    dir *= math.sign(cscl.y); // Y反転時は逆にする
+                    dir *= math.sign(cscl.y);
 
-                    // シンメトリーによる方向性
                     if (flag.IsSet(Flag_Symmetry) && flag.IsSet(Flag_SymmetryReverse))
                         dir = -dir;
 
@@ -1198,24 +967,16 @@ namespace MagicaCloth2
             }
         }
 
-        /// <summary>
-        /// シミュレーションステップ後処理
-        /// old姿勢の格納
-        /// </summary>
         internal static void SimulationEndStep(
             DataChunk chunk,
-            // team
             ref TeamManager.TeamData tdata,
-            // collider
             ref NativeArray<float3> nowPositions,
             ref NativeArray<quaternion> nowRotations,
             ref NativeArray<float3> oldPositions,
             ref NativeArray<quaternion> oldRotations
             )
         {
-            //int cindex = tdata.colliderChunk.startIndex;
             int cindex = tdata.colliderChunk.startIndex + chunk.startIndex;
-            //for (int i = 0; i < tdata.colliderChunk.dataLength; i++, cindex++)
             for (int i = 0; i < chunk.dataLength; i++, cindex++)
             {
                 oldPositions[cindex] = nowPositions[cindex];
@@ -1223,13 +984,8 @@ namespace MagicaCloth2
             }
         }
 
-        /// <summary>
-        /// シミュレーション更新後処理
-        /// </summary>
         internal static void SimulationPostUpdate(
-            // team
             ref TeamManager.TeamData tdata,
-            // collider
             ref NativeArray<float3> framePositions,
             ref NativeArray<quaternion> frameRotations,
             ref NativeArray<float3> oldFramePositions,
@@ -1244,14 +1000,12 @@ namespace MagicaCloth2
             int cindex = tdata.colliderChunk.startIndex;
             for (int k = 0; k < tdata.colliderChunk.dataLength; k++, cindex++)
             {
-                // コライダー履歴更新
                 oldFramePositions[cindex] = framePositions[cindex];
                 oldFrameRotations[cindex] = frameRotations[cindex];
 
             }
         }
 
-        //=========================================================================================
         public void InformationLog(StringBuilder allsb)
         {
             StringBuilder sb = new StringBuilder();

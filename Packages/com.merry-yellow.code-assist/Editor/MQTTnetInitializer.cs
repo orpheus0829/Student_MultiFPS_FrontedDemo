@@ -13,7 +13,6 @@ using MQTTnet = Meryel.UnityCodeAssist.MQTTnet;
 
 namespace Meryel.UnityCodeAssist.Editor
 {
-    //[InitializeOnLoad]
     public static class MQTTnetInitializer
     {
         public static MQTTnetPublisher? Publisher;
@@ -22,20 +21,12 @@ namespace Meryel.UnityCodeAssist.Editor
         {
             EditorApplication.quitting += EditorApplication_quitting;
             AssemblyReloadEvents.beforeAssemblyReload += AssemblyReloadEvents_beforeAssemblyReload;
-            //AssemblyReloadEvents.afterAssemblyReload += AssemblyReloadEvents_afterAssemblyReload;
 
             RunOnceOnUpdate(Initialize);
         }
 
-        /// <summary>
-        /// Empty method for invoking static class ctor
-        /// </summary>
         public static void Bump() { }
 
-        /// <summary>
-        /// false for profiler standalone process
-        /// </summary>
-        /// <returns></returns>
         public static bool IsMainUnityEditorProcess()
         {
 #if UNITY_2020_2_OR_NEWER
@@ -64,14 +55,12 @@ namespace Meryel.UnityCodeAssist.Editor
         {
             if (!IsMainUnityEditorProcess())
             {
-                // if try to create NetMQ, will recieve AddressAlreadyInUseException during binding
                 Serilog.Log.Debug("MQTTnet won't initialize on secondary processes");
                 return;
             }
 
             Serilog.Log.Debug("MQTTnet initializing");
 
-            //Serilog.Log.Debug("MQTTnet constructing");
             Publisher = new MQTTnetPublisher();
             
             RunOnShutdown(OnShutDown);
@@ -84,10 +73,6 @@ namespace Meryel.UnityCodeAssist.Editor
             Clear();
         }
 
-        //private static void AssemblyReloadEvents_afterAssemblyReload()
-        //{
-        //    Serilog.Log.Debug("MQTTnet AssemblyReloadEvents_afterAssemblyReload");
-        //}
 
         private static void AssemblyReloadEvents_beforeAssemblyReload()
         {
@@ -120,9 +105,6 @@ namespace Meryel.UnityCodeAssist.Editor
 
         private static void RunOnShutdown(Action action)
         {
-            // Mono on OSX has all kinds of quirks on AppDomain shutdown
-            //if (!VisualStudioEditor.IsWindows)
-            //return;
 #if !UNITY_EDITOR_WIN
             return;
 #else

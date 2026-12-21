@@ -6,9 +6,6 @@ using UnityEngine;
 
 namespace MagicaCloth2
 {
-    /// <summary>
-    /// トランスフォーム情報の一時記録
-    /// </summary>
     public class TransformRecord : IValid, ITransform
     {
         public Transform transform;
@@ -17,7 +14,7 @@ namespace MagicaCloth2
         public Quaternion localRotation;
         public Vector3 position;
         public Quaternion rotation;
-        public Vector3 scale; // lossy scale
+        public Vector3 scale;
         public Matrix4x4 localToWorldMatrix;
         public Matrix4x4 worldToLocalMatrix;
         public int pid;

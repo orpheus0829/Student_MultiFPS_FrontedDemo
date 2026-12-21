@@ -130,14 +130,19 @@ public static class GunDemoResourceAudit
         Dictionary<string, AddressableAssetEntry> entries = ReadEntries(settings, report);
         InspectAccessories(entries, report);
         report.Problems.AddRange(GunDemoAccessoryCliCommands.InspectAccessories().Problems);
-        InspectAssets("t:ScriptableObject", "Assets/SO", entries, report);
-        InspectAssets("t:Prefab", "Assets/Prefabs", entries, report);
-
-        string[] scenes = AssetDatabase.FindAssets("t:Scene", new[] { "Assets/Scenes" });
-        Array.Sort(scenes, StringComparer.Ordinal);
-        foreach (string guid in scenes)
+        foreach (string path in GunDemoAddressableConfigurator.ProjectAssetPaths())
         {
-            string path = AssetDatabase.GUIDToAssetPath(guid);
+            string guid = AssetDatabase.AssetPathToGUID(path);
+            if (!settings || settings.FindAssetEntry(guid) == null)
+            {
+                report.Problems.Add("正式资源尚未登记：" + path);
+            }
+            if (!path.EndsWith(".unity", StringComparison.OrdinalIgnoreCase))
+            {
+                InspectAsset(path, entries, report);
+                continue;
+            }
+
             Scene scene = EditorSceneManager.OpenPreviewScene(path);
             try
             {
@@ -239,25 +244,25 @@ public static class GunDemoResourceAudit
         return entries;
     }
 
-    private static void InspectAssets(string filter, string folder,
-        Dictionary<string, AddressableAssetEntry> entries, GunDemoResourceAuditReport report)
+    private static void InspectAsset(string path, Dictionary<string, AddressableAssetEntry> entries,
+        GunDemoResourceAuditReport report)
     {
-        string[] guids = AssetDatabase.FindAssets(filter, new[] { folder });
-        Array.Sort(guids, StringComparer.Ordinal);
-        foreach (string guid in guids)
+        if (path.EndsWith(".prefab", StringComparison.OrdinalIgnoreCase))
         {
-            string path = AssetDatabase.GUIDToAssetPath(guid);
-            UnityEngine.Object asset = AssetDatabase.LoadMainAssetAtPath(path);
-            if (asset is GameObject prefab)
+            GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(path);
+            if (!prefab)
             {
-                report.PrefabCount++;
-                InspectHierarchy(prefab, path, entries, report);
+                report.Problems.Add("预制体无法加载：" + path);
+                return;
             }
-            else if (asset is ScriptableObject)
-            {
-                report.DataCount++;
-                InspectObject(asset, path, entries, report);
-            }
+            report.PrefabCount++;
+            InspectHierarchy(prefab, path, entries, report);
+        }
+        else if (path.EndsWith(".asset", StringComparison.OrdinalIgnoreCase) &&
+            AssetDatabase.LoadMainAssetAtPath(path) is ScriptableObject data)
+        {
+            report.DataCount++;
+            InspectObject(data, path, entries, report);
         }
     }
 
@@ -269,6 +274,10 @@ public static class GunDemoResourceAudit
             if (component)
             {
                 InspectObject(component, path + " / " + GunDemoCliUtility.GetPath(component.gameObject), entries, report);
+            }
+            else
+            {
+                report.Problems.Add("层级中存在丢失脚本：" + path);
             }
         }
     }

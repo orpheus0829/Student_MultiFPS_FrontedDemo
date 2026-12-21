@@ -36,7 +36,6 @@ public sealed class ThrowableEffectLifetime : MonoBehaviour
             {
                 SceneManager.MoveGameObjectToScene(gameObject, ownerScene);
             }
-            // 池化火苗只有表现，避免为每一簇火焰分配持久模拟身份和序号。
             if (returnToPool) GameplaySimulation.RegisterPresentation(owner, gameObject);
             else GameplaySimulation.RegisterSpawn(owner, gameObject, channel);
         }

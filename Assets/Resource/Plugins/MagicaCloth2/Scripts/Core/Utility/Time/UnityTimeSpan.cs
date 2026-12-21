@@ -5,9 +5,6 @@ using UnityEngine;
 
 namespace MagicaCloth2
 {
-    /// <summary>
-    /// 時間計測クラス(UnityEngine.Timeを使用する）
-    /// </summary>
     public class UnityTimeSpan
     {
         string name = string.Empty;
@@ -44,7 +41,6 @@ namespace MagicaCloth2
 
         public override string ToString()
         {
-            //return $"TimeSpan [{name}] : {TotalSeconds()}(s)";
             return $"UnityTimeSpan [{name}] : {TotalMilliSeconds()}(ms)";
         }
 

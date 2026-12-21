@@ -18,7 +18,6 @@ using Serilog = Meryel.Serilog;
 namespace Meryel.UnityCodeAssist.Editor
 {
 
-    //[InitializeOnLoad]
     public static class Monitor
     {
         private readonly static string tagManagerFilePath;
@@ -50,14 +49,11 @@ namespace Meryel.UnityCodeAssist.Editor
             EditorApplication.update += OnUpdate;
             EditorApplication.playModeStateChanged += OnPlayModeStateChanged;
             Undo.postprocessModifications += MyPostprocessModificationsCallback;
-            //Undo.undoRedoPerformed += MyUndoCallback;
             Selection.selectionChanged += OnSelectionChanged;
-            //EditorSceneManager.sceneOpened += EditorSceneManager_sceneOpened;
             EditorSceneManager.activeSceneChangedInEditMode += EditorSceneManager_activeSceneChangedInEditMode;
             EditorBuildSettings.sceneListChanged += EditorBuildSettings_sceneListChanged;
 
             Application.logMessageReceived += Application_logMessageReceived;
-            //System.Threading.Tasks.TaskScheduler.UnobservedTaskException += 
         }
 
         private static void EditorBuildSettings_sceneListChanged()
@@ -78,37 +74,28 @@ namespace Meryel.UnityCodeAssist.Editor
             processor?.Process(delayedRequestUpdate);
         }
 
-        /// <summary>
-        /// Empty method for invoking static class ctor
-        /// </summary>
         public static void Bump() { }
 
         private static void EditorSceneManager_activeSceneChangedInEditMode(Scene arg0, Scene arg1)
         {
-            //Debug.Log("EditorSceneManager_activeSceneChangedInEditMode");
             OnHierarchyChanged();
         }
 
         private static void EditorSceneManager_sceneOpened(Scene scene, OpenSceneMode mode)
         {
             Serilog.Log.Debug("Monitor {Event} scene:{Scene} mode:{Mode}", nameof(EditorSceneManager_sceneOpened), scene.name, mode);
-            //Debug.Log("EditorSceneManager_sceneOpened");
             OnHierarchyChanged();
         }
 
         private static double lastCheckTime;
         private static void TickTagManagerMonitor()
         {
-            // ⬇ throttle to 0.1s
             var now = EditorApplication.timeSinceStartup;
             if (now - lastCheckTime < Monitors.FileMonitor.CheckInterval)
                 return;
 
             lastCheckTime = now;
 
-            // this can be used in the future if many files to be watched, setup cost for each domain reload does not addup for now: https://learn.microsoft.com/en-us/dotnet/api/system.io.filesystemwatcher?view=net-8.0
-            //   or we can use it to watch projectSettings directory if we switch to seperate process, unaffected by domain reloads
-            // there is also this approach, but need to check OnUpdate anyways for focus checking, https://github.com/AlkimeeGames/TagLayerTypeGenerator/blob/main/Editor/TypeGenerator.cs#L36
             var currentTagManagerLastWrite = previousTagManagerLastWrite;
             try
             {
@@ -137,7 +124,6 @@ namespace Meryel.UnityCodeAssist.Editor
                 currentEditorFocus = Selection.activeObject.GetType().FullName;
             if (currentEditorFocus == "UnityEditor.TagManager")
             {
-                // since unity does not commit changes to the file immediately, checking if user is displaying and focusing on tag manager (tags & layers) inspector
                 isAppFocusedOnTagManager = true;
             }
 
@@ -146,7 +132,7 @@ namespace Meryel.UnityCodeAssist.Editor
             if (EditorWindow.focusedWindow)
                 currentEditorWindow = EditorWindow.focusedWindow.GetType().FullName;
             if (currentEditorWindow == "UnityEditor.NavMeshEditorWindow" ||
-                currentEditorWindow == "Unity.AI.Navigation.Editor.NavigationWindow") // Unity 6+
+                currentEditorWindow == "Unity.AI.Navigation.Editor.NavigationWindow")
             {
                 isAppFocusedOnNavMeshAreas = true;
             }
@@ -156,7 +142,6 @@ namespace Meryel.UnityCodeAssist.Editor
             {
                 isAppFocused = UnityEditorInternal.InternalEditorUtility.isApplicationActive;
                 OnOnUnityEditorFocusChanged(isAppFocused);
-                //Serilog.Log.Debug("On focus {State}", isAppFocused);
             }
         }
 
@@ -171,18 +156,14 @@ namespace Meryel.UnityCodeAssist.Editor
         {
             Serilog.Log.Debug("Monitor {Event}", nameof(OnHierarchyChanged));
 
-            // For requesting active doc's GO
             MQTTnetInitializer.Publisher?.SendHandshake();
 
             if (ScriptFinder.GetActiveGameObject(out var activeGO))
                 MQTTnetInitializer.Publisher?.SendGameObject(activeGO);
-            //Assister.SendTagsAndLayers(); Don't send tags & layers here
         }
 
         static void OnSceneListChanged()
         {
-            // link below for scenes which are not on build list, but we can skip this for now, because of performance and needlessness (user probably wont work with it if its not on build list)
-            // https://gist.github.com/xfleckx/2527f0420fbcc428a8b86be191d8ad96
 
             var scenes = EditorBuildSettings.scenes;
             var count = scenes.Length;
@@ -221,15 +202,9 @@ namespace Meryel.UnityCodeAssist.Editor
                 SetDirty(target);
             }
 
-            // here, you can perform processing of the recorded modifications before returning them
             return modifications;
         }
 
-        //static void MyUndoCallback()
-        //{
-        //    Serilog.Log.Debug("Monitor {Event}", nameof(MyUndoCallback));
-        //    // code for the action to take on Undo
-        //}
 
         static void OnOnUnityEditorFocusChanged(bool isFocused)
         {
@@ -249,27 +224,12 @@ namespace Meryel.UnityCodeAssist.Editor
 
                 OnSelectionChanged();
                 FlushAllDirty();
-                /*
-                Serilog.Log.Debug("exporting {Count} objects", selectedObjects.Count);
-
-                //**--if too many
-                foreach (var obj in selectedObjects)
-                {
-                    if (obj is GameObject go)
-                        MQTTnetInitializer.Publisher.SendGameObject(go);
-                }
-
-                selectedObjects.Clear();
-                */
             }
         }
 
         static void OnSelectionChanged()
         {
             
-            //**--check order, last selected should be sent last as well
-            //**--limit here, what if too many?
-            //selectedObjects.UnionWith(Selection.objects);
             foreach(var so in Selection.objects)
             {
                 SetDirty(so);
@@ -283,14 +243,11 @@ namespace Meryel.UnityCodeAssist.Editor
             else if (obj is GameObject go && go)
                 SetDirty(go);
             else if (obj is Component component && component)
-            //SetDirty(component.gameObject);
             {
                 var componentGo = component.gameObject;
                 if (componentGo)
                     SetDirty(componentGo);
             }
-            //else
-                //;//**--scriptable obj
         }
 
         public static void SetDirty(GameObject go)
@@ -301,8 +258,6 @@ namespace Meryel.UnityCodeAssist.Editor
 
         static void FlushAllDirty()
         {
-            // Sending order is important, must send them in the same order as they are added to/modified in the collection
-            // Using dict instead of hashset because of that. Dict value is used as add/modify order
 
             var sortedDict = from entry in dirtyDict orderby entry.Value descending select entry;
 

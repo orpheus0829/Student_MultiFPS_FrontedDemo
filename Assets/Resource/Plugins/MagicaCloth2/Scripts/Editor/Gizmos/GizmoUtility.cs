@@ -9,7 +9,6 @@ namespace MagicaCloth2
 {
     public static class GizmoUtility
     {
-        // ギズモカラー定義
         public static readonly Color ColorCollider = new Color(0.0f, 1.0f, 0.0f);
         public static readonly Color ColorSymmetryCollider = new Color(0.0f, 1.0f, 1.0f);
         public static readonly Color ColorNonSelectedCollider = new Color(0.5f, 0.3f, 0.0f);
@@ -19,7 +18,6 @@ namespace MagicaCloth2
 
         public static readonly Quaternion FlipZ = Quaternion.AngleAxis(180.0f, Vector3.up);
 
-        //=========================================================================================
         public static void SetColor(Color col, bool useHandles)
         {
             if (useHandles)
@@ -32,7 +30,6 @@ namespace MagicaCloth2
         {
             if (useHandles)
             {
-                // ソリッド球のサイズ指定は半径ではなく直径なので２倍する
                 Handles.SphereHandleCap(0, pos, Quaternion.identity, radius * 2, EventType.Repaint);
             }
             else
@@ -57,9 +54,6 @@ namespace MagicaCloth2
             if (useHandles)
             {
                 Handles.CircleHandleCap(0, pos, camRot, radius, EventType.Repaint);
-                //Handles.CircleHandleCap(0, pos, rot, radius, EventType.Repaint);
-                //Handles.CircleHandleCap(0, pos, rot * Quaternion.Euler(90, 0, 0), radius, EventType.Repaint);
-                //Handles.CircleHandleCap(0, pos, rot * Quaternion.Euler(0, 90, 0), radius, EventType.Repaint);
             }
             else
                 Gizmos.DrawWireSphere(pos, radius);
@@ -77,8 +71,6 @@ namespace MagicaCloth2
         {
             if (useHandles)
             {
-                //float slen = len * 0.5f;
-                //float elen = len * 0.5f;
                 float slen = alignedCenter ? len * 0.5f : 0.0f;
                 float elen = alignedCenter ? len * 0.5f : (len - sradius);
                 slen = Mathf.Max(slen - sradius, 0.0f);
@@ -105,35 +97,14 @@ namespace MagicaCloth2
 
             }
         }
-        //public static void DrawWireCapsule(Vector3 spos, Vector3 epos, Quaternion rot, float sradius, float eradius, Quaternion camRot, bool useHandles)
-        //{
-        //    if (useHandles)
-        //    {
-        //        DrawWireSphere(spos, rot, sradius, camRot, true);
-        //        DrawWireSphere(epos, rot, eradius, camRot, true);
 
-        //        var ps = spos + camRot * Vector3.up * sradius;
-        //        var es = epos + camRot * Vector3.up * eradius;
-        //        Handles.DrawLine(ps, es);
-        //    }
-        //    else
-        //    {
 
-        //    }
-        //}
 
-        /// <summary>
-        /// ワイヤーボックスを描画する
-        /// </summary>
-        /// <param name="pos"></param>
-        /// <param name="rot"></param>
-        /// <param name="size"></param>
-        /// <param name="resetMatrix"></param>
         public static void DrawWireCube(Vector3 pos, Quaternion rot, Vector3 size, bool useHandles)
         {
             if (useHandles)
             {
-                Handles.DrawWireCube(pos, size); // 何故かカラーが反映しない！バグっぽい
+                Handles.DrawWireCube(pos, size);
             }
             else
             {
@@ -163,7 +134,6 @@ namespace MagicaCloth2
             }
         }
 
-        //=========================================================================================
         public static void DrawCollider(ColliderComponent collider, Quaternion camRot, bool selected)
         {
             if (collider == null)
@@ -171,22 +141,15 @@ namespace MagicaCloth2
 
             Handles.color = selected ? ColorCollider : ColorCollider * 0.5f;
 
-            // Main
             var ct = collider.transform;
-            //var cpos = ct.TransformPoint(collider.center);
             float3 cpos = ct.position;
             quaternion crot = ct.rotation;
             float3 cscl = ct.lossyScale;
-            // マイナススケール
             float3 sclSign = math.sign(cscl);
-            // オフセット
             cpos += math.mul(crot, collider.center * sclSign) * cscl * sclSign;
-            // カメラ回転をコライダーのローカル回転に変換
             var camRotN = Quaternion.Inverse(crot) * camRot;
             DrawColliderInternal(collider, camRotN, cpos, crot, cscl, 1.0f);
 
-            // Symmetry
-            // 実行時と同じ計算をして表示
             ColliderSymmetryMode? smode = ColliderSymmetryMode.None;
             Transform symmetryParent = null;
             if (EditorApplication.isPlaying)
@@ -199,7 +162,6 @@ namespace MagicaCloth2
             if (smode != ColliderSymmetryMode.None && symmetryParent)
             {
                 float3 lpos = ct.localPosition;
-                //float3 lerot = ct.localEulerAngles;
                 float3 lerot = MathUtility.ToEuler(ct.localRotation);
                 float3 lscl = ct.localScale;
                 float3 center = collider.center;
@@ -231,7 +193,6 @@ namespace MagicaCloth2
                         return;
                 }
 
-                // 方向性
                 float direction = 1.0f;
                 if (collider is MagicaCapsuleCollider)
                 {
@@ -256,24 +217,20 @@ namespace MagicaCloth2
                     }
                 }
 
-                // シンメトリーの親
                 float3 ppos = symmetryParent.position;
                 quaternion prot = symmetryParent.rotation;
                 float3 pscl = symmetryParent.lossyScale;
 
-                // マイナススケール
                 sclSign = math.sign(pscl);
                 float3 sclEulerSign = 1;
                 if (pscl.x < 0 || pscl.y < 0 || pscl.z < 0)
                     sclEulerSign = sclSign * -1;
 
-                // シンメトリーコライダーの姿勢
                 float3 wpos = MathUtility.TransformPoint(lpos, ppos, prot, pscl);
                 quaternion wrot = math.mul(prot, quaternion.Euler(math.radians(lerot * sclEulerSign)));
                 float3 wscl = pscl * lscl;
                 wpos += math.mul(wrot, center * sclSign) * wscl * sclSign;
 
-                // カメラ回転をコライダーのローカル回転に変換
                 var camRotS = Quaternion.Inverse(wrot) * camRot;
 
                 Handles.color = selected ? ColorSymmetryCollider : ColorSymmetryCollider * 0.5f;
@@ -303,17 +260,6 @@ namespace MagicaCloth2
             }
         }
 
-        /// <summary>
-        /// ワイヤーカプセルを描画する
-        /// UnityのCapsuleColliderと同じ
-        /// </summary>
-        /// <param name="pos">基準座標</param>
-        /// <param name="rot">基準回転</param>
-        /// <param name="ldir">カプセルの方向</param>
-        /// <param name="lup">カプセルの上方向</param>
-        /// <param name="length">カプセルの長さ</param>
-        /// <param name="startRadius">始点の半径</param>
-        /// <param name="endRadius">終点の半径</param>
         public static void DrawWireCapsule(
             Vector3 pos, Quaternion rot, Vector3 scl,
             Vector3 ldir, Vector3 lup,
@@ -339,7 +285,6 @@ namespace MagicaCloth2
                 Gizmos.DrawLine(sl + up1, el + up2);
             }
 
-            // 45度ずらしてもう１回球を描く
             Gizmos.matrix = Matrix4x4.TRS(pos, rot * Quaternion.AngleAxis(45, ldir), scl);
             Gizmos.DrawWireSphere(sl, startRadius);
             Gizmos.DrawWireSphere(el, endRadius);
@@ -348,27 +293,16 @@ namespace MagicaCloth2
                 Gizmos.matrix = Matrix4x4.identity;
         }
 
-        /// <summary>
-        /// ワイヤー球を描画する
-        /// UnityのSphereColliderと同じ
-        /// </summary>
-        /// <param name="pos">基準座標</param>
-        /// <param name="rot">基準回転</param>
-        /// <param name="radius">半径</param>
-        /// <param name="resetMatrix"></param>
         public static void DrawWireSphere(
             Vector3 pos, Quaternion rot, Vector3 scl, float radius,
             bool drawSphere, bool drawAxis,
             bool resetMatrix = true)
         {
-            //Gizmos.matrix = Matrix4x4.TRS(pos, rot, Vector3.one);
             Gizmos.matrix = Matrix4x4.TRS(pos, rot, scl);
 
-            // 球
             if (drawSphere)
                 Gizmos.DrawWireSphere(Vector3.zero, radius);
 
-            // 軸
             if (drawAxis)
             {
                 const float axisRadius = 0.03f;
@@ -380,22 +314,12 @@ namespace MagicaCloth2
                 Gizmos.DrawLine(Vector3.zero, Vector3.forward * axisRadius);
             }
 
-            // 45度ずらしてもう１回球を描く
-            //Gizmos.matrix = Matrix4x4.TRS(pos, rot * Quaternion.AngleAxis(45, Vector3.up), Vector3.one);
-            //Gizmos.DrawWireSphere(Vector3.zero, radius);
 
             if (resetMatrix)
                 Gizmos.matrix = Matrix4x4.identity;
         }
 
 #if false
-        /// <summary>
-        /// ワイヤーボックスを描画する
-        /// </summary>
-        /// <param name="pos"></param>
-        /// <param name="rot"></param>
-        /// <param name="size"></param>
-        /// <param name="resetMatrix"></param>
         public static void DrawWireCube(Vector3 pos, Quaternion rot, Vector3 size, bool resetMatrix = true)
         {
             Gizmos.matrix = Matrix4x4.TRS(pos, rot, Vector3.one);
@@ -430,16 +354,8 @@ namespace MagicaCloth2
             Gizmos.matrix = Matrix4x4.identity;
         }
 
-        /// <summary>
-        /// ワイヤー矢印を描画する
-        /// </summary>
-        /// <param name="pos"></param>
-        /// <param name="rot"></param>
-        /// <param name="size"></param>
-        /// <param name="cross">十字描画</param>
         public static void DrawWireArrow(Vector3 pos, Quaternion rot, Vector3 size, bool cross = false)
         {
-            //Gizmos.matrix = Matrix4x4.TRS(pos, rot, size);
             Handles.matrix = Matrix4x4.TRS(pos, rot, size);
 
             Vector3[] points = new Vector3[]
@@ -458,26 +374,16 @@ namespace MagicaCloth2
             {
                 for (int i = 0; i < points.Length - 1; i++)
                 {
-                    //Gizmos.DrawLine(points[i], points[i + 1]);
                     Handles.DrawLine(points[i], points[i + 1]);
                 }
 
                 rot = rot * Quaternion.AngleAxis(addAngle, Vector3.forward);
-                //Gizmos.matrix = Matrix4x4.TRS(pos, rot, size);
                 Handles.matrix = Matrix4x4.TRS(pos, rot, size);
             }
 
-            //Gizmos.matrix = Matrix4x4.identity;
             Handles.matrix = Matrix4x4.identity;
         }
 
-        /// <summary>
-        /// XYZ軸を描画する
-        /// </summary>
-        /// <param name="pos"></param>
-        /// <param name="rot"></param>
-        /// <param name="size"></param>
-        /// <param name="resetMatrix"></param>
         public static void DrawAxis(Vector3 pos, Quaternion rot, float size, bool resetMatrix = true)
         {
             Gizmos.matrix = Matrix4x4.TRS(pos, rot, Vector3.one);
@@ -491,12 +397,6 @@ namespace MagicaCloth2
                 Gizmos.matrix = Matrix4x4.identity;
         }
 
-        /// <summary>
-        /// ボーン形状を描画する
-        /// </summary>
-        /// <param name="pos"></param>
-        /// <param name="tpos"></param>
-        /// <param name="size"></param>
         public static void DrawBone(Vector3 pos, Vector3 tpos, float size)
         {
             var v = tpos - pos;
@@ -507,7 +407,6 @@ namespace MagicaCloth2
 
             Gizmos.DrawWireSphere(Vector3.zero, size);
 
-            //Gizmos.DrawLine(Vector3.zero, Vector3.forward * v.magnitude);
             float bsize = size * 0.8f;
             float zoff = size;
             var gpos = Vector3.forward * v.magnitude;
@@ -529,74 +428,45 @@ namespace MagicaCloth2
             Gizmos.matrix = Matrix4x4.identity;
         }
 
-        //=========================================================================================
-        /// <summary>
-        /// Handlesによるコーンの描画
-        /// </summary>
-        /// <param name="pos"></param>
-        /// <param name="rot"></param>
-        /// <param name="size"></param>
-        /// <param name="angle">角度(deg)</param>
-        /// <param name="coneColor"></param>
-        /// <param name="wireColor"></param>
-        /// <param name="wireThickness"></param>
         public static void ConeHandle(
             Vector3 pos, Quaternion rot, float size, float angle,
             Color coneColor, Color wireColor, float wireThickness = 1.0f,
             int controllId = 0
             )
         {
-            // デフォルトのコーン描画は角度や直径が決まっているので描画角度によりそれをスケーリングさせる
-            // サイズ１のオリジナルコーンの情報
-            // 底面の半径0.4, 直径0.8
-            // 高さ1.2（中心から底面まで0.5, 中心から始点まで0.7)
-            // 角度18.434948度
 
-            //float size = scr.size;
             float rad = Mathf.Deg2Rad * angle;
             float z = Mathf.Cos(rad);
             float xy = Mathf.Sin(rad);
 
-            // 角度18.434948の倍率
             const float cosBaseScl = 1.0f / 0.94868329f;
             const float sinBaseScl = 1.0f / 0.31622775f;
             z *= cosBaseScl;
             xy *= sinBaseScl;
-            //Debug.Log(z);
 
             float zoffset = size * 0.7f;
 
-            //readonly Quaternion flipQ = Quaternion.AngleAxis(180.0f, Vector3.up);
 
-            //Handles.matrix = Matrix4x4.TRS(Vector3.zero, rot, new Vector3(xy, xy, z));
             Handles.matrix = Matrix4x4.TRS(pos, rot * FlipZ, new Vector3(xy, xy, z));
-            //var pos = transform.position;
 
-            // cone
             Handles.color = coneColor;
             Vector3 offset = new Vector3(0.0f, 0.0f, -zoffset);
             Handles.ConeHandleCap(
                 controllId,
-                //pos + offset,
                 offset,
                 Quaternion.identity,
                 size,
                 EventType.Repaint
             );
 
-            // wire dist
             Handles.color = wireColor;
             Handles.DrawWireDisc(
-                //pos + new Vector3(0.0f, 0.0f, -size * 1.2f),
                 new Vector3(0.0f, 0.0f, -size * 1.2f),
                 Vector3.forward,
                 size * (0.4f / 1.0f),
                 wireThickness
                 );
 
-            // wire
-            //Handles.color = scr.wireColor;
-            //var spos = pos;
             const int div = 6;
             const float angStep = 360.0f / div;
             for (int i = 0; i < div; i++)
@@ -606,24 +476,12 @@ namespace MagicaCloth2
                 float y = Mathf.Cos(ang);
                 x *= size * (0.4f / 1.0f);
                 y *= size * (0.4f / 1.0f);
-                //Handles.DrawLine(spos, new Vector3(x, y, -size * 1.2f), wireThickness);
                 Handles.DrawLine(Vector3.zero, new Vector3(x, y, -size * 1.2f), wireThickness);
             }
 
             Handles.matrix = Matrix4x4.identity;
         }
 
-        /// <summary>
-        /// 扇を描画する
-        /// </summary>
-        /// <param name="pos"></param>
-        /// <param name="rot"></param>
-        /// <param name="angle"></param>
-        /// <param name="size"></param>
-        /// <param name="wireThickness"></param>
-        /// <param name="arcColor1"></param>
-        /// <param name="arcColor2"></param>
-        /// <param name="wireColor"></param>
         public static void ArcHandle(
             Vector3 pos, Quaternion rot, float angle, float size, float wireThickness,
             Color arcColor1, Color arcColor2, Color wireColor
@@ -646,13 +504,11 @@ namespace MagicaCloth2
 
         }
 
-        //=========================================================================================
         public static void DrawWindZone(MagicaWindZone windZone, Quaternion camRot, bool selected)
         {
             if (windZone == null)
                 return;
 
-            // ゾーン
             Handles.matrix = windZone.transform.localToWorldMatrix;
             Handles.color = selected ? ColorWindZone : ColorWindZone * 0.5f;
 
@@ -665,13 +521,11 @@ namespace MagicaCloth2
                     break;
                 case MagicaWindZone.Mode.SphereDirection:
                 case MagicaWindZone.Mode.SphereRadial:
-                    // カメラ回転をコライダーのローカル回転に変換
                     camRot = Quaternion.Inverse(windZone.transform.rotation) * camRot;
                     DrawWireSphere(Vector3.zero, Quaternion.identity, windZone.radius, camRot, true);
                     break;
             }
 
-            // 方向
             Handles.color = selected ? ColorWindArrow : ColorWindArrow * 0.5f;
             var pos = windZone.transform.position;
             const float gsize = 0.5f;

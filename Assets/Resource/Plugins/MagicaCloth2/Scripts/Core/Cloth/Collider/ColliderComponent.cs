@@ -9,71 +9,25 @@ namespace MagicaCloth2
 {
     public abstract class ColliderComponent : ClothBehaviour, IDataValidate, ITransform
     {
-        /// <summary>
-        /// トランスフォームからの中心ローカルオフセット
-        /// Center local offset from transform.
-        /// </summary>
         public Vector3 center;
 
-        /// <summary>
-        /// Size
-        /// Sphere(x:radius)
-        /// Capsule(x:start radius, y:end radius, z:length)
-        /// Box(x:size x, y:size y, z:size z)
-        /// </summary>
         [SerializeField]
         protected Vector3 size;
 
-        /// <summary>
-        /// シンメトリーモード
-        /// Symmetry mode.
-        /// </summary>
         public ColliderSymmetryMode symmetryMode = ColliderSymmetryMode.None;
 
-        /// <summary>
-        /// シンメトリーの接続対象
-        /// Symmetry connection target.
-        /// </summary>
         public Transform symmetryTarget = null;
 
-        //=========================================================================================
-        /// <summary>
-        /// Collider type.
-        /// </summary>
-        /// <returns></returns>
         public abstract ColliderManager.ColliderType GetColliderType();
 
-        /// <summary>
-        /// パラメータの検証
-        /// </summary>
         public abstract void DataValidate();
 
-        //=========================================================================================
-        /// <summary>
-        /// 登録チーム
-        /// </summary>
         private HashSet<int> teamIdSet = new HashSet<int>();
 
-        /// <summary>
-        /// 現在登録中のシンメトリーモード
-        /// </summary>
         public ColliderSymmetryMode? ActiveSymmetryMode { get; private set; } = null;
 
-        /// <summary>
-        /// 現在登録中のシンメトリーターゲット
-        /// </summary>
         public Transform ActiveSymmetryTarget { get; private set; }
 
-        //=========================================================================================
-        /// <summary>
-        /// Get collider size.
-        /// 
-        /// Sphere(x:radius)
-        /// Capsule(x:start radius, y:end radius, z:length)
-        /// Box(x:size x, y:size y, z:size z)
-        /// 
-        /// </summary>
-        /// <returns></returns>
         public virtual Vector3 GetSize() => size;
 
         public void SetSize(Vector3 size) => this.size = size;
@@ -82,76 +36,43 @@ namespace MagicaCloth2
         public void SetSizeY(float size) => this.size.y = size;
         public void SetSizeZ(float size) => this.size.z = size;
 
-        /// <summary>
-        /// スケール値を取得
-        /// </summary>
-        /// <returns></returns>
         public virtual float GetScale()
         {
-            // X軸のみを見る
             return transform.lossyScale.x;
         }
 
-        /// <summary>
-        /// 方向の逆転（基本的にカプセルコライダー用）
-        /// </summary>
-        /// <returns></returns>
         public virtual bool IsReverseDirection() => false;
 
-        /// <summary>
-        /// チームへのコライダー登録通知
-        /// </summary>
-        /// <param name="teamId"></param>
         internal void Register(int teamId)
         {
             teamIdSet.Add(teamId);
         }
 
-        /// <summary>
-        /// チームからのコライダー解除通知
-        /// </summary>
-        /// <param name="teamId"></param>
-        /// <returns>利用者０ならtrue</returns>
         internal bool Exit(int teamId)
         {
             teamIdSet.Remove(teamId);
             return teamIdSet.Count == 0;
         }
 
-        /// <summary>
-        /// パラメータの反映
-        /// すでに実行状態の場合はこの関数を呼び出さないとプロパティの変更が反映されません。
-        /// Reflection of parameters.
-        /// If it is already running, property changes will not be reflected unless this function is called.
-        /// </summary>
         public void UpdateParameters()
         {
-            // パラメータの検証
             DataValidate();
 
-            // Symmetry更新
-            // シンメトリーは削除もしくは追加がある。またTransformが変更される場合もある
             var oldActiveSymmetryMode = ActiveSymmetryMode;
             var oldActiveSymmetryTarget = ActiveSymmetryTarget;
-            SetActiveSymmetryMode(firstOnly: false); // 最新の状態に更新
+            SetActiveSymmetryMode(firstOnly: false);
             bool changeSymmetry = oldActiveSymmetryMode != ActiveSymmetryMode || oldActiveSymmetryTarget != ActiveSymmetryTarget;
 
-            // 反映
             foreach (int teamId in teamIdSet)
             {
                 MagicaManager.Collider.UpdateParameters(this, teamId, changeSymmetry);
             }
         }
 
-        /// <summary>
-        /// 現在の状態から適切なシンメトリーモードとそのターゲットTransformを計算して返す
-        /// </summary>
-        /// <returns></returns>
         public ColliderSymmetryMode CalcSymmetryMode(out Transform symmetryParent)
         {
             symmetryParent = symmetryTarget;
 
-            // 親
             var parent = transform.parent;
             if (parent == null)
                 return ColliderSymmetryMode.None;
@@ -167,7 +88,6 @@ namespace MagicaCloth2
                 case ColliderSymmetryMode.Y_Symmetry:
                 case ColliderSymmetryMode.Z_Symmetry:
                 case ColliderSymmetryMode.XYZ_Symmetry:
-                    // ターゲットnullの場合は親
                     if (symmetryParent == null)
                         symmetryParent = parent;
                     return symmetryMode;
@@ -176,15 +96,11 @@ namespace MagicaCloth2
                     return ColliderSymmetryMode.None;
             }
 
-            // Automatic
             Animator ani = symmetryMode == ColliderSymmetryMode.AutomaticHumanBody ? gameObject.GetComponentInParent<Animator>(true) : null;
 
-            // 対象Transform
-            // AutomaticではSymmetryTargetは無視される
             var target = symmetryMode == ColliderSymmetryMode.AutomaticTarget ? symmetryTarget : null;
             if (target == null && ani)
             {
-                // 自動判定
                 GetHumanoidSymmetryBone(ref target, parent, ani, HumanBodyBones.Hips, HumanBodyBones.Hips);
                 GetHumanoidSymmetryBone(ref target, parent, ani, HumanBodyBones.LeftUpperLeg, HumanBodyBones.RightUpperLeg);
                 GetHumanoidSymmetryBone(ref target, parent, ani, HumanBodyBones.RightUpperLeg, HumanBodyBones.LeftUpperLeg);
@@ -222,10 +138,8 @@ namespace MagicaCloth2
                 target = parent;
             symmetryParent = target;
 
-            // 親が同一かどうか
             bool sameParent = target == parent;
 
-            // 各軸
             var x = parent.right;
             var y = parent.up;
             var z = parent.forward;
@@ -233,8 +147,6 @@ namespace MagicaCloth2
             var sy = target.up;
             var sz = target.forward;
 
-            // ベクトルの方向性情報
-            // Animatorがある場合はAnimatorから、ない場合は共通の親Transformから、それでも無い場合はワールドX軸
             Vector3 H = Vector3.right;
             if (ani)
                 H = ani.transform.right;
@@ -243,7 +155,6 @@ namespace MagicaCloth2
                 var commonParent = FindCommonParent(transform, symmetryParent);
                 if (commonParent)
                 {
-                    //Debug.Log($"Find common parent:{commonParent.name}");
                     H = commonParent.right;
                 }
             }
@@ -258,7 +169,6 @@ namespace MagicaCloth2
 
             if (xdot > ydot && xdot > zdot)
             {
-                // (X)
                 if (sameParent)
                     return ColliderSymmetryMode.X_Symmetry;
                 if (Vector3.Dot(H, x) * Vector3.Dot(H, sx) > 0.0f)
@@ -275,7 +185,6 @@ namespace MagicaCloth2
             }
             else if (ydot > xdot && ydot > zdot)
             {
-                // (Y)
                 if (sameParent)
                     return ColliderSymmetryMode.Y_Symmetry;
                 if (Vector3.Dot(H, y) * Vector3.Dot(H, sy) > 0.0f)
@@ -292,7 +201,6 @@ namespace MagicaCloth2
             }
             else
             {
-                // (Z)
                 if (sameParent)
                     return ColliderSymmetryMode.Z_Symmetry;
                 if (Vector3.Dot(H, z) * Vector3.Dot(H, sz) > 0.0f)
@@ -325,18 +233,11 @@ namespace MagicaCloth2
             return false;
         }
 
-        /// <summary>
-        /// at/btの共通の親を返す。無い場合はnull。
-        /// </summary>
-        /// <param name="at"></param>
-        /// <param name="bt"></param>
-        /// <returns></returns>
         Transform FindCommonParent(Transform at, Transform bt)
         {
             if (at == null || bt == null)
                 return null;
 
-            // ハッシュセットでatの親を格納
             var atParents = new HashSet<Transform>(16);
             Transform current = at;
             while (current != null)
@@ -345,7 +246,6 @@ namespace MagicaCloth2
                 current = current.parent;
             }
 
-            // btの親をチェック
             current = bt;
             while (current != null)
             {
@@ -357,9 +257,6 @@ namespace MagicaCloth2
             return null;
         }
 
-        /// <summary>
-        /// 現在のシンメトリー設定に基づいて、シンメトリーのモードと対象を決定する
-        /// </summary>
         internal void SetActiveSymmetryMode(bool firstOnly)
         {
             if (ActiveSymmetryMode.HasValue == false || firstOnly == false)
@@ -371,7 +268,6 @@ namespace MagicaCloth2
 
         public int UseTeamCount => teamIdSet.Count;
 
-        //=========================================================================================
         public void GetUsedTransform(HashSet<Transform> transformSet)
         {
             if (symmetryTarget)
@@ -388,7 +284,6 @@ namespace MagicaCloth2
             }
         }
 
-        //=========================================================================================
         protected virtual void Start()
         {
             SetActiveSymmetryMode(firstOnly: true);
@@ -401,7 +296,6 @@ namespace MagicaCloth2
 
         protected virtual void OnEnable()
         {
-            // コライダーを有効にする
             foreach (int teamId in teamIdSet)
             {
                 MagicaManager.Collider.EnableCollider(this, teamId, true);
@@ -410,7 +304,6 @@ namespace MagicaCloth2
 
         protected virtual void OnDisable()
         {
-            // コライダーを無効にする
             foreach (int teamId in teamIdSet)
             {
                 MagicaManager.Collider?.EnableCollider(this, teamId, false);
@@ -419,7 +312,6 @@ namespace MagicaCloth2
 
         protected virtual void OnDestroy()
         {
-            // コライダーを削除する
             if (teamIdSet.Count > 0)
             {
                 var teamList = teamIdSet.ToList();

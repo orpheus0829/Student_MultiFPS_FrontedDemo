@@ -1,5 +1,3 @@
-//using Meryel.UnityCodeAssist.Serilog;
-//using Meryel.UnityCodeAssist.Serilog.Core;
 using UnityEngine;
 using UnityEditor;
 using System.Linq;
@@ -19,18 +17,15 @@ using Serilog = Meryel.Serilog;
 namespace Meryel.UnityCodeAssist.Editor.Logger
 {
 
-    //[InitializeOnLoad]
     public static class ELogger
     {
         public static event System.Action? OnVsInternalLogChanged;
 
 
-        // Change 'new LoggerConfiguration().MinimumLevel.Debug();' if you change these values
         const Serilog.Events.LogEventLevel fileMinLevel = Serilog.Events.LogEventLevel.Debug;
         const Serilog.Events.LogEventLevel outputWindowMinLevel = Serilog.Events.LogEventLevel.Information;
         static LoggingLevelSwitch? fileLevelSwitch, outputWindowLevelSwitch;
 
-        //static bool IsInitialized { get; set; }
 
         static ILogEventSink? _outputWindowSink;
         static ILogEventSink? _memorySink;
@@ -43,7 +38,6 @@ namespace Meryel.UnityCodeAssist.Editor.Logger
         public static string? FilePath => Meryel.UnityCodeAssist.Logger.ELogger.UnityFilePath;
         public static string? VSFilePath => Meryel.UnityCodeAssist.Logger.ELogger.VisualStudioFilePath;
 
-        //**-- make it work with multiple clients
         static string? _vsInternalLog;
         public static string? VsInternalLog
         {
@@ -80,9 +74,6 @@ namespace Meryel.UnityCodeAssist.Editor.Logger
                 LogHeader(Application.unityVersion, projectPath);
         }
 
-        /// <summary>
-        /// Empty method for invoking static class ctor
-        /// </summary>
         public static void Bump() { }
 
 
@@ -101,8 +92,7 @@ namespace Meryel.UnityCodeAssist.Editor.Logger
 
         public static void Init(bool isFirst, string solutionDir, System.Lazy<ILogEventSink> outputWindowSink)
         {
-            //var solutionHash = Common.CommonTools.GetHashOfPath(solutionDir);
-            var solutionHash = CommonTools.GetHashForLogFile(solutionDir); // dir is osSafePath
+            var solutionHash = CommonTools.GetHashForLogFile(solutionDir);
             _outputWindowSink ??= outputWindowSink.Value;
             var sinkWrapper = new System.Lazy<Meryel.Serilog.Core.ILogEventSink>(() => _outputWindowSink);
 
@@ -115,7 +105,6 @@ namespace Meryel.UnityCodeAssist.Editor.Logger
 
         public static void OnOptionsChanged()
         {
-            // Since we don't use LogEventLevel.Fatal, we can use it for disabling sinks
 
             var isLoggingToFile = OptionsIsLoggingToFile;
             var targetFileLevel = isLoggingToFile ? fileMinLevel : Serilog.Events.LogEventLevel.Fatal;
@@ -128,7 +117,6 @@ namespace Meryel.UnityCodeAssist.Editor.Logger
                 outputWindowLevelSwitch.MinimumLevel = targetOutputWindowLevel;
         }
 
-        //**-- UI for these two
         static bool OptionsIsLoggingToFile => true;
         static bool OptionsIsLoggingToOutputWindow => true;
     }

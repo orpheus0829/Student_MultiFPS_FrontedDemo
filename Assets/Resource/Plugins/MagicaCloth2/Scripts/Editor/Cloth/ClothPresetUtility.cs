@@ -8,9 +8,6 @@ using UnityEngine;
 
 namespace MagicaCloth2
 {
-    /// <summary>
-    /// プリセットに関するユーティリティ
-    /// </summary>
     public static class ClothPresetUtility
     {
         const string prefix = "MC2_Preset";
@@ -29,20 +26,15 @@ namespace MagicaCloth2
                 {
                     CreatePresetPopupMenu(cloth, sdata);
                     GUI.backgroundColor = Color.white;
-                    //GUIUtility.ExitGUI();
                 }
                 GUI.backgroundColor = Color.white;
 
                 if (GUILayout.Button("Save", GUILayout.Width(40), GUILayout.Height(16)))
                 {
-                    //SavePreset(sdata);
-                    //GUIUtility.ExitGUI();
                     save = true;
                 }
                 if (GUILayout.Button("Load", GUILayout.Width(40), GUILayout.Height(16)))
                 {
-                    //LoadPreset(cloth, sdata);
-                    //GUIUtility.ExitGUI();
                     load = true;
                 }
             }
@@ -54,11 +46,6 @@ namespace MagicaCloth2
 
         static string GetComponentTypeName(ClothSerializeData sdata)
         {
-            //if (sdata.clothType == ClothProcess.ClothType.BoneCloth)
-            //    return prefix + "BoneCloth";
-            //else if (sdata.clothType == ClothProcess.ClothType.MeshCloth)
-            //    return prefix + "MeshCloth";
-            //return prefix;
 
             return prefix;
         }
@@ -82,7 +69,6 @@ namespace MagicaCloth2
             {
                 var filePath = AssetDatabase.GUIDToAssetPath(guid);
 
-                // json確認
                 if (filePath.EndsWith(".json") == false)
                     continue;
 
@@ -94,11 +80,10 @@ namespace MagicaCloth2
                     var fname = Path.GetFileNameWithoutExtension(filePath);
                     fname = fname.Replace(prefix, "");
                     if (fname.StartsWith("_"))
-                        fname = fname.Remove(0, 1); // 頭の_は削除する
+                        fname = fname.Remove(0, 1);
                     info.presetName = fname;
                     info.text = text;
 
-                    // ディレクトリごとに記録する
                     var dirName = Path.GetDirectoryName(filePath);
                     if (dict.ContainsKey(dirName) == false)
                     {
@@ -108,8 +93,6 @@ namespace MagicaCloth2
                 }
             }
 
-            // ポップアップメニューの作成
-            // ディレクトリごとにセパレータで分けて表示する
             var menu = new GenericMenu();
             int line = 0;
             foreach (var kv in dict)
@@ -125,7 +108,6 @@ namespace MagicaCloth2
                     var presetPath = info.presetPath;
                     menu.AddItem(new GUIContent(presetName), false, () =>
                     {
-                        // load
                         Develop.Log("Load preset file:" + presetPath);
                         if (sdata.ImportJson(textAsset.text))
                             Develop.Log("Completed.");
@@ -140,19 +122,12 @@ namespace MagicaCloth2
             menu.ShowAsContext();
         }
 
-        /// <summary>
-        /// プリセットファイル保存
-        /// </summary>
-        /// <param name="clothParam"></param>
         private static void SavePreset(ClothSerializeData sdata)
         {
-            // フォルダを読み込み
             string folder = EditorUserSettings.GetConfigValue(configName);
 
-            // 接頭語
             string presetTypeName = GetComponentTypeName(sdata);
 
-            // 保存ダイアログ
             string path = EditorUtility.SaveFilePanelInProject(
                 "Save Preset",
                 $"{presetTypeName}_(name)",
@@ -163,16 +138,13 @@ namespace MagicaCloth2
             if (string.IsNullOrEmpty(path))
                 return;
 
-            // フォルダを記録
             folder = Path.GetDirectoryName(path);
             EditorUserSettings.SetConfigValue(configName, folder);
 
             Develop.Log("Save preset file:" + path);
 
-            // export json
             string json = sdata.ExportJson();
 
-            // save
             File.WriteAllText(path, json);
 
             AssetDatabase.Refresh();
@@ -180,29 +152,20 @@ namespace MagicaCloth2
             Develop.Log("Completed.");
         }
 
-        /// <summary>
-        /// プリセットファイル読み込み
-        /// </summary>
-        /// <param name="clothParam"></param>
         private static void LoadPreset(MagicaCloth cloth, ClothSerializeData sdata)
         {
-            // フォルダを読み込み
             string folder = EditorUserSettings.GetConfigValue(configName);
 
-            // 読み込みダイアログ
             string path = EditorUtility.OpenFilePanel("Load Preset", folder, "json");
             if (string.IsNullOrEmpty(path))
                 return;
 
-            // フォルダを記録
             folder = Path.GetDirectoryName(path);
             EditorUserSettings.SetConfigValue(configName, folder);
 
-            // import json
             Develop.Log("Load preset file:" + path);
             string json = File.ReadAllText(path);
 
-            // load
             if (sdata.ImportJson(json))
                 Develop.Log("Completed.");
             else
@@ -211,20 +174,14 @@ namespace MagicaCloth2
             LoadPresetFinish(cloth);
         }
 
-        /// <summary>
-        /// プリセットファイル読み込み後処理
-        /// </summary>
-        /// <param name="cloth"></param>
         private static void LoadPresetFinish(MagicaCloth cloth)
         {
             if (EditorApplication.isPlaying)
             {
-                // パラメータ更新通知
                 cloth.SetParameterChange();
             }
             else
             {
-                // シリアライズ変更通知
                 EditorUtility.SetDirty(cloth);
             }
         }

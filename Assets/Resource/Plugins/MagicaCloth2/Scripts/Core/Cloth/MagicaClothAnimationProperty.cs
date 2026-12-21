@@ -6,10 +6,6 @@ using UnityEngine;
 
 namespace MagicaCloth2
 {
-    /// <summary>
-    /// プロパティをアニメーションから制御するためのラッパー.
-    /// Wrapper for controlling properties from animation.
-    /// </summary>
     public partial class MagicaCloth
     {
         [HideInInspector]
@@ -40,7 +36,6 @@ namespace MagicaCloth2
         public float blendWeightProperty;
         float _blendWeightProperty;
 
-        //=========================================================================================
         internal void InitAnimationProperty()
         {
             animationPoseRatioProperty = serializeData.animationPoseRatio;
@@ -65,15 +60,10 @@ namespace MagicaCloth2
             _blendWeightProperty = blendWeightProperty;
         }
 
-        /// <summary>
-        /// アニメーションによりMagicaClothのプロパティが変更されたときに呼び出される.
-        /// Called when a property of MagicaCloth changes due to animation.
-        /// </summary>
         void OnDidApplyAnimationProperties()
         {
             if (Application.isPlaying)
             {
-                //Debug.Log($"Animated property changes. F:{Time.frameCount}");
 
                 if (animationPoseRatioProperty != _animationPoseRatioProperty)
                 {

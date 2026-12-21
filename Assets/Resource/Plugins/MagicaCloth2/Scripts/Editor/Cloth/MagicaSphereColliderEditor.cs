@@ -5,9 +5,6 @@ using UnityEditor;
 
 namespace MagicaCloth2
 {
-    /// <summary>
-    /// SphereColliderのインスペクター拡張
-    /// </summary>
     [CustomEditor(typeof(MagicaSphereCollider))]
     [CanEditMultipleObjects]
     public class MagicaSphereColliderEditor : MagicaEditorBase
@@ -23,21 +20,16 @@ namespace MagicaCloth2
             using (var check = new EditorGUI.ChangeCheckScope())
             {
 
-                // radius
                 var sizeValue = serializedObject.FindProperty("size");
 
-                //EditorGUI.showMixedValue = sizeValue.hasMultipleDifferentValues;
                 var size = sizeValue.vector3Value;
                 float newSize = EditorGUILayout.Slider("Radius", size.x, 0.001f, 0.5f);
-                //EditorGUI.showMixedValue = false;
 
                 ApplyMultiSelection<MagicaSphereCollider>(check.changed, undoName, x => x.SetSize(newSize));
             }
 
-            // center
             EditorGUILayout.PropertyField(serializedObject.FindProperty("center"));
 
-            // Symmetry
             EditorGUILayout.Space();
             var symmetryModeProperty = serializedObject.FindProperty("symmetryMode");
             EditorGUILayout.PropertyField(symmetryModeProperty);

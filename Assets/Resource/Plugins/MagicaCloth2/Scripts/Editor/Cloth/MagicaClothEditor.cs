@@ -6,9 +6,6 @@ using UnityEngine;
 
 namespace MagicaCloth2
 {
-    /// <summary>
-    /// MagicaClothコンポーネントのエディタ拡張
-    /// </summary>
     [CustomEditor(typeof(MagicaCloth))]
     [CanEditMultipleObjects]
     public class MagicaClothEditor : MagicaEditorBase
@@ -16,34 +13,22 @@ namespace MagicaCloth2
 
         protected void OnEnable()
         {
-            //Debug.Log("MagicaClothEditor.OnEnable");
             ClothEditorManager.OnEditMeshBuildComplete += OnEditMeshBuildComplete;
         }
 
         protected void OnDisable()
         {
-            //Debug.Log("MagicaClothEditor.OnDisable");
             ClothEditorManager.OnEditMeshBuildComplete -= OnEditMeshBuildComplete;
             ClothPainter.ExitPaint();
         }
 
-        //=========================================================================================
         int oldAcitve = -1;
 
-        //=========================================================================================
-        /// <summary>
-        /// 編集用のセレクションデータを取得する
-        /// </summary>
-        /// <param name="cloth"></param>
-        /// <param name="editMesh"></param>
-        /// <returns></returns>
         public SelectionData GetSelectionData(MagicaCloth cloth, VirtualMesh editMesh)
         {
-            // すでにセレクションデータが存在し、かつユーザー編集データならばコンバートする
             var selectionData = ClothEditorManager.CreateAutoSelectionData(cloth, cloth.SerializeData, editMesh);
             if (cloth.GetSerializeData2().selectionData != null && cloth.GetSerializeData2().selectionData.userEdit)
             {
-                //Debug.Log($"セレクションデータコンバート!");
                 selectionData.ConvertFrom(cloth.GetSerializeData2().selectionData);
                 selectionData.userEdit = true;
             }
@@ -51,28 +36,19 @@ namespace MagicaCloth2
             return selectionData;
         }
 
-        /// <summary>
-        /// エディットメッシュの構築完了通知（成否問わず）
-        /// </summary>
         void OnEditMeshBuildComplete()
         {
-            //Debug.Log($"MagicaClothInspector. OnEditMeshBuildComplete.");
             Repaint();
         }
 
-        /// <summary>
-        /// インスペクターGUI
-        /// </summary>
         public override void OnInspectorGUI()
         {
             var cloth = target as MagicaCloth;
 
-            // 状態
             DispVersion();
             DispStatus();
             DispProxyMesh();
 
-            // 設定
             serializedObject.Update();
             Undo.RecordObject(cloth, "MagicaCloth2");
             EditorGUILayout.Space();
@@ -90,16 +66,12 @@ namespace MagicaCloth2
             ClothPreBuildInspector();
             serializedObject.ApplyModifiedProperties();
 
-            //DrawDefaultInspector();
 
-            // アクティブが変更された場合は編集メッシュを再構築する
             int nowActive = cloth.isActiveAndEnabled ? 1 : 0;
             if (nowActive != oldAcitve)
             {
                 oldAcitve = nowActive;
 
-                // ただしコンポーネントがProjectビューで選択されている場合は再構築しない
-                // Hierarchyおよびプレハブモードはこれに該当しない
 #if UNITY_6000_3_OR_NEWER
                 bool inProject = AssetDatabase.Contains(cloth.gameObject.GetEntityId());
 #else
@@ -107,16 +79,11 @@ namespace MagicaCloth2
 #endif
                 if (inProject == false)
                 {
-                    //Develop.Log($"[{cloth.name}] rebuild. active:{nowActive}, inProject:{inProject}");
                     ClothEditorManager.RegisterComponent(cloth, nowActive > 0 ? GizmoType.Active : 0, true);
                 }
             }
         }
 
-        /// <summary>
-        /// クロスペイントの適用
-        /// </summary>
-        /// <param name="selectiondata"></param>
         internal void ApplyClothPainter(SelectionData selectionData)
         {
             if (selectionData == null || selectionData.IsValid() == false)
@@ -124,22 +91,16 @@ namespace MagicaCloth2
 
             var cloth = target as MagicaCloth;
 
-            // セレクションデータ格納
             ClothEditorManager.ApplySelectionData(cloth, selectionData);
         }
 
-        /// <summary>
-        /// クロスペイントの変更による編集メッシュの再構築
-        /// </summary>
         internal void UpdateEditMesh()
         {
             var cloth = target as MagicaCloth;
 
-            // 編集用メッシュの再構築
-            ClothEditorManager.RegisterComponent(cloth, GizmoType.Active, true); // 強制更新
+            ClothEditorManager.RegisterComponent(cloth, GizmoType.Active, true);
         }
 
-        //=========================================================================================
         void DispVersion()
         {
             EditorGUILayout.LabelField($"Version {AboutMenu.MagicaClothVersion}");
@@ -162,14 +123,12 @@ namespace MagicaCloth2
                 var preBuildData = cloth.GetSerializeData2().preBuildData;
                 if (preBuildData.enabled)
                 {
-                    // pre-build
                     if (result.IsError() == false)
                         result = preBuildData.DataValidate();
                     DispClothStatus("[Pre-Build Construction]", result, false);
                 }
                 else
                 {
-                    // runtime
                     DispClothStatus("[Runtime Construction]", result, true);
                 }
             }
@@ -180,7 +139,6 @@ namespace MagicaCloth2
             StaticStringBuilder.Clear();
             StaticStringBuilder.AppendLine(title);
 
-            // normal / error
             MessageType mtype = MessageType.Info;
             if (result.IsError())
                 mtype = MessageType.Error;
@@ -196,7 +154,6 @@ namespace MagicaCloth2
             }
             EditorGUILayout.HelpBox(StaticStringBuilder.ToString(), mtype);
 
-            // warning
             if (dispWarning && result.IsWarning())
             {
                 mtype = MessageType.Warning;
@@ -228,7 +185,6 @@ namespace MagicaCloth2
 
             StaticStringBuilder.Clear();
 
-            // 初期化データ
             StaticStringBuilder.AppendLine("[Init Data]");
             int initVersion = cloth.GetSerializeData2().initData?.initVersion ?? 0;
             if (initVersion > 0)
@@ -244,7 +200,6 @@ namespace MagicaCloth2
                 StaticStringBuilder.Append($"{cloth.GetSerializeData2().initData.HasData()}");
             }
 
-            // Proxyメッシュ
             StaticStringBuilder.AppendLine();
             if (EditorApplication.isPlaying)
                 StaticStringBuilder.AppendLine("[Proxy Mesh]");
@@ -274,12 +229,10 @@ namespace MagicaCloth2
 
             bool runtime = EditorApplication.isPlaying;
 
-            // 同期状態
             bool sync = EditorApplication.isPlaying && cloth.SyncPartnerCloth != null;
 
             EditorGUILayout.LabelField("Main", EditorStyles.boldLabel);
 
-            // Cloth
             {
                 var clothTypeProperty = serializedObject.FindProperty("serializeData.clothType");
 
@@ -302,7 +255,6 @@ namespace MagicaCloth2
                     else if (clothType == ClothProcess.ClothType.BoneSpring)
                     {
                         EditorGUILayout.PropertyField(serializedObject.FindProperty("serializeData.rootBones"));
-                        // BoneSpringでは接続モードは指定させない。内部ではLineで固定される。
                         using (new EditorGUILayout.HorizontalScope())
                         {
                             EditorGUILayout.LabelField("ConnectionMode");
@@ -323,7 +275,6 @@ namespace MagicaCloth2
                         EditorGUILayout.PropertyField(serializedObject.FindProperty("serializeData.updateMode"));
                     else
                     {
-                        // 同期中は操作不可
                         using (new EditorGUI.DisabledScope(true))
                         {
                             using (new EditorGUILayout.HorizontalScope())
@@ -354,7 +305,6 @@ namespace MagicaCloth2
                     }
                 }
 
-                // ペイントボタン
                 if (paintMode.enumValueIndex == 0)
                 {
                     EditorGUILayout.Space();
@@ -364,7 +314,6 @@ namespace MagicaCloth2
                     EditorGUILayout.Space();
             }
 
-            // Custom Skinning
             if (isBoneSpring == false)
             {
                 Foldout("Custom Skinning", serializedObject.FindProperty("serializeData.customSkinningSetting.enable"), null, () =>
@@ -373,7 +322,6 @@ namespace MagicaCloth2
                 });
             }
 
-            // Culling
             Foldout("Culling", null, () =>
             {
                 if (sync == false)
@@ -395,7 +343,6 @@ namespace MagicaCloth2
                 }
                 else
                 {
-                    // 同期中は操作不可
                     using (new EditorGUI.DisabledScope(true))
                     {
                         using (new EditorGUILayout.HorizontalScope())
@@ -438,7 +385,6 @@ namespace MagicaCloth2
             {
                 Foldout("Pre-Build", serializedObject.FindProperty("serializeData2.preBuildData.enabled"), null, () =>
                 {
-                    // information
                     var preBuildData = cloth.GetSerializeData2().preBuildData;
                     if (preBuildData.UsePreBuild())
                     {
@@ -463,7 +409,6 @@ namespace MagicaCloth2
 
             if (generation)
             {
-                // PreBuildデータ構築実行
                 Develop.Log($"Start PreBuild data creation.");
                 var preBuildResult = PreBuildDataCreation.CreatePreBuildData(cloth);
                 Develop.Log($"PreBuild data creation completed. [{cloth.GetSerializeData2().preBuildData.buildId}] : {preBuildResult.GetResultString()}");
@@ -476,12 +421,10 @@ namespace MagicaCloth2
             var clothType = cloth.SerializeData.clothType;
             bool isBoneSpring = clothType == ClothProcess.ClothType.BoneSpring;
 
-            // 同期状態
             bool sync = EditorApplication.isPlaying && cloth.SyncPartnerCloth != null;
 
             ClothPresetUtility.DrawPresetButton(cloth, cloth.SerializeData);
 
-            // Force
             Foldout("Force", null, () =>
             {
                 if (isBoneSpring == false)
@@ -494,7 +437,6 @@ namespace MagicaCloth2
                 EditorGUILayout.PropertyField(serializedObject.FindProperty("serializeData.stablizationTimeAfterReset"), new GUIContent("Stablization Time"));
             });
 
-            // Spring
             if (isBoneSpring)
             {
                 Foldout("Spring", serializedObject.FindProperty("serializeData.springConstraint.useSpring"), null, () =>
@@ -506,7 +448,6 @@ namespace MagicaCloth2
                 });
             }
 
-            // Angle Restoration
             Foldout("Angle Restoration", serializedObject.FindProperty("serializeData.angleRestorationConstraint.useAngleRestoration"), null, () =>
             {
                 EditorGUILayout.PropertyField(serializedObject.FindProperty("serializeData.angleRestorationConstraint.stiffness"));
@@ -518,7 +459,6 @@ namespace MagicaCloth2
             }
             );
 
-            // Angle Limit
             Foldout("Angle Limit", serializedObject.FindProperty("serializeData.angleLimitConstraint.useAngleLimit"), null, () =>
             {
                 EditorGUILayout.PropertyField(serializedObject.FindProperty("serializeData.angleLimitConstraint.limitAngle"));
@@ -526,8 +466,6 @@ namespace MagicaCloth2
             }
             );
 
-            // Shape
-            // BoneSpringではすべて定数なので隠蔽する
             if (isBoneSpring == false)
             {
                 Foldout("Shape Restoration", null, () =>
@@ -538,7 +476,6 @@ namespace MagicaCloth2
                 });
             }
 
-            // Inertia
             Foldout("Inertia", null, () =>
             {
                 if (sync == false)
@@ -557,7 +494,6 @@ namespace MagicaCloth2
                 }
                 else
                 {
-                    // 同期中は操作不可
                     using (new EditorGUI.DisabledScope(true))
                     {
                         using (new EditorGUILayout.HorizontalScope())
@@ -618,7 +554,6 @@ namespace MagicaCloth2
                 EditorGUILayout.PropertyField(serializedObject.FindProperty("serializeData.inertiaConstraint.particleSpeedLimit"));
             });
 
-            // Motion
             if (isBoneSpring == false)
             {
                 Foldout("Movement Limit", null, () =>
@@ -645,7 +580,6 @@ namespace MagicaCloth2
                 );
             }
 
-            // Collider Collision
             Foldout("Collider Collision", null, () =>
             {
                 if (isBoneSpring)
@@ -674,7 +608,6 @@ namespace MagicaCloth2
             }
             );
 
-            // Self Collision
             if (isBoneSpring == false)
             {
                 Foldout("Self Collision", "Self Collision (Beta2)", () =>
@@ -692,7 +625,6 @@ namespace MagicaCloth2
                 );
             }
 
-            // Wind
             Foldout("Wind", null, () =>
             {
                 EditorGUILayout.PropertyField(serializedObject.FindProperty("serializeData.wind.influence"));
@@ -705,11 +637,6 @@ namespace MagicaCloth2
             });
         }
 
-        /// <summary>
-        /// 各プロパティの設定範囲.デフォルトは(0.0 ~ 1.0)
-        /// </summary>
-        /// <param name="propertyName"></param>
-        /// <returns></returns>
         public static Vector2 GetPropertyMinMax(string propertyName)
         {
             var minmax = new Vector2(0.0f, 1.0f);
@@ -767,22 +694,10 @@ namespace MagicaCloth2
                 EditorGUILayout.PropertyField(serializedObject.FindProperty("gizmoSerializeData.clothDebugSettings.animatedAxis"));
                 EditorGUILayout.PropertyField(serializedObject.FindProperty("gizmoSerializeData.clothDebugSettings.animatedShape"));
                 EditorGUILayout.PropertyField(serializedObject.FindProperty("gizmoSerializeData.clothDebugSettings.inertiaCenter"));
-                //EditorGUILayout.PropertyField(serializedObject.FindProperty("gizmoSerializeData.clothDebugSettings.basicPosition"));
-                //EditorGUILayout.PropertyField(serializedObject.FindProperty("gizmoSerializeData.clothDebugSettings.basicAxis"));
-                //EditorGUILayout.PropertyField(serializedObject.FindProperty("gizmoSerializeData.clothDebugSettings.basicShape"));
             });
 #endif
         }
 
-        //=========================================================================================
-        /// <summary>
-        /// 折りたたみ制御
-        /// </summary>
-        /// <param name="foldKey">折りたたみ保存キー</param>
-        /// <param name="title"></param>
-        /// <param name="drawAct">内容描画アクション</param>
-        /// <param name="enableAct">有効フラグアクション(null=無効)</param>
-        /// <param name="enable">現在の有効フラグ</param>
         public void Foldout(
             string foldKey,
             string title = null,
@@ -815,7 +730,6 @@ namespace MagicaCloth2
             }
             else
             {
-                // 有効チェック
                 var toggleRect = new Rect(rect.x + 4f, rect.y + 4f, 13f, 13f);
                 bool sw = GUI.Toggle(toggleRect, enable, string.Empty, new GUIStyle("ShurikenCheckMark"));
                 if (sw != enable)
@@ -843,13 +757,6 @@ namespace MagicaCloth2
             }
         }
 
-        /// <summary>
-        /// 折りたたみ制御（Boolプロパティによるチェックあり）
-        /// </summary>
-        /// <param name="foldKey"></param>
-        /// <param name="boolProperty"></param>
-        /// <param name="title"></param>
-        /// <param name="drawAct"></param>
         public void Foldout(
             string foldKey,
             SerializedProperty boolProperty,
@@ -903,31 +810,24 @@ namespace MagicaCloth2
                 EditorGUILayout.Space();
 
                 bool edit = ClothPainter.HasEditCloth(cloth);
-                //var icon = edit ? EditorGUIUtility.IconContent("winbtn_win_close") : EditorGUIUtility.IconContent("d_editicon.sml");
-                //var icon = EditorGUIUtility.IconContent("d_Grid.PaintTool");// 良い
                 var icon = EditorGUIUtility.IconContent("d_editicon.sml");
                 if (GUILayout.Button(icon, GUILayout.Width(40)))
                 {
                     if (edit == false)
                     {
-                        // 最新の編集メッシュからセレクションデータを生成する
                         var editMeshContainer = ClothEditorManager.GetEditMeshContainer(cloth);
                         if (editMeshContainer != null && editMeshContainer.shareVirtualMesh != null)
                         {
-                            // すでにセレクションデータが存在し、かつユーザー編集データならばコンバートする
                             var selectionData = GetSelectionData(cloth, editMeshContainer.shareVirtualMesh);
 
-                            // セレクションデータにメッシュの最大接続距離を記録する
                             selectionData.maxConnectionDistance = editMeshContainer.shareVirtualMesh.maxVertexDistance.Value;
 
-                            // ペイント開始
                             ClothPainter.EnterPaint(paintMode, this, cloth, editMeshContainer, selectionData);
                             SceneView.RepaintAll();
                         }
                     }
                     else
                     {
-                        // 初期化データの保存確認
                         ClothEditorManager.ApplyInitData(cloth, global: true);
 
                         ClothPainter.ExitPaint();

@@ -10,88 +10,49 @@ using UnityEngine;
 
 namespace MagicaCloth2
 {
-    /// <summary>
-    /// MagicaClothコンポーネント処理のデータ部分
-    /// </summary>
     public partial class ClothProcess : IDisposable, IValid, ITransform
     {
         public MagicaCloth cloth { get; internal set; }
 
-        /// <summary>
-        /// 同期中の参照クロス。これは同期階層の最上位のクロスを指す
-        /// </summary>
         public MagicaCloth SyncTopCloth { get; internal set; }
 
-        /// <summary>
-        /// 状態フラグ(0 ~ 31)
-        /// </summary>
         public const int State_Valid = 0;
         public const int State_Enable = 1;
-        //public const int State_ParameterDirty = 2;
         public const int State_InitSuccess = 3;
         public const int State_InitComplete = 4;
         public const int State_Build = 5;
         public const int State_Running = 6;
         public const int State_DisableAutoBuild = 7;
-        public const int State_CameraCullingInvisible = 8; // チームデータの同フラグのコピー
-        public const int State_CameraCullingKeep = 9; // チームデータの同フラグのコピー
-        public const int State_SkipWriting = 10; // 書き込み停止（ストップモーション用）
-        //public const int State_SkipWritingDirty = 11; // 書き込み停止フラグ更新サイン
-        public const int State_UsePreBuild = 12; // PreBuildを利用
-        public const int State_DistanceCullingInvisible = 13; // チームデータの同フラグのコピー
-        public const int State_UpdateTangent = 14; // 接線の更新
-        public const int State_Component = 15; // コンポーネントの有効状態
-        public const int State_Verification = 16; // 検証結果による有効状態
+        public const int State_CameraCullingInvisible = 8;
+        public const int State_CameraCullingKeep = 9;
+        public const int State_SkipWriting = 10;
+        public const int State_UsePreBuild = 12;
+        public const int State_DistanceCullingInvisible = 13;
+        public const int State_UpdateTangent = 14;
+        public const int State_Component = 15;
+        public const int State_Verification = 16;
 
-        /// <summary>
-        /// 現在の状態
-        /// </summary>
         internal BitField32 stateFlag;
 
-        /// <summary>
-        /// 初期クロスコンポーネントトランスフォーム状態
-        /// </summary>
         internal TransformRecord clothTransformRecord { get; private set; } = null;
 
-        /// <summary>
-        /// レンダー情報へのハンドル
-        /// （レンダラーのセットアップデータ）
-        /// </summary>
         internal List<int> renderHandleList = new List<int>();
 
-        /// <summary>
-        /// BoneClothのセットアップデータ
-        /// </summary>
         internal RenderSetupData boneClothSetupData;
 
-        /// <summary>
-        /// レンダーメッシュの管理
-        /// </summary>
         public class RenderMeshInfo
         {
             public int renderHandle;
             public VirtualMeshContainer renderMeshContainer;
             public DataChunk mappingChunk;
-            //public DataChunk renderMeshPositionAndNormalChunk;
-            //public DataChunk renderMeshTangentChunk;
             public int renderDataWorkIndex;
         }
         internal List<RenderMeshInfo> renderMeshInfoList = new List<RenderMeshInfo>();
 
-        /// <summary>
-        /// カスタムスキニングのボーン情報
-        /// </summary>
         internal List<TransformRecord> customSkinningBoneRecords = new List<TransformRecord>();
 
-        /// <summary>
-        /// 法線調整用のトランスフォーム状態
-        /// </summary>
         internal TransformRecord normalAdjustmentTransformRecord { get; private set; } = null;
 
-        //=========================================================================================
-        /// <summary>
-        /// ペイントマップ情報
-        /// </summary>
         public class PaintMapData
         {
             public const byte ReadFlag_Fixed = 0x01;
@@ -104,21 +65,11 @@ namespace MagicaCloth2
             public ExBitFlag8 paintReadFlag;
         }
 
-        //=========================================================================================
-        /// <summary>
-        /// 処理結果
-        /// </summary>
         internal ResultCode result;
         public ResultCode Result => result;
 
-        /// <summary>
-        /// 初期化データ参照結果
-        /// </summary>
         public ResultCode InitDataResult { get; internal set; }
 
-        /// <summary>
-        /// Cloth Type
-        /// </summary>
         public enum ClothType
         {
             MeshCloth = 0,
@@ -127,117 +78,49 @@ namespace MagicaCloth2
         }
         internal ClothType clothType { get; private set; }
 
-        /// <summary>
-        /// リダクション設定（外部から設定する）
-        /// </summary>
         ReductionSettings reductionSettings;
 
-        /// <summary>
-        /// シミュレーションパラメータ
-        /// </summary>
         public ClothParameters parameters { get; private set; }
 
-        /// <summary>
-        /// プロキシメッシュ
-        /// </summary>
         public VirtualMeshContainer ProxyMeshContainer { get; private set; } = null;
 
-        /// <summary>
-        /// 登録中のコライダー
-        /// int2 (メインコライダー・ローカルインデックス, シンメトリーコライダー・ローカルインデックス)
-        /// メインコライダーのインデックス０はあり得る
-        /// シンメトリーコライダーのインデックス０はシンメトリーが存在しないことを示す
-        /// </summary>
         internal Dictionary<ColliderComponent, int2> colliderDict = new Dictionary<ColliderComponent, int2>();
 
-        //=========================================================================================
-        /// <summary>
-        /// チームID
-        /// </summary>
         public int TeamId { get; private set; } = 0;
 
-        /// <summary>
-        /// 慣性制約データ
-        /// </summary>
         internal InertiaConstraint.ConstraintData inertiaConstraintData;
 
-        /// <summary>
-        /// 距離制約データ
-        /// </summary>
         internal DistanceConstraint.ConstraintData distanceConstraintData;
 
-        /// <summary>
-        /// 曲げ制約データ
-        /// </summary>
         internal TriangleBendingConstraint.ConstraintData bendingConstraintData;
 
-        //=========================================================================================
-        /// <summary>
-        /// 連動アニメーター
-        /// ・カリング
-        /// ・更新モード
-        /// </summary>
         internal Animator interlockingAnimator = null;
 
-        /// <summary>
-        /// カリング用アニメーター配下のレンダラーリスト
-        /// </summary>
         internal List<Renderer> interlockingAnimatorRenderers = new List<Renderer>();
 
-        /// <summary>
-        /// 現在アンカーとして設定されているTransformのインスタンスID
-        /// </summary>
         internal int anchorTransformId = 0;
 
-        /// <summary>
-        /// 現在距離カリングの参照として設定されているオブジェクトのインスタンスID
-        /// </summary>
         internal int distanceReferenceObjectId = 0;
 
-        /// <summary>
-        /// コンポーネントの登録TransformIndex
-        /// tdata.componentTransformIndexのコピー
-        /// </summary>
-        //internal int componentTransformIndex = 0;
 
         internal Animator cameraCullingAnimator = null;
         internal List<Renderer> cameraCullingRenderers = null;
         internal CullingSettings.CameraCullingMode cameraCullingMode;
         internal bool cameraCullingOldInvisible = false;
 
-        //=========================================================================================
-        /// <summary>
-        /// キャンセルトークン
-        /// </summary>
         CancellationTokenSource cts = new CancellationTokenSource();
         volatile object lockObject = new object();
-        //volatile object lockState = new object();
 
-        /// <summary>
-        /// 初期化待機カウンター
-        /// </summary>
-        //volatile int suspendCounter = 0;
 
-        /// <summary>
-        /// 破棄フラグ
-        /// </summary>
         volatile bool isDestory = false;
 
-        /// <summary>
-        /// 内部データまで完全に破棄されたかどうか
-        /// </summary>
         volatile bool isDestoryInternal = false;
 
-        /// <summary>
-        /// 構築中フラグ
-        /// </summary>
         volatile bool isBuild = false;
 
         public BitField32 GetStateFlag()
         {
-            //lock (lockState)
             {
-                // copy
                 var state = stateFlag;
                 return state;
             }
@@ -245,7 +128,6 @@ namespace MagicaCloth2
 
         public bool IsState(int state)
         {
-            //lock (lockState)
             {
                 return stateFlag.IsSet(state);
             }
@@ -253,7 +135,6 @@ namespace MagicaCloth2
 
         public void SetState(int state, bool sw)
         {
-            //lock (lockState)
             {
                 stateFlag.SetBits(state, sw);
             }
@@ -289,10 +170,8 @@ namespace MagicaCloth2
 
         public string Name => cloth != null ? cloth.name : "(none)";
 
-        //=========================================================================================
         public ClothProcess()
         {
-            // 初期状態
             result = ResultCode.Empty;
         }
 
@@ -307,40 +186,33 @@ namespace MagicaCloth2
             }
 
             DisposeInternal();
-            //Debug.Log($"ClothProcessData.Dispose()!");
         }
 
         void DisposeInternal()
         {
             lock (lockObject)
             {
-                // すでに破棄完了ならば不要
                 if (isDestoryInternal)
                     return;
 
-                // ビルド中は破棄を保留する
                 if (isBuild)
                     return;
 
-                // マネージャから削除
                 MagicaManager.Simulation?.ExitProxyMesh(this);
-                MagicaManager.VMesh?.ExitProxyMesh(TeamId); // マッピングメッシュも解放される
+                MagicaManager.VMesh?.ExitProxyMesh(TeamId);
                 MagicaManager.Collider?.Exit(this);
                 MagicaManager.Cloth?.RemoveCloth(this);
 
-                // レンダーメッシュの破棄
                 foreach (var info in renderMeshInfoList)
                 {
                     if (info == null)
                         continue;
 
-                    // 仮想メッシュ破棄
                     info.renderMeshContainer?.Dispose();
                 }
                 renderMeshInfoList.Clear();
                 renderMeshInfoList = null;
 
-                // レンダーデータの利用終了
                 foreach (int renderHandle in renderHandleList)
                 {
                     MagicaManager.Render?.RemoveRenderer(renderHandle);
@@ -348,11 +220,9 @@ namespace MagicaCloth2
                 renderHandleList.Clear();
                 renderHandleList = null;
 
-                // BoneClothセットアップデータ
                 boneClothSetupData?.Dispose();
                 boneClothSetupData = null;
 
-                // プロキシメッシュ破棄
                 ProxyMeshContainer?.Dispose();
                 ProxyMeshContainer = null;
 
@@ -361,10 +231,8 @@ namespace MagicaCloth2
                 interlockingAnimator = null;
                 interlockingAnimatorRenderers.Clear();
 
-                // PreBuildデータ解除
                 MagicaManager.PreBuild?.UnregisterPreBuildData(cloth != null ? cloth.GetSerializeData2()?.preBuildData.GetSharePreBuildData() : null);
 
-                // 作業バッファ破棄
                 SyncTopCloth = null;
                 int compId = cloth.GetInstanceID();
                 MagicaManager.Team?.comp2SuspendCounterMap.Remove(compId);
@@ -372,24 +240,20 @@ namespace MagicaCloth2
                 MagicaManager.Team?.comp2SyncPartnerCompMap.Remove(compId);
                 MagicaManager.Team?.comp2SyncTopCompMap.Remove(compId);
 
-                // 完全破棄フラグ
                 isDestoryInternal = true;
             }
             Develop.DebugLog($"Cloth dispose internal.");
 
-            // 破棄監視リストから削除する
             MagicaManager.Team?.RemoveMonitoringProcess(this);
         }
 
         internal void IncrementSuspendCounter()
         {
-            //suspendCounter++;
             var tm = MagicaManager.Team;
             int compId = cloth.GetInstanceID();
             if (tm.comp2SuspendCounterMap.TryGetValue(compId, out int cnt))
             {
                 cnt++;
-                //tm.comp2SuspendCounterMap.Add(compId, cnt);
                 tm.comp2SuspendCounterMap[compId] = cnt;
             }
             else
@@ -398,14 +262,12 @@ namespace MagicaCloth2
 
         internal void DecrementSuspendCounter()
         {
-            //suspendCounter--;
             var tm = MagicaManager.Team;
             int compId = cloth.GetInstanceID();
             if (tm.comp2SuspendCounterMap.TryGetValue(compId, out int cnt))
             {
                 cnt--;
                 if (cnt > 0)
-                    //tm.comp2SuspendCounterMap.Add(compId, cnt);
                     tm.comp2SuspendCounterMap[compId] = cnt;
                 else
                     tm.comp2SuspendCounterMap.Remove(compId);
@@ -414,7 +276,6 @@ namespace MagicaCloth2
 
         internal int GetSuspendCounter()
         {
-            //return suspendCounter;
             var tm = MagicaManager.Team;
             int compId = cloth.GetInstanceID();
             if (tm.comp2SuspendCounterMap.TryGetValue(compId, out int cnt))
@@ -446,7 +307,6 @@ namespace MagicaCloth2
             customSkinningBoneRecords.ForEach(rd => rd.GetUsedTransform(transformSet));
             normalAdjustmentTransformRecord?.GetUsedTransform(transformSet);
 
-            // nullを除外する
             if (transformSet.Contains(null))
                 transformSet.Remove(null);
         }
@@ -464,10 +324,7 @@ namespace MagicaCloth2
 
         internal void SetSkipWriting(bool sw)
         {
-            // ここではフラグのみ更新する
-            // 実際の更新はチームのAlwaysTeamUpdate()で行われる
             SetState(State_SkipWriting, sw);
-            //SetState(State_SkipWritingDirty, true);
             MagicaManager.Team.skipWritingDirtyList.Add(this);
         }
 

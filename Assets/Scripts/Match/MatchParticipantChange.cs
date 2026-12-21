@@ -10,7 +10,6 @@ public enum MatchParticipantChangeKind
     Respawn
 }
 
-// 每条消息只携带 Kind 对应的数据。比赛时钟用于排序，模拟时钟用于推算计时器。
 [Serializable]
 public struct MatchParticipantChange
 {

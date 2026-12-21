@@ -7,11 +7,6 @@ namespace MagicaCloth2
 {
     public static class MeshUtility
     {
-        /// <summary>
-        /// レンダラーからSharedMeshを取得する
-        /// </summary>
-        /// <param name="ren"></param>
-        /// <returns></returns>
         public static Mesh GetSharedMesh(Renderer ren)
         {
             if (ren == null)
@@ -24,7 +19,6 @@ namespace MagicaCloth2
             }
             else
             {
-                // mesh filter
                 if (!ren.TryGetComponent<MeshFilter>(out var filter))
                 {
                     Debug.LogError("Not found MeshFilter!");
@@ -35,12 +29,6 @@ namespace MagicaCloth2
             }
         }
 
-        /// <summary>
-        /// レンダラーにメッシュを設定する
-        /// </summary>
-        /// <param name="ren"></param>
-        /// <param name="mesh"></param>
-        /// <returns></returns>
         public static bool SetMesh(Renderer ren, Mesh mesh, Transform[] skinBones = null)
         {
             if (ren is SkinnedMeshRenderer)
@@ -53,7 +41,6 @@ namespace MagicaCloth2
             }
             else
             {
-                // mesh filter
                 if (!ren.TryGetComponent<MeshFilter>(out var filter))
                 {
                     Debug.LogError("Not found MeshFilter!");
@@ -66,29 +53,20 @@ namespace MagicaCloth2
             return true;
         }
 
-        /// <summary>
-        /// このレンダラーが利用しているTransformの数を返す
-        /// この数は概算であり正確ではないので注意！
-        /// </summary>
-        /// <param name="ren"></param>
-        /// <returns></returns>
         public static int GetTransformCount(Renderer ren)
         {
             int tcnt = 0;
 
             if (ren)
             {
-                // renderer
                 tcnt++;
 
                 if (ren is SkinnedMeshRenderer)
                 {
                     var sren = ren as SkinnedMeshRenderer;
 
-                    // root bone
                     tcnt++;
 
-                    // skin bones
                     tcnt += sren.bones?.Length ?? 0;
                 }
             }

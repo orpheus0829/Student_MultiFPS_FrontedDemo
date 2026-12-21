@@ -9,12 +9,8 @@ using System.Collections.Generic;
 using UnityEditor;
 using UnityEngine;
 
-//namespace Unity.EditorCoroutines.Editor
 namespace Meryel.UnityCodeAssist.Editor.EditorCoroutines
 {
-    /// <summary>
-    /// A handle to an EditorCoroutine, can be passed to <see cref="EditorCoroutineUtility">EditorCoroutineUtility</see> methods to control lifetime.
-    /// </summary>
     public class EditorCoroutine
     {
         private struct YieldProcessor
@@ -68,11 +64,11 @@ namespace Meryel.UnityCodeAssist.Editor.EditorCoroutines
                     DataType.WaitForSeconds => data.targetTime <= EditorApplication.timeSinceStartup,
                     DataType.EditorCoroutine => (data.current as EditorCoroutine).m_IsDone,
                     DataType.AsyncOP => (data.current as AsyncOperation).isDone,
-                    _ => data.current == enumerator.Current,//a IEnumerator or a plain object was passed to the implementation
+                    _ => data.current == enumerator.Current,
                 };
                 if (advance)
                 {
-                    data = default;// (ProcessorData);
+                    data = default;
                     return enumerator.MoveNext();
                 }
                 return true;
@@ -125,7 +121,6 @@ namespace Meryel.UnityCodeAssist.Editor.EditorCoroutines
                 enumerator = enumerator.Current as IEnumerator;
             }
 
-            //process leaf
             m_Processor.Set(enumerator.Current);
             var result = m_Processor.MoveNext(enumerator);
 

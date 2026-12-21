@@ -60,16 +60,12 @@ namespace KINEMATION.FPSAnimationPack.Scripts.Weapon
 
         private void LateUpdate()
         {
-            // Animate the bullets relatively to the magazine bone.
-            // We do this because the bullets are not parented to the mag.
             var magT = new KTransform(magazine);
             var magIdleWorld = new KTransform(magazine.parent).GetWorldTransform(_magIdle, false);
 
-            // Convert current motion to the idle magazine transform.
             var top = magIdleWorld.GetRelativeTransform(new KTransform(bulletTop), false);
             var bottom = magIdleWorld.GetRelativeTransform(new KTransform(bulletBottom), false);
 
-            // Convert animation back to the world space as if it was parented to the mag.
             top = magT.GetWorldTransform(top, false);
             bottom = magT.GetWorldTransform(bottom, false);
 

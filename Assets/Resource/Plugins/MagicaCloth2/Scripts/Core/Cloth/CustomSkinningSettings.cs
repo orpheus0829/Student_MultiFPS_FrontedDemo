@@ -10,27 +10,12 @@ namespace MagicaCloth2
     [System.Serializable]
     public class CustomSkinningSettings : IValid, IDataValidate, ITransform
     {
-        /// <summary>
-        /// valid state.
-        /// 有効状態
-        /// [NG] Runtime changes.
-        /// [NG] Export/Import with Presets
-        /// </summary>
         public bool enable = false;
 
-        /// <summary>
-        /// Bones for custom skinning.
-        /// カスタムスキニング用ボーン
-        /// [NG] Runtime changes.
-        /// [NG] Export/Import with Presets
-        /// </summary>
         public List<Transform> skinningBones = new List<Transform>();
 
         public void DataValidate()
         {
-            //angularAttenuation = Mathf.Clamp01(angularAttenuation);
-            //distanceReduction = Mathf.Clamp01(distanceReduction);
-            //distancePow = Mathf.Clamp(distancePow, 0.1f, 5.0f);
         }
 
         public bool IsValid()
@@ -54,16 +39,10 @@ namespace MagicaCloth2
             };
         }
 
-        /// <summary>
-        /// エディタメッシュの更新を判定するためのハッシュコード
-        /// （このハッシュは実行時には利用されない編集用のもの）
-        /// </summary>
-        /// <returns></returns>
         public override int GetHashCode()
         {
             int hash = 0;
 
-            // おそらくカスタムスキニングは不要
 #if false
             hash += enable.GetHashCode() * 101;
             hash += angularAttenuation.GetHashCode();

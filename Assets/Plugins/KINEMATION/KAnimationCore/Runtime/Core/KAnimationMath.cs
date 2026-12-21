@@ -346,7 +346,6 @@ namespace KINEMATION.KAnimationCore.Runtime.Core
                 weight));
         }
 
-        // Copies a bone pose in world space.
         public static void CopyBone(AnimationStream stream, TransformStreamHandle from, TransformStreamHandle to, 
             float weight = 1f)
         {
@@ -354,7 +353,6 @@ namespace KINEMATION.KAnimationCore.Runtime.Core
             to.SetRotation(stream, Quaternion.Slerp(to.GetRotation(stream), from.GetRotation(stream), weight));
         }
 
-        // Copies a bone pose in world space.
         public static void CopyBone(AnimationStream stream, TransformSceneHandle from, TransformStreamHandle to, 
             float weight = 1f)
         {

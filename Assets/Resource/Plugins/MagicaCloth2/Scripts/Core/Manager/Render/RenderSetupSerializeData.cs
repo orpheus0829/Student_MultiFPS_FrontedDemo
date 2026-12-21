@@ -34,12 +34,12 @@ namespace MagicaCloth2
         public quaternion[] transformLocalRotations;
         public float3[] transformScales;
 
-        public float4x4 initRenderLocalToWorld; // 初期化時の基準マトリックス(LtoW)
-        public float4x4 initRenderWorldtoLocal; // 初期化時の基準マトリックス(WtoL)
-        public quaternion initRenderRotation; // 初期化時の基準回転
-        public float3 initRenderScale; // 初期化時の基準スケール
+        public float4x4 initRenderLocalToWorld;
+        public float4x4 initRenderWorldtoLocal;
+        public quaternion initRenderRotation;
+        public float3 initRenderScale;
 
-        public Mesh originalMesh; // 変更前のオリジナル共有メッシュ(SkinnedMeshRender利用時のみ)
+        public Mesh originalMesh;
 
         public bool DataValidateMeshCloth(Renderer ren)
         {
@@ -61,10 +61,6 @@ namespace MagicaCloth2
                 if (smesh == null)
                     return false;
 
-                // 重いか？
-                //int bcnt = smesh.bindposes?.Length ?? 0;
-                //if (skinBoneCount != bcnt)
-                //    return false;
             }
             else
             {
@@ -97,7 +93,6 @@ namespace MagicaCloth2
             if (DataValidateTransform() == false)
                 return false;
 
-            // root bone
             foreach (var rootBone in sdata.rootBones)
             {
                 if (rootBone == null || Array.FindIndex(transformArray, x => x == rootBone) < 0)
@@ -160,7 +155,6 @@ namespace MagicaCloth2
                 using var useTransformIndexList = new NativeList<int>(tcnt, Allocator.TempJob);
                 if (setupType == RenderSetupData.SetupType.MeshCloth)
                 {
-                    // MeshClothではウエイトとして利用されているボーンのみパックする
                     if (hasBoneWeight)
                     {
                         var job = new CalcUseBoneArrayJob2()
@@ -176,12 +170,10 @@ namespace MagicaCloth2
                     }
                     else
                     {
-                        // 通常メッシュはそのまま
                         for (int i = 0; i < tcnt; i++)
                             useTransformIndexList.Add(i);
                     }
 
-                    // オリジナルメッシュを記録
                     if (sd.originalMesh && sd.originalMesh.name.Contains("(Clone)") == false)
                     {
                         originalMesh = sd.originalMesh;
@@ -189,7 +181,6 @@ namespace MagicaCloth2
                 }
                 else
                 {
-                    // BoneCloth系はそのまま
                     for (int i = 0; i < tcnt; i++)
                         useTransformIndexList.Add(i);
                 }
@@ -255,7 +246,6 @@ namespace MagicaCloth2
                     }
                 }
 
-                // 利用Boneのインデックスをパックする
                 for (int i = 0; i < boneCount; i++)
                 {
                     byte flag = useBoneArray[i];
@@ -317,10 +307,7 @@ namespace MagicaCloth2
                 }
             }
 
-            // レンダーワールドスケールのみ監視する
-            // ワールドスケールはちょっとした移動や回転などで浮動小数点誤差が出るので少数３桁まででハッシュ化する
             int3 intScale = (int3)math.round(initRenderScale * 1000);
-            //Debug.Log($"★initScale:{intScale}");
             hash += intScale.GetHashCode();
 
             return hash;

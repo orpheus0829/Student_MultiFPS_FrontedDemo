@@ -81,7 +81,6 @@ public sealed class PlayerThrowableStatusCtrl : MonoBehaviour
         RefreshStatus();
     }
 
-    // 一帧可推进多个模拟时刻，移动和视角必须使用本次操作的减速状态。
     private void RefreshSimulationStatus()
     {
         if (IsAffected && GameplaySimulation.IsReplay(this) && GameplaySimulation.Time(this) != _lastRefreshTime)

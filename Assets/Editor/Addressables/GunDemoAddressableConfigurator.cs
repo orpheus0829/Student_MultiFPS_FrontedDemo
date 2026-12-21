@@ -10,6 +10,7 @@ using UnityEngine;
 public static class GunDemoAddressableConfigurator
 {
     private const string LocalCommonGroup = "Local_Common";
+    private const string DependenciesGroup = "Local_Dependencies";
     private const string WeaponsGroup = "Weapons";
     private const string WeaponUiGroup = "Weapon_UI";
     private const string WeaponAudioGroup = "Weapon_Audio";
@@ -219,7 +220,6 @@ public static class GunDemoAddressableConfigurator
             "Assets/Prefabs/UI/Settings/PauseSettingsMenu.prefab",
             "ui.settings.pause_menu",
             new[] { "type.prefab", "type.ui" }, configuredGuids, report);
-        RemoveEntriesUnderFolder(settings, "Assets/Resource/Animations/Leisure/Kawaii100");
         Register(
             settings,
             groups[LocalCommonGroup],
@@ -332,6 +332,7 @@ public static class GunDemoAddressableConfigurator
 
         ConfigureCatalog(settings, groups[LocalCommonGroup], configuredGuids, report);
         ConfigureKillIcons(settings, groups[WeaponUiGroup], configuredGuids, report);
+        RegisterProjectAssets(settings, groups, configuredGuids, report);
         ReserializeWeaponData();
 
         settings.SetDirty(
@@ -624,6 +625,7 @@ public static class GunDemoAddressableConfigurator
         string[] names =
         {
             LocalCommonGroup,
+            DependenciesGroup,
             WeaponsGroup,
             WeaponUiGroup,
             WeaponAudioGroup,
@@ -996,8 +998,15 @@ public static class GunDemoAddressableConfigurator
             if (parts.Length < 2) continue;
             string surface = Normalize(parts[0]);
             string fileName = Normalize(Path.GetFileNameWithoutExtension(path));
-            string gait = fileName.Contains("walking", StringComparison.Ordinal)
-                ? "walk" : "sprint";
+            string gait = "sprint";
+            if (fileName.Contains("crouch", StringComparison.Ordinal))
+            {
+                gait = "crouch";
+            }
+            else if (fileName.Contains("walking", StringComparison.Ordinal))
+            {
+                gait = "walk";
+            }
             Register(
                 settings,
                 group,
@@ -1431,19 +1440,70 @@ public static class GunDemoAddressableConfigurator
         return address;
     }
 
-    private static void RemoveEntriesUnderFolder(AddressableAssetSettings settings, string folder)
+    internal static IEnumerable<string> ProjectAssetPaths()
     {
-        var remove = new List<string>();
-        foreach (AddressableAssetGroup group in settings.groups)
+        string[] paths = AssetDatabase.GetAllAssetPaths();
+        Array.Sort(paths, StringComparer.Ordinal);
+        foreach (string path in paths)
         {
-            if (!group) continue;
-            foreach (AddressableAssetEntry entry in group.entries)
+            if (!path.StartsWith("Assets/", StringComparison.Ordinal) ||
+                path.StartsWith("Assets/source_unselected/", StringComparison.Ordinal) ||
+                path.StartsWith("Assets/skill_folder/", StringComparison.Ordinal) ||
+                path.StartsWith("Assets/AddressableAssetsData/", StringComparison.Ordinal) ||
+                path.StartsWith("Assets/InitTestScene", StringComparison.Ordinal) ||
+                path.StartsWith("Assets/StreamingAssets/", StringComparison.Ordinal) ||
+                path.StartsWith("Assets/Addressables_Temp/", StringComparison.Ordinal) ||
+                path.Contains("/Editor/") || path == "Assets/Readme.asset" || AssetDatabase.IsValidFolder(path))
             {
-                string path = AssetDatabase.GUIDToAssetPath(entry.guid);
-                if (!string.IsNullOrEmpty(path) && path.StartsWith(folder + "/", StringComparison.Ordinal)) remove.Add(entry.guid);
+                continue;
             }
+
+            switch (Path.GetExtension(path).ToLowerInvariant())
+            {
+                case ".cs": case ".asmdef": case ".asmref": case ".dll": case ".ps1":
+                case ".md": case ".wlt": case ".cginc": case ".hlsl": case ".preset":
+                    continue;
+                case ".txt" when !path.Contains("/Resources/"):
+                    continue;
+            }
+            yield return path;
         }
-        foreach (string guid in remove) settings.RemoveAssetEntry(guid);
+    }
+
+    private static void RegisterProjectAssets(AddressableAssetSettings settings,
+        Dictionary<string, AddressableAssetGroup> groups, Dictionary<string, string> configuredGuids,
+        GunDemoAddressableConfigureReport report)
+    {
+        AddressableAssetGroup dependencies = groups[DependenciesGroup];
+        dependencies.GetSchema<BundledAssetGroupSchema>().BundleMode =
+            BundledAssetGroupSchema.BundlePackingMode.PackTogetherByLabel;
+        settings.AddLabel("type.weapon_ui", false);
+        Register(settings, groups[LocalCommonGroup], "Assets/A_Scenes/example.unity", "scene.example",
+            new[] { "type.scene" }, configuredGuids, report);
+        Register(settings, groups[LocalCommonGroup], "Assets/Resources/Combat/FootstepPreviewCatalog.asset",
+            "audio.footstep.catalog", new[] { "type.data" }, configuredGuids, report);
+
+        foreach (string path in ProjectAssetPaths())
+        {
+            string guid = AssetDatabase.AssetPathToGUID(path);
+            AddressableAssetEntry entry = settings.FindAssetEntry(guid);
+            if (entry != null)
+            {
+                configuredGuids[guid] = entry.address;
+                continue;
+            }
+
+            string extension = Path.GetExtension(path).TrimStart('.').ToLowerInvariant();
+            string[] parts = path.Split('/');
+            string category = parts[1] == "Resource" && parts.Length > 3 ? parts[2] : parts[1];
+            if (category == "Maps" && parts.Length > 4)
+            {
+                category = parts[3];
+            }
+            string bundleLabel = "bundle." + Normalize(category);
+            Register(settings, dependencies, path, $"asset.{extension}.{guid}",
+                new[] { bundleLabel }, configuredGuids, report);
+        }
     }
 
     private static void RemoveEntriesByAddressPrefix(AddressableAssetSettings settings, string prefix, string keepPrefix)

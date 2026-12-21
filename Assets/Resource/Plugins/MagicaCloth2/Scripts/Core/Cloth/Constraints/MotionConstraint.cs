@@ -13,49 +13,17 @@ namespace MagicaCloth2
         [System.Serializable]
         public class SerializeData : IDataValidate
         {
-            /// <summary>
-            /// Whether or not to use maximum travel range
-            /// 最大移動範囲
-            /// [OK] Runtime changes.
-            /// [OK] Export/Import with Presets
-            /// </summary>
             public bool useMaxDistance;
 
-            /// <summary>
-            /// Maximum travel range.
-            /// [OK] Runtime changes.
-            /// [OK] Export/Import with Presets
-            /// </summary>
             public CurveSerializeData maxDistance;
 
-            /// <summary>
-            /// Use of backstop.
-            /// バックストップ使用の有無
-            /// [OK] Runtime changes.
-            /// [OK] Export/Import with Presets
-            /// </summary>
             public bool useBackstop;
 
-            /// <summary>
-            /// Backstop sphere radius.
-            /// [OK] Runtime changes.
-            /// [OK] Export/Import with Presets
-            /// </summary>
             [Range(0.1f, 10.0f)]
             public float backstopRadius;
 
-            /// <summary>
-            /// Distance from vertex to backstop sphere.
-            /// [OK] Runtime changes.
-            /// [OK] Export/Import with Presets
-            /// </summary>
             public CurveSerializeData backstopDistance;
 
-            /// <summary>
-            /// repulsive force(0.0 ~ 1.0)
-            /// [OK] Runtime changes.
-            /// [OK] Export/Import with Presets
-            /// </summary>
             [Range(0.0f, 1.0f)]
             public float stiffness;
 
@@ -72,7 +40,6 @@ namespace MagicaCloth2
             public void DataValidate()
             {
                 maxDistance.DataValidate(0.0f, 5.0f);
-                //maxDistanceOffset = Mathf.Clamp01(maxDistanceOffset);
 
                 backstopRadius = Mathf.Clamp(backstopRadius, 0.0f, 10.0f);
                 backstopDistance.DataValidate(0.0f, 1.0f);
@@ -96,28 +63,19 @@ namespace MagicaCloth2
 
         public struct MotionConstraintParams
         {
-            /// <summary>
-            /// 最大移動範囲
-            /// </summary>
             public bool useMaxDistance;
             public float4x4 maxDistanceCurveData;
-            //public float maxDistanceOffset;
 
-            /// <summary>
-            /// バックストップ距離
-            /// </summary>
             public bool useBackstop;
             public float backstopRadius;
             public float4x4 backstopDistanceCurveData;
 
-            // stiffness
             public float stiffness;
 
             public void Convert(SerializeData sdata, ClothProcess.ClothType clothType)
             {
                 useMaxDistance = clothType == ClothProcess.ClothType.BoneSpring ? false : sdata.useMaxDistance;
                 maxDistanceCurveData = sdata.maxDistance.ConvertFloatArray();
-                //maxDistanceOffset = sdata.maxDistanceOffset;
 
                 useBackstop = clothType == ClothProcess.ClothType.BoneSpring ? false : sdata.useBackstop;
                 backstopRadius = sdata.backstopRadius;
@@ -131,18 +89,12 @@ namespace MagicaCloth2
         {
         }
 
-        //=========================================================================================
-        // Solver
-        //=========================================================================================
         internal static void SolverConstraint(
             DataChunk chunk,
-            // team
             ref TeamManager.TeamData tdata,
             ref ClothParameters param,
-            // vmesh
             ref NativeArray<VertexAttribute> attributes,
             ref NativeArray<float> vertexDepths,
-            // particle
             ref NativeArray<float3> basePosArray,
             ref NativeArray<quaternion> baseRotArray,
             ref NativeArray<float3> nextPosArray,
@@ -154,20 +106,14 @@ namespace MagicaCloth2
             if (param.motionConstraint.useMaxDistance == false && param.motionConstraint.useBackstop == false)
                 return;
 
-            // stiffness
             float stiffness = param.motionConstraint.stiffness;
 
             float backstopRadius = param.motionConstraint.backstopRadius;
 
-            // パーティクルごと
-            //int pindex = tdata.particleChunk.startIndex;
-            //int vindex = tdata.proxyCommonChunk.startIndex;
             int pindex = tdata.particleChunk.startIndex + chunk.startIndex;
             int vindex = tdata.proxyCommonChunk.startIndex + chunk.startIndex;
-            //for (int k = 0; k < tdata.particleChunk.dataLength; k++, pindex++, vindex++)
             for (int k = 0; k < chunk.dataLength; k++, pindex++, vindex++)
             {
-                // 移動パーティクルのみ
                 var attr = attributes[vindex];
                 if (attr.IsMove() == false)
                     continue;
@@ -176,26 +122,17 @@ namespace MagicaCloth2
                 var basePos = basePosArray[pindex];
                 float depth = vertexDepths[vindex];
 
-                // !MaxDistanceとBackstop制約は常にアニメーション姿勢(basePose)から計算されるので注意！
-                // !そのためAnimationBlendRatioは影響しない。
 
-                // 適用頂点属性チェック
                 if (attr.IsMotion())
                 {
                     var opos = nextPos;
 
-                    // パーティクル半径
-                    float radius = math.max(param.radiusCurveData.MC2EvaluateCurve(depth), 0.0001f); // safe
+                    float radius = math.max(param.radiusCurveData.MC2EvaluateCurve(depth), 0.0001f);
 
-                    // 摩擦影響距離
                     float cfr = radius * 1.0f;
 
-                    // 深さは二次曲線にする(test)
                     depth = depth * depth;
 
-                    //=========================================================
-                    // axis
-                    //=========================================================
                     var baseRot = baseRotArray[pindex];
                     float3 dir = math.up();
                     switch (param.normalAxis)
@@ -221,27 +158,19 @@ namespace MagicaCloth2
                     }
                     dir = math.mul(baseRot, dir);
 
-                    //=========================================================
-                    // Max Distance
-                    //=========================================================
                     if (param.motionConstraint.useMaxDistance)
                     {
                         float maxDistance = param.motionConstraint.maxDistanceCurveData.MC2EvaluateCurve(depth);
-                        //var cen = basePos + dir * (motionParam.maxDistanceOffset * maxDistance);
                         var cen = basePos;
                         var v = MathUtility.ClampVector(nextPos - cen, maxDistance);
                         nextPos = cen + v;
                     }
 
-                    //=========================================================
-                    // Backstop
-                    //=========================================================
                     if (param.motionConstraint.useBackstop)
                     {
                         float backstopDistance = param.motionConstraint.backstopDistanceCurveData.MC2EvaluateCurve(depth);
                         if (backstopRadius > 0.0f)
                         {
-                            // バックストップは法線逆方向
                             float3 cen = basePos + -dir * (backstopDistance + backstopRadius);
                             var v = nextPos - cen;
                             float len = math.length(v);
@@ -253,16 +182,13 @@ namespace MagicaCloth2
                                     nextPos = cen + n * backstopRadius;
                                 }
 
-#if false // 摩擦はあまり良くない気がするのでとりあえずOFF
-                                // 摩擦
+#if false
                                 float friction = 1.0f - math.saturate((len - backstopRadius) / cfr);
                                 float nowFriction = frictionArray[pindex];
                                 if (friction > nowFriction)
                                 {
-                                    // 大きければ更新
                                     frictionArray[pindex] = friction;
 
-                                    // 接触法線
                                     collisionNormalArray[pindex] = n;
                                 }
 #endif
@@ -270,18 +196,10 @@ namespace MagicaCloth2
                         }
                     }
 
-                    //=========================================================
-                    // Stiffness
-                    //=========================================================
                     nextPos = math.lerp(opos, nextPos, stiffness);
 
-                    //=========================================================
-                    // 格納
-                    //=========================================================
-                    // 位置
                     nextPosArray[pindex] = nextPos;
 
-                    // 速度影響
                     var add = nextPos - opos;
                     const float attn = 0.95f;
                     velocityPosArray[pindex] = velocityPosArray[pindex] + add * attn;

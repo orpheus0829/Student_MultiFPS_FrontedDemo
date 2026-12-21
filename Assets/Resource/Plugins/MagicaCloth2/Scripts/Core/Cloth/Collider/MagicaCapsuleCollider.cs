@@ -5,9 +5,6 @@ using UnityEngine;
 
 namespace MagicaCloth2
 {
-    /// <summary>
-    /// Capsuleコライダーコンポーネント
-    /// </summary>
     [AddComponentMenu("MagicaCloth2/MagicaCapsuleCollider")]
     [HelpURL("https://magicasoft.jp/en/mc2_capsulecollidercomponent/")]
     public class MagicaCapsuleCollider : ColliderComponent
@@ -24,27 +21,12 @@ namespace MagicaCloth2
             Z = 2,
         }
 
-        /// <summary>
-        /// Reference transform axis.
-        /// </summary>
         public Direction direction = Direction.X;
 
-        /// <summary>
-        /// Reverse direction.
-        /// 方向を逆転させる
-        /// </summary>
         public bool reverseDirection = false;
 
-        /// <summary>
-        /// 半径をStart/End別々に設定
-        /// Set radius separately for Start/End.
-        /// </summary>
         public bool radiusSeparation = false;
 
-        /// <summary>
-        /// 中央揃え
-        /// Aligned on center.
-        /// </summary>
         public bool alignedOnCenter = true;
 
 
@@ -58,38 +40,22 @@ namespace MagicaCloth2
                 return alignedOnCenter ? ColliderManager.ColliderType.CapsuleZ_Center : ColliderManager.ColliderType.CapsuleZ_Start;
         }
 
-        /// <summary>
-        /// set size.
-        /// </summary>
-        /// <param name="startRadius"></param>
-        /// <param name="endRadius"></param>
-        /// <param name="length"></param>
         public void SetSize(float startRadius, float endRadius, float length)
         {
             SetSize(new Vector3(startRadius, endRadius, length));
             radiusSeparation = startRadius != endRadius;
         }
 
-        /// <summary>
-        /// get size.
-        /// (x:start radius, y:end radius, z:length)
-        /// </summary>
-        /// <returns></returns>
         public override Vector3 GetSize()
         {
             if (radiusSeparation)
                 return size;
             else
             {
-                // (始点半径, 終点半径, 長さ)
                 return new Vector3(size.x, size.x, size.z);
             }
         }
 
-        /// <summary>
-        /// カプセルのローカル方向を返す
-        /// </summary>
-        /// <returns></returns>
         public Vector3 GetLocalDir()
         {
             float rev = reverseDirection ? -1 : 1;
@@ -102,10 +68,6 @@ namespace MagicaCloth2
                 return Vector3.forward * rev;
         }
 
-        /// <summary>
-        /// カプセルのローカル上方向を返す
-        /// </summary>
-        /// <returns></returns>
         public Vector3 GetLocalUp()
         {
             if (direction == Direction.X)
@@ -116,10 +78,6 @@ namespace MagicaCloth2
                 return Vector3.up;
         }
 
-        /// <summary>
-        /// 方向の逆転（基本的にカプセルコライダー用）
-        /// </summary>
-        /// <returns></returns>
         public override bool IsReverseDirection() => reverseDirection;
 
         public override void DataValidate()

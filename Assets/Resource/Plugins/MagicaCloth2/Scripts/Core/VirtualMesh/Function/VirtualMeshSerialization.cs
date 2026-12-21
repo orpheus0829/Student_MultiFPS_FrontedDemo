@@ -12,9 +12,6 @@ namespace MagicaCloth2
 {
     public partial class VirtualMesh
     {
-        /// <summary>
-        /// PreBuildの共有部分データ
-        /// </summary>
         [System.Serializable]
         public class ShareSerializationData
         {
@@ -22,7 +19,6 @@ namespace MagicaCloth2
             public MeshType meshType;
             public bool isBoneCloth;
 
-            // 基本
             public ExSimpleNativeArray<int>.SerializationData referenceIndices;
             public ExSimpleNativeArray<VertexAttribute>.SerializationData attributes;
             public ExSimpleNativeArray<float3>.SerializationData localPositions;
@@ -46,7 +42,6 @@ namespace MagicaCloth2
             public float averageVertexDistance;
             public float maxVertexDistance;
 
-            // プロキシメッシュ
             public byte[] vertexToTriangles;
             public byte[] vertexToVertexIndexArray;
             public byte[] vertexToVertexDataArray;
@@ -73,7 +68,6 @@ namespace MagicaCloth2
             public ushort[] centerFixedList;
             public float3 localCenterPosition;
 
-            // マッピングメッシュ
             public float3 centerWorldPosition;
             public quaternion centerWorldRotation;
             public float3 centerWorldScale;
@@ -105,7 +99,6 @@ namespace MagicaCloth2
                 sdata.meshType = meshType;
                 sdata.isBoneCloth = isBoneCloth;
 
-                // 基本
                 sdata.referenceIndices = referenceIndices.Serialize();
                 sdata.attributes = attributes.Serialize();
                 sdata.localPositions = localPositions.Serialize();
@@ -132,7 +125,6 @@ namespace MagicaCloth2
                 if (maxVertexDistance.IsCreated)
                     sdata.maxVertexDistance = maxVertexDistance.Value;
 
-                // プロキシメッシュ
                 sdata.vertexToTriangles = vertexToTriangles.MC2ToRawBytes();
                 sdata.vertexToVertexIndexArray = vertexToVertexIndexArray.MC2ToRawBytes();
                 sdata.vertexToVertexDataArray = vertexToVertexDataArray.MC2ToRawBytes();
@@ -159,7 +151,6 @@ namespace MagicaCloth2
                 if (localCenterPosition.IsCreated)
                     sdata.localCenterPosition = localCenterPosition.Value;
 
-                // マッピングメッシュ
                 sdata.centerWorldPosition = centerWorldPosition;
                 sdata.centerWorldRotation = centerWorldRotation;
                 sdata.centerWorldScale = centerWorldScale;
@@ -185,7 +176,6 @@ namespace MagicaCloth2
                 vmesh.meshType = sdata.meshType;
                 vmesh.isBoneCloth = sdata.isBoneCloth;
 
-                // 基本
                 vmesh.referenceIndices.Deserialize(sdata.referenceIndices);
                 vmesh.attributes.Deserialize(sdata.attributes);
                 vmesh.localPositions.Deserialize(sdata.localPositions);
@@ -209,7 +199,6 @@ namespace MagicaCloth2
                 vmesh.averageVertexDistance = new NativeReference<float>(sdata.averageVertexDistance, Allocator.Persistent);
                 vmesh.maxVertexDistance = new NativeReference<float>(sdata.maxVertexDistance, Allocator.Persistent);
 
-                // プロキシメッシュ
                 vmesh.vertexToTriangles = NativeArrayExtensions.MC2FromRawBytes<FixedList32Bytes<uint>>(sdata.vertexToTriangles);
                 vmesh.vertexToVertexIndexArray = NativeArrayExtensions.MC2FromRawBytes<uint>(sdata.vertexToVertexIndexArray);
                 vmesh.vertexToVertexDataArray = NativeArrayExtensions.MC2FromRawBytes<ushort>(sdata.vertexToVertexDataArray);
@@ -235,7 +224,6 @@ namespace MagicaCloth2
                 DataUtility.ArrayCopy(sdata.centerFixedList, ref vmesh.centerFixedList);
                 vmesh.localCenterPosition = new NativeReference<float3>(sdata.localCenterPosition, Allocator.Persistent);
 
-                // マッピングメッシュ
                 vmesh.centerWorldPosition = sdata.centerWorldPosition;
                 vmesh.centerWorldRotation = sdata.centerWorldRotation;
                 vmesh.centerWorldScale = sdata.centerWorldScale;
@@ -253,10 +241,6 @@ namespace MagicaCloth2
             return vmesh;
         }
 
-        //=========================================================================================
-        /// <summary>
-        /// PreBuildの固有部分データ
-        /// </summary>
         [System.Serializable]
         public class UniqueSerializationData : ITransform
         {

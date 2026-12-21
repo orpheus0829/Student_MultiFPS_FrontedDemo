@@ -58,13 +58,12 @@ namespace Meryel.UnityCodeAssist.Editor
             int option = EditorUtility.DisplayDialogComplex(
                 "Update Unity Code Assist",
                 "Do you want to update asset: Unity Code Assist?",
-                "Update", //"Save",
+                "Update",
                 "Cancel",
-                "Never ask again"); //"Don't Save");
+                "Never ask again");
 
             switch (option)
             {
-                // update - Save.
                 case 0:
 #if MERYEL_UCA_ITCH_BUILD
                     Application.OpenURL(ItchStoreUri);
@@ -81,12 +80,9 @@ namespace Meryel.UnityCodeAssist.Editor
 #endif
                     break;
 
-                // Cancel.
                 case 1:
-                    // do nothing
                     break;
 
-                // never ask again - Don't Save.
                 case 2:
                     EditorPrefs.SetBool(EditorPrefsKey, true);
                     break;
@@ -124,7 +120,6 @@ namespace Meryel.UnityCodeAssist.Editor
         {
             using (UnityWebRequest webRequest = UnityWebRequest.Get(uri))
             {
-                // Request and wait for the desired page.
                 yield return webRequest.SendWebRequest();
 
                 string[] pages = uri.Split('/');

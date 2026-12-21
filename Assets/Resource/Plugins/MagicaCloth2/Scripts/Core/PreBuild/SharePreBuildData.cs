@@ -7,9 +7,6 @@ using UnityEngine;
 
 namespace MagicaCloth2
 {
-    /// <summary>
-    /// PreBuildデータの共有部分
-    /// </summary>
     [System.Serializable]
     public class SharePreBuildData
     {
@@ -27,7 +24,6 @@ namespace MagicaCloth2
         public TriangleBendingConstraint.ConstraintData bendingConstraintData;
         public InertiaConstraint.ConstraintData inertiaConstraintData;
 
-        //=========================================================================================
         public ResultCode DataValidate()
         {
             if (version != Define.System.LatestPreBuildVersion)

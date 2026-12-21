@@ -9,45 +9,30 @@ using UnityEngine;
 
 namespace MagicaCloth2
 {
-    /// <summary>
-    /// PreBuildDataの作成
-    /// </summary>
     public static class PreBuildDataCreation
     {
-        /// <summary>
-        /// PreBuildDataを作成しアセットとして保存する.
-        /// Create PreBuildData and save it as an asset.
-        /// </summary>
-        /// <param name="cloth"></param>
-        /// <param name="useNewSaveDialog">Show save dialog if ScriptableObject does not exist.</param>
-        /// <returns></returns>
         public static ResultCode CreatePreBuildData(MagicaCloth cloth, bool useNewSaveDialog = true)
         {
             var sdata = cloth.SerializeData;
             var preBuildData = cloth.GetSerializeData2().preBuildData;
             string buildId = preBuildData.buildId;
 
-            // ビルドIDが存在しない場合はここで新規作成する
             if (string.IsNullOrEmpty(buildId))
             {
                 buildId = PreBuildSerializeData.GenerateBuildID();
             }
 
-            // スクリプタブルオブジェクトへ保存
             if (preBuildData.preBuildScriptableObject == null && useNewSaveDialog)
             {
                 string assetName = $"MagicaPreBuild_{buildId}";
 
-                // 保存フォルダ読み込み
                 const string StateKey = "MagicaCloth2_PreBuild_Folder";
                 string path = SessionState.GetString(StateKey, "Assets/");
 
                 string assetPath = EditorUtility.SaveFilePanelInProject("Saving MagicaCloth pre-build data", assetName, "asset", "MagicaCloth pre-build data name", path);
-                //Debug.Log($"AssetPath:{assetPath}");
                 if (string.IsNullOrEmpty(assetPath))
                     return new ResultCode(Define.Result.Cancel);
 
-                // 保存フォルダ書き込み
                 SessionState.SetString(StateKey, System.IO.Path.GetDirectoryName(assetPath));
 
                 var sobj = ScriptableObject.CreateInstance<PreBuildScriptableObject>();
@@ -61,7 +46,6 @@ namespace MagicaCloth2
             if (preBuildScriptableObject == null)
                 return new ResultCode(Define.Result.PreBuild_InvalidPreBuildData);
 
-            // 構築
             var sharePreBuildData = new SharePreBuildData();
             var uniquePreBuildData = new UniquePreBuildData();
             if (sdata.IsValid())
@@ -73,7 +57,6 @@ namespace MagicaCloth2
                 sharePreBuildData.buildResult.SetError(Define.Result.PreBuildData_InvalidClothData);
             }
 
-            // データシリアライズ
             preBuildData.buildId = buildId;
             preBuildScriptableObject.AddPreBuildData(sharePreBuildData);
             preBuildData.uniquePreBuildData = uniquePreBuildData;
@@ -87,8 +70,6 @@ namespace MagicaCloth2
 
         static void MakePreBuildData(MagicaCloth cloth, string buildId, SharePreBuildData sharePreBuildData, UniquePreBuildData uniquePreBuildData)
         {
-            //Debug.Log($"MakePreBuildData().start");
-            //var span = new TimeSpan("PreBuild");
 
             sharePreBuildData.version = Define.System.LatestPreBuildVersion;
             sharePreBuildData.buildId = buildId;
@@ -106,24 +87,19 @@ namespace MagicaCloth2
                 var sdata2 = cloth.GetSerializeData2();
                 var clothType = sdata.clothType;
 
-                //======================== Initialize ============================
-                // クロスを生成するための最低限の情報が揃っているかチェックする
                 if (sdata.IsValid() == false)
                 {
                     sharePreBuildData.buildResult.SetResult(sdata.VerificationResult);
                     throw new MagicaClothProcessingException();
                 }
 
-                // 初期トランスフォーム状態
                 var clothTransformRecord = new TransformRecord(cloth.ClothTransform, read: true);
 
-                // 法線調整用トランスフォーム
                 var normalAdjustmentTransformRecord = new TransformRecord(
                     sdata.normalAlignmentSetting.adjustmentTransform ?
                     sdata.normalAlignmentSetting.adjustmentTransform :
                     cloth.ClothTransform, read: true);
 
-                // セットアップ情報の初期化
                 if (clothType == ClothProcess.ClothType.MeshCloth)
                 {
                     foreach (var ren in sdata.sourceRenderers)
@@ -138,7 +114,6 @@ namespace MagicaCloth2
                             }
                             setupDataList.Add(setupData);
 
-                            // セットアップ情報のシリアライズ
                             sharePreBuildData.renderSetupDataList.Add(setupData.ShareSerialize());
                             uniquePreBuildData.renderSetupDataList.Add(setupData.UniqueSerialize());
                         }
@@ -163,7 +138,6 @@ namespace MagicaCloth2
                     setupDataList.Add(setupData);
                 }
 
-                // カスタムスキニングのボーン情報
                 List<TransformRecord> customSkinningBoneRecords = new List<TransformRecord>();
                 int bcnt = sdata.customSkinningSetting.skinningBones.Count;
                 for (int i = 0; i < bcnt; i++)
@@ -171,8 +145,6 @@ namespace MagicaCloth2
                     customSkinningBoneRecords.Add(new TransformRecord(sdata.customSkinningSetting.skinningBones[i], read: true));
                 }
 
-                //======================== Proxy/Mapping Mesh ============================
-                // ペイントマップ情報
                 bool usePaintMap = false;
                 var paintMapDataList = new List<ClothProcess.PaintMapData>();
                 if (clothType == ClothProcess.ClothType.MeshCloth && sdata.paintMode != ClothSerializeData.PaintMode.Manual)
@@ -184,7 +156,6 @@ namespace MagicaCloth2
                         sharePreBuildData.buildResult.Merge(ret);
                         throw new MagicaClothProcessingException();
                     }
-                    //if (paintMapDataList.Count != renderHandleList.Count)
                     if (paintMapDataList.Count != setupDataList.Count)
                     {
                         sharePreBuildData.buildResult.SetError(Define.Result.CreateCloth_PaintMapCountMismatch);
@@ -193,17 +164,14 @@ namespace MagicaCloth2
                     usePaintMap = true;
                 }
 
-                // セレクションデータ
                 SelectionData selectionData = usePaintMap ? new SelectionData() : sdata2.selectionData.Clone();
                 bool isValidSelection = selectionData?.IsValid() ?? false;
 
-                // プロキシメッシュ作成
                 proxyMesh = new VirtualMesh("Proxy");
                 proxyMesh.result.SetProcess();
                 if (clothType == ClothProcess.ClothType.MeshCloth)
                 {
 
-                    // MeshClothではクロストランスフォームを追加しておく
                     proxyMesh.SetTransform(clothTransformRecord);
 
                     if (setupDataList.Count == 0)
@@ -212,18 +180,15 @@ namespace MagicaCloth2
                         throw new MagicaClothProcessingException();
                     }
 
-                    // render mesh import + selection + merge
                     for (int i = 0; i < setupDataList.Count; i++)
                     {
                         VirtualMesh renderMesh = null;
                         try
                         {
-                            // レンダーメッシュ作成
                             var renderSetupData = setupDataList[i];
                             renderMesh = new VirtualMesh($"[{renderSetupData.name}]");
                             renderMesh.result.SetProcess();
 
-                            // import -------------------------------------------------
                             renderMesh.ImportFrom(renderSetupData, sdata.GetUvChannel());
                             if (renderMesh.IsError)
                             {
@@ -232,12 +197,9 @@ namespace MagicaCloth2
                             }
                             Develop.DebugLog($"(IMPORT) {renderMesh}");
 
-                            // selection ----------------------------------------------
-                            // MeshClothでペイントテクスチャ指定の場合はセレクションデータを生成する
                             SelectionData renderSelectionData = selectionData;
                             if (usePaintMap)
                             {
-                                // セレクションデータ生成
                                 var ret = cloth.Process.GenerateSelectionDataFromPaintMap(clothTransformRecord, renderMesh, paintMapDataList[i], out renderSelectionData);
                                 Develop.DebugLog($"Generate selection from paint map. {ret.GetResultString()}");
                                 if (ret.IsError())
@@ -246,20 +208,15 @@ namespace MagicaCloth2
                                     throw new MagicaClothProcessingException();
                                 }
 
-                                // セレクションデータ結合
                                 selectionData.Merge(renderSelectionData);
                             }
                             isValidSelection = selectionData?.IsValid() ?? false;
 
-                            // メッシュの切り取り
                             if (renderSelectionData?.IsValid() ?? false)
                             {
-                                // 余白
                                 float mergin = renderMesh.CalcSelectionMergin(sdata.reductionSetting);
                                 mergin = math.max(mergin, Define.System.MinimumGridSize);
 
-                                // セレクション情報から切り取りの実行
-                                // ペイントマップの場合はレンダラーごとのセレクションデータで切り取り
                                 renderMesh.SelectionMesh(renderSelectionData, clothTransformRecord.localToWorldMatrix, mergin);
                                 if (renderMesh.IsError)
                                 {
@@ -269,13 +226,10 @@ namespace MagicaCloth2
                                 Develop.DebugLog($"(SELECTION) {renderMesh}");
                             }
 
-                            // レンダーメッシュの作成完了
                             renderMesh.result.SetSuccess();
 
-                            // merge --------------------------------------------------
                             proxyMesh.AddMesh(renderMesh);
 
-                            // レンダーメッシュ情報を記録
                             renderMeshList.Add(renderMesh);
                             renderMesh = null;
                         }
@@ -291,13 +245,11 @@ namespace MagicaCloth2
                         }
                         finally
                         {
-                            // この時点で作業用renderMeshが存在する場合は中断されているので開放する
                             renderMesh?.Dispose();
                         }
                     }
                     Develop.DebugLog($"(MERGE) {proxyMesh}");
 
-                    // リダクション
                     if (proxyMesh.VertexCount > 1)
                     {
                         if (sdata.reductionSetting.IsEnabled)
@@ -315,7 +267,6 @@ namespace MagicaCloth2
                 }
                 else if (clothType == ClothProcess.ClothType.BoneCloth || clothType == ClothProcess.ClothType.BoneSpring)
                 {
-                    // import
                     var boneClothSetupData = setupDataList[0];
                     proxyMesh.ImportFrom(boneClothSetupData, 0);
                     if (proxyMesh.IsError)
@@ -325,16 +276,13 @@ namespace MagicaCloth2
                     }
                     Develop.DebugLog($"(IMPORT) {proxyMesh}");
 
-                    // セレクションデータが存在しない場合は簡易作成する
                     if (isValidSelection == false)
                     {
                         selectionData = new SelectionData(proxyMesh, float4x4.identity);
                         if (selectionData.Count > 0)
                         {
-                            // まずすべて移動設定
                             selectionData.Fill(VertexAttribute.Move);
 
-                            // 次にルートのみ固定
                             foreach (int id in boneClothSetupData.rootTransformIdList)
                             {
                                 int rootIndex = boneClothSetupData.GetTransformIndexFromId(id);
@@ -345,14 +293,12 @@ namespace MagicaCloth2
                     }
                 }
 
-                // 元の頂点から結合頂点へのインデックスを初期化
                 if (proxyMesh.joinIndices.IsCreated == false)
                 {
                     proxyMesh.joinIndices = new Unity.Collections.NativeArray<int>(proxyMesh.VertexCount, Unity.Collections.Allocator.Persistent);
-                    JobUtility.SerialNumberRun(proxyMesh.joinIndices, proxyMesh.VertexCount); // 連番をつける
+                    JobUtility.SerialNumberRun(proxyMesh.joinIndices, proxyMesh.VertexCount);
                 }
 
-                // optimization
                 proxyMesh.Optimization();
                 if (proxyMesh.IsError)
                 {
@@ -361,10 +307,8 @@ namespace MagicaCloth2
                 }
                 Develop.DebugLog($"(OPTIMIZE) {proxyMesh}");
 
-                // attribute
                 if (isValidSelection)
                 {
-                    // セレクションデータから頂点属性を付与する
                     proxyMesh.ApplySelectionAttribute(selectionData);
                     if (proxyMesh.IsError)
                     {
@@ -373,7 +317,6 @@ namespace MagicaCloth2
                     }
                 }
 
-                // proxy mesh（属性決定後に実行）
                 proxyMesh.ConvertProxyMesh(sdata, clothTransformRecord, customSkinningBoneRecords, normalAdjustmentTransformRecord);
                 if (proxyMesh.IsError)
                 {
@@ -382,7 +325,6 @@ namespace MagicaCloth2
                 }
                 Develop.DebugLog($"(PROXY) {proxyMesh}");
 
-                // ProxyMeshの最終チェック
                 if (proxyMesh.VertexCount > Define.System.MaxProxyMeshVertexCount)
                 {
                     sharePreBuildData.buildResult.SetError(Define.Result.ProxyMesh_Over32767Vertices);
@@ -399,7 +341,6 @@ namespace MagicaCloth2
                     throw new MagicaClothProcessingException();
                 }
 
-                // finish
                 if (proxyMesh.IsError)
                 {
                     sharePreBuildData.buildResult.Merge(proxyMesh.result);
@@ -408,7 +349,6 @@ namespace MagicaCloth2
                 proxyMesh.result.SetSuccess();
                 Develop.DebugLog("CreateProxyMesh finish!");
 
-                // Mapping(MeshClothのみ)
                 if (clothType == ClothProcess.ClothType.MeshCloth)
                 {
                     foreach (VirtualMesh renderMesh in renderMeshList)
@@ -423,8 +363,6 @@ namespace MagicaCloth2
                     }
                 }
 
-                // ======================= Cloth Data ===============================
-                // クロスデータ作成
                 var parameters = cloth.SerializeData.GetClothParameters();
                 var distanceConstraintData = DistanceConstraint.CreateData(proxyMesh, parameters);
                 if (distanceConstraintData != null)
@@ -466,7 +404,6 @@ namespace MagicaCloth2
                     }
                 }
 
-                // ======================= Serialize ===============================
                 sharePreBuildData.buildScale = clothTransformRecord.scale;
                 sharePreBuildData.proxyMesh = proxyMesh.ShareSerialize();
                 uniquePreBuildData.proxyMesh = proxyMesh.UniqueSerialize();
@@ -476,7 +413,6 @@ namespace MagicaCloth2
                     uniquePreBuildData.renderMeshList.Add(renderMesh.UniqueSerialize());
                 }
 
-                // 成功
                 sharePreBuildData.buildResult.SetSuccess();
 
                 Develop.DebugLog(sharePreBuildData);
@@ -503,12 +439,9 @@ namespace MagicaCloth2
                 proxyMesh?.Dispose();
                 proxyMesh = null;
 
-                // 内部情報は外部情報の結果をコピー
                 uniquePreBuildData.buildResult = sharePreBuildData.buildResult;
             }
 
-            //Debug.Log(span);
-            //Debug.Log($"MakePreBuildData().end");
         }
     }
 }

@@ -1,9 +1,5 @@
 using System;
 using System.Linq;
-//using Meryel.UnityCodeAssist.Serilog;
-//using Meryel.UnityCodeAssist.Serilog.Core;
-//using Meryel.UnityCodeAssist.Serilog.Events;
-//using Meryel.UnityCodeAssist.Serilog.Configuration;
 using Meryel.Serilog;
 using Meryel.Serilog.Core;
 using Meryel.Serilog.Events;
@@ -37,8 +33,6 @@ namespace Meryel.UnityCodeAssist.Editor.Logger
 
             switch (logEvent.Level)
             {
-                //case LogEventLevel.Verbose:
-                //case LogEventLevel.Debug:
                 case LogEventLevel.Information:
                     UnityEngine.Debug.Log(message);
                     break;

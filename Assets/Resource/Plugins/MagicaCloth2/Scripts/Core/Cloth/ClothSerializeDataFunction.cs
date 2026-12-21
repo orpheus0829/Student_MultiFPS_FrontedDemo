@@ -9,16 +9,8 @@ using UnityEngine;
 
 namespace MagicaCloth2
 {
-    /// <summary>
-    /// Serialize data (1)
-    /// function part.
-    /// </summary>
     public partial class ClothSerializeData : IDataValidate, IValid, ITransform
     {
-        /// <summary>
-        /// 検証結果
-        /// Verification Results.
-        /// </summary>
         ResultCode verificationResult;
         public Define.Result VerificationResult => verificationResult.Result;
 
@@ -27,14 +19,9 @@ namespace MagicaCloth2
         {
         }
 
-        /// <summary>
-        /// クロスを構築するための最低限の情報が揃っているか検証する
-        /// Check if you have the minimum information to construct the cloth.
-        /// </summary>
-        /// <returns></returns>
         public bool IsValid()
         {
-            verificationResult.SetResult(Define.Result.Empty); // 空データ
+            verificationResult.SetResult(Define.Result.Empty);
 
             switch (clothType)
             {
@@ -56,7 +43,6 @@ namespace MagicaCloth2
                     if (sourceRenderers.Count(x => x != null) == 0)
                         return false;
 
-                    // レンダラーの最大数
                     if (sourceRenderers.Count > Define.System.MaxRendererCount)
                     {
                         verificationResult.SetError(Define.Result.SerializeData_Over31Renderers);
@@ -110,11 +96,6 @@ namespace MagicaCloth2
             wind.DataValidate();
         }
 
-        /// <summary>
-        /// エディタメッシュの更新を判定するためのハッシュコード
-        /// Hashcode for determining editor mesh updates.
-        /// </summary>
-        /// <returns></returns>
         public override int GetHashCode()
         {
             const int NullHash = -3910836;
@@ -163,22 +144,16 @@ namespace MagicaCloth2
             return hash;
         }
 
-        /// <summary>
-        /// ジョブで参照する構造体に変換して返す
-        /// Convert to a structure to be referenced in the job and return.
-        /// </summary>
-        /// <returns></returns>
         public ClothParameters GetClothParameters()
         {
             var cparams = new ClothParameters();
 
-            //cparams.solverFrequency = Define.System.SolverFrequency;
-            cparams.gravity = clothType == ClothProcess.ClothType.BoneSpring ? 0.0f : gravity; // BoneSpring has no gravity.
+            cparams.gravity = clothType == ClothProcess.ClothType.BoneSpring ? 0.0f : gravity;
             cparams.worldGravityDirection = gravityDirection;
             cparams.gravityFalloff = gravityFalloff;
             cparams.stablizationTimeAfterReset = stablizationTimeAfterReset;
             cparams.blendWeight = blendWeight;
-            cparams.dampingCurveData = damping.ConvertFloatArray() * 0.2f; // 20%
+            cparams.dampingCurveData = damping.ConvertFloatArray() * 0.2f;
             cparams.radiusCurveData = radius.ConvertFloatArray();
             cparams.normalAxis = normalAxis;
 
@@ -289,38 +264,21 @@ namespace MagicaCloth2
             }
         }
 
-        /// <summary>
-        /// パラメータをJsonへエクスポートする
-        /// Export parameters to Json.
-        /// </summary>
-        /// <returns></returns>
         public string ExportJson()
         {
             return JsonUtility.ToJson(this);
         }
 
-        /// <summary>
-        /// パラメータをJsonからインポートする
-        /// Parameterブロックの値型のみがインポートされる
-        /// Import parameters from Json.
-        /// Only value types of Parameter blocks are imported.
-        /// </summary>
-        /// <param name="json"></param>
-        /// <returns></returns>
         public bool ImportJson(string json)
         {
             try
             {
-                // 上書きしないプロパティを保持
                 var temp = new TempBuffer(this);
 
-                // Import
                 JsonUtility.FromJsonOverwrite(json, this);
 
-                // 上書きしないプロパティを書き戻し
                 temp.Pop(this);
 
-                // 検証
                 DataValidate();
 
                 return true;
@@ -332,12 +290,6 @@ namespace MagicaCloth2
             }
         }
 
-        /// <summary>
-        /// 別のシリアライズデータからインポートする
-        /// Import from another serialized data.
-        /// </summary>
-        /// <param name="sdata"></param>
-        /// <param name="deepCopy">true = Copy all, false = parameter only</param>
         public void Import(ClothSerializeData sdata, bool deepCopy = false)
         {
             TempBuffer temp = deepCopy ? null : new TempBuffer(this);
@@ -364,7 +316,6 @@ namespace MagicaCloth2
                 cullingSettings = sdata.cullingSettings.Clone();
             }
 
-            // parameters
             gravity = sdata.gravity;
             gravityDirection = sdata.gravityDirection;
             gravityFalloff = sdata.gravityFalloff;
@@ -385,12 +336,6 @@ namespace MagicaCloth2
                 temp.Pop(this);
         }
 
-        /// <summary>
-        /// 別のクロスコンポーネントからインポートする
-        /// Import from another cloth component.
-        /// </summary>
-        /// <param name="src"></param>
-        /// <param name="deepCopy"></param>
         public void Import(MagicaCloth src, bool deepCopy = false)
         {
             Import(src.SerializeData, deepCopy);
@@ -423,10 +368,6 @@ namespace MagicaCloth2
             colliderCollisionConstraint.ReplaceTransform(replaceDict);
         }
 
-        /// <summary>
-        /// BoneSpring判定
-        /// </summary>
-        /// <returns></returns>
         public bool IsBoneSpring() => clothType == ClothProcess.ClothType.BoneSpring;
 
         public int GetUvChannel()

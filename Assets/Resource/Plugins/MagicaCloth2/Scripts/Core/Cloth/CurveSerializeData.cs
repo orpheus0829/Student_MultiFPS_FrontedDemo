@@ -9,19 +9,10 @@ namespace MagicaCloth2
     [System.Serializable]
     public class CurveSerializeData
     {
-        /// <summary>
-        /// Basic value.
-        /// </summary>
         public float value;
 
-        /// <summary>
-        /// Use of curves.
-        /// </summary>
         public bool useCurve;
 
-        /// <summary>
-        /// Animation curve.
-        /// </summary>
         public AnimationCurve curve = AnimationCurve.Linear(0.0f, 1.0f, 1.0f, 1.0f);
 
         public CurveSerializeData()
@@ -74,11 +65,6 @@ namespace MagicaCloth2
             value = Mathf.Clamp(value, min, max);
         }
 
-        /// <summary>
-        /// Get the current value of Time(0.0 ~ 1.0).
-        /// </summary>
-        /// <param name="time"></param>
-        /// <returns></returns>
         public float Evaluate(float time)
         {
             if (useCurve)
@@ -87,11 +73,6 @@ namespace MagicaCloth2
                 return value;
         }
 
-        /// <summary>
-        /// カーブ情報をジョブで利用するための16個のfloat配列(float4x4)に変換して返す
-        /// Convert the curve information into a 16 float array (float4x4) for use in the job and return it.
-        /// </summary>
-        /// <returns></returns>
         public float4x4 ConvertFloatArray()
         {
             if (useCurve)

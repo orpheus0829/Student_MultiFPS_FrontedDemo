@@ -24,10 +24,6 @@ namespace Meryel.UnityCodeAssist.Editor
             return toolPath;
         }
 
-        /// <summary>
-        /// does NOT include the trailing slash
-        /// </summary>
-        /// <returns></returns>
         public static string GetExternalReferencesPath()
         {
             var projectPath = GetProjectPathRaw();
@@ -74,11 +70,10 @@ namespace Meryel.UnityCodeAssist.Editor
         public static string GetProjectPath()
         {
             var rawPath = GetProjectPathRaw();
-            //var pathWithoutWhiteSpace = rawPath.Trim(); // this is done in OSPath ctor
             var osPath = new OSPath(rawPath);
             var unixPath = osPath.Unix;
             var trimmed = unixPath.TrimEnd('\\', '/');
-            var capitalized = FirstCharToUpper(trimmed); // this is required for TypeScript, so doing it here as well just in case
+            var capitalized = FirstCharToUpper(trimmed);
             return capitalized!;
         }
 
@@ -92,13 +87,8 @@ namespace Meryel.UnityCodeAssist.Editor
             }
         }
 
-        /// <summary>
-        /// Get the path to the project folder.
-        /// </summary>
-        /// <returns>The project folder path</returns>
         static string GetProjectPathRaw()
         {
-            // Application.dataPath returns the path including /Assets, which we need to strip off
             var path = UnityEngine.Application.dataPath;
             var directory = new DirectoryInfo(path);
             var parent = directory.Parent;
@@ -111,7 +101,6 @@ namespace Meryel.UnityCodeAssist.Editor
         public static string GetHashForLogFile(string path) => Synchronizer.Model.Utilities.GetHashForLogFile(path);
     }
 
-    // https://github.com/dmitrynogin/cdsf/blob/master/Cds.Folders/OSPath.cs
     internal class OSPath
     {
         public static readonly OSPath Empty = "";
@@ -131,7 +120,6 @@ namespace Meryel.UnityCodeAssist.Editor
 
         public string Normalized => IsWindows ? Windows : Unix;
         public string Windows => Text.Replace('/', '\\');
-        //public string Unix => Simplified.Text.Replace('\\', '/');
         public string Unix => Text.Replace('\\', '/');
 
         public OSPath Relative => Simplified.Text.TrimStart('/', '\\');

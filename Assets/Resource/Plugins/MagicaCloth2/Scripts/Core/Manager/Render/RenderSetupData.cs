@@ -13,20 +13,12 @@ using UnityEngine.Jobs;
 
 namespace MagicaCloth2
 {
-    /// <summary>
-    /// 描画対象の基本情報
-    /// レンダラーまたはボーン構成情報
-    /// この情報をもとに仮想メッシュなどを作成する
-    /// またこの情報はキャラクターが動き出す前に取得しておく必要がある
-    /// そのためAwake()などで実行する
-    /// </summary>
     public partial class RenderSetupData : IDisposable, ITransform
     {
         public ResultCode result;
         public string name = string.Empty;
-        public bool isManaged; // pre-build DeserializeManager管理
+        public bool isManaged;
 
-        // タイプ
         public enum SetupType
         {
             MeshCloth = 0,
@@ -35,70 +27,54 @@ namespace MagicaCloth2
         }
         public SetupType setupType;
 
-        // Mesh ---------------------------------------------------------------
-        // レンダラーとメッシュ情報
         public Renderer renderer;
         public SkinnedMeshRenderer skinRenderer;
         public MeshFilter meshFilter;
         public Mesh originalMesh;
         public int vertexCount;
-        public bool hasSkinnedMesh; // SkinnedMeshRendererを利用しているかどうか
-        public bool hasBoneWeight; // SkinnedMeshRendererでもボーンウエイトを持っていないケースあり！
-        public Mesh.MeshDataArray meshDataArray;　// Jobで利用するためのMeshData
+        public bool hasSkinnedMesh;
+        public bool hasBoneWeight;
+        public Mesh.MeshDataArray meshDataArray;　
         public int skinRootBoneIndex;
         public int skinBoneCount;
 
-        // MeshDataでは取得できないメッシュ情報
         public List<Matrix4x4> bindPoseList;
         public NativeArray<byte> bonesPerVertexArray;
         public NativeArray<BoneWeight1> boneWeightArray;
 
-        // PreBuild時のみ保持する情報.逆にmeshDataArrayは持たない
         public NativeArray<Vector3> localPositions;
         public NativeArray<Vector3> localNormals;
         public NativeArray<Vector4> localTangents;
 
-        // Bone ---------------------------------------------------------------
         public List<int> rootTransformIdList;
         public enum BoneConnectionMode
         {
-            // line only.
-            // ラインのみ
             Line = 0,
 
-            //Automatically mesh connection according to the interval of Transform.
-            // Transformの間隔に従い自動でメッシュ接続
             AutomaticMesh = 1,
 
-            //Generate meshes in the order of Transforms registered in RootList and connect the beginning and end in a loop.
-            // RootListに登録されたTransformの順にメッシュを生成し、最初と最後をループ状に繋げる
             SequentialLoopMesh = 2,
 
-            // Generate meshes in the order of Transforms registered in RootList, but do not connect the beginning and end.
-            // RootListに登録されたTransformの順にメッシュを生成するが最初と最後を繋げない
             SequentialNonLoopMesh = 3,
         }
         public BoneConnectionMode boneConnectionMode = BoneConnectionMode.Line;
-        public List<int> collisionBoneIndexList; // BoneSpringのコリジョン有効Transformインデックスリスト
+        public List<int> collisionBoneIndexList;
 
-        // Common -------------------------------------------------------------
-        // Transform情報
-        // 通常メッシュはrenderTransorm100%のスキニングとして扱われる
-        public List<Transform> transformList; // skin bonesは[0]～skinBoneCountまで
+        public List<Transform> transformList;
         public List<int> transformIdList;
-        public List<int> transformParentIdList; // 親ID(0=なし)
-        public List<FixedList512Bytes<int>> transformChildIdList; // 子IDリスト
+        public List<int> transformParentIdList;
+        public List<FixedList512Bytes<int>> transformChildIdList;
         public NativeArray<float3> transformPositions;
         public NativeArray<quaternion> transformRotations;
         public NativeArray<float3> transformLocalPositions;
         public NativeArray<quaternion> transformLocalRotations;
         public NativeArray<float3> transformScales;
         public NativeArray<quaternion> transformInverseRotations;
-        public int renderTransformIndex; // 描画基準トランスフォーム
-        public float4x4 initRenderLocalToWorld; // 初期化時の基準マトリックス(LtoW)
-        public float4x4 initRenderWorldtoLocal; // 初期化時の基準マトリックス(WtoL)
-        public quaternion initRenderRotation; // 初期化時の基準回転
-        public float3 initRenderScale; // 初期化時の基準スケール
+        public int renderTransformIndex;
+        public float4x4 initRenderLocalToWorld;
+        public float4x4 initRenderWorldtoLocal;
+        public quaternion initRenderRotation;
+        public float3 initRenderScale;
 
         public bool IsSuccess() => result.IsSuccess();
         public bool IsFaild() => result.IsFaild();
@@ -109,20 +85,12 @@ namespace MagicaCloth2
 
         static readonly ProfilerMarker readTransformProfiler = new ProfilerMarker("readTransform");
 
-        //=========================================================================================
         public RenderSetupData() { }
 
-        /// <summary>
-        /// レンダラーから基本情報を作成する（メインスレッドのみ）
-        /// タイプはMeshになる
-        /// </summary>
-        /// <param name="ren"></param>
         public RenderSetupData(RenderSetupSerializeData referenceInitSetupData, Renderer ren)
         {
-            //using (initProfiler.Auto())
             {
                 result.Clear();
-                // Meshタイプに設定
                 setupType = SetupType.MeshCloth;
 
                 if (ren == null)
@@ -132,7 +100,6 @@ namespace MagicaCloth2
                     return;
                 }
 
-                // 初期化データの有無
                 bool useInitData = referenceInitSetupData != null;
 
                 name = ren.name;
@@ -144,20 +111,15 @@ namespace MagicaCloth2
                 skinRenderer = sren;
                 Mesh mesh;
 
-                // 必要なトランスフォーム情報
-                // トランスフォームのクラスとインスタンスIDを収集する
-                // 描画の基準トランスフォーム
                 var renderTransform = ren.transform;
 
                 if (useInitData)
                 {
-                    // 初期化データがある場合はコピーして終わり
                     skinBoneCount = referenceInitSetupData.skinBoneCount;
                     skinRootBoneIndex = referenceInitSetupData.skinRootBoneIndex;
                     renderTransformIndex = referenceInitSetupData.renderTransformIndex;
                     hasBoneWeight = referenceInitSetupData.hasBoneWeight;
 
-                    // transformList復元
                     transformList = new List<Transform>(new Transform[referenceInitSetupData.transformCount]);
                     int ucnt = referenceInitSetupData.useTransformCount;
                     for (int i = 0; i < ucnt; i++)
@@ -166,8 +128,6 @@ namespace MagicaCloth2
                         transformList[tindex] = referenceInitSetupData.transformArray[i];
                     }
 
-                    // SkinnedMeshRendererかつオリジナルメッシュが存在する場合はSkinnedMeshRenererを復元する
-                    // 実行時キャラクターコピーへの対応
                     if (sren && referenceInitSetupData.originalMesh && sren.sharedMesh != referenceInitSetupData.originalMesh && skinBoneCount > 0)
                     {
                         sren.sharedMesh = referenceInitSetupData.originalMesh;
@@ -175,29 +135,19 @@ namespace MagicaCloth2
                         transformList.CopyTo(0, newBones, 0, skinBoneCount);
                         sren.bones = newBones;
                         sren.rootBone = transformList[skinRootBoneIndex];
-                        //Debug.Log($"★SkinnedMeshRenderer再構成");
                     }
                 }
                 else if (sren)
                 {
-                    // bones
-                    // このスキニングボーンの取得が特に重くメモリアロケーションも頻発する問題児
-                    // しかし回避方法がないため現状やむなし
                     var bones = sren.bones;
                     if (bones == null || bones.Length == 0)
                     {
-                        // ブレンドシェイプではボーンや頂点ウエイトが無くてもSkinnedMeshRendererが利用される
-                        // ブレンドシェイプの機能がSkinnedMeshRendererにしか無いため
-                        // そのため、このようなケースではSkinnedMeshRendererであるが通常メッシュとして扱うことにする
-                        // bones
                         skinBoneCount = 1;
                         transformList = new List<Transform>(skinBoneCount);
                         transformList.Add(renderTransform);
 
-                        // rootBone
                         skinRootBoneIndex = 0;
 
-                        // render
                         renderTransformIndex = 0;
                     }
                     else
@@ -206,12 +156,10 @@ namespace MagicaCloth2
                         transformList = new List<Transform>(skinBoneCount + 2);
                         transformList.AddRange(bones);
 
-                        // rootBone
                         var rootBone = sren.rootBone ? sren.rootBone : renderTransform;
                         skinRootBoneIndex = transformList.Count;
                         transformList.Add(rootBone);
 
-                        // render
                         renderTransformIndex = transformList.Count;
                         transformList.Add(renderTransform);
 
@@ -220,22 +168,17 @@ namespace MagicaCloth2
                 }
                 else
                 {
-                    // bones
                     skinBoneCount = 1;
                     transformList = new List<Transform>(skinBoneCount);
                     transformList.Add(renderTransform);
 
-                    // rootBone
                     skinRootBoneIndex = 0;
 
-                    // render
                     renderTransformIndex = 0;
                 }
 
-                // トランスフォーム情報の読み取り
                 ReadTransformInformation(includeChilds: false, referenceInitSetupData, ren.transform);
 
-                // bindpose / weights
                 if (sren)
                 {
                     mesh = sren.sharedMesh;
@@ -250,16 +193,12 @@ namespace MagicaCloth2
                     {
                         bindPoseList = new List<Matrix4x4>(mesh.bindposes);
 
-                        // どうもコピーを作らないとダメらしい..
-                        // ※具体的にはメッシュのクローンを作成したときに壊れる
                         using var weightArray = mesh.GetAllBoneWeights();
                         using var perVertexArray = mesh.GetBonesPerVertex();
                         boneWeightArray = new NativeArray<BoneWeight1>(weightArray, Allocator.Persistent);
                         bonesPerVertexArray = new NativeArray<byte>(perVertexArray, Allocator.Persistent);
 
 #if UNITY_EDITOR
-                        // ５ボーン以上を利用する頂点ウエイトは警告とする。一応無効となるだけで動くのでエラーにはしない。
-                        // なおこの検証はビルド環境では行わない
                         int vcnt = mesh.vertexCount;
                         using var bonesPerVertexResult = new NativeReference<Define.Result>(Allocator.TempJob);
                         var job = new VertexWeight5BoneCheckJob()
@@ -309,24 +248,17 @@ namespace MagicaCloth2
                     return;
                 }
 
-                // スレッドでメッシュデータを構築するためにオリジナルのMeshDataを取得する
-                // mesh data array
                 meshDataArray = Mesh.AcquireReadOnlyMeshData(mesh);
 
-                // rendererとmeshを記録
                 renderer = ren;
                 originalMesh = mesh;
                 vertexCount = mesh.vertexCount;
 
-                // 完了
                 result.SetSuccess();
             }
         }
 
 #if UNITY_EDITOR
-        /// <summary>
-        /// ５ウエイト以上の検出
-        /// </summary>
         [BurstCompile]
         struct VertexWeight5BoneCheckJob : IJob
         {
@@ -354,12 +286,6 @@ namespace MagicaCloth2
         }
 #endif
 
-        /// <summary>
-        /// ルートボーンリストから基本情報を作成する（メインスレッドのみ）
-        /// タイプはBoneになる
-        /// </summary>
-        /// <param name="renderTransform"></param>
-        /// <param name="rootTransforms"></param>
         public RenderSetupData(
             RenderSetupSerializeData referenceInitSetupData,
             SetupType setType,
@@ -372,36 +298,29 @@ namespace MagicaCloth2
         {
             result.Clear();
 
-            //using (initProfiler.Auto())
             try
             {
                 bool useInitData = referenceInitSetupData != null;
 
-                // Boneタイプに設定
                 setupType = setType;
 
-                // 接続モード
                 boneConnectionMode = connectionMode;
 
                 if (renderTransform == null)
                 {
-                    //Debug.LogWarning("render transform is null!");
                     result.SetError(Define.Result.RenderSetup_InvalidSource);
                     return;
                 }
                 if (rootTransforms == null || rootTransforms.Count == 0)
                 {
-                    //Debug.LogWarning("rootBones is empty!");
                     result.SetError(Define.Result.RenderSetup_InvalidSource);
                     return;
                 }
 
                 this.name = name;
 
-                // 必要なトランスフォーム情報
                 if (useInitData)
                 {
-                    // 初期化データがある場合はコピーして終わり
                     transformList = new List<Transform>(referenceInitSetupData.transformArray);
                     skinBoneCount = referenceInitSetupData.skinBoneCount;
                     renderTransformIndex = referenceInitSetupData.renderTransformIndex;
@@ -411,7 +330,6 @@ namespace MagicaCloth2
                     var indexDict = new Dictionary<Transform, int>(256);
                     transformList = new List<Transform>(256);
 
-                    // root以下をすべて登録する
                     var stack = new Stack<Transform>(256);
                     foreach (var t in rootTransforms)
                         stack.Push(t);
@@ -421,12 +339,10 @@ namespace MagicaCloth2
                         if (indexDict.ContainsKey(t))
                             continue;
 
-                        // 登録
                         int index = transformList.Count;
                         transformList.Add(t);
                         indexDict.Add(t, index);
 
-                        // child
                         int cnt = t.childCount;
                         for (int i = 0; i < cnt; i++)
                         {
@@ -434,22 +350,18 @@ namespace MagicaCloth2
                         }
                     }
 
-                    // スキニングボーン数
                     skinBoneCount = transformList.Count;
 
-                    // レンダートランスフォームを最後に追加
                     renderTransformIndex = transformList.Count;
                     transformList.Add(renderTransform);
                 }
 
-                // root transform id
                 rootTransformIdList = new List<int>(rootTransforms.Count);
                 foreach (var t in rootTransforms)
                 {
                     rootTransformIdList.Add(t.GetInstanceID());
                 }
 
-                // collision transform (use BoneSpring)
                 if (collisionBones != null)
                 {
                     collisionBoneIndexList = new List<int>(collisionBones.Count);
@@ -459,15 +371,12 @@ namespace MagicaCloth2
                         {
                             int index = transformList.IndexOf(t);
                             collisionBoneIndexList.Add(index);
-                            //Debug.Log($"collision bones:{t.name}, index:{index}");
                         }
                     }
                 }
 
-                // トランスフォーム情報の読み取り
                 ReadTransformInformation(includeChilds: true, referenceInitSetupData, renderTransform);
 
-                // 完了
                 result.SetSuccess();
             }
             catch (MagicaClothProcessingException)
@@ -483,10 +392,6 @@ namespace MagicaCloth2
             }
         }
 
-        /// <summary>
-        /// トランスフォーム情報の読み取り（メインスレッドのみ）
-        /// この情報だけはキャラクターが動く前に取得する必要がある
-        /// </summary>
         void ReadTransformInformation(bool includeChilds, RenderSetupSerializeData referenceInitSetupData, Transform rendererTransform)
         {
             readTransformProfiler.Begin();
@@ -494,7 +399,6 @@ namespace MagicaCloth2
             int tcnt = transformList.Count;
             bool useInitData = referenceInitSetupData != null;
 
-            // バッファ作成
             transformPositions = new NativeArray<float3>(tcnt, Allocator.Persistent);
             transformRotations = new NativeArray<quaternion>(tcnt, Allocator.Persistent);
             transformLocalPositions = new NativeArray<float3>(tcnt, Allocator.Persistent);
@@ -502,17 +406,14 @@ namespace MagicaCloth2
             transformScales = new NativeArray<float3>(tcnt, Allocator.Persistent);
             transformInverseRotations = new NativeArray<quaternion>(tcnt, Allocator.Persistent);
 
-            // 読み取り
             if (useInitData)
             {
                 Debug.Assert(tcnt == referenceInitSetupData.transformCount);
 
-                // 初期化データがある場合はコピーして終わり
                 int ucnt = referenceInitSetupData.useTransformCount;
 
                 if (ucnt == tcnt)
                 {
-                    // 全体コピー
                     NativeArray<float3>.Copy(referenceInitSetupData.transformPositions, 0, transformPositions, 0, ucnt);
                     NativeArray<quaternion>.Copy(referenceInitSetupData.transformRotations, 0, transformRotations, 0, ucnt);
                     NativeArray<float3>.Copy(referenceInitSetupData.transformLocalPositions, 0, transformLocalPositions, 0, ucnt);
@@ -521,7 +422,6 @@ namespace MagicaCloth2
                 }
                 else
                 {
-                    // 差分
                     for (int i = 0; i < ucnt; i++)
                     {
                         int tindex = referenceInitSetupData.useTransformIndexArray[i];
@@ -533,7 +433,6 @@ namespace MagicaCloth2
                     }
                 }
 
-                // 逆回転のみ計算で求める
                 var job = new CalcInverseRotationJob()
                 {
                     rotations = transformRotations,
@@ -541,7 +440,6 @@ namespace MagicaCloth2
                 };
                 job.Run(tcnt);
 
-                // 初期センタートランスフォームを別途コピーしておく
                 initRenderLocalToWorld = referenceInitSetupData.initRenderLocalToWorld;
                 initRenderWorldtoLocal = referenceInitSetupData.initRenderWorldtoLocal;
                 initRenderRotation = referenceInitSetupData.initRenderRotation;
@@ -549,8 +447,6 @@ namespace MagicaCloth2
             }
             else
             {
-                //using var transformArray = new TransformAccessArray(transformList.ToArray());
-                // Unity6.1対応
                 using var transformArray = new TransformAccessArray(transformList.Count);
                 int cnt = transformList.Count;
                 for (int i = 0; i < cnt; i++)
@@ -558,7 +454,6 @@ namespace MagicaCloth2
                     var t = transformList[i];
                     if (t == null)
                         t = rendererTransform;
-                    //transformArray[i] = t;
                     transformArray.Add(t);
                 }
 
@@ -572,17 +467,14 @@ namespace MagicaCloth2
                     localRotations = transformLocalRotations,
                     inverseRotations = transformInverseRotations
                 };
-                // シミュレーション以外でワーカーを消費したくないのでRun()版にしておく
                 job.RunReadOnly(transformArray);
 
-                // 初期センタートランスフォームを別途コピーしておく
                 initRenderLocalToWorld = GetRendeerLocalToWorldMatrix();
                 initRenderWorldtoLocal = math.inverse(initRenderLocalToWorld);
                 initRenderRotation = transformRotations[renderTransformIndex];
                 initRenderScale = transformScales[renderTransformIndex];
             }
 
-            // id / parent id
             transformIdList = new List<int>(tcnt);
             transformParentIdList = new List<int>(tcnt);
             for (int i = 0; i < tcnt; i++)
@@ -600,7 +492,6 @@ namespace MagicaCloth2
                 transformParentIdList.Add(pid);
             }
 
-            // child id
             if (includeChilds)
             {
                 transformChildIdList = new List<FixedList512Bytes<int>>(tcnt);
@@ -623,9 +514,6 @@ namespace MagicaCloth2
             readTransformProfiler.End();
         }
 
-        /// <summary>
-        /// 逆回転を計算で求める
-        /// </summary>
         [BurstCompile]
         struct CalcInverseRotationJob : IJobParallelFor
         {
@@ -640,16 +528,12 @@ namespace MagicaCloth2
                 var rot = rotations[index];
                 if (math.any(rot.value))
                 {
-                    // どれか１つでも != 0 なら実行する
                     var irot = math.inverse(rot);
                     inverseRotations[index] = irot;
                 }
             }
         }
 
-        /// <summary>
-        /// 最低限のTransform情報を収集する
-        /// </summary>
         [BurstCompile]
         struct ReadTransformJob : IJobParallelForTransform
         {
@@ -685,20 +569,17 @@ namespace MagicaCloth2
                 localPositions[index] = transform.localPosition;
                 localRotations[index] = transform.localRotation;
 
-                // マトリックスから正確なスケール値を算出する（これはTransform.lossyScaleと等価）
                 var irot = math.inverse(rot);
                 var m2 = math.mul(new float4x4(irot, float3.zero), LtoW);
                 var scl = new float3(m2.c0.x, m2.c1.y, m2.c2.z);
                 scales[index] = scl;
 
-                // 逆回転
                 inverseRotations[index] = irot;
             }
         }
 
         public void Dispose()
         {
-            // Pre-Build DeserializeManager管理中は破棄させない
             if (isManaged)
                 return;
 
@@ -715,7 +596,6 @@ namespace MagicaCloth2
             transformScales.MC2DisposeSafe();
             transformInverseRotations.MC2DisposeSafe();
 
-            // MeshDataArrayはメインスレッドのみDispose()可能
             if (setupType == SetupType.MeshCloth)
             {
                 if (meshDataArray.Length > 0)
@@ -779,11 +659,6 @@ namespace MagicaCloth2
             }
         }
 
-        //=========================================================================================
-        /// <summary>
-        /// 描画基準トランスフォームを取得する
-        /// </summary>
-        /// <returns></returns>
         public Transform GetRendeerTransform()
         {
             return transformList[renderTransformIndex];
@@ -803,10 +678,6 @@ namespace MagicaCloth2
             return float4x4.TRS(pos, rot, scl);
         }
 
-        /// <summary>
-        /// スキンレンダラーのルートトランスフォームを取得する
-        /// </summary>
-        /// <returns></returns>
         public Transform GetSkinRootTransform()
         {
             return transformList[skinRootBoneIndex];
@@ -822,12 +693,6 @@ namespace MagicaCloth2
             return transformIdList.IndexOf(id);
         }
 
-        /// <summary>
-        /// 指定indexの親トランスフォームのインデックスを返す(-1=なし)
-        /// </summary>
-        /// <param name="index"></param>
-        /// <param name="centerExcluded">true=センタートランスフォームは除外する</param>
-        /// <returns>なし(-1)</returns>
         public int GetParentTransformIndex(int index, bool centerExcluded)
         {
             int pid = transformParentIdList[index];
@@ -837,11 +702,6 @@ namespace MagicaCloth2
             return i;
         }
 
-        //=========================================================================================
-        /// <summary>
-        /// オリジナルメッシュのボーンウエイトをBoneWeight構造体のNativeArrayで取得する
-        /// </summary>
-        /// <param name="weights"></param>
         public void GetBoneWeightsRun(NativeArray<BoneWeight> weights)
         {
             var job = new GetBoneWeightJos()

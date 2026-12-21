@@ -71,6 +71,7 @@ MonoBehaviour:
   - {fileID: 11400000, guid: bb457a7938dd66e4abc3e7392d1998ce, type: 2}
   - {fileID: 11400000, guid: 652002b0d7756cd46a39e4e737684039, type: 2}
   - {fileID: 11400000, guid: 34b23109463847d41abbfc93d28868f3, type: 2}
+  - {fileID: 11400000, guid: 2b3c945231314f542a23d74067c57c2b, type: 2}
   m_BuildSettings:
     m_LogResourceManagerExceptions: 1
     m_BundleBuildPath: Temp/com.unity.addressables/AssetBundles
@@ -178,6 +179,31 @@ MonoBehaviour:
     - type.model
     - effect.throwable
     - type.player
+    - type.weapon_ui
+    - bundle.a_scenes
+    - bundle.gj_tools
+    - bundle.inputsystem_actions_inputactions
+    - bundle.materials
+    - bundle.prefabs
+    - bundle.animations
+    - bundle.characters
+    - bundle.effects
+    - bundle.fonts
+    - bundle.lowpolyfps
+    - bundle.lowpolyfps2
+    - bundle.lowpolyfps3
+    - bundle.lowpolyfps4
+    - bundle.lowpolyfps5
+    - bundle.plugins
+    - bundle.props
+    - bundle.ui
+    - bundle.weapons
+    - bundle.so
+    - bundle.settings
+    - bundle.shaders
+    - bundle.textmesh_pro
+    - bundle.timelines
+    - bundle.tutorialinfo
   m_SchemaTemplates: []
   m_GroupTemplateObjects:
   - {fileID: 11400000, guid: 091ee3b7ecf690147a371c94278d3774, type: 2}

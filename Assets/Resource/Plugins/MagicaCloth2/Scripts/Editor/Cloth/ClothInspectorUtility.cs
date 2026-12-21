@@ -8,15 +8,6 @@ namespace MagicaCloth2
 {
     public static class ClothInspectorUtility
     {
-        //===============================================================================
-        /// <summary>
-        /// 折りたたみ制御
-        /// </summary>
-        /// <param name="foldKey">折りたたみ保存キー</param>
-        /// <param name="title"></param>
-        /// <param name="drawAct">内容描画アクション</param>
-        /// <param name="enableAct">有効フラグアクション(null=無効)</param>
-        /// <param name="enable">現在の有効フラグ</param>
         public static void Foldout(
             string foldKey,
             string title = null,
@@ -51,7 +42,6 @@ namespace MagicaCloth2
             }
             else
             {
-                // 有効チェック
                 var toggleRect = new Rect(rect.x + 4f, rect.y + 4f, 13f, 13f);
                 bool sw = GUI.Toggle(toggleRect, enable, string.Empty, new GUIStyle("ShurikenCheckMark"));
                 if (sw != enable)

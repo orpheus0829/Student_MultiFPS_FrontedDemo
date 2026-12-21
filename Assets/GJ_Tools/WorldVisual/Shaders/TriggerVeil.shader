@@ -122,7 +122,6 @@ Shader "GunDemo/World/TriggerVeil"
                 float3 normalWS = TransformObjectToWorldNormal(input.normalOS);
                 float noise = LayeredNoise(positionWS);
 
-                // 只扰动渲染顶点；来源 Trigger 与物理边界完全不受影响。
                 positionWS += normalWS * ((noise * 2.0 - 1.0) * _DistortAmount);
 
                 output.positionHCS = TransformWorldToHClip(positionWS);
