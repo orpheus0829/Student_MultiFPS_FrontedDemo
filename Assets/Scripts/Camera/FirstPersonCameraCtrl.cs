@@ -373,7 +373,8 @@ public class FirstPersonCameraCtrl : MonoBehaviour
             return;
         }
 
-        float slideDrop = _moveCtrl && _moveCtrl.IsSliding ? _slideCameraDrop : 0f;
+        float slideDrop = _moveCtrl && _moveCtrl.IsSliding ? _slideCameraDrop :
+            (_moveCtrl && _moveCtrl.IsCrouching && _moveCtrl.PlayerData ? _moveCtrl.PlayerData.CrouchCameraDrop : 0f);
         _pitchPivot.localPosition = _pitchPivotBasePosition + Vector3.down * slideDrop;
     }
 
@@ -552,15 +553,20 @@ public class FirstPersonCameraCtrl : MonoBehaviour
             return;
         }
 
-        float drop = _moveCtrl && _moveCtrl.IsSliding ? _slideCameraDrop : 0f;
+        float drop = _moveCtrl && _moveCtrl.IsSliding ? _slideCameraDrop :
+            (_moveCtrl && _moveCtrl.IsCrouching && _moveCtrl.PlayerData ? _moveCtrl.PlayerData.CrouchCameraDrop : 0f);
         if (_forcedHeightActive)
         {
             drop += _forcedHeightDrop;
         }
         Vector3 target = _pitchPivotBasePosition + Vector3.down * drop;
+        float crouchDuration = _moveCtrl && _moveCtrl.PlayerData
+            ? _moveCtrl.PlayerData.CrouchTransitionDuration
+            : 0.22f;
+        float crouchCameraSpeed = Mathf.Log(20f) / crouchDuration;
         float speed = _forcedHeightActive
             ? Mathf.Max(_slideCameraSpeed, _forcedHeightSpeed)
-            : _slideCameraSpeed;
+            : (_moveCtrl && _moveCtrl.IsSliding ? _slideCameraSpeed : crouchCameraSpeed);
         float weight = 1f - Mathf.Exp(-speed * GameplaySimulation.DeltaTime(this));
         _pitchPivot.localPosition = Vector3.Lerp(_pitchPivot.localPosition, target, weight);
     }
@@ -747,5 +753,6 @@ public class FirstPersonCameraCtrl : MonoBehaviour
         _slideCameraSpeed = Mathf.Max(0f, _slideCameraSpeed);
     }
 }
+
 
 

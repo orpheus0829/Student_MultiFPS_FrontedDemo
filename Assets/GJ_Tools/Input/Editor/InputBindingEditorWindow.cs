@@ -544,7 +544,7 @@ public class InputBindingEditorWindow : EditorWindow
             case GJInputAction.CycleWeapon:
                 return "切换武器";
             case GJInputAction.Slide:
-                return "滑铲";
+                return "蹲下 / 滑铲";
             case GJInputAction.Punch:
                 return "近战";
             case GJInputAction.LobbyStartGame:

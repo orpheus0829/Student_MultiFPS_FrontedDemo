@@ -6,6 +6,10 @@ public class PlayerDataSO : ScriptableObject
     [Header("移动")]
     [SerializeField] private float _moveSpeed = 5f;
     [SerializeField] private float _sprintSpeed = 8f;
+    [SerializeField, Min(0f), InspectorName("蹲下移动速度")] private float _crouchSpeed = 2.5f;
+    [SerializeField, Range(0.2f, 1f), InspectorName("蹲下身高比例")] private float _crouchHeightScale = 0.58f;
+    [SerializeField, Min(0f), InspectorName("蹲下镜头降低")] private float _crouchCameraDrop = 0.38f;
+    [SerializeField, Min(0.05f), InspectorName("蹲下 / 起身过渡时长（秒）")] private float _crouchTransitionDuration = 0.22f;
 
     [Header("跳跃与重力")]
     [SerializeField, Min(0f)] private float _jumpHeight = 1.2f;
@@ -51,6 +55,14 @@ public class PlayerDataSO : ScriptableObject
             return _moveSpeed;
         }
     }
+
+    public float CrouchSpeed { get { return _crouchSpeed; } }
+
+    public float CrouchHeightScale { get { return _crouchHeightScale; } }
+
+    public float CrouchCameraDrop { get { return _crouchCameraDrop; } }
+
+    public float CrouchTransitionDuration { get { return Mathf.Max(0.05f, _crouchTransitionDuration); } }
 
     public float SprintSpeed
     {
@@ -215,3 +227,4 @@ public class PlayerDataSO : ScriptableObject
         }
     }
 }
+

@@ -23,6 +23,7 @@ public sealed class AIMotionActuator
     private bool _hasDestination;
     private bool _hasRequestedDestination;
     private bool _sprintHeld;
+    private bool _crouchHeld;
 
     public int StuckRecoveryCount { get; private set; }
     public int PathFailureCount { get; private set; }
@@ -80,6 +81,7 @@ public sealed class AIMotionActuator
         Vector2 input = new Vector2(Vector3.Dot(world, right), Vector3.Dot(world, forward));
         _send(GJInputAction.Move, PlayerInputPhase.Performed, Vector2.ClampMagnitude(input, 1f));
         SetSprinting(intent.Sprint && !intent.Aim && !intent.Fire);
+        SetCrouching(intent.Crouch && !intent.Sprint);
         TryMobility(intent, profile, world);
         TickStuckRecovery();
     }
@@ -176,6 +178,7 @@ public sealed class AIMotionActuator
             CanSlideSafely(movementDirection))
         {
             _nextMobilityTime = Time.time + 2.2f;
+            SetCrouching(false);
             _send(GJInputAction.Slide, PlayerInputPhase.Started, Vector2.zero);
             return;
         }
@@ -234,6 +237,14 @@ public sealed class AIMotionActuator
         }
 
         return true;
+    }
+
+    private void SetCrouching(bool active)
+    {
+        if (_crouchHeld == active) return;
+        _crouchHeld = active;
+        _send(GJInputAction.Slide,
+            active ? PlayerInputPhase.Started : PlayerInputPhase.Canceled, Vector2.zero);
     }
 
     private void SetSprinting(bool active)

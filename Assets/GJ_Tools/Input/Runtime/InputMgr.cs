@@ -122,7 +122,7 @@ public class InputMgr : BaseMgr<InputMgr>
     public static bool CanChangeActivationMode(GJInputAction id)
     {
         return id == GJInputAction.Sprint || id == GJInputAction.Aim ||
-            id == GJInputAction.Scoreboard || id == GJInputAction.Interact;
+            id == GJInputAction.Slide || id == GJInputAction.Scoreboard || id == GJInputAction.Interact;
     }
 
     public void ResetActivationModes()

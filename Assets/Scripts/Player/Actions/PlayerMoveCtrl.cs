@@ -17,6 +17,8 @@ public sealed class PlayerMoveSimulationState
     public bool IsSprinting;
     public bool IsVaulting;
     public bool IsSliding;
+    public bool IsCrouching;
+    public bool CrouchRequested;
     public bool IsGrounded;
     public bool AirSlideEligible;
     public float VerticalSpeed;
@@ -82,6 +84,8 @@ public sealed class PlayerMoveCtrl : MonoBehaviour
     private bool _isSprinting;
     private bool _isVaulting;
     private bool _isSliding;
+    private bool _isCrouching;
+    private bool _crouchRequested;
     private bool _isGrounded;
     private bool _hasRestoredGroundedState;
     private bool _airSlideEligible;
@@ -174,6 +178,9 @@ public sealed class PlayerMoveCtrl : MonoBehaviour
         }
     }
 
+    public bool IsCrouching { get { return _isCrouching; } }
+    public bool IsCrouchRequested { get { return _crouchRequested; } }
+
     public bool IsSliding
     {
         get
@@ -209,6 +216,8 @@ public sealed class PlayerMoveCtrl : MonoBehaviour
             IsSprinting = _isSprinting,
             IsVaulting = _isVaulting,
             IsSliding = _isSliding,
+            IsCrouching = _isCrouching,
+            CrouchRequested = _crouchRequested,
             IsGrounded = _isGrounded,
             AirSlideEligible = _airSlideEligible,
             VerticalSpeed = _verticalSpeed,
@@ -240,6 +249,8 @@ public sealed class PlayerMoveCtrl : MonoBehaviour
         _isSprinting = state.IsSprinting;
         _isVaulting = state.IsVaulting;
         _isSliding = state.IsSliding;
+        _isCrouching = state.IsCrouching;
+        _crouchRequested = state.CrouchRequested;
         _isGrounded = state.IsGrounded;
         _hasRestoredGroundedState = true;
         _airSlideEligible = state.AirSlideEligible;
@@ -427,14 +438,34 @@ public sealed class PlayerMoveCtrl : MonoBehaviour
 
     public void SetSprintInput(bool isPressed)
     {
+        if (isPressed && _isCrouching)
+        {
+            // 疾跑是强制起身意图。头顶有障碍时保持蹲下，并拒绝进入疾跑。
+            if (!TryStandUp())
+            {
+                _sprintRequested = false;
+                RefreshSprintState();
+                return;
+            }
+        }
+
         _sprintRequested = isPressed && !_externalLock;
         RefreshSprintState();
     }
 
     public bool TryJumpOrVault()
     {
-        if (_externalLock || !_characterController || !_playerData || _isVaulting || _isSliding ||
-            !HasGroundContact)
+        if (_externalLock || !_characterController || !_playerData || _isVaulting || _isSliding)
+        {
+            return false;
+        }
+
+        // 跳跃同样是强制起身意图。起身失败时不消耗跳跃输入。
+        if (_isCrouching && !TryStandUp())
+        {
+            return false;
+        }
+        if (!HasGroundContact)
         {
             return false;
         }
@@ -452,7 +483,7 @@ public sealed class PlayerMoveCtrl : MonoBehaviour
 
     public bool TryStartSlide()
     {
-        if (_externalLock || !_characterController || !_actionSet || _isVaulting || _isSliding)
+        if (_externalLock || !_characterController || !_actionSet || _isVaulting || _isSliding || _isCrouching)
         {
             return false;
         }
@@ -479,6 +510,7 @@ public sealed class PlayerMoveCtrl : MonoBehaviour
         }
 
         _isSliding = true;
+        _isCrouching = false;
         _isSprinting = false;
         _airSlideEligible = false;
         _queuedSlideRemaining = 0f;
@@ -492,6 +524,72 @@ public sealed class PlayerMoveCtrl : MonoBehaviour
         }
         SetSlideHeight();
         SlideStarted?.Invoke();
+        return true;
+    }
+
+    public void SetCrouchInput(bool crouch)
+    {
+        _crouchRequested = crouch;
+        if (_externalLock || _isVaulting || _isSliding) return;
+        if (crouch)
+        {
+            if (HasGroundContact) StartCrouch();
+            RefreshSprintState();
+            return;
+        }
+        TryStandUp();
+        RefreshSprintState();
+    }
+
+    public bool TryStartCrouch()
+    {
+        _crouchRequested = true;
+        if (_externalLock || _isVaulting || _isSliding || !HasGroundContact) return false;
+        StartCrouch();
+        return true;
+    }
+
+    public bool TryStandUp()
+    {
+        return TrySetCrouchedState(false, true);
+    }
+
+    private void StartCrouch()
+    {
+        TrySetCrouchedState(true, false);
+    }
+
+    private bool TrySetCrouchedState(bool crouched, bool clearRequestWhenStanding)
+    {
+        if (crouched)
+        {
+            if (_isCrouching) return true;
+            if (!_characterController || !_playerData || !HasGroundContact || _isSliding || _isVaulting)
+            {
+                return false;
+            }
+
+            _isCrouching = true;
+            _isSprinting = false;
+            SetCrouchHeight();
+            RefreshSprintState();
+            return true;
+        }
+
+        if (!_isCrouching)
+        {
+            if (clearRequestWhenStanding) _crouchRequested = false;
+            return true;
+        }
+        if (!_characterController || !HasStandingClearance(transform.position, _standingHeight))
+        {
+            return false;
+        }
+
+        _isCrouching = false;
+        if (clearRequestWhenStanding) _crouchRequested = false;
+        RestoreStandingHeight();
+        RefreshSprintState();
         return true;
     }
 
@@ -555,6 +653,7 @@ public sealed class PlayerMoveCtrl : MonoBehaviour
     public void ResetInput()
     {
         _moveInput = Vector2.zero;
+        _crouchRequested = false;
         _sprintRequested = false;
         _isSprinting = false;
         _airSprintCarryRemaining = 0f;
@@ -570,6 +669,7 @@ public sealed class PlayerMoveCtrl : MonoBehaviour
             _verticalSpeed = _playerData.GroundedForce;
         }
 
+        if (_isCrouching && !_crouchRequested) TryStandUp();
         RefreshSprintState();
         if (!_isGrounded && _isSprinting)
         {
@@ -591,7 +691,7 @@ public sealed class PlayerMoveCtrl : MonoBehaviour
 
         float moveSpeed = _isSprinting
             ? _playerData.SprintSpeed
-            : _playerData.MoveSpeed;
+            : (_isCrouching ? _playerData.CrouchSpeed : _playerData.MoveSpeed);
         moveSpeed *= _externalSpeedMultiplier * _gameplaySpeedMultiplier;
         _verticalSpeed += _playerData.Gravity * GameplaySimulation.DeltaTime(this);
 
@@ -687,6 +787,20 @@ public sealed class PlayerMoveCtrl : MonoBehaviour
         }
     }
 
+    private void SetCrouchHeight()
+    {
+        float height = _standingHeight * Mathf.Clamp(_playerData.CrouchHeightScale, 0.2f, 1f);
+        float bottom = _standingCenter.y - _standingHeight * 0.5f;
+        _characterController.height = height;
+        _characterController.center = new Vector3(_standingCenter.x, bottom + height * 0.5f, _standingCenter.z);
+    }
+
+    private void RestoreStandingHeight()
+    {
+        _characterController.height = _standingHeight;
+        _characterController.center = _standingCenter;
+    }
+
     private void SetSlideHeight()
     {
         float height = _standingHeight * _actionSet.SlideHeightScale;
@@ -702,8 +816,8 @@ public sealed class PlayerMoveCtrl : MonoBehaviour
     {
         _isSliding = false;
         _slideElapsed = 0f;
-        _characterController.height = _standingHeight;
-        _characterController.center = _standingCenter;
+        RestoreStandingHeight();
+        if (_crouchRequested && HasGroundContact) StartCrouch();
         RefreshSprintState();
         SlideFinished?.Invoke();
     }
@@ -795,7 +909,7 @@ public sealed class PlayerMoveCtrl : MonoBehaviour
         return HasStandingClearance(targetPosition);
     }
 
-    private bool HasStandingClearance(Vector3 targetPosition)
+    private bool HasStandingClearance(Vector3 targetPosition, float requestedHeight = -1f)
     {
         float heightScale = Mathf.Abs(transform.lossyScale.y);
         float radiusScale = Mathf.Max(
@@ -803,9 +917,13 @@ public sealed class PlayerMoveCtrl : MonoBehaviour
             Mathf.Abs(transform.lossyScale.z));
         float radius = _characterController.radius * radiusScale;
         radius = Mathf.Max(0.01f, radius - _playerData.VaultClearancePadding);
-        float halfHeight = Mathf.Max(radius, _characterController.height * heightScale * 0.5f);
-        Vector3 centerOffset = _characterController.bounds.center - transform.position;
-        Vector3 center = targetPosition + centerOffset;
+        float clearanceHeight = requestedHeight > 0f ? requestedHeight : _standingHeight;
+        float halfHeight = Mathf.Max(radius, clearanceHeight * heightScale * 0.5f);
+
+        // CharacterController.center 必须使用站立中心。使用当前 bounds.center 会把
+        // 蹲下后的偏移带进检测，导致空间足够时也误判为头顶有障碍。
+        Vector3 scaledStandingCenter = Vector3.Scale(_standingCenter, transform.lossyScale);
+        Vector3 center = targetPosition + scaledStandingCenter;
         Vector3 capsuleOffset = Vector3.up * (halfHeight - radius);
 
         int count = GameplaySimulationPhysics.OverlapCapsuleNonAlloc(this,
@@ -867,7 +985,7 @@ public sealed class PlayerMoveCtrl : MonoBehaviour
     private void RefreshSprintState()
     {
         bool wasSprinting = _isSprinting;
-        _isSprinting = !_throwSprintBlocked && !_isVaulting && !_isSliding &&
+        _isSprinting = !_throwSprintBlocked && !_isVaulting && !_isSliding && !_isCrouching &&
             _sprintRequested &&
             (!_aimCtrl || !_aimCtrl.IsAimRequested) &&
             (_moveInput.y >= -InputThreshold ||
@@ -935,11 +1053,9 @@ public sealed class PlayerMoveCtrl : MonoBehaviour
 
     private void ResetMotion()
     {
-        if (_isSliding && _characterController)
-        {
-            _characterController.height = _standingHeight;
-            _characterController.center = _standingCenter;
-        }
+        if ((_isSliding || _isCrouching) && _characterController) RestoreStandingHeight();
+        _isCrouching = false;
+        _isSliding = false;
         ResetInput();
         _queuedDisplacement = Vector3.zero;
         _localVelocity = Vector3.zero;
@@ -956,4 +1072,6 @@ public sealed class PlayerMoveCtrl : MonoBehaviour
         _gameplaySpeedMultiplier = 1f;
     }
 }
+
+
 

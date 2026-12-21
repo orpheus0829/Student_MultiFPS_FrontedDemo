@@ -57,6 +57,7 @@ public sealed class PlayerAnimationView : MonoBehaviour
     private float _animatorSpeedBeforePunch;
     private bool _hasPunchCullingOverride;
     private bool _hasPunchSpeedOverride;
+    private bool _wasCrouching;
     private bool _isBombCarryActive;
     private bool _isBombPlanting;
     private bool _restoreStandingPoseAfterPlant;
@@ -147,6 +148,7 @@ public sealed class PlayerAnimationView : MonoBehaviour
             AnimatorSpeedBeforePunch = _animatorSpeedBeforePunch,
             HasPunchCullingOverride = _hasPunchCullingOverride,
             HasPunchSpeedOverride = _hasPunchSpeedOverride,
+            WasCrouching = _wasCrouching,
             IsBombCarryActive = _isBombCarryActive,
             IsBombPlanting = _isBombPlanting,
             RestoreStandingPoseAfterPlant = _restoreStandingPoseAfterPlant
@@ -174,6 +176,7 @@ public sealed class PlayerAnimationView : MonoBehaviour
         _animatorSpeedBeforePunch = state.AnimatorSpeedBeforePunch;
         _hasPunchCullingOverride = state.HasPunchCullingOverride;
         _hasPunchSpeedOverride = state.HasPunchSpeedOverride;
+        _wasCrouching = state.WasCrouching;
         _isBombCarryActive = state.IsBombCarryActive;
         _isBombPlanting = state.IsBombPlanting;
         _restoreStandingPoseAfterPlant = state.RestoreStandingPoseAfterPlant;
@@ -315,6 +318,7 @@ public sealed class PlayerAnimationView : MonoBehaviour
         bool isSprinting = frame.IsSprinting;
         bool isVaulting = frame.IsVaulting;
         bool isSliding = frame.IsSliding;
+        bool isCrouching = frame.IsCrouching;
 
         if (_isInspectActionActive)
         {
@@ -350,6 +354,11 @@ public sealed class PlayerAnimationView : MonoBehaviour
             _characterParameters,
             PlayerAnimatorContract.Speed,
             speed);
+        ApplyFloat(
+            _characterAnimator,
+            _characterParameters,
+            PlayerAnimatorContract.CrouchTransitionSpeed,
+            frame.CrouchTransitionSpeed);
         ApplyKinemationGait(move, isSprinting);
         ApplyBool(
             _characterAnimator,
@@ -381,8 +390,22 @@ public sealed class PlayerAnimationView : MonoBehaviour
             _characterParameters,
             PlayerAnimatorContract.Sliding,
             isSliding);
+        bool crouchChanged = isCrouching != _wasCrouching;
+        _wasCrouching = isCrouching;
+        ApplyBool(
+            _characterAnimator,
+            _characterParameters,
+            PlayerAnimatorContract.Crouching,
+            isCrouching);
+        if (_viewType == PlayerViewType.ThirdPerson && crouchChanged)
+        {
+            CrossFadeCrouchTransition(
+                isCrouching ? "CrouchEnter" : "CrouchExit",
+                frame.CrouchTransitionSpeed);
+        }
         ApplyBombPresentationParameters();
         RestoreStandingPoseAfterPlantFrame();
+        MaintainAuthoritativeCrouchPose(isCrouching, frame.CrouchTransitionSpeed);
 
         ApplyFloat(
             _weaponAnimator,
@@ -395,6 +418,44 @@ public sealed class PlayerAnimationView : MonoBehaviour
         RestoreThirdPersonVisualHeight();
     }
 
+    private void CrossFadeCrouchTransition(string stateName, float transitionSpeed)
+    {
+        if (!_characterAnimator || !_characterAnimator.runtimeAnimatorController)
+        {
+            return;
+        }
+
+        int stateHash = Animator.StringToHash("Base Layer." + stateName);
+        if (!_characterAnimator.HasState(0, stateHash))
+        {
+            return;
+        }
+
+        float blendDuration = 0.5f / Mathf.Max(0.01f, transitionSpeed);
+        _characterAnimator.CrossFadeInFixedTime(stateHash, blendDuration, 0, 0f);
+    }
+
+    private void MaintainAuthoritativeCrouchPose(bool isCrouching, float transitionSpeed)
+    {
+        if (_viewType != PlayerViewType.ThirdPerson || !isCrouching ||
+            !_characterAnimator || !_characterAnimator.runtimeAnimatorController)
+        {
+            return;
+        }
+
+        int crouchStateHash = Animator.StringToHash("Base Layer.Crouch");
+        int crouchEnterStateHash = Animator.StringToHash("Base Layer.CrouchEnter");
+        AnimatorStateInfo visibleState = _characterAnimator.IsInTransition(0)
+            ? _characterAnimator.GetNextAnimatorStateInfo(0)
+            : _characterAnimator.GetCurrentAnimatorStateInfo(0);
+        if (visibleState.fullPathHash == crouchStateHash ||
+            visibleState.fullPathHash == crouchEnterStateHash)
+        {
+            return;
+        }
+
+        CrossFadeCrouchTransition("Crouch", transitionSpeed);
+    }
     private void RestoreStandingPoseAfterPlantFrame()
     {
         if (!_restoreStandingPoseAfterPlant || _viewType != PlayerViewType.ThirdPerson ||
@@ -786,6 +847,7 @@ public sealed class PlayerAnimationView : MonoBehaviour
     public void ResetPresentation()
     {
         _isInspectActionActive = false;
+        _wasCrouching = false;
         _isUpperBodyWeaponActionActive = false;
         _upperBodyWeaponWeight = 0f;
         _upperBodyActionType = WeaponActionType.None;
@@ -811,7 +873,12 @@ public sealed class PlayerAnimationView : MonoBehaviour
             _characterParameters,
             PlayerAnimatorContract.Sliding,
             false);
-        ApplyFloat(
+        ApplyBool(
+            _characterAnimator,
+            _characterParameters,
+            PlayerAnimatorContract.Crouching,
+            false);
+ApplyFloat(
             _characterAnimator,
             _characterParameters,
             PlayerAnimatorContract.AimProgress,
@@ -1347,3 +1414,7 @@ public sealed class PlayerAnimationView : MonoBehaviour
         }
     }
 }
+
+
+
+

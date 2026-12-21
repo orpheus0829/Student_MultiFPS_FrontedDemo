@@ -38,6 +38,7 @@ public struct AIIntent
     public Vector3 MoveDestination;
     public bool HasMoveDestination;
     public bool Sprint;
+    public bool Crouch;
     public bool Aim;
     public bool Fire;
     public bool Reload;
@@ -286,6 +287,7 @@ public sealed class AIBehaviors
         bool peeking = _tactic == AICombatTactic.CoverPeek;
         Vector3 stancePoint = peeking ? coverPeekPoint : coverPoint;
         intent.CombatTactic = _tactic;
+        intent.Crouch = !peeking;
         intent.ProtectedByCover = !peeking;
         if (Vector3.Distance(owner.position, stancePoint) > 0.32f)
         {
@@ -355,6 +357,7 @@ public sealed class AIBehaviors
         intent.Aim = target.Visible;
         intent.Fire = target.Visible &&
             Time.time - target.VisibleSince >= profile.GetReactionTime(target.Distance);
+        intent.Crouch = _tactic == AICombatTactic.HoldAngle;
         return intent;
     }
 
@@ -384,6 +387,7 @@ public sealed class AIBehaviors
             AITrackedTarget target = intent.Target;
             intent.ProtectedByCover = hasCover &&
                 (target == null || !target.Visible);
+            intent.Crouch = intent.ProtectedByCover;
             intent.Aim = target != null && target.Visible;
             intent.Fire = intent.Aim &&
                 Time.time - target.VisibleSince >= profile.GetReactionTime(target.Distance);

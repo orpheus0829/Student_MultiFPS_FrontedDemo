@@ -54,33 +54,48 @@ public static class FootstepAudioService
         return Catalog.GetInterval(running, lobby);
     }
 
+    public static float GetCrouchStepInterval(bool lobby)
+    {
+        return GetStepInterval(false, lobby);
+    }
+
     public static void Play(Vector3 position, float radius, bool running, string sceneName)
     {
-        Play(position, radius, running, sceneName, false);
+        Play(position, radius, running, sceneName, false, false, false, null);
     }
 
     public static void Play(Vector3 position, float radius, bool running,
         string sceneName, bool lobby)
     {
-        Play(position, radius, running, sceneName, lobby, false);
+        Play(position, radius, running, sceneName, lobby, false, false, null);
     }
 
     public static void Play(Vector3 position, float radius, bool running,
         string sceneName, bool lobby, bool shootingRange)
     {
+        Play(position, radius, running, sceneName, lobby, shootingRange, false, null);
+    }
+
+    public static void Play(Vector3 position, float radius, bool running,
+        string sceneName, bool lobby, bool shootingRange, bool crouching,
+        AudioListener selfListener = null)
+    {
         FootstepSoundCatalog catalog = Catalog;
         string resourceId = catalog
-            ? catalog.GetResourceId(sceneName, running, _stepIndex++, shootingRange)
+            ? catalog.GetResourceId(sceneName, running, _stepIndex++, shootingRange, crouching)
             : string.Empty;
         if (string.IsNullOrWhiteSpace(resourceId))
         {
             return;
         }
+
         AudioSource source = GetAvailableSource();
         source.transform.position = position;
         source.clip = null;
+        source.spatialBlend = selfListener ? 0f : 1f;
+        source.minDistance = 0.8f;
         source.maxDistance = radius;
-        source.pitch = catalog.GetPitch(running, lobby);
+        source.pitch = catalog ? catalog.GetPitch(running, lobby) : 1f;
         PendingSources.Add(source);
         if (Clips.TryGetValue(resourceId, out AudioClip clip) && clip)
         {
@@ -180,3 +195,4 @@ public static class FootstepAudioService
         PendingPlays.Clear();
     }
 }
+

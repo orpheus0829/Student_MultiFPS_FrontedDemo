@@ -67,7 +67,22 @@ public sealed class FootstepSoundCatalog : ScriptableObject
         return GetResourceId(sceneName, running, stepIndex, false);
     }
 
+    public string GetResourceId(int soundSetIndex, bool running, bool crouching)
+    {
+        if (soundSetIndex < 0 || soundSetIndex >= SoundSetCount)
+        {
+            return string.Empty;
+        }
+        return _soundSets[soundSetIndex].GetResourceId(running, crouching);
+    }
+
     public string GetResourceId(string sceneName, bool running, int stepIndex, bool shootingRange)
+    {
+        return GetResourceId(sceneName, running, stepIndex, shootingRange, false);
+    }
+
+    public string GetResourceId(string sceneName, bool running, int stepIndex,
+        bool shootingRange, bool crouching)
     {
         if (SoundSetCount == 0)
         {
@@ -75,6 +90,7 @@ public sealed class FootstepSoundCatalog : ScriptableObject
         }
         int index = GetSoundSetIndex(sceneName, shootingRange);
         FootstepSoundSet set = index < SoundSetCount ? _soundSets[index] : null;
-        return set != null ? set.GetResourceId(running) : string.Empty;
+        return set != null ? set.GetResourceId(running, crouching) : string.Empty;
     }
 }
+

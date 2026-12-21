@@ -303,15 +303,15 @@ public sealed class MatchPrewarmSystem : MonoBehaviour
             return;
         }
 
-        string[] scenes = { "example", "BattleField2", "BattleField3" };
-        for (int sceneIndex = 0; sceneIndex < scenes.Length; sceneIndex++)
+        for (int soundSetIndex = 0; soundSetIndex < catalog.SoundSetCount; soundSetIndex++)
         {
             for (int running = 0; running < 2; running++)
             {
-                string resourceId = catalog.GetResourceId(
-                    scenes[sceneIndex], running != 0, 0, false);
+                string resourceId = catalog.GetResourceId(soundSetIndex, running != 0, false);
                 await LoadAssetAsync<AudioClip>(resourceId);
             }
+            string crouchResourceId = catalog.GetResourceId(soundSetIndex, false, true);
+            await LoadAssetAsync<AudioClip>(crouchResourceId);
         }
     }
 
@@ -866,6 +866,8 @@ public sealed class MatchPrewarmSystem : MonoBehaviour
         Release();
     }
 }
+
+
 
 
 

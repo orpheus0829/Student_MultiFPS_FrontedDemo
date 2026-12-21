@@ -3,15 +3,16 @@ using UnityEngine;
 [DisallowMultipleComponent]
 public sealed class AINoiseEmitter : MonoBehaviour
 {
-    private const float SprintNoiseRadius = 14f;
-    private const float SlideNoiseRadius = 20f;
     private const float WalkNoiseRadius = 6f;
+    private const float SprintNoiseRadius = WalkNoiseRadius * 1.5f;
+    private const float SlideNoiseRadius = 20f;
     private const float SlideNoiseInterval = 0.55f;
 
     private WeaponCombatCtrl _combat;
     private PlayerWeaponViewCtrl _weaponView;
     private PlayerMoveCtrl _move;
     private LobbyPlayerMoveCtrl _lobbyMove;
+    private AudioListener _selfAudioListener;
     private float _nextMovementNoiseTime;
 
     private void Awake()
@@ -20,6 +21,10 @@ public sealed class AINoiseEmitter : MonoBehaviour
         TryGetComponent(out _weaponView);
         TryGetComponent(out _move);
         TryGetComponent(out _lobbyMove);
+        if (TryGetComponent(out PlayerInputCtrl _))
+        {
+            _selfAudioListener = GetComponentInChildren<AudioListener>(true);
+        }
     }
 
     private void OnEnable()
@@ -44,6 +49,12 @@ public sealed class AINoiseEmitter : MonoBehaviour
         {
             AINoiseBus.Emit(transform.position, SlideNoiseRadius, 1.8f, transform);
             _nextMovementNoiseTime = GameplaySimulation.Time(this) + SlideNoiseInterval;
+        }
+        else if (_move && _move.IsCrouching && _move.IsMoving && _move.IsGrounded)
+        {
+            EmitStep(WalkNoiseRadius * 0.3f, 0.8f * 0.3f, false, false, true);
+            _nextMovementNoiseTime = GameplaySimulation.Time(this) +
+                FootstepAudioService.GetCrouchStepInterval(false);
         }
         else if (_move && _move.IsSprinting && _move.IsGrounded ||
             _lobbyMove && _lobbyMove.IsSprinting && _lobbyMove.IsGrounded)
@@ -71,7 +82,8 @@ public sealed class AINoiseEmitter : MonoBehaviour
         }
     }
 
-    private void EmitStep(float radius, float uncertainty, bool running, bool lobby)
+    private void EmitStep(float radius, float uncertainty, bool running, bool lobby,
+        bool crouching = false)
     {
         AINoiseBus.Emit(transform.position, radius, uncertainty, transform);
         GameplaySimulationContext simulation = GameplaySimulation.GetContext(this);
@@ -81,7 +93,7 @@ public sealed class AINoiseEmitter : MonoBehaviour
         }
         bool shootingRange = LobbyCombatModeInteraction.ActiveMode == LobbyCombatMode.ShootingRange;
         FootstepAudioService.Play(transform.position, radius, running,
-            gameObject.scene.name, lobby, shootingRange);
+            gameObject.scene.name, lobby, shootingRange, crouching, _selfAudioListener);
     }
 
     private void HandleShotFired(WeaponDefinitionSO weapon)
@@ -115,3 +127,5 @@ public sealed class AINoiseEmitter : MonoBehaviour
         }
     }
 }
+
+

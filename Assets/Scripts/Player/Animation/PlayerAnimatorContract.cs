@@ -10,16 +10,12 @@ public readonly struct PlayerAnimationFrame
     public float AimProgress { get; }
     public bool IsVaulting { get; }
     public bool IsSliding { get; }
+    public bool IsCrouching { get; }
+    public float CrouchTransitionSpeed { get; }
 
-    public PlayerAnimationFrame(
-        Vector2 move,
-        float speed,
-        bool isGrounded,
-        float verticalSpeed,
-        bool isSprinting,
-        float aimProgress,
-        bool isVaulting,
-        bool isSliding)
+    public PlayerAnimationFrame(Vector2 move, float speed, bool isGrounded, float verticalSpeed,
+        bool isSprinting, float aimProgress, bool isVaulting, bool isSliding, bool isCrouching = false,
+        float crouchTransitionSpeed = 1f)
     {
         Move = move;
         Speed = speed;
@@ -29,6 +25,8 @@ public readonly struct PlayerAnimationFrame
         AimProgress = aimProgress;
         IsVaulting = isVaulting;
         IsSliding = isSliding;
+        IsCrouching = isCrouching;
+        CrouchTransitionSpeed = Mathf.Max(0.01f, crouchTransitionSpeed);
     }
 }
 
@@ -51,6 +49,8 @@ public static class PlayerAnimatorContract
     public const string VaultingName = "Vaulting";
     public const string SlideName = "Slide";
     public const string SlidingName = "Sliding";
+    public const string CrouchingName = "Crouching";
+    public const string CrouchTransitionSpeedName = "CrouchTransitionSpeed";
     public const string WeaponActionName = "WeaponAction";
     public const string WeaponActionStartedName = "WeaponActionStarted";
     public const string WeaponActionCompletedName = "WeaponActionCompleted";
@@ -74,6 +74,8 @@ public static class PlayerAnimatorContract
     public static readonly int Vaulting = Animator.StringToHash(VaultingName);
     public static readonly int Slide = Animator.StringToHash(SlideName);
     public static readonly int Sliding = Animator.StringToHash(SlidingName);
+    public static readonly int Crouching = Animator.StringToHash(CrouchingName);
+    public static readonly int CrouchTransitionSpeed = Animator.StringToHash(CrouchTransitionSpeedName);
     public static readonly int WeaponAction = Animator.StringToHash(WeaponActionName);
     public static readonly int WeaponActionStarted = Animator.StringToHash(WeaponActionStartedName);
     public static readonly int WeaponActionCompleted = Animator.StringToHash(WeaponActionCompletedName);
@@ -83,3 +85,8 @@ public static class PlayerAnimatorContract
     public static readonly int Idle = Animator.StringToHash(IdleName);
     public static readonly int BombPlantCrouch = Animator.StringToHash(BombPlantCrouchName);
 }
+
+
+
+
+

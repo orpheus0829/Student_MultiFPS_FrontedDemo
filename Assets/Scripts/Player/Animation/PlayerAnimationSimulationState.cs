@@ -27,6 +27,7 @@ public sealed class PlayerAnimationSimulationState
         public float AnimatorSpeedBeforePunch;
         public bool HasPunchCullingOverride;
         public bool HasPunchSpeedOverride;
+        public bool WasCrouching;
         public bool IsBombCarryActive;
         public bool IsBombPlanting;
         public bool RestoreStandingPoseAfterPlant;
@@ -59,3 +60,4 @@ public sealed class PlayerAnimationSimulationState
     public float UpperBodyPitchWeight;
     public float PresentationUpperBodyPitch;
 }
+

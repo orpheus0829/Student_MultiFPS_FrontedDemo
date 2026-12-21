@@ -177,7 +177,7 @@ MonoBehaviour:
   - _id: 11
     _type: 1
     _expectedControlType: Button
-    _activationMode: 0
+    _activationMode: 2
     _bindings:
     - _name: "\u952E\u76D8"
       _path: <Keyboard>/c

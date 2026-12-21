@@ -266,7 +266,11 @@ public sealed class PlayerAnimationCtrl : MonoBehaviour
             hasMovement && _moveCtrl.IsSprinting,
             _aimCtrl ? _aimCtrl.AimProgress : 0f,
             isVaulting,
-            hasMovement && _moveCtrl.IsSliding);
+            hasMovement && _moveCtrl.IsSliding,
+            hasMovement && _moveCtrl.IsCrouching,
+            _moveCtrl && _moveCtrl.PlayerData
+                ? 1f / _moveCtrl.PlayerData.CrouchTransitionDuration
+                : 1f);
     }
 
     private void HandlePunchStarted()
@@ -763,8 +767,8 @@ public sealed class PlayerAnimationCtrl : MonoBehaviour
         }
 
         bool isWalkingOrSliding = _moveCtrl &&
-            (_moveCtrl.IsMoving || _moveCtrl.MoveInput.sqrMagnitude > 0.01f ||
-             _moveCtrl.IsSliding);
+            (_moveCtrl.IsCrouching || _moveCtrl.IsMoving ||
+             _moveCtrl.MoveInput.sqrMagnitude > 0.01f || _moveCtrl.IsSliding);
         if (isWalkingOrSliding)
         {
             return true;
@@ -897,3 +901,6 @@ public sealed class PlayerAnimationCtrl : MonoBehaviour
         }
     }
 }
+
+
+

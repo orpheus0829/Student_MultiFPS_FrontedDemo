@@ -484,10 +484,26 @@ public class PlayerActionCtrl : MonoBehaviour
                 }
                 return true;
             case GJInputAction.Slide:
-                if (command.Phase == PlayerInputPhase.Started && !IsOperationLocked &&
-                    (!_throwableCtrl || !_throwableCtrl.IsThrowing) &&
-                    _moveCtrl.TryStartSlide())
+                if (command.Phase == PlayerInputPhase.Started && !IsOperationLocked)
                 {
+                    if (_moveCtrl.IsSprinting && _moveCtrl.TryStartSlide())
+                    {
+                        CommandReceived?.Invoke(command);
+                    }
+                    else if (!_moveCtrl.IsCrouching)
+                    {
+                        _moveCtrl.SetCrouchInput(true);
+                        CommandReceived?.Invoke(command);
+                    }
+                    else
+                    {
+                        _moveCtrl.SetCrouchInput(false);
+                        CommandReceived?.Invoke(command);
+                    }
+                }
+                else if (command.Phase == PlayerInputPhase.Canceled && !IsOperationLocked)
+                {
+                    _moveCtrl.SetCrouchInput(false);
                     CommandReceived?.Invoke(command);
                 }
                 return true;
@@ -872,7 +888,4 @@ public class PlayerActionCtrl : MonoBehaviour
     }
 
 }
-
-
-
 

@@ -14,6 +14,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::PlayerDataSO
   _moveSpeed: 5
   _sprintSpeed: 8
+  _crouchSpeed: 2.5
+  _crouchHeightScale: 0.58
+  _crouchCameraDrop: 0.38
+  _crouchTransitionDuration: 0.22
   _jumpHeight: 1.2
   _gravity: -25
   _groundedForce: -2
@@ -34,5 +38,6 @@ MonoBehaviour:
   _throwArcAngle: 35
   _firstPersonThrowableHoldTime: 0.315
   _thirdPersonThrowableHoldTime: 0.315
+  _throwableWarningUiDistance: 20
   _healthRecoveryDelay: 5
   _healthRecoveryDuration: 6
