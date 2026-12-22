@@ -223,6 +223,20 @@ public class FirstPersonCameraCtrl : MonoBehaviour
         }
 
         float sensitivity = _playerData ? _playerData.LookSensitivity : 0.1f;
+        AccountControlSensitivityKind sensitivityKind;
+        if (_isThirdPerson)
+        {
+            sensitivityKind = _aimCtrl && _aimCtrl.IsAimRequested
+                ? AccountControlSensitivityKind.CombatThirdPersonAim
+                : AccountControlSensitivityKind.CombatThirdPersonLook;
+        }
+        else
+        {
+            sensitivityKind = _aimCtrl && _aimCtrl.IsAimRequested
+                ? AccountControlSensitivityKind.CombatFirstPersonAim
+                : AccountControlSensitivityKind.CombatFirstPersonLook;
+        }
+        sensitivity *= AccountDataService.Current.GetControlSensitivity(sensitivityKind);
         if (_aimCtrl)
         {
             sensitivity *= _aimCtrl.LookSensitivityMultiplier;

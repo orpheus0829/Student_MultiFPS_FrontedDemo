@@ -182,6 +182,11 @@ public sealed class PlayerThrowableCtrl : MonoBehaviour
 
     private void LateUpdate()
     {
+        if (PlayerPrefs.GetInt("GunDemo.Game.ThrowPreview", 0) == 0)
+        {
+            HideTrajectoryPreview();
+            return;
+        }
 
         if (_trajectoryPreview && _isThrowing && _throwInputHeld && _presentation &&
             _presentation.IsActive && _elapsed >= _animation.HolsterDuration)

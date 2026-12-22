@@ -233,7 +233,7 @@ public sealed class CombatVoiceCtrl : MonoBehaviour
 
     public void TrySpeak(CombatVoiceCue cue)
     {
-        if (!_voiceData || _lifeCtrl && _lifeCtrl.IsDead || GameplaySimulation.Time(this) < _nextAutomaticVoiceTime ||
+        if (!VoiceEnabled || !_voiceData || _lifeCtrl && _lifeCtrl.IsDead || GameplaySimulation.Time(this) < _nextAutomaticVoiceTime ||
             _isLoadingAudio || GameplaySimulation.Time(this) < _voiceBusyUntil ||
             !_voiceData.TryPickLine(cue, ref _randomState, out CombatVoiceLine line))
         {
@@ -246,7 +246,7 @@ public sealed class CombatVoiceCtrl : MonoBehaviour
 
     public void Speak(CombatVoiceCue cue)
     {
-        if (!_voiceData || _lifeCtrl && _lifeCtrl.IsDead || !_voiceData.TryGetLine(cue, ref _randomState, out CombatVoiceLine line))
+        if (!VoiceEnabled || !_voiceData || _lifeCtrl && _lifeCtrl.IsDead || !_voiceData.TryGetLine(cue, ref _randomState, out CombatVoiceLine line))
         {
             return;
         }
@@ -256,6 +256,7 @@ public sealed class CombatVoiceCtrl : MonoBehaviour
 
     private void TrySpeakMisfire()
     {
+        if (!VoiceEnabled) return;
         float now = GameplaySimulation.Time(this);
         if (!_voiceData || now < _nextMisfireVoiceTime || _pendingMisfireLine != null ||
             !_voiceData.TryGetLine(CombatVoiceCue.Misfire, ref _randomState,
@@ -296,6 +297,7 @@ public sealed class CombatVoiceCtrl : MonoBehaviour
     }
     private void PlayLine(CombatVoiceLine line)
     {
+        if (!VoiceEnabled) return;
 
         if (string.IsNullOrWhiteSpace(line.AudioResourceId))
         {
@@ -312,7 +314,7 @@ public sealed class CombatVoiceCtrl : MonoBehaviour
 
     public void SpeakSignal(string text, string audioResourceId)
     {
-        if (string.IsNullOrWhiteSpace(text) || !isActiveAndEnabled || _lifeCtrl && _lifeCtrl.IsDead)
+        if (!VoiceEnabled || string.IsNullOrWhiteSpace(text) || !isActiveAndEnabled || _lifeCtrl && _lifeCtrl.IsDead)
         {
             return;
         }
@@ -633,4 +635,9 @@ public sealed class CombatVoiceCtrl : MonoBehaviour
         _loadedVoiceResourceId = string.Empty;
         _voiceData = null;
     }
+    private bool VoiceEnabled
+    {
+        get { return PlayerPrefs.GetInt("GunDemo.Game.CharacterVoice", 1) != 0; }
+    }
+
 }

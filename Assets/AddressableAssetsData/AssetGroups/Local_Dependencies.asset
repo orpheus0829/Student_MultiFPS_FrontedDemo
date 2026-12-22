@@ -11559,6 +11559,198 @@ MonoBehaviour:
     m_SerializedLabels:
     - bundle.lowpolyfps3
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: c77ff7d4368d4d388d69cd042eb9a036
+    m_Address: asset.png.c77ff7d4368d4d388d69cd042eb9a036
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - bundle.ui
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: eb7bda29906041c58253cca999c1b122
+    m_Address: asset.png.eb7bda29906041c58253cca999c1b122
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - bundle.ui
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 7fd519619c114bbc8525e5e9904a4828
+    m_Address: asset.png.7fd519619c114bbc8525e5e9904a4828
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - bundle.ui
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 9d73e4d34d6240aba294021530d2df24
+    m_Address: asset.png.9d73e4d34d6240aba294021530d2df24
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - bundle.ui
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 7fda1f0cdeb14efeb5b536ac72af5de5
+    m_Address: asset.png.7fda1f0cdeb14efeb5b536ac72af5de5
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - bundle.ui
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: aaa19754c105493ea6ee0fb376e489d9
+    m_Address: asset.png.aaa19754c105493ea6ee0fb376e489d9
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - bundle.ui
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: c1c794a511e64f2883b328253c58face
+    m_Address: asset.png.c1c794a511e64f2883b328253c58face
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - bundle.ui
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 9ca56b5e22f7457cadea85958ac8aa27
+    m_Address: asset.png.9ca56b5e22f7457cadea85958ac8aa27
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - bundle.ui
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 1e675afeb8e84d21b9e4294c04cca549
+    m_Address: asset.png.1e675afeb8e84d21b9e4294c04cca549
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - bundle.ui
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 2eee5b34eda643e8abafad684f0ce8b7
+    m_Address: asset.png.2eee5b34eda643e8abafad684f0ce8b7
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - bundle.ui
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 85189a29506c4843ad8fb62db344ae17
+    m_Address: asset.png.85189a29506c4843ad8fb62db344ae17
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - bundle.ui
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: c8ece8023e224d6c9148e0cc7e2b9cb7
+    m_Address: asset.png.c8ece8023e224d6c9148e0cc7e2b9cb7
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - bundle.ui
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 0b407717242e45728fbbda0fb85e5b44
+    m_Address: asset.png.0b407717242e45728fbbda0fb85e5b44
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - bundle.ui
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 19cd8bea2d324370accac1fae29f594f
+    m_Address: asset.png.19cd8bea2d324370accac1fae29f594f
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - bundle.ui
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 526b370ef99446d8a42f4758cd9a7033
+    m_Address: asset.png.526b370ef99446d8a42f4758cd9a7033
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - bundle.ui
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: ce3809e0e4844aefb325de8c9280d744
+    m_Address: asset.png.ce3809e0e4844aefb325de8c9280d744
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - bundle.ui
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 94911412004c4e76a4aa7a151841bca6
+    m_Address: asset.png.94911412004c4e76a4aa7a151841bca6
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - bundle.ui
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: d122ed60c4b84933b6fc3056c65a7cd0
+    m_Address: asset.png.d122ed60c4b84933b6fc3056c65a7cd0
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - bundle.ui
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: aae42d4a77d34044bebda8b9438d656a
+    m_Address: asset.png.aae42d4a77d34044bebda8b9438d656a
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - bundle.ui
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: b392963f77c44b3eb39c91a5204ea237
+    m_Address: asset.png.b392963f77c44b3eb39c91a5204ea237
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - bundle.ui
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 113acc5dca3346dda0cbe308882043fb
+    m_Address: asset.png.113acc5dca3346dda0cbe308882043fb
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - bundle.ui
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 3450aea3c3354c9f8aff932460f30369
+    m_Address: asset.png.3450aea3c3354c9f8aff932460f30369
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - bundle.ui
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: bda4b714d67f4884a2a71c0a87b82290
+    m_Address: asset.png.bda4b714d67f4884a2a71c0a87b82290
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - bundle.ui
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 7ea867070ed6406daacd4b93a70fcce9
+    m_Address: asset.png.7ea867070ed6406daacd4b93a70fcce9
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - bundle.ui
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: cda8de609ad84c46a26c1c6b1627e9c4
+    m_Address: asset.png.cda8de609ad84c46a26c1c6b1627e9c4
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - bundle.ui
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 7fc55735fb604ea6bed0b9183072e222
+    m_Address: asset.png.7fc55735fb604ea6bed0b9183072e222
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - bundle.ui
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 16e9b0fec007458aa8e0bdeedc11078b
+    m_Address: asset.png.16e9b0fec007458aa8e0bdeedc11078b
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - bundle.ui
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 5ac70ef2dddc4030b0d5b02a93576ca5
+    m_Address: asset.png.5ac70ef2dddc4030b0d5b02a93576ca5
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - bundle.ui
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: fd481de1731841dca1f5ff05c83a47c6
+    m_Address: asset.png.fd481de1731841dca1f5ff05c83a47c6
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - bundle.ui
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: d9d648542783425ba3c395a7bd95f8c8
+    m_Address: asset.png.d9d648542783425ba3c395a7bd95f8c8
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - bundle.ui
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: a40cd8c93efb4682a5b8f92d357c1618
+    m_Address: mobile.preview.combat_layout
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - bundle.ui
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: b3f23428daa841f9abeb789db53a14bf
+    m_Address: mobile.preview.layout_editor
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - bundle.ui
+    FlaggedDuringContentUpdateRestriction: 0
   m_ReadOnly: 0
   m_Settings: {fileID: 11400000, guid: 06debe68969ca7c418c169a0a1ed168b, type: 2}
   m_SchemaSet:
@@ -11570,3 +11762,4 @@ MonoBehaviour:
     - Local_Dependencies_BundledAssetGroupSchema
   m_IncludeInBuild: 1
   m_IncludeInBuildMigrated: 1
+

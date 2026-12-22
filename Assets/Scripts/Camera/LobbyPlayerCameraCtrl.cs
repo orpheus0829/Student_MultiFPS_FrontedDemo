@@ -116,8 +116,9 @@ public sealed class LobbyPlayerCameraCtrl : MonoBehaviour
         RefreshObservationZoom();
         if (!CameraControlAuthority.IsControlled)
         {
-            _yaw += _lookInput.x * _sensitivity;
-            _pitch = Mathf.Clamp(_pitch - _lookInput.y * _sensitivity, -30f, 70f);
+            float lookSensitivity = _sensitivity * AccountDataService.Current.GetControlSensitivity(AccountControlSensitivityKind.LobbyLook);
+            _yaw += _lookInput.x * lookSensitivity;
+            _pitch = Mathf.Clamp(_pitch - _lookInput.y * lookSensitivity, -30f, 70f);
         }
         Quaternion rotation = Quaternion.Euler(_pitch, _yaw, 0f);
         if (_moveCtrl) _moveCtrl.SetCameraForward(Quaternion.Euler(0f, _yaw, 0f) * Vector3.forward);
@@ -182,7 +183,8 @@ public sealed class LobbyPlayerCameraCtrl : MonoBehaviour
             SetFirstPerson(false);
             return;
         }
-        _targetZoomDistance = Mathf.Clamp(_targetZoomDistance - Mathf.Sign(direction) * _zoomStep, 0f, maximumDistance);
+        float zoomSensitivity = AccountDataService.Current.GetControlSensitivity(AccountControlSensitivityKind.LobbyZoom);
+        _targetZoomDistance = Mathf.Clamp(_targetZoomDistance - Mathf.Sign(direction) * _zoomStep * zoomSensitivity, 0f, maximumDistance);
     }
 
     private void ResetZoom()

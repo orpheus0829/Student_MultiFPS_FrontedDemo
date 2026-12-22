@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -34,6 +35,14 @@ public sealed class PauseSettingsMenuUI : MonoBehaviour
     [SerializeField] private Image _volumeTabBackground;
     [SerializeField] private Image _bindingsTabBackground;
     [SerializeField] private Image _aboutTabBackground;
+    private Button _controlTab;
+    private Button _gameTab;
+    private GameObject _controlPage;
+    private GameObject _gamePage;
+    private Image _controlTabBackground;
+    private Image _gameTabBackground;
+    private readonly List<Slider> _controlSliders = new List<Slider>();
+    private Button _mobileLayoutButton;
 
     private static readonly Color TabSelected = new Color32(242, 209, 112, 255);
     private static readonly Color TabIdle = new Color32(48, 48, 50, 255);
@@ -65,6 +74,8 @@ public sealed class PauseSettingsMenuUI : MonoBehaviour
         _musicSlider.onValueChanged.AddListener(value => AudioMgr.instance.SetVolume(GJAudioVolumeChannel.Music, value));
         _sfxSlider.onValueChanged.AddListener(value => AudioMgr.instance.SetVolume(GJAudioVolumeChannel.Sfx, value));
         if (_resetAllButton) _resetAllButton.onClick.AddListener(ResetAllBindings);
+        EnsureExtendedSettingsUI();
+        EnsureMobileLayoutButton();
     }
 
     private void Update()
@@ -195,6 +206,9 @@ public sealed class PauseSettingsMenuUI : MonoBehaviour
         _musicSlider.SetValueWithoutNotify(AudioMgr.instance.GetVolume(GJAudioVolumeChannel.Music));
         _sfxSlider.SetValueWithoutNotify(AudioMgr.instance.GetVolume(GJAudioVolumeChannel.Sfx));
         _bindings = InputMgr.instance.BindingService;
+        ConfigureBindingPageForPlatform();
+        EnsureExtendedSettingsUI();
+        EnsureMobileLayoutButton();
         SelectTab(0);
     }
 
@@ -217,12 +231,18 @@ public sealed class PauseSettingsMenuUI : MonoBehaviour
         _volumePage.SetActive(tab == 0);
         _bindingsPage.SetActive(tab == 1);
         _aboutPage.SetActive(tab == 2);
+        if (_controlPage) _controlPage.SetActive(tab == 3);
+        if (_gamePage) _gamePage.SetActive(tab == 4);
         _volumeTabBackground.color = tab == 0 ? TabSelected : TabIdle;
         _bindingsTabBackground.color = tab == 1 ? TabSelected : TabIdle;
         _aboutTabBackground.color = tab == 2 ? TabSelected : TabIdle;
+        if (_controlTabBackground) _controlTabBackground.color = tab == 3 ? TabSelected : TabIdle;
+        if (_gameTabBackground) _gameTabBackground.color = tab == 4 ? TabSelected : TabIdle;
         SetTabTextColor(_volumeTab, tab == 0);
         SetTabTextColor(_bindingsTab, tab == 1);
         SetTabTextColor(_aboutTab, tab == 2);
+        SetTabTextColor(_controlTab, tab == 3);
+        SetTabTextColor(_gameTab, tab == 4);
         if (tab == 1)
         {
             if (_bindingsBuilt) RefreshVisibleBindingRows();
@@ -232,6 +252,214 @@ public sealed class PauseSettingsMenuUI : MonoBehaviour
                 _bindingsBuilt = true;
             }
         }
+    }
+
+    private void EnsureExtendedSettingsUI()
+    {
+        if (_controlTab && _gameTab && _controlPage && _gamePage) return;
+        if (!_aboutTab || !_aboutPage || !_volumePage) return;
+        _controlTab = CreateTab(_aboutTab, "控制");
+        _gameTab = CreateTab(_aboutTab, "游戏");
+        _controlTabBackground = _controlTab.GetComponent<Image>() ?? _controlTab.GetComponentInChildren<Image>(true);
+        _gameTabBackground = _gameTab.GetComponent<Image>() ?? _gameTab.GetComponentInChildren<Image>(true);
+        _controlTab.onClick.AddListener(() => SelectTab(3));
+        _gameTab.onClick.AddListener(() => SelectTab(4));
+        _controlPage = CreateSettingsPage("控制页");
+        _gamePage = CreateSettingsPage("游戏页");
+        BuildControlPage(_controlPage.transform);
+        BuildGamePage(_gamePage.transform);
+        _controlPage.SetActive(false);
+        _gamePage.SetActive(false);
+    }
+
+    private Button CreateTab(Button template, string label)
+    {
+        GameObject clone = Instantiate(template.gameObject, template.transform.parent);
+        clone.name = label + "设置标签";
+        clone.SetActive(true);
+        Button button = clone.GetComponent<Button>();
+        button.onClick.RemoveAllListeners();
+        TMP_Text text = clone.GetComponentInChildren<TMP_Text>(true);
+        if (text) text.text = label;
+        clone.transform.SetSiblingIndex(template.transform.GetSiblingIndex() + 1);
+        return button;
+    }
+
+    private GameObject CreateSettingsPage(string name)
+    {
+        RectTransform source = _aboutPage.GetComponent<RectTransform>();
+        GameObject page = new GameObject(name, typeof(RectTransform), typeof(Image), typeof(VerticalLayoutGroup));
+        RectTransform rect = page.GetComponent<RectTransform>();
+        rect.SetParent(source.parent, false);
+        rect.anchorMin = source.anchorMin;
+        rect.anchorMax = source.anchorMax;
+        rect.pivot = source.pivot;
+        rect.anchoredPosition = source.anchoredPosition;
+        rect.sizeDelta = source.sizeDelta;
+        page.GetComponent<Image>().color = new Color(0f, 0f, 0f, 0f);
+        VerticalLayoutGroup layout = page.GetComponent<VerticalLayoutGroup>();
+        layout.padding = new RectOffset(32, 32, 24, 24);
+        layout.spacing = 14f;
+        layout.childControlWidth = true;
+        layout.childControlHeight = true;
+        layout.childForceExpandWidth = true;
+        layout.childForceExpandHeight = false;
+        page.transform.SetSiblingIndex(_aboutPage.transform.GetSiblingIndex() + 1);
+        return page;
+    }
+
+    private void EnsureMobileLayoutButton()
+    {
+        if (_mobileLayoutButton || !_bindingsPage) return;
+        GameObject buttonObject;
+        if (_resetAllButton)
+        {
+            buttonObject = Instantiate(_resetAllButton.gameObject, _bindingsPage.transform);
+            buttonObject.name = "按键布局调整";
+            _mobileLayoutButton = buttonObject.GetComponent<Button>();
+            _mobileLayoutButton.onClick.RemoveAllListeners();
+        }
+        else
+        {
+            buttonObject = new GameObject("按键布局调整", typeof(RectTransform), typeof(Image), typeof(Button));
+            buttonObject.transform.SetParent(_bindingsPage.transform, false);
+            _mobileLayoutButton = buttonObject.GetComponent<Button>();
+            Image background = buttonObject.GetComponent<Image>();
+            background.color = new Color32(48, 48, 50, 230);
+            _mobileLayoutButton.targetGraphic = background;
+        }
+
+        RectTransform rect = buttonObject.GetComponent<RectTransform>();
+        rect.anchorMin = new Vector2(0.5f, 0.5f);
+        rect.anchorMax = new Vector2(0.5f, 0.5f);
+        rect.pivot = new Vector2(0.5f, 0.5f);
+        rect.anchoredPosition = Vector2.zero;
+        rect.sizeDelta = new Vector2(360f, 72f);
+        LayoutElement layoutElement = buttonObject.GetComponent<LayoutElement>();
+        if (layoutElement) layoutElement.ignoreLayout = true;
+
+        TMP_Text label = buttonObject.GetComponentInChildren<TMP_Text>(true);
+        if (label) label.text = "按键布局调整";
+        else
+        {
+            Text legacyLabel = buttonObject.GetComponentInChildren<Text>(true);
+            if (legacyLabel) legacyLabel.text = "按键布局调整";
+            else
+            {
+                TMP_Text newLabel = CreateText(buttonObject.transform, "按键布局调整", 24f);
+                newLabel.alignment = TextAlignmentOptions.Center;
+                RectTransform labelRect = newLabel.rectTransform;
+                labelRect.anchorMin = Vector2.zero;
+                labelRect.anchorMax = Vector2.one;
+                labelRect.offsetMin = Vector2.zero;
+                labelRect.offsetMax = Vector2.zero;
+            }
+        }
+
+        _mobileLayoutButton.onClick.AddListener(OpenMobileLayoutEditor);
+        buttonObject.SetActive(false);
+    }
+
+    private void ConfigureBindingPageForPlatform()
+    {
+        bool isAndroid = Application.platform == RuntimePlatform.Android;
+        if (_bindingsScroll) _bindingsScroll.gameObject.SetActive(!isAndroid);
+        if (_resetAllButton) _resetAllButton.gameObject.SetActive(!isAndroid);
+        if (_mobileLayoutButton) _mobileLayoutButton.gameObject.SetActive(isAndroid);
+    }
+
+    private static void OpenMobileLayoutEditor()
+    {
+        MobileControlSystem mobileControls = MobileControlSystem.Instance;
+        if (mobileControls) mobileControls.OpenLayoutEditor();
+    }
+    private void BuildControlPage(Transform parent)
+    {
+        _controlSliders.Clear();
+        AddSensitivitySlider(parent, "大厅转视角灵敏度", AccountControlSensitivityKind.LobbyLook);
+        AddSensitivitySlider(parent, "大厅视角缩放灵敏度", AccountControlSensitivityKind.LobbyZoom);
+        AddSensitivitySlider(parent, "战斗第一人称视角灵敏度", AccountControlSensitivityKind.CombatFirstPersonLook);
+        AddSensitivitySlider(parent, "战斗第一人称瞄准视角灵敏度", AccountControlSensitivityKind.CombatFirstPersonAim);
+        AddSensitivitySlider(parent, "战斗第三人称视角灵敏度", AccountControlSensitivityKind.CombatThirdPersonLook);
+        AddSensitivitySlider(parent, "战斗第三人称瞄准视角灵敏度", AccountControlSensitivityKind.CombatThirdPersonAim);
+    }
+
+    private void AddSensitivitySlider(Transform parent, string label, AccountControlSensitivityKind kind)
+    {
+        GameObject row = new GameObject(label, typeof(RectTransform), typeof(LayoutElement));
+        row.transform.SetParent(parent, false);
+        row.GetComponent<LayoutElement>().preferredHeight = 56f;
+        TMP_Text text = CreateText(row.transform, label, 22f);
+        text.rectTransform.anchorMin = new Vector2(0f, 0f);
+        text.rectTransform.anchorMax = new Vector2(0.48f, 1f);
+        text.rectTransform.offsetMin = Vector2.zero;
+        text.rectTransform.offsetMax = Vector2.zero;
+        Slider slider = Instantiate(_masterSlider.gameObject, row.transform).GetComponent<Slider>();
+        slider.name = label + "滑条";
+        slider.onValueChanged.RemoveAllListeners();
+        slider.minValue = 0.25f;
+        slider.maxValue = 2.5f;
+        slider.wholeNumbers = false;
+        slider.value = AccountDataService.Current.GetControlSensitivity(kind);
+        slider.onValueChanged.AddListener(value => AccountDataService.Current.SetControlSensitivity(kind, value));
+        RectTransform sliderRect = slider.GetComponent<RectTransform>();
+        sliderRect.anchorMin = new Vector2(0.5f, 0.15f);
+        sliderRect.anchorMax = new Vector2(1f, 0.85f);
+        sliderRect.offsetMin = new Vector2(8f, 0f);
+        sliderRect.offsetMax = new Vector2(-8f, 0f);
+        _controlSliders.Add(slider);
+    }
+
+    private void BuildGamePage(Transform parent)
+    {
+        AddGameToggle(parent, "投掷物落点预览", "GunDemo.Game.ThrowPreview", false);
+        AddGameToggle(parent, "启用角色语音", "GunDemo.Game.CharacterVoice", true);
+        GameObject row = AddGameToggle(parent, "开火自动开镜", null, AccountDataService.Current.AutomaticAimOnFire);
+        row.GetComponent<Toggle>().onValueChanged.AddListener(value => AccountDataService.Current.SetAutomaticAimOnFire(value));
+    }
+
+    private GameObject AddGameToggle(Transform parent, string label, string preferenceKey, bool defaultValue)
+    {
+        GameObject row = new GameObject(label, typeof(RectTransform), typeof(LayoutElement), typeof(Toggle), typeof(Image));
+        row.transform.SetParent(parent, false);
+        row.GetComponent<LayoutElement>().preferredHeight = 58f;
+        Image background = row.GetComponent<Image>();
+        background.color = new Color32(48, 48, 50, 230);
+        Toggle toggle = row.GetComponent<Toggle>();
+        toggle.targetGraphic = background;
+        toggle.isOn = preferenceKey == null ? defaultValue : PlayerPrefs.GetInt(preferenceKey, defaultValue ? 1 : 0) != 0;
+        if (preferenceKey != null)
+            toggle.onValueChanged.AddListener(value => { PlayerPrefs.SetInt(preferenceKey, value ? 1 : 0); PlayerPrefs.Save(); });
+        TMP_Text text = CreateText(row.transform, label, 22f);
+        text.rectTransform.anchorMin = new Vector2(0f, 0f);
+        text.rectTransform.anchorMax = new Vector2(0.8f, 1f);
+        text.rectTransform.offsetMin = new Vector2(18f, 0f);
+        text.rectTransform.offsetMax = Vector2.zero;
+        GameObject checkObject = new GameObject("勾选", typeof(RectTransform), typeof(Image));
+        checkObject.transform.SetParent(row.transform, false);
+        RectTransform checkRect = checkObject.GetComponent<RectTransform>();
+        checkRect.anchorMin = new Vector2(0.88f, 0.24f);
+        checkRect.anchorMax = new Vector2(0.96f, 0.76f);
+        checkRect.offsetMin = Vector2.zero;
+        checkRect.offsetMax = Vector2.zero;
+        Image check = checkObject.GetComponent<Image>();
+        check.color = new Color32(242, 209, 112, 255);
+        toggle.graphic = check;
+        checkObject.SetActive(toggle.isOn);
+        toggle.onValueChanged.AddListener(value => checkObject.SetActive(value));
+        return row;
+    }
+
+    private static TMP_Text CreateText(Transform parent, string value, float size)
+    {
+        GameObject textObject = new GameObject("文字", typeof(RectTransform), typeof(TextMeshProUGUI));
+        textObject.transform.SetParent(parent, false);
+        TMP_Text text = textObject.GetComponent<TMP_Text>();
+        text.text = value;
+        text.fontSize = size;
+        text.color = Color.white;
+        text.alignment = TextAlignmentOptions.MidlineLeft;
+        return text;
     }
 
     private static void SetTabTextColor(Button button, bool selected)

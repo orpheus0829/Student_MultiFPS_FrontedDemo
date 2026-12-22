@@ -23,6 +23,7 @@ public class PlayerActionCtrl : MonoBehaviour
     private readonly HashSet<object> _gameplayInputBlockers = new HashSet<object>();
     private FirstPersonCameraCtrl _cameraCtrl;
     private bool _isFiring;
+    private bool _automaticAimActive;
     private bool _weaponActionBlockedAim;
     private bool _wasAirborne;
     private bool _isPunching;
@@ -254,6 +255,7 @@ public class PlayerActionCtrl : MonoBehaviour
         }
 
         _isFiring = false;
+        _automaticAimActive = false;
         _isPunching = false;
         _weaponActionBlockedAim = false;
         _wasAirborne = false;
@@ -354,6 +356,7 @@ public class PlayerActionCtrl : MonoBehaviour
         if (_weaponInventoryCtrl.IsBombSelected && command.Action == GJInputAction.Fire)
         {
             _isFiring = false;
+            ReleaseAutomaticAim();
             _weaponCombatCtrl.ReceiveFireInput(PlayerInputPhase.Canceled);
             CommandReceived?.Invoke(command);
             return;
@@ -371,6 +374,7 @@ public class PlayerActionCtrl : MonoBehaviour
             command.Phase == PlayerInputPhase.Canceled)
         {
             _isFiring = false;
+            ReleaseAutomaticAim();
             _weaponCombatCtrl.ReceiveFireInput(PlayerInputPhase.Canceled);
             if (!IsOperationLocked)
             {
@@ -417,6 +421,7 @@ public class PlayerActionCtrl : MonoBehaviour
     public void BeginThrowableAction()
     {
         _isFiring = false;
+        ReleaseAutomaticAim();
         _weaponCombatCtrl.ReceiveFireInput(PlayerInputPhase.Canceled);
         _weaponActionCtrl.CancelCurrentAction(WeaponActionCancelReason.Manual, true);
         _aimCtrl.BeginMeleeAction();
@@ -450,6 +455,7 @@ public class PlayerActionCtrl : MonoBehaviour
         }
 
         _isFiring = false;
+        ReleaseAutomaticAim();
         _weaponCombatCtrl.ReceiveFireInput(PlayerInputPhase.Canceled);
         _aimCtrl.ReceiveAimInput(PlayerInputPhase.Canceled);
         _moveCtrl.SetSprintInput(false);
@@ -541,11 +547,32 @@ public class PlayerActionCtrl : MonoBehaviour
         }
 
         _isFiring = true;
+        BeginAutomaticAim();
         if (_cameraCtrl && _cameraCtrl.IsThirdPerson)
         {
             _cameraCtrl.FaceAimDirection();
         }
         _weaponCombatCtrl.ReceiveFireInput(command.Phase);
+    }
+
+    private void BeginAutomaticAim()
+    {
+        if (!AccountDataService.Current.AutomaticAimOnFire || !_aimCtrl)
+        {
+            return;
+        }
+        _automaticAimActive = true;
+        _aimCtrl.ReceiveAimInput(PlayerInputPhase.Started);
+    }
+
+    private void ReleaseAutomaticAim()
+    {
+        if (!_automaticAimActive || !_aimCtrl)
+        {
+            return;
+        }
+        _automaticAimActive = false;
+        _aimCtrl.ReceiveAimInput(PlayerInputPhase.Canceled);
     }
 
     private void HandleReloadCommand(PlayerInputCommand command)
@@ -620,6 +647,7 @@ public class PlayerActionCtrl : MonoBehaviour
         }
 
         _isFiring = false;
+        ReleaseAutomaticAim();
         _weaponCombatCtrl.ReceiveFireInput(PlayerInputPhase.Canceled);
         _moveCtrl.SetSprintInput(false);
         _aimCtrl.StopAim();
@@ -630,6 +658,7 @@ public class PlayerActionCtrl : MonoBehaviour
     {
         _meleeCombatCtrl?.CancelPunch();
         _isFiring = false;
+        ReleaseAutomaticAim();
         _weaponCombatCtrl.ReceiveFireInput(PlayerInputPhase.Canceled);
         _aimCtrl.CancelForVault();
         _weaponActionCtrl.CancelForVault();
@@ -725,6 +754,7 @@ public class PlayerActionCtrl : MonoBehaviour
     {
         _isPunching = true;
         _isFiring = false;
+        ReleaseAutomaticAim();
         _weaponCombatCtrl.ReceiveFireInput(PlayerInputPhase.Canceled);
 
         WeaponActionDefinition currentAction = _weaponActionCtrl.CurrentAction;

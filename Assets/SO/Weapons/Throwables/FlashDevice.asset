@@ -28,7 +28,7 @@ MonoBehaviour:
   _warningIconResourceId: ui.throwable.flash.warning
   _fuseDuration: 1.5
   _damage: 0
-  _effectRadius: 14
+  _effectRadius: 30
   _statusDuration: 1.5
   _elasticity: 0.08
   _audio:

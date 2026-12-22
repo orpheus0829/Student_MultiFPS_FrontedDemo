@@ -5,6 +5,17 @@ using System.Security.Cryptography;
 using System.Text;
 using UnityEngine;
 
+public enum AccountControlSensitivityKind
+{
+    LobbyLook = 0,
+    LobbyZoom = 1,
+    CombatFirstPersonLook = 2,
+    CombatFirstPersonAim = 3,
+    CombatThirdPersonLook = 4,
+    CombatThirdPersonAim = 5
+}
+
+
 public interface IAccountDataStorage
 {
     bool TryRead(string accountId, out string json);
@@ -110,6 +121,13 @@ public sealed class AccountPreferencesData
     public List<AccountInputActivationData> ActivationModes =
         new List<AccountInputActivationData>();
     public float[] Volumes;
+    public bool AutomaticAimOnFire;
+    public float LobbyLookSensitivity = 1f;
+    public float LobbyZoomSensitivity = 1f;
+    public float CombatFirstPersonLookSensitivity = 1f;
+    public float CombatFirstPersonAimSensitivity = 1f;
+    public float CombatThirdPersonLookSensitivity = 1f;
+    public float CombatThirdPersonAimSensitivity = 1f;
 }
 
 [Serializable]
@@ -167,6 +185,7 @@ public sealed class AccountDataService
         }
     }
     public AccountPreferencesData Preferences { get { return Clone(_data.Preferences); } }
+    public bool AutomaticAimOnFire { get { return _data.Preferences != null && _data.Preferences.AutomaticAimOnFire; } }
     public AccountRangeData ShootingRange { get { return Clone(_data.ShootingRange); } }
     public PlayerLoadoutProfile Loadout { get { return Clone(_data.Loadout); } }
     public AccountAccessoryData Accessories { get { return _data.Accessories.Clone(); } }
@@ -556,6 +575,49 @@ public sealed class AccountDataService
             next.Preferences.Volumes = values;
         }
         next.Preferences.Volumes[index] = Mathf.Clamp01(volume);
+        return CommitDocument(next);
+    }
+
+    public float GetControlSensitivity(AccountControlSensitivityKind kind)
+    {
+        AccountPreferencesData preferences = _data.Preferences;
+        float value;
+        switch (kind)
+        {
+            case AccountControlSensitivityKind.LobbyLook: value = preferences.LobbyLookSensitivity; break;
+            case AccountControlSensitivityKind.LobbyZoom: value = preferences.LobbyZoomSensitivity; break;
+            case AccountControlSensitivityKind.CombatFirstPersonLook: value = preferences.CombatFirstPersonLookSensitivity; break;
+            case AccountControlSensitivityKind.CombatFirstPersonAim: value = preferences.CombatFirstPersonAimSensitivity; break;
+            case AccountControlSensitivityKind.CombatThirdPersonLook: value = preferences.CombatThirdPersonLookSensitivity; break;
+            case AccountControlSensitivityKind.CombatThirdPersonAim: value = preferences.CombatThirdPersonAimSensitivity; break;
+            default: value = 1f; break;
+        }
+        return value > 0f && !float.IsNaN(value) && !float.IsInfinity(value) ? value : 1f;
+    }
+
+    public bool SetControlSensitivity(AccountControlSensitivityKind kind, float value)
+    {
+        if (!_canSave || float.IsNaN(value) || float.IsInfinity(value)) return false;
+        AccountDataDocument next = Clone(_data);
+        float normalized = Mathf.Clamp(value, 0.25f, 2.5f);
+        switch (kind)
+        {
+            case AccountControlSensitivityKind.LobbyLook: next.Preferences.LobbyLookSensitivity = normalized; break;
+            case AccountControlSensitivityKind.LobbyZoom: next.Preferences.LobbyZoomSensitivity = normalized; break;
+            case AccountControlSensitivityKind.CombatFirstPersonLook: next.Preferences.CombatFirstPersonLookSensitivity = normalized; break;
+            case AccountControlSensitivityKind.CombatFirstPersonAim: next.Preferences.CombatFirstPersonAimSensitivity = normalized; break;
+            case AccountControlSensitivityKind.CombatThirdPersonLook: next.Preferences.CombatThirdPersonLookSensitivity = normalized; break;
+            case AccountControlSensitivityKind.CombatThirdPersonAim: next.Preferences.CombatThirdPersonAimSensitivity = normalized; break;
+            default: return false;
+        }
+        return CommitDocument(next);
+    }
+
+    public bool SetAutomaticAimOnFire(bool enabled)
+    {
+        if (!_canSave) return false;
+        AccountDataDocument next = Clone(_data);
+        next.Preferences.AutomaticAimOnFire = enabled;
         return CommitDocument(next);
     }
 
