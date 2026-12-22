@@ -88,6 +88,7 @@ public sealed class ReplayVideoRecorder : MonoBehaviour
                 _writer.Dispose();
                 _writer = null;
                 File.Move(_temporaryPath, _outputPath);
+                ReplayVideoExportSettings.PublishDownloadedVideo(_outputPath);
                 Debug.Log("回放视频已保存：" + _outputPath, this);
             }
         }
@@ -285,6 +286,24 @@ internal sealed class ReplayAudioCapture : MonoBehaviour
 public static class ReplayVideoExportSettings
 {
     private const string DirectoryPreference = "GunDemo.Replays.VideoDirectory";
+    private const string AndroidExportMoviesPreference = "GunDemo.Replays.AndroidExportMovies";
+    private const string AndroidMediaUriPrefix = "GunDemo.Replays.AndroidMediaUri.";
+    private const string MoviesFolderName = "Fading Zone";
+
+    public static bool IsAndroidPlatform
+    {
+        get { return Application.platform == RuntimePlatform.Android; }
+    }
+
+    public static bool AndroidExportMovies
+    {
+        get { return PlayerPrefs.GetInt(AndroidExportMoviesPreference, 1) != 0; }
+        set
+        {
+            PlayerPrefs.SetInt(AndroidExportMoviesPreference, value ? 1 : 0);
+            PlayerPrefs.Save();
+        }
+    }
 
     public static string DownloadDirectory
     {
@@ -292,9 +311,79 @@ public static class ReplayVideoExportSettings
         {
             string saved = PlayerPrefs.GetString(DirectoryPreference, string.Empty);
             if (!string.IsNullOrWhiteSpace(saved)) return saved;
+            if (IsAndroidPlatform)
+                return Path.Combine(Application.persistentDataPath, "ReplayVideos");
             string videos = Environment.GetFolderPath(Environment.SpecialFolder.MyVideos);
             return Path.Combine(string.IsNullOrWhiteSpace(videos)
-                ? Application.persistentDataPath : videos, "Fading Zone");
+                ? Application.persistentDataPath : videos, MoviesFolderName);
+        }
+    }
+
+    public static string AndroidPublicMoviesDirectory
+    {
+        get
+        {
+            if (!IsAndroidPlatform) return string.Empty;
+            try
+            {
+                using (AndroidJavaClass environment = new AndroidJavaClass("android.os.Environment"))
+                using (AndroidJavaObject directory = environment.CallStatic<AndroidJavaObject>(
+                    "getExternalStoragePublicDirectory", "Movies"))
+                {
+                    if (directory != null)
+                    {
+                        string path = directory.Call<string>("getAbsolutePath");
+                        if (!string.IsNullOrWhiteSpace(path)) return path;
+                    }
+                }
+            }
+            catch (Exception exception)
+            {
+                Debug.LogWarning("读取安卓公共影片目录失败：" + exception.Message);
+            }
+            return Path.Combine(Application.persistentDataPath, "Movies");
+        }
+    }
+
+    public static string AndroidMoviesDirectory
+    {
+        get { return Path.Combine(AndroidPublicMoviesDirectory, MoviesFolderName); }
+    }
+
+    public static bool AndroidMoviesExportAvailable
+    {
+        get
+        {
+            if (!IsAndroidPlatform) return false;
+            if (GetAndroidSdkVersion() >= 29) return true;
+            return IsPublicMoviesDirectoryWritable();
+        }
+    }
+
+    private static bool IsPublicMoviesDirectoryWritable()
+    {
+        try
+        {
+            string directory = AndroidMoviesDirectory;
+            Directory.CreateDirectory(directory);
+            string probe = Path.Combine(directory, ".gundemo_write_probe");
+            File.WriteAllText(probe, string.Empty);
+            File.Delete(probe);
+            return true;
+        }
+        catch (Exception)
+        {
+            return false;
+        }
+    }
+
+    public static string DownloadLocationDisplay
+    {
+        get
+        {
+            if (IsAndroidPlatform && AndroidExportMovies && AndroidMoviesExportAvailable)
+                return AndroidMoviesDirectory;
+            return DownloadDirectory;
         }
     }
 
@@ -328,12 +417,24 @@ public static class ReplayVideoExportSettings
             UseShellExecute = true
         });
 #else
+        if (IsAndroidPlatform)
+        {
+            TryOpenAndroidVideo(fullPath);
+            return;
+        }
         Application.OpenURL(new Uri(Path.GetDirectoryName(fullPath)).AbsoluteUri);
 #endif
     }
 
     public static bool ChooseDownloadDirectory()
     {
+        return ChooseDownloadDirectory(null);
+    }
+
+    public static bool ChooseDownloadDirectory(Action onChanged)
+    {
+        if (IsAndroidPlatform)
+            return ReplayLocationPickerUI.Open(onChanged);
         string selected = string.Empty;
 #if UNITY_EDITOR
         selected = UnityEditor.EditorUtility.OpenFolderPanel("选择回放视频下载地址", DownloadDirectory, string.Empty);
@@ -358,7 +459,142 @@ public static class ReplayVideoExportSettings
         Directory.CreateDirectory(selected);
         PlayerPrefs.SetString(DirectoryPreference, Path.GetFullPath(selected));
         PlayerPrefs.Save();
+        onChanged?.Invoke();
         return true;
+    }
+
+    public static string PublishDownloadedVideo(string videoPath)
+    {
+        if (!IsAndroidPlatform || !AndroidExportMovies || !AndroidMoviesExportAvailable ||
+            string.IsNullOrWhiteSpace(videoPath) || !File.Exists(videoPath))
+            return string.Empty;
+        try
+        {
+            if (GetAndroidSdkVersion() >= 29) return PublishVideoToMediaStore(videoPath);
+            return PublishVideoToLegacyMovies(videoPath);
+        }
+        catch (Exception exception)
+        {
+            Debug.LogWarning("导出回放到系统影片目录失败：" + exception.Message);
+            return string.Empty;
+        }
+    }
+
+    private static int GetAndroidSdkVersion()
+    {
+        try
+        {
+            using (AndroidJavaClass version = new AndroidJavaClass("android.os.Build$VERSION"))
+                return version.GetStatic<int>("SDK_INT");
+        }
+        catch (Exception)
+        {
+            return 0;
+        }
+    }
+
+    private static AndroidJavaObject GetAndroidActivity()
+    {
+        using (AndroidJavaClass player = new AndroidJavaClass("com.unity3d.player.UnityPlayer"))
+            return player.GetStatic<AndroidJavaObject>("currentActivity");
+    }
+
+    private static string PublishVideoToMediaStore(string videoPath)
+    {
+        AndroidJavaObject activity = GetAndroidActivity();
+        if (activity == null) return string.Empty;
+        string fileName = Path.GetFileName(videoPath);
+        AndroidJavaObject resolver = null;
+        AndroidJavaObject collection = null;
+        AndroidJavaObject values = null;
+        AndroidJavaObject uri = null;
+        AndroidJavaObject output = null;
+        AndroidJavaObject input = null;
+        try
+        {
+            resolver = activity.Call<AndroidJavaObject>("getContentResolver");
+            using (AndroidJavaClass media = new AndroidJavaClass("android.provider.MediaStore$Video$Media"))
+                collection = media.GetStatic<AndroidJavaObject>("EXTERNAL_CONTENT_URI");
+            values = new AndroidJavaObject("android.content.ContentValues");
+            values.Call("put", "DISPLAY_NAME", fileName);
+            values.Call("put", "MIME_TYPE", "video/x-msvideo");
+            values.Call("put", "RELATIVE_PATH", "Movies/" + MoviesFolderName);
+            uri = resolver.Call<AndroidJavaObject>("insert", collection, values);
+            if (uri == null) return string.Empty;
+            output = resolver.Call<AndroidJavaObject>("openOutputStream", uri);
+            if (output == null)
+            {
+                resolver.Call<int>("delete", uri, null, null);
+                return string.Empty;
+            }
+            input = new AndroidJavaObject("java.io.FileInputStream", videoPath);
+            using (AndroidJavaClass fileUtils = new AndroidJavaClass("android.os.FileUtils"))
+                fileUtils.CallStatic("copy", input, output);
+            output.Call("flush");
+            output.Call("close");
+            output.Dispose();
+            output = null;
+            string uriText = uri.Call<string>("toString");
+            if (!string.IsNullOrWhiteSpace(uriText))
+            {
+                PlayerPrefs.SetString(AndroidMediaUriPrefix + fileName, uriText);
+                PlayerPrefs.Save();
+            }
+            return uriText ?? string.Empty;
+        }
+        finally
+        {
+            if (input != null) input.Dispose();
+            if (output != null) output.Dispose();
+            if (uri != null) uri.Dispose();
+            if (values != null) values.Dispose();
+            if (collection != null) collection.Dispose();
+            if (resolver != null) resolver.Dispose();
+            activity.Dispose();
+        }
+    }
+
+    private static string PublishVideoToLegacyMovies(string videoPath)
+    {
+        string directory = Path.Combine(AndroidPublicMoviesDirectory, MoviesFolderName);
+        Directory.CreateDirectory(directory);
+        string destination = Path.Combine(directory, Path.GetFileName(videoPath));
+        if (File.Exists(destination)) File.Delete(destination);
+        File.Copy(videoPath, destination, true);
+        return destination;
+    }
+
+    private static bool TryOpenAndroidVideo(string videoPath)
+    {
+        try
+        {
+            string fileName = Path.GetFileName(videoPath);
+            string uriText = PlayerPrefs.GetString(AndroidMediaUriPrefix + fileName, string.Empty);
+            if (string.IsNullOrWhiteSpace(uriText)) return false;
+            AndroidJavaObject activity = GetAndroidActivity();
+            if (activity == null) return false;
+            try
+            {
+                using (AndroidJavaClass uriClass = new AndroidJavaClass("android.net.Uri"))
+                using (AndroidJavaObject uri = uriClass.CallStatic<AndroidJavaObject>("parse", uriText))
+                using (AndroidJavaObject intent = new AndroidJavaObject("android.content.Intent", "android.intent.action.VIEW"))
+                {
+                    intent.Call<AndroidJavaObject>("setDataAndType", uri, "video/x-msvideo");
+                    intent.Call<AndroidJavaObject>("addFlags", 0x10000000 | 0x00000001 | 0x00000040);
+                    activity.Call("startActivity", intent);
+                }
+            }
+            finally
+            {
+                activity.Dispose();
+            }
+            return true;
+        }
+        catch (Exception exception)
+        {
+            Debug.LogWarning("打开安卓回放视频失败：" + exception.Message);
+            return false;
+        }
     }
 
 #if UNITY_STANDALONE_WIN && !UNITY_EDITOR

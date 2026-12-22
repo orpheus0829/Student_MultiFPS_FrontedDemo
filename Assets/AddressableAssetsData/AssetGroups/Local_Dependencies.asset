@@ -11751,6 +11751,30 @@ MonoBehaviour:
     m_SerializedLabels:
     - bundle.ui
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 11fb52d3064c4bd88ed4a52683a8d878
+    m_Address: asset.png.11fb52d3064c4bd88ed4a52683a8d878
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - bundle.ui
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 12e26e54e8ee456f827500a7de959c52
+    m_Address: asset.png.12e26e54e8ee456f827500a7de959c52
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - bundle.ui
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 2e255971e5b840be966175efa0d84fdd
+    m_Address: asset.png.2e255971e5b840be966175efa0d84fdd
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - bundle.ui
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: e99d7c38ec774af2ad4f9b08b1449a59
+    m_Address: asset.png.e99d7c38ec774af2ad4f9b08b1449a59
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - bundle.ui
+    FlaggedDuringContentUpdateRestriction: 0
   m_ReadOnly: 0
   m_Settings: {fileID: 11400000, guid: 06debe68969ca7c418c169a0a1ed168b, type: 2}
   m_SchemaSet:

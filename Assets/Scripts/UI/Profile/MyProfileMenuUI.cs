@@ -1443,8 +1443,7 @@ public sealed class MyProfileMenuUI : MonoBehaviour
         {
             try
             {
-                ReplayVideoExportSettings.ChooseDownloadDirectory();
-                RefreshReplayDownloadPath();
+                ReplayVideoExportSettings.ChooseDownloadDirectory(RefreshReplayDownloadPath);
             }
             catch (Exception exception)
             {
@@ -1548,7 +1547,12 @@ public sealed class MyProfileMenuUI : MonoBehaviour
 
     private void RefreshReplayDownloadPath()
     {
-        SetText(_replayDownloadPathText, ReplayVideoExportSettings.DownloadDirectory);
+        SetText(_replayDownloadPathText, ReplayVideoExportSettings.DownloadLocationDisplay);
+        if (ReplayVideoExportSettings.IsAndroidPlatform && _replayDownloadFolderButton)
+        {
+            TMP_Text label = _replayDownloadFolderButton.GetComponentInChildren<TMP_Text>(true);
+            if (label && label.text != "修改位置") label.text = "修改位置";
+        }
     }
 
     private bool TryGetSelectedReplay(out AccountReplayRecord record)

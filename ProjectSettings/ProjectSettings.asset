@@ -12,7 +12,7 @@ PlayerSettings:
   targetDevice: 2
   useOnDemandResources: 0
   accelerometerFrequency: 60
-  companyName: DefaultCompany
+  companyName: "\u81FE\u65E5\u4E0D\u518D"
   productName: Fading_Zone
   defaultCursor: {fileID: 0}
   cursorHotspot: {x: 0, y: 0}
