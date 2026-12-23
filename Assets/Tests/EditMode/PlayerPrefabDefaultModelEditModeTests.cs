@@ -1,6 +1,5 @@
 using System;
 using System.IO;
-using System.Reflection;
 using NUnit.Framework;
 using UnityEditor;
 using UnityEngine;
@@ -10,12 +9,25 @@ namespace GunDemo.Tests
     public sealed class PlayerPrefabDefaultModelEditModeTests
     {
         private const string PlayerPrefabPath = "Assets/Prefabs/Characters/Player.prefab";
-        private const string PlayerPrefabFileRelativePath = "Prefabs/Characters/Player.prefab";
         private const string AiPrefabPath = "Assets/Prefabs/Characters/IdleAIPlayer.prefab";
         private const string DefaultModelId = "character.anbi";
-        private const string StoreSourcePath = "Scripts/Player/Editor/CombatDebugDefaultModelStore.cs";
-        private const string ApplierSourcePath = "Scripts/Player/Editor/CombatDebugDefaultModelApplier.cs";
         private const string WindowSourcePath = "Scripts/Player/Editor/CombatDebugWindow.cs";
+        private const string LauncherSourcePath = "Scripts/Match/Editor/MatchDebugLauncher.cs";
+
+        private static readonly string[] ForbiddenDebugWriteTokens =
+        {
+            "EditorPrefs",
+            "PlayerPrefs",
+            "SerializedObject",
+            "PrefabUtility",
+            "SaveAssets",
+            "CreateAsset",
+            "SetDirty",
+            "ApplyModifiedProperties",
+            "Undo.RecordObject",
+            "File.Write",
+            "CombatDebugDefaultModel"
+        };
 
         private static readonly string ResultLogPath = Path.GetFullPath(
             Path.Combine(Application.dataPath, "..", "Temp", "AgentReports",
@@ -51,95 +63,29 @@ namespace GunDemo.Tests
         }
 
         [Test]
-        public void Store_RoundTripsThroughEditorPrefsOnly()
-        {
-            Type storeType = RequireStoreType();
-            string original = (string)InvokeStore(storeType, "Load", null);
-            try
-            {
-                InvokeStore(storeType, "Save", new object[] { "character.zhuyuan" });
-                Assert.That((string)InvokeStore(storeType, "Load", null),
-                    Is.EqualTo("character.zhuyuan"), "Save 后 Load 未取回写入值");
-                InvokeStore(storeType, "Save", new object[] { string.Empty });
-                Assert.That((string)InvokeStore(storeType, "Load", null), Is.Empty,
-                    "Save 空串后应视为未设置");
-                InvokeStore(storeType, "Clear", null);
-                Assert.That((string)InvokeStore(storeType, "Load", null), Is.Empty,
-                    "Clear 后应视为未设置");
-            }
-            finally
-            {
-                InvokeStore(storeType, "Save", new object[] { original });
-            }
-        }
-
-        [Test]
-        public void Store_DoesNotTouchAssets()
-        {
-            string path = FullPath(PlayerPrefabFileRelativePath);
-            byte[] before = File.ReadAllBytes(path);
-            Type storeType = RequireStoreType();
-            string original = (string)InvokeStore(storeType, "Load", null);
-            try
-            {
-                InvokeStore(storeType, "Save", new object[] { "character.zhuyuan" });
-                InvokeStore(storeType, "Load", null);
-                InvokeStore(storeType, "Save", new object[] { string.Empty });
-                InvokeStore(storeType, "Clear", null);
-            }
-            finally
-            {
-                InvokeStore(storeType, "Save", new object[] { original });
-            }
-
-            byte[] after = File.ReadAllBytes(path);
-            Assert.That(after, Is.EqualTo(before),
-                "默认角色存取循环改动了 Player.prefab 文件字节");
-        }
-
-        [Test]
-        public void Store_SourceHasNoAssetWriteCalls()
-        {
-            string source = ReadSource(StoreSourcePath);
-            AssertSourceExcludes(source, StoreSourcePath, new string[]
-            {
-                "AssetDatabase", "SerializedObject", "PrefabUtility",
-                "SaveAssets", "SetDirty", "EditorUtility"
-            });
-        }
-
-        [Test]
-        public void Applier_SourceHasNoAssetWriteCalls()
-        {
-            string source = ReadSource(ApplierSourcePath);
-            AssertSourceExcludes(source, ApplierSourcePath, new string[]
-            {
-                "AssetDatabase", "SerializedObject", "PrefabUtility",
-                "SaveAssets", "SetDirty"
-            });
-        }
-
-        [Test]
-        public void Migrate_HasPlayModeGuard()
+        public void CombatDebugWindow_DoesNotWritePersistentStateOrPrefs()
         {
             string source = ReadSource(WindowSourcePath);
-            int signature = source.IndexOf(
-                "MigrateDebugDefaultModel()", StringComparison.Ordinal);
-            Assert.That(signature, Is.GreaterThanOrEqualTo(0),
-                "CombatDebugWindow 里找不到 MigrateDebugDefaultModel");
-            int bodyEnd = source.IndexOf(
-                "private static", signature + 40, StringComparison.Ordinal);
-            string body = bodyEnd > signature
-                ? source.Substring(signature, bodyEnd - signature)
-                : source.Substring(signature);
-            int guard = body.IndexOf("EditorApplication.isPlaying", StringComparison.Ordinal);
-            int assetWrite = body.IndexOf("AssetDatabase", StringComparison.Ordinal);
-            Assert.That(guard, Is.GreaterThanOrEqualTo(0),
-                "迁移菜单缺少 Play Mode 防护");
-            Assert.That(assetWrite, Is.GreaterThan(guard),
-                "Play Mode 防护必须写在迁移方法开头、任何资产写入之前");
-            Assert.That(body.IndexOf("Play Mode 中禁止执行迁移", StringComparison.Ordinal),
-                Is.GreaterThanOrEqualTo(0), "迁移菜单的 Play Mode 报错文案缺失");
+            AssertSourceExcludes(source, WindowSourcePath, ForbiddenDebugWriteTokens);
+        }
+
+        [Test]
+        public void MatchDebugLauncher_DoesNotWritePersistentStateOrPrefs()
+        {
+            string source = ReadSource(LauncherSourcePath);
+            AssertSourceExcludes(source, LauncherSourcePath, ForbiddenDebugWriteTokens);
+        }
+
+        [Test]
+        public void CombatDebugWindow_UsesOneWayRuntimeLookupOnly()
+        {
+            string source = ReadSource(WindowSourcePath);
+            Assert.That(source.IndexOf("FindObjectsByType", StringComparison.Ordinal),
+                Is.GreaterThanOrEqualTo(0), "战斗调试窗口应通过 FindObjectsByType 单向查找运行实例");
+            Assert.That(source.IndexOf("MatchManager.Current", StringComparison.Ordinal),
+                Is.GreaterThanOrEqualTo(0), "战斗调试窗口应通过 MatchManager.Current 读取当前对局");
+            Assert.That(source.IndexOf("EditorApplication.playModeStateChanged", StringComparison.Ordinal),
+                Is.GreaterThanOrEqualTo(0), "战斗调试窗口应在 Play Mode 切换时刷新");
         }
 
         private static void AssertPrefabInitialModelId(string prefabPath)
@@ -158,29 +104,11 @@ namespace GunDemo.Tests
                 "，不是 " + DefaultModelId);
         }
 
-        private static Type RequireStoreType()
-        {
-            Type storeType = Type.GetType(
-                "CombatDebugDefaultModelStore, Assembly-CSharp-Editor");
-            Assert.That(storeType, Is.Not.Null, "缺少 CombatDebugDefaultModelStore");
-            return storeType;
-        }
-
-        private static object InvokeStore(Type storeType, string methodName, object[] arguments)
-        {
-            MethodInfo method = storeType.GetMethod(
-                methodName, BindingFlags.Public | BindingFlags.Static);
-            Assert.That(method, Is.Not.Null,
-                "CombatDebugDefaultModelStore 缺少 " + methodName);
-            return method.Invoke(null, arguments);
-        }
-
         private static string ReadSource(string relativePath)
         {
             string path = FullPath(relativePath);
             Assert.That(File.Exists(path), Is.True, path + " 不存在");
-            string source = File.ReadAllText(path);
-            return source;
+            return File.ReadAllText(path);
         }
 
         private static string FullPath(string assetRelativePath)

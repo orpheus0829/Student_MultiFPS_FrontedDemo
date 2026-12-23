@@ -2,16 +2,30 @@ using System;
 using System.Collections.Generic;
 using UnityEditor;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 public sealed class CombatDebugWindow : EditorWindow
 {
+    private enum DebugTab
+    {
+        Match,
+        Player,
+        Performance,
+        Tools
+    }
+
     private const string AiPrefabId = "character.ai_player.prefab";
     private const string PostGameStagePrefabId = "match.post_game.stage";
+    private static readonly string[] TabLabels = { "对局", "玩家", "性能", "工具" };
     private static readonly List<GameObject> SpawnedAi = new List<GameObject>();
+    private DebugTab _tab;
+    private int _modeIndex;
+    private bool _healthRecoveryEnabled = true;
     private int _selectedModelIndex;
     private string _switchMessage;
     private float _selfDamagePercent = 30f;
     private Vector2 _scrollPosition;
+    private double _nextRepaintTime;
 
     [MenuItem("工具/Gun Demo/战斗调试")]
     private static void OpenWindow()
@@ -19,28 +33,396 @@ public sealed class CombatDebugWindow : EditorWindow
         GetWindow<CombatDebugWindow>("战斗调试");
     }
 
-    [MenuItem("工具/Gun Demo/对局/全场最佳热度数据")]
-    private static void SelectHighlightHeatData()
+    private void OnEnable()
     {
-        MatchHighlightHeatData data = AssetDatabase.LoadAssetAtPath<MatchHighlightHeatData>(
-            MatchHighlightHeatData.AssetPath);
-        Selection.activeObject = data;
-        EditorGUIUtility.PingObject(data);
+        EditorApplication.playModeStateChanged += HandlePlayModeStateChanged;
+        EditorApplication.update += TickRepaint;
+    }
+
+    private void OnDisable()
+    {
+        EditorApplication.playModeStateChanged -= HandlePlayModeStateChanged;
+        EditorApplication.update -= TickRepaint;
+    }
+
+    private void HandlePlayModeStateChanged(PlayModeStateChange state)
+    {
+        Repaint();
+    }
+
+    private void TickRepaint()
+    {
+        if (!EditorApplication.isPlaying)
+        {
+            return;
+        }
+
+        if (EditorApplication.timeSinceStartup < _nextRepaintTime)
+        {
+            return;
+        }
+
+        _nextRepaintTime = EditorApplication.timeSinceStartup + 0.25;
+        Repaint();
     }
 
     private void OnGUI()
     {
+        DrawStatusBanner();
+        _tab = (DebugTab)GUILayout.Toolbar((int)_tab, TabLabels);
+        EditorGUILayout.Space(4f);
         _scrollPosition = EditorGUILayout.BeginScrollView(_scrollPosition);
-        DrawDefaultModelSelection();
+        switch (_tab)
+        {
+            case DebugTab.Match:
+                DrawMatchTab();
+                break;
+            case DebugTab.Player:
+                DrawPlayerTab();
+                break;
+            case DebugTab.Performance:
+                DrawPerformanceTab();
+                break;
+            case DebugTab.Tools:
+                DrawToolsTab();
+                break;
+        }
+
+        EditorGUILayout.EndScrollView();
+    }
+
+    private static void DrawStatusBanner()
+    {
+        string sceneName = SceneManager.GetActiveScene().name;
+        string stateLine = EditorApplication.isPlaying
+            ? "Play Mode：调试按钮只作用于当前运行实例，不写入 Prefab、ScriptableObject、场景或存档。"
+            : "Edit Mode：运行类按钮已禁用，进入 Play Mode 后可在当前场景直接调试。";
+        EditorGUILayout.HelpBox("当前场景：" + sceneName + "\n" + stateLine, MessageType.Info);
+    }
+
+    private void DrawMatchTab()
+    {
+        DrawMatchStatus();
+        EditorGUILayout.Space(6f);
+        DrawMatchLaunchControls();
+        EditorGUILayout.Space(6f);
+        DrawPostGameControls();
+    }
+
+    private static void DrawMatchStatus()
+    {
+        EditorGUILayout.LabelField("对局状态", EditorStyles.boldLabel);
+        EditorGUILayout.BeginVertical(EditorStyles.helpBox);
+        MatchManager match = MatchManager.Current;
+        if (!match || match.State == MatchState.Idle)
+        {
+            EditorGUILayout.LabelField("当前对局", "未开始（Idle）");
+            EditorGUILayout.EndVertical();
+            return;
+        }
+
+        string modeName = match.Config != null && match.Config.Mode
+            ? match.Config.Mode.DisplayName
+            : "未知模式";
+        EditorGUILayout.LabelField("模式 / 状态", modeName + " / " + match.State);
+        EditorGUILayout.LabelField("回合进度", (match.RoundIndex + 1) + " / " + match.TotalRoundCount);
+        EditorGUILayout.LabelField("名册人数", match.Roster.Count.ToString());
+        EditorGUILayout.LabelField(
+            "击杀比分",
+            match.GetFriendlyTeamScore() + " : " + match.GetHostileTeamScore());
+        EditorGUILayout.LabelField(
+            "回合胜场",
+            match.GetFriendlyTeamRoundWins() + " : " + match.GetHostileTeamRoundWins());
+        if (match.HasRoundTimeLimit)
+        {
+            EditorGUILayout.LabelField(
+                "剩余时间",
+                Mathf.Max(0f, match.RoundTimeRemaining).ToString("0.0") + " 秒");
+        }
+        EditorGUILayout.LabelField(
+            "全场最佳候选",
+            match.BestHighlight != null
+                ? match.BestHighlight.PlayerName
+                : "尚无有效击杀（结束时会跳过历史回放）");
+        EditorGUILayout.EndVertical();
+    }
+
+    private void DrawMatchLaunchControls()
+    {
+        EditorGUILayout.LabelField("模式与开局", EditorStyles.boldLabel);
+        EditorGUILayout.BeginVertical(EditorStyles.helpBox);
+        _modeIndex = EditorGUILayout.Popup("模式", _modeIndex, MatchDebugLauncher.ModeNames);
+        bool isBombMode = _modeIndex == (int)ModeKind.Bomb;
+        using (new EditorGUI.DisabledScope(isBombMode))
+        {
+            bool displayedRecovery = EditorGUILayout.Toggle(
+                "呼吸回血",
+                !isBombMode && _healthRecoveryEnabled);
+            if (!isBombMode)
+            {
+                _healthRecoveryEnabled = displayedRecovery;
+            }
+        }
+        if (isBombMode)
+        {
+            EditorGUILayout.HelpBox("赏金爆破固定禁用呼吸回血。", MessageType.None);
+        }
+
+        MatchManager match = MatchManager.Current;
+        bool matchActive = IsMatchActive(match);
+        using (new EditorGUI.DisabledScope(!EditorApplication.isPlaying || matchActive))
+        {
+            if (GUILayout.Button("开始对局", GUILayout.Height(30f)))
+            {
+                MatchDebugLauncher.StartBuiltinMatch(
+                    _modeIndex,
+                    !isBombMode && _healthRecoveryEnabled);
+            }
+        }
+
+        using (new EditorGUI.DisabledScope(!EditorApplication.isPlaying || !matchActive))
+        {
+            EditorGUILayout.BeginHorizontal();
+            if (GUILayout.Button("下一回合", GUILayout.Height(26f)))
+            {
+                MatchManager.Instance.BeginRound();
+            }
+            if (GUILayout.Button("停止对局", GUILayout.Height(26f)))
+            {
+                MatchManager.Instance.StopMatch();
+            }
+            EditorGUILayout.EndHorizontal();
+        }
+
+        EditorGUILayout.HelpBox(
+            "场景直接 Play 仍保持 Idle 空名册，只有点击“开始对局”才会启动对局。",
+            MessageType.None);
+        EditorGUILayout.EndVertical();
+    }
+
+    private static void DrawPostGameControls()
+    {
+        EditorGUILayout.LabelField("赛后与全场最佳", EditorStyles.boldLabel);
+        EditorGUILayout.BeginVertical(EditorStyles.helpBox);
+        MatchManager match = MatchManager.Current;
+        using (new EditorGUI.DisabledScope(!EditorApplication.isPlaying || !IsMatchActive(match)))
+        {
+            if (GUILayout.Button("瞬间结束比赛", GUILayout.Height(26f)))
+            {
+                FinishMatchImmediately();
+            }
+        }
         if (GUILayout.Button("打开全场最佳热度数据", GUILayout.ExpandWidth(false)))
         {
             SelectHighlightHeatData();
         }
-        GUILayout.Space(8f);
-        GUILayout.Label("性能监测", EditorStyles.boldLabel);
+        EditorGUILayout.HelpBox(
+            "按本地玩家所属队伍作为胜方并走正式赛后流程。若地图尚未放置“赛后展示点”，调试窗口会加载真实赛后展示 Prefab；先完成一次有效击杀即可同时查看全场最佳历史回放。",
+            MessageType.None);
+        EditorGUILayout.EndVertical();
+    }
+
+    private void DrawPlayerTab()
+    {
+        PlayerInputCtrl localPlayer = FindLocalPlayer();
+        DrawLocalPlayerStatus(localPlayer);
+        EditorGUILayout.Space(6f);
+        DrawModelControls(localPlayer);
+        EditorGUILayout.Space(6f);
+        DrawHealthControls();
+        EditorGUILayout.Space(6f);
+        DrawAiControls();
+        EditorGUILayout.Space(6f);
+        DrawVoiceControls();
+    }
+
+    private static void DrawLocalPlayerStatus(PlayerInputCtrl localPlayer)
+    {
+        EditorGUILayout.LabelField("本地玩家", EditorStyles.boldLabel);
+        EditorGUILayout.BeginVertical(EditorStyles.helpBox);
+        if (!localPlayer)
+        {
+            EditorGUILayout.HelpBox(
+                EditorApplication.isPlaying
+                    ? "未找到启用中的本地玩家。"
+                    : "进入 Play Mode 后显示本地玩家状态。",
+                MessageType.Info);
+            EditorGUILayout.EndVertical();
+            return;
+        }
+
+        PlayerInfo info = localPlayer.GetComponent<PlayerInfo>();
+        CharacterHealth health = localPlayer.GetComponent<CharacterHealth>();
+        PlayerWeaponInventoryCtrl inventory = localPlayer.GetComponent<PlayerWeaponInventoryCtrl>();
+        EditorGUILayout.LabelField("玩家名", info ? info.PlayerName : localPlayer.name);
+        MatchManager match = MatchManager.Current;
+        int team = match && info ? match.GetTeam(info) : -1;
+        EditorGUILayout.LabelField("所属队伍", team >= 0 ? team.ToString() : "未编入对局");
+        if (health)
+        {
+            EditorGUILayout.LabelField(
+                "生命",
+                health.IsDead
+                    ? "已阵亡"
+                    : Mathf.CeilToInt(health.CurrentHealth) + " / " +
+                      Mathf.CeilToInt(health.MaxHealth));
+        }
+        else
+        {
+            EditorGUILayout.LabelField("生命", "无 CharacterHealth 组件");
+        }
+        if (inventory)
+        {
+            EditorGUILayout.LabelField("当前武器", FormatWeapon(inventory.CurrentWeaponResourceId));
+            EditorGUILayout.LabelField("主武器", FormatWeapon(inventory.PrimaryWeaponResourceId));
+            EditorGUILayout.LabelField(
+                "副武器",
+                FormatWeapon(inventory.GetWeaponResourceId(PlayerWeaponInventoryCtrl.SidearmSlot)));
+        }
+        else
+        {
+            EditorGUILayout.LabelField("武器", "无 PlayerWeaponInventoryCtrl 组件");
+        }
+        EditorGUILayout.EndVertical();
+    }
+
+    private static string FormatWeapon(string resourceId)
+    {
+        return string.IsNullOrWhiteSpace(resourceId) ? "空" : resourceId;
+    }
+
+    private void DrawModelControls(PlayerInputCtrl localPlayer)
+    {
+        EditorGUILayout.LabelField("角色模型", EditorStyles.boldLabel);
+        EditorGUILayout.BeginVertical(EditorStyles.helpBox);
+        PlayerCharacterModelCtrl models = localPlayer
+            ? localPlayer.GetComponent<PlayerCharacterModelCtrl>()
+            : null;
+        if (!models || models.ModelCount == 0)
+        {
+            EditorGUILayout.LabelField("状态", "未找到角色模型组件或模型列表为空。");
+            EditorGUILayout.EndVertical();
+            return;
+        }
+
+        EditorGUILayout.LabelField("当前角色 ID", models.CurrentModelId);
+        if (!string.IsNullOrWhiteSpace(_switchMessage))
+        {
+            EditorGUILayout.HelpBox(_switchMessage, MessageType.None);
+        }
+        string[] names = new string[models.ModelCount];
+        for (int i = 0; i < names.Length; i++)
+        {
+            names[i] = models.GetModelName(i);
+        }
+        _selectedModelIndex = Mathf.Clamp(_selectedModelIndex, 0, names.Length - 1);
+        _selectedModelIndex = EditorGUILayout.Popup("切换为", _selectedModelIndex, names);
+        using (new EditorGUI.DisabledScope(!EditorApplication.isPlaying || models.IsSwitching))
+        {
+            if (GUILayout.Button("切换角色", GUILayout.ExpandWidth(false)))
+            {
+                SwitchLocalModel(models, models.GetModelId(_selectedModelIndex));
+            }
+        }
+        EditorGUILayout.HelpBox(
+            "只影响当前对局运行中的本地角色，不会写回 Prefab 或任何默认配置。",
+            MessageType.None);
+        EditorGUILayout.EndVertical();
+    }
+
+    private void DrawHealthControls()
+    {
+        EditorGUILayout.LabelField("生命与伤害", EditorStyles.boldLabel);
+        EditorGUILayout.BeginVertical(EditorStyles.helpBox);
+        using (new EditorGUI.DisabledScope(!EditorApplication.isPlaying))
+        {
+            _selfDamagePercent = EditorGUILayout.Slider(
+                "对自己造成伤害（最大生命百分比）", _selfDamagePercent, 1f, 100f);
+            EditorGUILayout.BeginHorizontal();
+            if (GUILayout.Button($"给自己扣血 {_selfDamagePercent:0}%"))
+            {
+                DamageLocalPlayer(_selfDamagePercent);
+            }
+            if (GUILayout.Button("快速测试 30%"))
+            {
+                _selfDamagePercent = 30f;
+                DamageLocalPlayer(_selfDamagePercent);
+            }
+            EditorGUILayout.EndHorizontal();
+            EditorGUILayout.BeginHorizontal();
+            if (GUILayout.Button("自杀"))
+            {
+                KillLocalPlayer();
+            }
+            if (GUILayout.Button("补满生命"))
+            {
+                RestoreLocalHealth();
+            }
+            EditorGUILayout.EndHorizontal();
+        }
+        EditorGUILayout.EndVertical();
+    }
+
+    private static void DrawAiControls()
+    {
+        EditorGUILayout.LabelField("AI 调试", EditorStyles.boldLabel);
+        EditorGUILayout.BeginVertical(EditorStyles.helpBox);
+        int aliveAi;
+        int totalAi = CountAiActors(out aliveAi);
+        EditorGUILayout.LabelField("AI 数量", "存活 " + aliveAi + " / 总计 " + totalAi);
+        using (new EditorGUI.DisabledScope(!EditorApplication.isPlaying))
+        {
+            if (GUILayout.Button("在前方生成站桩 AI"))
+            {
+                SpawnAiInFront();
+            }
+            EditorGUILayout.BeginHorizontal();
+            if (GUILayout.Button("击杀最近的 AI"))
+            {
+                KillNearestAi();
+            }
+            if (GUILayout.Button("击杀全部 AI"))
+            {
+                KillAllAi();
+            }
+            EditorGUILayout.EndHorizontal();
+            if (GUILayout.Button("清理调试生成的 AI", GUILayout.ExpandWidth(false)))
+            {
+                ClearSpawnedAi();
+            }
+        }
+        EditorGUILayout.HelpBox(
+            "以上操作只作用于当前对局实例；生成的 AI 不受场景复活区管理，退出 Play Mode 后自动消失。",
+            MessageType.None);
+        EditorGUILayout.EndVertical();
+    }
+
+    private static void DrawVoiceControls()
+    {
+        EditorGUILayout.LabelField("战斗字幕 / 语音测试", EditorStyles.boldLabel);
+        EditorGUILayout.BeginVertical(EditorStyles.helpBox);
+        using (new EditorGUI.DisabledScope(!EditorApplication.isPlaying))
+        {
+            if (GUILayout.Button("本地玩家播放换弹语音"))
+            {
+                SpeakLocalVoice();
+            }
+            if (GUILayout.Button("最近 AI 播放受伤语音"))
+            {
+                SpeakNearestAiVoice();
+            }
+        }
+        EditorGUILayout.EndVertical();
+    }
+
+    private static void DrawPerformanceTab()
+    {
+        EditorGUILayout.LabelField("资源与性能监测", EditorStyles.boldLabel);
+        EditorGUILayout.BeginVertical(EditorStyles.helpBox);
         bool monitoring = CombatResourceMonitor.IsEnabled;
-        if (GUILayout.Button(monitoring ? "关闭资源监测" : "开启资源监测",
-            GUILayout.ExpandWidth(false)))
+        if (GUILayout.Button(
+            monitoring ? "关闭资源监测" : "开启资源监测",
+            GUILayout.Height(28f), GUILayout.ExpandWidth(false)))
         {
             CombatResourceMonitor.SetEnabled(!monitoring);
         }
@@ -50,228 +432,76 @@ public sealed class CombatDebugWindow : EditorWindow
                     : "监测已开启，会在下一场比赛开始时自动采样。"
                 : "开启后会在比赛开始时记录慢帧和资源占用，退出 Play Mode 时输出结果。",
             MessageType.None);
-        GUILayout.Space(8f);
-        EditorGUILayout.HelpBox("以下临时调试按钮仅在 Play 模式使用；生成的 AI 不受场景复活区管理。", MessageType.Info);
-        using (new EditorGUI.DisabledScope(!EditorApplication.isPlaying))
-        {
-            GUILayout.Label("生成", EditorStyles.boldLabel);
-            if (GUILayout.Button("在前方生成站桩 AI", GUILayout.ExpandWidth(false)))
-            {
-                SpawnAiInFront();
-            }
+        EditorGUILayout.EndVertical();
 
-            GUILayout.Space(8f);
-            GUILayout.Label("生命", EditorStyles.boldLabel);
-            _selfDamagePercent = EditorGUILayout.Slider(
-                "对自己造成伤害（最大生命百分比）", _selfDamagePercent, 1f, 100f);
-            using (new EditorGUILayout.HorizontalScope())
-            {
-                if (GUILayout.Button(
-                    $"给自己扣血 {_selfDamagePercent:0}%", GUILayout.ExpandWidth(false)))
-                {
-                    DamageLocalPlayer(_selfDamagePercent);
-                }
-                if (GUILayout.Button("快速测试 30%", GUILayout.ExpandWidth(false)))
-                {
-                    _selfDamagePercent = 30f;
-                    DamageLocalPlayer(_selfDamagePercent);
-                }
-            }
-            if (GUILayout.Button("自杀", GUILayout.ExpandWidth(false)))
-            {
-                KillLocalPlayer();
-            }
-            if (GUILayout.Button("击杀最近的 AI", GUILayout.ExpandWidth(false)))
-            {
-                KillNearestAi();
-            }
-            if (GUILayout.Button("补满生命", GUILayout.ExpandWidth(false)))
-            {
-                RestoreLocalHealth();
-            }
-
-            GUILayout.Space(8f);
-            GUILayout.Label("比赛", EditorStyles.boldLabel);
-            MatchManager match = MatchManager.Current;
-            if (match && match.State != MatchState.Idle)
-            {
-                string modeName = match.Config != null && match.Config.Mode
-                    ? match.Config.Mode.DisplayName
-                    : "未知模式";
-                EditorGUILayout.LabelField("当前比赛", modeName + " / " + match.State);
-                EditorGUILayout.LabelField(
-                    "全场最佳候选",
-                    match.BestHighlight != null
-                        ? match.BestHighlight.PlayerName
-                        : "尚无有效击杀（结束时会跳过历史回放）");
-            }
-            else
-            {
-                EditorGUILayout.LabelField("当前比赛", "未开始");
-            }
-            using (new EditorGUI.DisabledScope(
-                !match || match.State == MatchState.Idle || match.State == MatchState.MatchOver))
-            {
-                if (GUILayout.Button("瞬间结束比赛", GUILayout.ExpandWidth(false)))
-                {
-                    FinishMatchImmediately();
-                }
-            }
-            EditorGUILayout.HelpBox(
-                "按本地玩家所属队伍作为胜方并走正式赛后流程。若地图尚未放置“赛后展示点”，调试窗口会加载真实赛后展示 Prefab；先完成一次有效击杀即可同时查看全场最佳历史回放。",
-                MessageType.None);
-
-            PlayerInputCtrl localPlayer = FindLocalPlayer();
-            PlayerCharacterModelCtrl models = localPlayer
-                ? localPlayer.GetComponent<PlayerCharacterModelCtrl>() : null;
-            if (models && models.ModelCount > 0)
-            {
-                GUILayout.Space(8f);
-                GUILayout.Label("角色模型", EditorStyles.boldLabel);
-                EditorGUILayout.LabelField("当前角色 ID", models.CurrentModelId);
-                if (!string.IsNullOrWhiteSpace(_switchMessage))
-                {
-                    EditorGUILayout.HelpBox(_switchMessage, MessageType.None);
-                }
-                string[] names = new string[models.ModelCount];
-                for (int i = 0; i < names.Length; i++)
-                {
-                    names[i] = models.GetModelName(i);
-                }
-                _selectedModelIndex = Mathf.Clamp(_selectedModelIndex, 0, names.Length - 1);
-                _selectedModelIndex = EditorGUILayout.Popup("切换为", _selectedModelIndex, names);
-                using (new EditorGUI.DisabledScope(models.IsSwitching))
-                {
-                    if (GUILayout.Button("切换角色", GUILayout.ExpandWidth(false)))
-                    {
-                        SwitchLocalModel(models, models.GetModelId(_selectedModelIndex));
-                    }
-                }
-            }
-
-            GUILayout.Space(8f);
-            GUILayout.Label("战斗字幕测试", EditorStyles.boldLabel);
-            if (GUILayout.Button("让我说一条换弹语音", GUILayout.ExpandWidth(false)))
-            {
-                SpeakLocalVoice();
-            }
-            if (GUILayout.Button("让最近的 AI 说一条受伤语音", GUILayout.ExpandWidth(false)))
-            {
-                SpeakNearestAiVoice();
-            }
-
-            GUILayout.Space(8f);
-            GUILayout.Label("清理", EditorStyles.boldLabel);
-            if (GUILayout.Button("清理调试生成的 AI", GUILayout.ExpandWidth(false)))
-            {
-                ClearSpawnedAi();
-            }
-        }
-        EditorGUILayout.EndScrollView();
-    }
-
-    private static void DrawDefaultModelSelection()
-    {
-        PlayerCharacterModelCtrl models = LoadPlayerPrefabModels();
-        if (!models || models.ModelCount == 0)
-        {
-            return;
-        }
-
-        GUILayout.Label("下次试玩的默认角色", EditorStyles.boldLabel);
-        string[] names = new string[models.ModelCount];
-        string[] ids = new string[models.ModelCount];
-        string saved = CombatDebugDefaultModelStore.Load();
-        int currentIndex = 0;
-        for (int i = 0; i < models.ModelCount; i++)
-        {
-            names[i] = models.GetModelName(i);
-            ids[i] = models.GetModelId(i);
-            if (string.Equals(ids[i], saved, System.StringComparison.Ordinal))
-            {
-                currentIndex = i;
-            }
-        }
-
-        using (new EditorGUI.DisabledScope(EditorApplication.isPlaying))
-        {
-            int selectedIndex = EditorGUILayout.Popup("默认角色", currentIndex, names);
-            if (selectedIndex != currentIndex)
-            {
-                CombatDebugDefaultModelStore.Save(ids[selectedIndex]);
-            }
-        }
-
-        EditorGUILayout.HelpBox(
-            "存在本机编辑器偏好，仅对本地玩家生效，不写入任何 Prefab。",
-            MessageType.None);
-    }
-
-    private static PlayerCharacterModelCtrl LoadPlayerPrefabModels()
-    {
-        GameObject playerPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(
-            "Assets/Prefabs/Characters/Player.prefab");
-        return playerPrefab
-            ? playerPrefab.GetComponentInChildren<PlayerCharacterModelCtrl>(true)
-            : null;
-    }
-
-    [MenuItem("工具/Gun Demo/迁移调试默认角色到编辑器偏好")]
-    private static void MigrateDebugDefaultModel()
-    {
-        const string prefabPath = "Assets/Prefabs/Characters/Player.prefab";
-        const string defaultId = "character.anbi";
-
+        EditorGUILayout.Space(6f);
+        EditorGUILayout.LabelField("运行时概况", EditorStyles.boldLabel);
+        EditorGUILayout.BeginVertical(EditorStyles.helpBox);
+        EditorGUILayout.LabelField("场景", SceneManager.GetActiveScene().name);
+        EditorGUILayout.LabelField("运行状态", EditorApplication.isPlaying ? "Play Mode" : "Edit Mode");
         if (EditorApplication.isPlaying)
         {
-            Debug.LogError("战斗调试迁移：Play Mode 中禁止执行迁移，请先退出 Play Mode。");
-            return;
+            EditorGUILayout.LabelField("帧数", Time.frameCount.ToString());
+            EditorGUILayout.LabelField("时间缩放", Time.timeScale.ToString("0.##"));
+            int aliveAi;
+            int totalAi = CountAiActors(out aliveAi);
+            EditorGUILayout.LabelField("AI 存活 / 总计", aliveAi + " / " + totalAi);
+            MatchManager match = MatchManager.Current;
+            EditorGUILayout.LabelField("对局状态", match ? match.State.ToString() : "未开始");
         }
+        EditorGUILayout.EndVertical();
+    }
 
-        GameObject playerPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(prefabPath);
-        if (!playerPrefab)
+    private static void DrawToolsTab()
+    {
+        EditorGUILayout.LabelField("数据与路径", EditorStyles.boldLabel);
+        EditorGUILayout.BeginVertical(EditorStyles.helpBox);
+        if (GUILayout.Button("打开全场最佳热度数据", GUILayout.ExpandWidth(false)))
         {
-            Debug.LogError($"战斗调试迁移：找不到 {prefabPath}。");
-            return;
+            SelectHighlightHeatData();
         }
-        PlayerCharacterModelCtrl models = playerPrefab
-            .GetComponentInChildren<PlayerCharacterModelCtrl>(true);
-        if (!models)
+        if (GUILayout.Button("打开 PersistentDataPath 存档目录", GUILayout.ExpandWidth(false)))
         {
-            Debug.LogError("战斗调试迁移：Player.prefab 缺少 PlayerCharacterModelCtrl。");
-            return;
+            EditorUtility.RevealInFinder(Application.persistentDataPath);
         }
+        EditorGUILayout.SelectableLabel(
+            Application.persistentDataPath,
+            EditorStyles.textField,
+            GUILayout.Height(18f));
+        EditorGUILayout.EndVertical();
 
-        SerializedObject serialized = new SerializedObject(models);
-        SerializedProperty initialModel = serialized.FindProperty("_initialModelId");
-        string before = initialModel.stringValue;
-
-        if (string.IsNullOrEmpty(before) ||
-            string.Equals(before, defaultId, System.StringComparison.Ordinal))
+        EditorGUILayout.Space(6f);
+        EditorGUILayout.LabelField("关联工具", EditorStyles.boldLabel);
+        EditorGUILayout.BeginVertical(EditorStyles.helpBox);
+        if (GUILayout.Button("打开按键映射窗口", GUILayout.ExpandWidth(false)))
         {
-            Debug.Log($"战斗调试迁移：基类初始模型已是默认值 {before ?? "<空>"}，无需迁移。");
-            return;
+            InputBindingEditorWindow.Open();
         }
+        EditorGUILayout.HelpBox(
+            "按键映射窗口负责编辑键位；本窗口只负责对局与运行时调试。",
+            MessageType.None);
+        EditorGUILayout.EndVertical();
 
-        if (string.IsNullOrEmpty(CombatDebugDefaultModelStore.Load()))
-        {
-            CombatDebugDefaultModelStore.Save(before);
-            Debug.Log($"战斗调试迁移：用户偏好 {before} 已存入编辑器偏好。");
-        }
-        else
-        {
-            Debug.Log(
-                $"战斗调试迁移：编辑器偏好已存在 {CombatDebugDefaultModelStore.Load()}，不覆盖。");
-        }
+        EditorGUILayout.Space(6f);
+        EditorGUILayout.LabelField("隔离约定", EditorStyles.boldLabel);
+        EditorGUILayout.BeginVertical(EditorStyles.helpBox);
+        EditorGUILayout.HelpBox(
+            "战斗调试窗口不注册运行时回调，不写入 Prefab、ScriptableObject、场景、存档或玩家配置；所有调试效果都先通过 FindObjectsByType / MatchManager.Current 单向查找当前运行实例，再对实例执行操作。",
+            MessageType.None);
+        EditorGUILayout.EndVertical();
+    }
 
-        Undo.RecordObject(models, "迁移调试默认角色");
-        initialModel.stringValue = defaultId;
-        serialized.ApplyModifiedProperties();
-        EditorUtility.SetDirty(models);
-        AssetDatabase.SaveAssets();
+    private static bool IsMatchActive(MatchManager match)
+    {
+        return match && match.State != MatchState.Idle && match.State != MatchState.MatchOver;
+    }
 
-        Debug.Log(
-            $"战斗调试迁移：Player.prefab._initialModelId 写前 {before} → 写后 {defaultId}。");
+    private static void SelectHighlightHeatData()
+    {
+        MatchHighlightHeatData data = AssetDatabase.LoadAssetAtPath<MatchHighlightHeatData>(
+            MatchHighlightHeatData.AssetPath);
+        Selection.activeObject = data;
+        EditorGUIUtility.PingObject(data);
     }
 
     private static async void SpawnAiInFront()
@@ -354,7 +584,7 @@ public sealed class CombatDebugWindow : EditorWindow
         float bestDistance = float.PositiveInfinity;
         for (int i = 0; i < actors.Length; i++)
         {
-            if (actors[i].GetComponent<PlayerInputCtrl>()?.enabled == true)
+            if (!IsAiActor(actors[i]))
             {
                 continue;
             }
@@ -379,6 +609,63 @@ public sealed class CombatDebugWindow : EditorWindow
         }
     }
 
+    private static void KillAllAi()
+    {
+        PlayerInputCtrl player = FindLocalPlayer();
+        PlayerInfo killer = player ? player.GetComponent<PlayerInfo>() : null;
+        PlayerLifeCtrl[] actors = FindObjectsByType<PlayerLifeCtrl>(FindObjectsSortMode.None);
+        int killed = 0;
+        for (int i = 0; i < actors.Length; i++)
+        {
+            if (!IsAiActor(actors[i]))
+            {
+                continue;
+            }
+
+            CharacterHealth health = actors[i].GetComponent<CharacterHealth>();
+            if (!health || health.IsDead)
+            {
+                continue;
+            }
+
+            CombatDamage.Kill(health, killer);
+            killed++;
+        }
+
+        if (killed == 0)
+        {
+            Debug.LogWarning("战斗调试：当前没有存活的 AI 可击杀。");
+        }
+    }
+
+    private static int CountAiActors(out int alive)
+    {
+        alive = 0;
+        PlayerLifeCtrl[] actors = FindObjectsByType<PlayerLifeCtrl>(FindObjectsSortMode.None);
+        int total = 0;
+        for (int i = 0; i < actors.Length; i++)
+        {
+            if (!IsAiActor(actors[i]))
+            {
+                continue;
+            }
+
+            total++;
+            CharacterHealth health = actors[i].GetComponent<CharacterHealth>();
+            if (health && !health.IsDead)
+            {
+                alive++;
+            }
+        }
+        return total;
+    }
+
+    private static bool IsAiActor(PlayerLifeCtrl actor)
+    {
+        PlayerInputCtrl input = actor ? actor.GetComponent<PlayerInputCtrl>() : null;
+        return !input || !input.enabled;
+    }
+
     private static void RestoreLocalHealth()
     {
         PlayerInputCtrl player = FindLocalPlayer();
@@ -392,7 +679,7 @@ public sealed class CombatDebugWindow : EditorWindow
     private static async void FinishMatchImmediately()
     {
         MatchManager match = MatchManager.Current;
-        if (!match || match.State == MatchState.Idle || match.State == MatchState.MatchOver)
+        if (!IsMatchActive(match))
         {
             Debug.LogWarning("战斗调试：当前没有可结束的比赛。");
             return;
@@ -436,7 +723,7 @@ public sealed class CombatDebugWindow : EditorWindow
         }
 
         await System.Threading.Tasks.Task.Yield();
-        if (match && match.State != MatchState.Idle && match.State != MatchState.MatchOver)
+        if (IsMatchActive(match))
         {
             match.FinishMatch(match.LocalTeam);
             Debug.Log("战斗调试：已按本地队伍胜利触发正式赛后流程。", stage);

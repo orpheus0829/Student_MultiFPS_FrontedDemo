@@ -16,6 +16,14 @@ public static class GunDemoAddressableConfigurator
     private const string WeaponAudioGroup = "Weapon_Audio";
     private const string CharactersGroup = "Characters";
     private const string EffectsGroup = "Effects";
+    private const string ThrowableAnimationDataPath =
+        "Assets/SO/Weapons/Throwables/CloseAnimation.asset";
+    private const string ThrowableAnimationRigPath =
+        "Assets/Prefabs/Characters/FirstPerson/ThrowableArms.prefab";
+    private const string ThrowableAnimationFirstPersonClipPath =
+        "Assets/Resource/Animations/Throwables/CloseFirstPerson.anim";
+    private const string ThrowableAnimationThirdPersonClipPath =
+        "Assets/Resource/Animations/Throwables/CloseUpperBody.anim";
     private const string ThrowableTrajectoryMaterialPath =
         "Assets/Resource/Effects/Throwables/Materials/M_ThrowableTrajectoryPreview.mat";
 
@@ -364,13 +372,13 @@ public static class GunDemoAddressableConfigurator
             Register(settings, group, "Assets/Resource/Weapons/Throwables/Models/" + names[index] + ".fbx",
                 prefix + ".model", new[] { "type.model", "weapon.throwable" }, configuredGuids, report);
         }
-        Register(settings, group, LobbyLeisureAnimationDebugWindow.RuntimeThrowDataPath,
+        Register(settings, group, ThrowableAnimationDataPath,
             "weapon.throwable.animation.data", new[] { "type.data", "weapon.throwable" }, configuredGuids, report);
-        Register(settings, group, LobbyLeisureAnimationDebugWindow.RuntimeThrowRigPath,
+        Register(settings, group, ThrowableAnimationRigPath,
             "weapon.throwable.animation.arms", new[] { "type.prefab", "weapon.throwable" }, configuredGuids, report);
-        Register(settings, group, LobbyLeisureAnimationDebugWindow.RuntimeFirstPersonClipPath,
+        Register(settings, group, ThrowableAnimationFirstPersonClipPath,
             "weapon.throwable.animation.first_person", new[] { "type.animation", "weapon.throwable" }, configuredGuids, report);
-        Register(settings, group, LobbyLeisureAnimationDebugWindow.RuntimeThirdPersonClipPath,
+        Register(settings, group, ThrowableAnimationThirdPersonClipPath,
             "weapon.throwable.animation.third_person", new[] { "type.animation", "weapon.throwable" }, configuredGuids, report);
     }
     private static void ConfigureThrowableVisuals(

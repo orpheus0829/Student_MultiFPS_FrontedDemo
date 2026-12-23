@@ -34,7 +34,7 @@ public static class GunDemoMatchCliCommands
     {
         ModeDefinitionSO mode = AssetDatabase.LoadAssetAtPath<ModeDefinitionSO>(
             MatchContentConfigurator.BombModePath);
-        return MatchDebugWindow.StartConfiguredMatch(mode);
+        return MatchDebugLauncher.StartConfiguredMatch(mode);
     }
 
     [CliGroupCommand(
