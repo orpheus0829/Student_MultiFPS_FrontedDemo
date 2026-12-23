@@ -36,6 +36,11 @@ public static class SavedMatchReplayPlayback
     private static bool Open(AccountDataService account, AccountReplayRecord record, string videoPath,
         AccountReplayService library)
     {
+        if (!MatchReplaySwitch.Enabled)
+        {
+            Debug.Log("游戏内回放系统已在战斗调试中关闭，忽略回放请求。");
+            return false;
+        }
         if (account == null || record == null || _opening || IsActive || SceneTransitionService.IsLoading)
             return false;
         library = library ?? AccountReplayService.CreateLocalService();

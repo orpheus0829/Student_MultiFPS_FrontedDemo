@@ -52,6 +52,11 @@ public sealed class MatchHighlightConfig
         SetHeatData(heatData);
     }
 
+    public void SetEnabled(bool enabled)
+    {
+        Enabled = enabled;
+    }
+
     public void SetHeatData(MatchHighlightHeatData heatData)
     {
         _heatData = heatData;

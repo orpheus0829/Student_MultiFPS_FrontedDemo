@@ -425,8 +425,7 @@ public sealed class MobileControlSystem : MonoBehaviour
             Vector2 value = Vector2.ClampMagnitude(point / radius, 1f);
             if (Knob) Knob.anchoredPosition = value * radius * 0.6f;
             Owner.SetMove(value);
-            Owner.SetSprint(Owner._context == ControlContext.Combat &&
-                value.magnitude >= MobileControlSystem.SprintJoystickThreshold);
+            Owner.SetSprint(value.magnitude >= MobileControlSystem.SprintJoystickThreshold);
         }
     }
 

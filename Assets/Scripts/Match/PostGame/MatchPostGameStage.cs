@@ -329,7 +329,7 @@ public sealed class MatchPostGameStage : MonoBehaviour
 
     private IEnumerator RunSequence(int winningTeam)
     {
-        MatchReplayClip clip = _match ? _match.BestReplayClip : null;
+        MatchReplayClip clip = MatchReplaySwitch.Enabled && _match ? _match.BestReplayClip : null;
         CleanupStageActors();
         if (clip == null || !clip.IsValid)
         {
@@ -893,6 +893,12 @@ public sealed class MatchPostGameStage : MonoBehaviour
 
     private IEnumerator PlayReplay(MatchReplayClip clip)
     {
+        if (!MatchReplaySwitch.Enabled)
+        {
+            SetReplayFailure("回放系统已关闭");
+            CleanupVisuals();
+            yield break;
+        }
         CleanupStageActors();
         if (_replayPreparation == null)
         {
@@ -978,6 +984,13 @@ public sealed class MatchPostGameStage : MonoBehaviour
         float duration = Mathf.Min(MatchHighlightConfig.FixedReplayDuration, clip.Duration);
         while (elapsed < duration && _replayRunner != null && _replayRunner.IsReady)
         {
+            if (!MatchReplaySwitch.Enabled)
+            {
+                SetReplayFailure("回放系统已关闭");
+                Debug.Log("游戏内回放系统已关闭，停止当前回放。", this);
+                _replayRunner.Dispose();
+                break;
+            }
             elapsed += Mathf.Min(Time.unscaledDeltaTime, 0.1f);
             Task advance = _replayRunner.AdvanceToAsync(
                 Math.Min(clip.StartTime + elapsed, clip.EndTime));
@@ -1654,6 +1667,8 @@ public sealed class MatchPostGameStage : MonoBehaviour
 
     public async Task PrepareSavedReplayAsync(MatchReplayClip clip)
     {
+        if (!MatchReplaySwitch.Enabled)
+            throw new InvalidOperationException("游戏内回放系统已关闭。");
         if (clip == null || !clip.IsValid)
             throw new ArgumentException("回放数据不完整。", nameof(clip));
         _savedReplayActive = true;
@@ -1740,6 +1755,7 @@ public sealed class MatchPostGameStage : MonoBehaviour
     public void PlayPreparedSavedReplay(string videoPath = null,
         Action<string> videoExportCompleted = null)
     {
+        if (!MatchReplaySwitch.Enabled) return;
         if (!IsSavedReplayReady || _sequence != null || _returning) return;
         _videoExportCompleted = videoExportCompleted;
         if (!string.IsNullOrWhiteSpace(videoPath))

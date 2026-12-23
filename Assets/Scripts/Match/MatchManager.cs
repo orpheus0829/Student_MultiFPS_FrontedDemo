@@ -85,6 +85,7 @@ public sealed class MatchManager : BaseMgr<MatchManager>
     private int _lastBombSideSwapRoundCount = -1;
     private MatchHighlightTracker _highlightTracker;
     private MatchReplayRecorder _replayRecorder;
+    private bool _replayModeAllowsHighlight = true;
     private IMatchReplayTransport _replayTransport;
     private MatchReplayClip _bestReplayClip;
     private readonly Dictionary<int, MatchReplayClip> _personalReplayClips =
@@ -386,8 +387,13 @@ public sealed class MatchManager : BaseMgr<MatchManager>
         _localMatchSettled = false;
         _config = config;
         _historyAccountId = AccountDataService.ActiveAccountId;
-        _highlightTracker = new MatchHighlightTracker(
-            new MatchHighlightConfig(config.Registry));
+        MatchHighlightConfig highlightConfig = new MatchHighlightConfig(config.Registry);
+        _replayModeAllowsHighlight = highlightConfig.Enabled;
+        if (!MatchReplaySwitch.Enabled)
+        {
+            highlightConfig.SetEnabled(false);
+        }
+        _highlightTracker = new MatchHighlightTracker(highlightConfig);
         _highlightTracker.PeakChanged += HandleHighlightPeakChanged;
         _highlightTracker.PersonalPeakChanged += HandlePersonalHighlightPeakChanged;
         _replayRecorder = new MatchReplayRecorder(_highlightTracker.Config);
@@ -1471,6 +1477,15 @@ public sealed class MatchManager : BaseMgr<MatchManager>
         }
 
         _matchTimelineTime += Time.unscaledDeltaTime;
+        if (_highlightTracker != null)
+        {
+            bool replayEnabled = MatchReplaySwitch.Enabled && _replayModeAllowsHighlight;
+            if (_highlightTracker.Config.Enabled != replayEnabled)
+            {
+                _highlightTracker.Config.SetEnabled(replayEnabled);
+                if (!replayEnabled) _replayRecorder?.SuspendRound();
+            }
+        }
         _highlightTracker?.Tick(_matchTimelineTime);
         _replayRecorder?.Tick(_matchTimelineTime);
     }
