@@ -17,6 +17,11 @@ public class InputMgr : BaseMgr<InputMgr>
     private readonly Dictionary<GJInputAction, InputActivationMode> _activationOverrides =
         new Dictionary<GJInputAction, InputActivationMode>();
     private IInputActivationStorage _activationStorage;
+    private readonly Dictionary<GJInputAction, Vector2> _virtualVectors = new Dictionary<GJInputAction, Vector2>();
+    private readonly Dictionary<GJInputAction, Vector2> _virtualDeltas = new Dictionary<GJInputAction, Vector2>();
+    private readonly HashSet<GJInputAction> _virtualButtons = new HashSet<GJInputAction>();
+    private readonly Dictionary<GJInputAction, int> _virtualPressFrames = new Dictionary<GJInputAction, int>();
+    private readonly Dictionary<GJInputAction, int> _virtualReleaseFrames = new Dictionary<GJInputAction, int>();
 
     protected override bool Ddol
     {
@@ -83,22 +88,83 @@ public class InputMgr : BaseMgr<InputMgr>
 
     public Vector2 ReadVector2(GJInputAction id)
     {
-        return GetAction(id)?.ReadValue<Vector2>() ?? Vector2.zero;
+        Vector2 value = GetAction(id)?.ReadValue<Vector2>() ?? Vector2.zero;
+        if (_virtualVectors.TryGetValue(id, out Vector2 virtualVector))
+        {
+            value += virtualVector;
+        }
+        if (_virtualDeltas.TryGetValue(id, out Vector2 delta))
+        {
+            value += delta;
+            _virtualDeltas[id] = Vector2.zero;
+        }
+        return value;
     }
 
     public bool IsPressed(GJInputAction id)
     {
-        return GetAction(id)?.IsPressed() ?? false;
+        return (GetAction(id)?.IsPressed() ?? false) || _virtualButtons.Contains(id);
     }
 
     public bool WasPressedThisFrame(GJInputAction id)
     {
-        return GetAction(id)?.WasPressedThisFrame() ?? false;
+        return (GetAction(id)?.WasPressedThisFrame() ?? false) ||
+            (_virtualPressFrames.TryGetValue(id, out int frame) && frame == Time.frameCount);
     }
 
     public bool WasReleasedThisFrame(GJInputAction id)
     {
-        return GetAction(id)?.WasReleasedThisFrame() ?? false;
+        return (GetAction(id)?.WasReleasedThisFrame() ?? false) ||
+            (_virtualReleaseFrames.TryGetValue(id, out int frame) && frame == Time.frameCount);
+    }
+
+    public void SetVirtualVector(GJInputAction id, Vector2 value)
+    {
+        if (value.sqrMagnitude <= 0.000001f)
+            _virtualVectors.Remove(id);
+        else
+            _virtualVectors[id] = value;
+    }
+
+    public void AddVirtualDelta(GJInputAction id, Vector2 delta)
+    {
+        if (delta.sqrMagnitude <= 0.000001f)
+            return;
+        _virtualDeltas.TryGetValue(id, out Vector2 current);
+        _virtualDeltas[id] = current + delta;
+    }
+
+    public void SetVirtualButton(GJInputAction id, bool pressed)
+    {
+        if (pressed)
+        {
+            if (_virtualButtons.Add(id))
+            {
+                _virtualPressFrames[id] = Time.frameCount + 1;
+                _virtualReleaseFrames.Remove(id);
+            }
+            return;
+        }
+        if (_virtualButtons.Remove(id))
+        {
+            int releaseFrame = Time.frameCount + 1;
+            if (_virtualPressFrames.TryGetValue(id, out int pressFrame) && pressFrame >= releaseFrame)
+                releaseFrame = pressFrame + 1;
+            _virtualReleaseFrames[id] = releaseFrame;
+        }
+        else if (_virtualPressFrames.TryGetValue(id, out int pendingPress) && pendingPress >= Time.frameCount)
+        {
+            _virtualReleaseFrames[id] = Mathf.Max(Time.frameCount + 1, pendingPress + 1);
+        }
+    }
+
+    public void ClearVirtualInputs()
+    {
+        _virtualVectors.Clear();
+        _virtualDeltas.Clear();
+        _virtualButtons.Clear();
+        _virtualPressFrames.Clear();
+        _virtualReleaseFrames.Clear();
     }
 
     public InputActivationMode GetActivationMode(GJInputAction id)
@@ -186,5 +252,6 @@ public class InputMgr : BaseMgr<InputMgr>
         }
 
         _actions.Clear();
+        ClearVirtualInputs();
     }
 }

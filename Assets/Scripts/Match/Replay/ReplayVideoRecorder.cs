@@ -564,36 +564,122 @@ public static class ReplayVideoExportSettings
         return destination;
     }
 
+    private static string EnsureAndroidVideoMediaUri(string videoPath)
+    {
+        try
+        {
+            if (!File.Exists(videoPath) || GetAndroidSdkVersion() < 29)
+                return string.Empty;
+            return PublishVideoToMediaStore(videoPath);
+        }
+        catch (Exception exception)
+        {
+            Debug.LogWarning("准备安卓回放视频地址失败：" + exception.Message);
+            return string.Empty;
+        }
+    }
+
     private static bool TryOpenAndroidVideo(string videoPath)
     {
+        AndroidJavaObject activity = null;
         try
         {
             string fileName = Path.GetFileName(videoPath);
             string uriText = PlayerPrefs.GetString(AndroidMediaUriPrefix + fileName, string.Empty);
-            if (string.IsNullOrWhiteSpace(uriText)) return false;
-            AndroidJavaObject activity = GetAndroidActivity();
-            if (activity == null) return false;
-            try
+            if (string.IsNullOrWhiteSpace(uriText))
             {
-                using (AndroidJavaClass uriClass = new AndroidJavaClass("android.net.Uri"))
-                using (AndroidJavaObject uri = uriClass.CallStatic<AndroidJavaObject>("parse", uriText))
-                using (AndroidJavaObject intent = new AndroidJavaObject("android.content.Intent", "android.intent.action.VIEW"))
+                uriText = EnsureAndroidVideoMediaUri(videoPath);
+            }
+            activity = GetAndroidActivity();
+            if (activity == null) return false;
+            if (!string.IsNullOrWhiteSpace(uriText))
+            {
+                try
                 {
-                    intent.Call<AndroidJavaObject>("setDataAndType", uri, "video/x-msvideo");
-                    intent.Call<AndroidJavaObject>("addFlags", 0x10000000 | 0x00000001 | 0x00000040);
-                    activity.Call("startActivity", intent);
+                    using (AndroidJavaClass uriClass = new AndroidJavaClass("android.net.Uri"))
+                    using (AndroidJavaObject uri = uriClass.CallStatic<AndroidJavaObject>("parse", uriText))
+                    using (AndroidJavaObject intent = new AndroidJavaObject("android.content.Intent", "android.intent.action.VIEW"))
+                    using (AndroidJavaClass intentClass = new AndroidJavaClass("android.content.Intent"))
+                    {
+                        intent.Call<AndroidJavaObject>("setDataAndType", uri, "video/*");
+                        intent.Call<AndroidJavaObject>("addFlags", 0x10000000 | 0x00000001 | 0x00000040);
+                        using (AndroidJavaObject chooser = intentClass.CallStatic<AndroidJavaObject>(
+                            "createChooser", intent, "选择应用打开回放视频"))
+                        {
+                            activity.Call("startActivity", chooser);
+                        }
+                    }
+                    return true;
+                }
+                catch (Exception exception)
+                {
+                    Debug.LogWarning("打开安卓回放视频失败：" + exception.Message);
                 }
             }
-            finally
+            string directory = Path.GetDirectoryName(videoPath);
+            if (!string.IsNullOrWhiteSpace(directory) && TryOpenAndroidDirectory(activity, directory))
             {
-                activity.Dispose();
+                return true;
             }
-            return true;
+            ShowAndroidToast(activity, "回放文件位置：" + videoPath);
+            return false;
         }
         catch (Exception exception)
         {
             Debug.LogWarning("打开安卓回放视频失败：" + exception.Message);
             return false;
+        }
+        finally
+        {
+            if (activity != null) activity.Dispose();
+        }
+    }
+
+    private static bool TryOpenAndroidDirectory(AndroidJavaObject activity, string directory)
+    {
+        if (activity == null || string.IsNullOrWhiteSpace(directory)) return false;
+        try
+        {
+            string moviesRoot = Path.GetFullPath(AndroidPublicMoviesDirectory);
+            string full = Path.GetFullPath(directory);
+            if (!full.Equals(moviesRoot, StringComparison.Ordinal) &&
+                !full.StartsWith(moviesRoot + "/", StringComparison.Ordinal))
+            {
+                return false;
+            }
+            string suffix = full.Length > moviesRoot.Length ? full.Substring(moviesRoot.Length).Trim('/') : string.Empty;
+            string relative = string.IsNullOrEmpty(suffix) ? "Movies" : "Movies/" + suffix;
+            using (AndroidJavaClass documents = new AndroidJavaClass("android.provider.DocumentsContract"))
+            using (AndroidJavaObject uri = documents.CallStatic<AndroidJavaObject>(
+                "buildDocumentUri", "com.android.externalstorage.documents", "primary:" + relative))
+            using (AndroidJavaObject intent = new AndroidJavaObject("android.content.Intent", "android.intent.action.VIEW"))
+            {
+                intent.Call<AndroidJavaObject>("setDataAndType", uri, "vnd.android.document/directory");
+                intent.Call<AndroidJavaObject>("addFlags", 0x10000000 | 0x00000001 | 0x00000040);
+                activity.Call("startActivity", intent);
+            }
+            return true;
+        }
+        catch (Exception)
+        {
+            return false;
+        }
+    }
+
+    private static void ShowAndroidToast(AndroidJavaObject activity, string message)
+    {
+        if (activity == null) return;
+        try
+        {
+            using (AndroidJavaClass toastClass = new AndroidJavaClass("android.widget.Toast"))
+            using (AndroidJavaObject toast = toastClass.CallStatic<AndroidJavaObject>(
+                "makeText", activity, message, 1))
+            {
+                if (toast != null) toast.Call("show");
+            }
+        }
+        catch (Exception)
+        {
         }
     }
 

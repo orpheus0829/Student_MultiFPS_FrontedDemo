@@ -264,12 +264,23 @@ public sealed class PauseSettingsMenuUI : MonoBehaviour
         _gameTabBackground = _gameTab.GetComponent<Image>() ?? _gameTab.GetComponentInChildren<Image>(true);
         _controlTab.onClick.AddListener(() => SelectTab(3));
         _gameTab.onClick.AddListener(() => SelectTab(4));
+        OrderSettingsTabs();
         _controlPage = CreateSettingsPage("控制页");
         _gamePage = CreateSettingsPage("游戏页");
         BuildControlPage(_controlPage.transform);
         BuildGamePage(_gamePage.transform);
         _controlPage.SetActive(false);
         _gamePage.SetActive(false);
+    }
+
+    private void OrderSettingsTabs()
+    {
+        // 视觉顺序：游戏、控制、音量、按键映射、更多
+        if (_gameTab) _gameTab.transform.SetAsLastSibling();
+        if (_controlTab) _controlTab.transform.SetAsLastSibling();
+        if (_volumeTab) _volumeTab.transform.SetAsLastSibling();
+        if (_bindingsTab) _bindingsTab.transform.SetAsLastSibling();
+        if (_aboutTab) _aboutTab.transform.SetAsLastSibling();
     }
 
     private Button CreateTab(Button template, string label)
@@ -330,16 +341,22 @@ public sealed class PauseSettingsMenuUI : MonoBehaviour
         }
 
         RectTransform rect = buttonObject.GetComponent<RectTransform>();
-        rect.anchorMin = new Vector2(0.5f, 0.5f);
-        rect.anchorMax = new Vector2(0.5f, 0.5f);
+        rect.anchorMin = Vector2.zero;
+        rect.anchorMax = Vector2.one;
         rect.pivot = new Vector2(0.5f, 0.5f);
         rect.anchoredPosition = Vector2.zero;
-        rect.sizeDelta = new Vector2(360f, 72f);
+        rect.offsetMin = new Vector2(52f, 60f);
+        rect.offsetMax = new Vector2(-52f, -225f);
         LayoutElement layoutElement = buttonObject.GetComponent<LayoutElement>();
         if (layoutElement) layoutElement.ignoreLayout = true;
 
         TMP_Text label = buttonObject.GetComponentInChildren<TMP_Text>(true);
-        if (label) label.text = "按键布局调整";
+        if (label)
+        {
+            label.text = "按键布局调整";
+            label.fontSize = 32f;
+            label.alignment = TextAlignmentOptions.Center;
+        }
         else
         {
             Text legacyLabel = buttonObject.GetComponentInChildren<Text>(true);
@@ -368,10 +385,12 @@ public sealed class PauseSettingsMenuUI : MonoBehaviour
         if (_mobileLayoutButton) _mobileLayoutButton.gameObject.SetActive(isAndroid);
     }
 
-    private static void OpenMobileLayoutEditor()
+    private void OpenMobileLayoutEditor()
     {
         MobileControlSystem mobileControls = MobileControlSystem.Instance;
-        if (mobileControls) mobileControls.OpenLayoutEditor();
+        if (!mobileControls) return;
+        TMP_Text label = _mobileLayoutButton ? _mobileLayoutButton.GetComponentInChildren<TMP_Text>(true) : null;
+        mobileControls.OpenLayoutEditor(label ? label.font : null);
     }
     private void BuildControlPage(Transform parent)
     {
@@ -412,10 +431,16 @@ public sealed class PauseSettingsMenuUI : MonoBehaviour
 
     private void BuildGamePage(Transform parent)
     {
-        AddGameToggle(parent, "投掷物落点预览", "GunDemo.Game.ThrowPreview", false);
+        AddGameToggle(parent, "投掷物落点预览", "GunDemo.Game.ThrowPreview", true);
         AddGameToggle(parent, "启用角色语音", "GunDemo.Game.CharacterVoice", true);
         GameObject row = AddGameToggle(parent, "开火自动开镜", null, AccountDataService.Current.AutomaticAimOnFire);
         row.GetComponent<Toggle>().onValueChanged.AddListener(value => AccountDataService.Current.SetAutomaticAimOnFire(value));
+        if (Application.platform == RuntimePlatform.Android)
+        {
+            AddGameToggle(parent, "切换开火跟随模式", MobileControlSystem.FireFollowPreferenceKey, true);
+            AddGameToggle(parent, "开镜模式切换", MobileControlSystem.AimTogglePreferenceKey, true);
+            AddGameToggle(parent, "无操作时隐藏摇杆", MobileControlSystem.HideJoystickIdlePreferenceKey, true);
+        }
     }
 
     private GameObject AddGameToggle(Transform parent, string label, string preferenceKey, bool defaultValue)

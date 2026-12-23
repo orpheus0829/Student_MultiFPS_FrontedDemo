@@ -24,6 +24,9 @@ public sealed class MobileControlSystem : MonoBehaviour
         public string Action;
         public Vector2 Position = new Vector2(0.5f, 0.5f);
         public float Size = 96f;
+        public float Opacity = MobileControlSystem.DefaultButtonOpacity;
+        public bool FollowOnDrag;
+        public bool ShowOnlyOnTouch;
     }
 
     [Serializable]
@@ -32,18 +35,53 @@ public sealed class MobileControlSystem : MonoBehaviour
         public List<LayoutEntry> Entries = new List<LayoutEntry>();
     }
 
+    private sealed class CircleImage : Image
+    {
+        public override bool IsRaycastLocationValid(Vector2 screenPoint, Camera eventCamera)
+        {
+            if (!raycastTarget) return true;
+            RectTransform rect = transform as RectTransform;
+            if (!rect) return true;
+            if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(rect, screenPoint, eventCamera,
+                out Vector2 local)) return false;
+            Vector2 size = rect.rect.size;
+            float radius = Mathf.Min(size.x, size.y) * 0.5f * ButtonVisibleScale;
+            return local.sqrMagnitude <= radius * radius;
+        }
+    }
+
     private sealed class RuntimeButton : MonoBehaviour, IPointerDownHandler, IPointerUpHandler,
-        IPointerClickHandler, IBeginDragHandler, IDragHandler
+        IBeginDragHandler, IDragHandler
     {
         public MobileControlSystem Owner;
         public GJInputAction Action;
-        public bool IsHold = true;
         public RectTransform Rect;
         public Image Background;
         public Image Icon;
         public Text Label;
         public Outline SelectionOutline;
+        public float Opacity = MobileControlSystem.DefaultButtonOpacity;
         public bool IsDragging;
+        public bool FollowOnDrag;
+        public bool ShowOnlyOnTouch;
+        private bool _pressed;
+        private bool _latched;
+        private bool _signalHeld;
+        private bool _signalLong;
+        private int _signalPointer = -1;
+        private float _signalStart;
+        private int _lookPointer = -1;
+        private int _pointerId = -1;
+        private Vector2 _followHomeNormalized;
+        private bool _hasFollowHome;
+
+        private bool SupportsDragLook()
+        {
+            if (Owner == null) return false;
+            if (Action == GJInputAction.Aim || Action == GJInputAction.ThrowTactical || Action == GJInputAction.ThrowDamage)
+                return true;
+            return Action == GJInputAction.Fire && Owner.IsFireFollowActive;
+        }
 
         public void OnPointerDown(PointerEventData eventData)
         {
@@ -53,32 +91,153 @@ public sealed class MobileControlSystem : MonoBehaviour
                 Owner.SelectButton(this);
                 return;
             }
-            Owner.SubmitButton(Action);
+            _pointerId = eventData.pointerId;
+            if (SupportsDragLook()) _lookPointer = eventData.pointerId;
+            if (IsToggleAction())
+            {
+                _latched = !_latched;
+                _pressed = _latched;
+                Owner.PressButton(Action, _pressed);
+                ApplyPressedVisual(_pressed);
+                return;
+            }
+            if (Action == GJInputAction.Signal)
+            {
+                if (_signalHeld) return;
+                _signalHeld = true;
+                _signalLong = false;
+                _signalPointer = eventData.pointerId;
+                _signalStart = Time.unscaledTime;
+                ApplyPressedVisual(true);
+                return;
+            }
+            if (FollowOnDrag) BeginFollow();
+            _pressed = true;
+            Owner.PressButton(Action, true);
             ApplyPressedVisual(true);
         }
 
         public void OnPointerUp(PointerEventData eventData)
         {
-            if (Owner == null || Owner._editing) return;
-            if (IsHold) Owner.Submit(Action, PlayerInputPhase.Canceled);
+            if (Owner == null) return;
+            if (Owner._editing)
+            {
+                IsDragging = false;
+                return;
+            }
+            if (eventData.pointerId == _lookPointer) _lookPointer = -1;
+            if (eventData.pointerId == _pointerId)
+            {
+                _pointerId = -1;
+                if (FollowOnDrag) RestoreFollow();
+            }
+            if (IsToggleAction())
+            {
+                return;
+            }
+            if (Action == GJInputAction.Signal)
+            {
+                if (_signalHeld && eventData.pointerId == _signalPointer)
+                {
+                    _signalHeld = false;
+                    _signalPointer = -1;
+                    if (_signalLong) Owner.PressButton(GJInputAction.Signal, false);
+                    else Owner.TriggerQuickSignal();
+                    _signalLong = false;
+                }
+                ApplyPressedVisual(false);
+                return;
+            }
+            _pressed = false;
+            Owner.PressButton(Action, false);
             ApplyPressedVisual(false);
         }
 
-        public void OnPointerClick(PointerEventData eventData)
+        private bool IsToggleAction()
         {
-            if (Owner == null || Owner._editing || IsHold) return;
-            Owner.Submit(Action, PlayerInputPhase.Canceled);
+            return Owner != null && Owner.IsToggleAction(Action);
+        }
+
+        private void BeginFollow()
+        {
+            if (!Rect) return;
+            _followHomeNormalized = new Vector2(Rect.anchorMin.x, Rect.anchorMin.y);
+            _hasFollowHome = true;
+            Rect.SetAsLastSibling();
+        }
+
+        private void RestoreFollow()
+        {
+            if (!_hasFollowHome || !Rect) return;
+            _hasFollowHome = false;
+            Rect.anchorMin = _followHomeNormalized;
+            Rect.anchorMax = _followHomeNormalized;
+            Rect.anchoredPosition = Vector2.zero;
+        }
+
+        public void TickSignalHold(float now)
+        {
+            if (!_signalHeld || _signalLong || Owner == null) return;
+            if (now - _signalStart < MobileControlSystem.SignalHoldSeconds) return;
+            _signalLong = true;
+            Owner.PressButton(GJInputAction.Signal, true);
+        }
+
+        public void ReleaseFromOwner()
+        {
+            if (_pressed && Owner != null)
+            {
+                _pressed = false;
+                Owner.PressButton(Action, false);
+            }
+            _latched = false;
+            ResetVisualState();
+        }
+
+        public void ReleaseDisabledToggle()
+        {
+            if (!_latched || Owner == null || Owner.IsToggleAction(Action)) return;
+            _latched = false;
+            _pressed = false;
+            Owner.PressButton(Action, false);
             ApplyPressedVisual(false);
+        }
+
+        public void ResetVisualState()
+        {
+            if (_latched && Owner != null) Owner.PressButton(Action, false);
+            _latched = false;
+            IsDragging = false;
+            _pressed = false;
+            _signalHeld = false;
+            _signalLong = false;
+            _signalPointer = -1;
+            _lookPointer = -1;
+            _pointerId = -1;
+            RestoreFollow();
+            transform.localScale = Vector3.one;
+            if (Background && Owner != null) Background.color = MobileControlSystem.WithOpacity(Owner._idleColor, Opacity);
         }
 
         private void ApplyPressedVisual(bool pressed)
         {
-            if (Background) Background.color = pressed ? Owner._pressedColor : Owner._idleColor;
+            if (Background && Owner != null)
+                Background.color = MobileControlSystem.WithOpacity(pressed ? Owner._pressedColor : Owner._idleColor,
+                    pressed ? Mathf.Min(1f, Opacity + 0.12f) : Opacity);
             transform.localScale = pressed ? Vector3.one * 0.92f : Vector3.one;
         }
 
         private void OnDisable()
         {
+            IsDragging = false;
+            _pressed = false;
+            _latched = false;
+            _signalHeld = false;
+            _signalLong = false;
+            _signalPointer = -1;
+            _lookPointer = -1;
+            _pointerId = -1;
+            RestoreFollow();
             transform.localScale = Vector3.one;
         }
 
@@ -93,88 +252,269 @@ public sealed class MobileControlSystem : MonoBehaviour
 
         public void OnDrag(PointerEventData eventData)
         {
-            if (Owner && Owner._editing && IsDragging)
+            if (Owner == null) return;
+            if (Owner._editing)
             {
-                Owner.DragButton(this, eventData);
+                if (IsDragging) Owner.DragEditorItem(Rect, eventData);
+                return;
             }
+            if (Action == GJInputAction.Signal)
+            {
+                if (_signalHeld && _signalLong && eventData.pointerId == _signalPointer)
+                    Owner.AddLook(eventData.delta * MobileControlSystem.LookDragSensitivity);
+                return;
+            }
+            if (_lookPointer == eventData.pointerId && SupportsDragLook())
+                Owner.AddLook(eventData.delta * MobileControlSystem.LookDragSensitivity);
+            if (FollowOnDrag && eventData.pointerId == _pointerId)
+                Owner.DragFollowingButton(Rect, eventData);
         }
     }
 
-    private sealed class TouchLookArea : MonoBehaviour, IPointerDownHandler, IDragHandler
+    private sealed class TouchLookArea : MonoBehaviour, IPointerDownHandler, IPointerUpHandler, IDragHandler
     {
         public MobileControlSystem Owner;
-        public void OnPointerDown(PointerEventData eventData) { }
-        public void OnDrag(PointerEventData eventData)
-        {
-            if (Owner == null || Owner._editing) return;
-            Owner.Submit(GJInputAction.Look, PlayerInputPhase.Performed, eventData.delta * 0.65f);
-        }
-    }
-
-    private sealed class Joystick : MonoBehaviour, IPointerDownHandler, IPointerUpHandler, IDragHandler
-    {
-        public MobileControlSystem Owner;
-        public RectTransform Area;
-        public RectTransform Knob;
-        private bool _held;
+        private int _pointerId = -1;
 
         public void OnPointerDown(PointerEventData eventData)
         {
-            if (Owner == null || Owner._editing) return;
-            _held = true;
-            OnDrag(eventData);
+            _pointerId = eventData.pointerId;
         }
 
         public void OnPointerUp(PointerEventData eventData)
         {
-            bool wasHeld = _held;
-            _held = false;
-            Knob.anchoredPosition = Vector2.zero;
-            if (wasHeld && Owner != null && !Owner._editing)
-                Owner.Submit(GJInputAction.Move, PlayerInputPhase.Performed, Vector2.zero);
+            if (eventData.pointerId == _pointerId) _pointerId = -1;
         }
 
         public void OnDrag(PointerEventData eventData)
         {
-            if (!_held || Owner == null || Owner._editing) return;
+            if (Owner == null || Owner._editing) return;
+            if (eventData.pointerId != _pointerId) return;
+            if (Input.touchCount >= 2) return;
+            Owner.AddLook(eventData.delta * 0.65f);
+        }
+    }
+
+    private sealed class Joystick : MonoBehaviour, IPointerDownHandler, IPointerUpHandler,
+        IBeginDragHandler, IDragHandler
+    {
+        public MobileControlSystem Owner;
+        public RectTransform Area;
+        public RectTransform Knob;
+        public Image Background;
+        public Outline SelectionOutline;
+        public Text Label;
+        public float Opacity = MobileControlSystem.DefaultButtonOpacity;
+        public bool IsDragging;
+        public bool ShowOnlyOnTouch;
+        public bool IsHeld { get { return _held; } }
+        public bool IdleHidden { get; private set; }
+        private bool _held;
+        private int _pointerId = -1;
+        private int _editorPointer = -1;
+
+        public void SetIdleHidden(bool hidden)
+        {
+            if (IdleHidden == hidden) return;
+            IdleHidden = hidden;
+            if (Knob) Knob.gameObject.SetActive(!hidden);
+            RefreshBackground();
+        }
+
+        public void RefreshBackground()
+        {
+            if (!Background || Owner == null) return;
+            bool selected = Owner._selectedJoystick == this;
+            Color baseColor = selected ? Owner._selectedColor : Owner._joystickIdleColor;
+            bool hidden = IdleHidden && !Owner._editing && !_held;
+            Background.color = MobileControlSystem.WithOpacity(baseColor, hidden ? 0f : Opacity);
+            Background.raycastTarget = true;
+        }
+
+        public void OnPointerDown(PointerEventData eventData)
+        {
+            if (Owner == null) return;
+            if (Owner._editing)
+            {
+                _editorPointer = eventData.pointerId;
+                Owner.SelectJoystick(this);
+                return;
+            }
+            if (_held) return;
+            _held = true;
+            _pointerId = eventData.pointerId;
+            if (IdleHidden) SetIdleHidden(false);
+            UpdateValue(eventData);
+        }
+
+        public void OnPointerUp(PointerEventData eventData)
+        {
+            if (Owner == null) return;
+            if (Owner._editing)
+            {
+                if (_editorPointer == eventData.pointerId || _editorPointer < 0)
+                {
+                    _editorPointer = -1;
+                    IsDragging = false;
+                }
+                return;
+            }
+            if (!_held || eventData.pointerId != _pointerId) return;
+            _held = false;
+            _pointerId = -1;
+            if (Knob) Knob.anchoredPosition = Vector2.zero;
+            Owner.SetMove(Vector2.zero);
+            Owner.SetSprint(false);
+            if (ShowOnlyOnTouch && MobileControlSystem.HideJoystickIdleEnabled) SetIdleHidden(true);
+        }
+
+        public void OnBeginDrag(PointerEventData eventData)
+        {
+            if (Owner == null) return;
+            if (Owner._editing)
+            {
+                _editorPointer = eventData.pointerId;
+                IsDragging = true;
+                Owner.SelectJoystick(this);
+            }
+        }
+
+        public void OnDrag(PointerEventData eventData)
+        {
+            if (Owner == null) return;
+            if (Owner._editing)
+            {
+                if (_editorPointer == eventData.pointerId || IsDragging)
+                {
+                    IsDragging = true;
+                    Owner.DragEditorItem(Area, eventData);
+                }
+                return;
+            }
+            if (!_held || eventData.pointerId != _pointerId) return;
+            UpdateValue(eventData);
+        }
+
+        public void ResetVisualState()
+        {
+            _held = false;
+            _pointerId = -1;
+            _editorPointer = -1;
+            IsDragging = false;
+            if (Knob) Knob.anchoredPosition = Vector2.zero;
+            if (Owner != null) Owner.SetSprint(false);
+            if (ShowOnlyOnTouch && Owner != null && MobileControlSystem.HideJoystickIdleEnabled && !Owner._editing)
+                SetIdleHidden(true);
+            RefreshBackground();
+        }
+
+        private void OnDisable()
+        {
+            _held = false;
+            _pointerId = -1;
+            _editorPointer = -1;
+            IsDragging = false;
+            if (Owner != null) Owner.SetSprint(false);
+        }
+
+        private void UpdateValue(PointerEventData eventData)
+        {
             if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(Area, eventData.position,
                 eventData.pressEventCamera, out Vector2 point)) return;
             float radius = Mathf.Max(1f, Area.rect.width * 0.32f);
             Vector2 value = Vector2.ClampMagnitude(point / radius, 1f);
-            Knob.anchoredPosition = value * radius * 0.6f;
-            Owner.Submit(GJInputAction.Move, PlayerInputPhase.Performed, value);
+            if (Knob) Knob.anchoredPosition = value * radius * 0.6f;
+            Owner.SetMove(value);
+            Owner.SetSprint(Owner._context == ControlContext.Combat &&
+                value.magnitude >= MobileControlSystem.SprintJoystickThreshold);
         }
     }
 
     private const string Prefix = "GunDemo.MobileControls.";
+    public const string FireFollowPreferenceKey = "GunDemo.Mobile.FireFollowMode";
+    public const string AimTogglePreferenceKey = "GunDemo.Mobile.AimToggleMode";
+    public const string HideJoystickIdlePreferenceKey = "GunDemo.Mobile.HideJoystickIdle";
+    private const string DefaultsVersionKey = Prefix + "DefaultsVersion";
+    private const int DefaultsVersion = 2;
     private const int PlanCount = 3;
     private const int DefaultCanvasOrder = 100;
     private const int EditorCanvasOrder = 10000;
+    private const float MinimumButtonSize = 52f;
+    private const float MaximumButtonSize = 320f;
+    private const float DefaultButtonOpacity = 0.5f;
+    private const float MinimumButtonOpacity = 0.1f;
+    private const float SignalHoldSeconds = 0.28f;
+    private const float LookDragSensitivity = 0.65f;
+    private const float SprintJoystickThreshold = 0.85f;
+    private const float PinchStep = 16f;
+    private const float IconFillScale = 1.28f;
+    private const float ButtonVisibleScale = 1056f / 1254f;
     private readonly Dictionary<string, RuntimeButton> _buttons = new Dictionary<string, RuntimeButton>();
     private readonly Dictionary<string, Button> _editorButtons = new Dictionary<string, Button>();
     private readonly List<LayoutEntry> _defaultCombat = new List<LayoutEntry>();
     private readonly List<LayoutEntry> _defaultLobby = new List<LayoutEntry>();
+    private readonly HashSet<string> _layoutActions = new HashSet<string>(StringComparer.Ordinal);
     private ControlContext _context = ControlContext.Combat;
     private int _plan;
     private bool _editing;
     private RuntimeButton _selected;
+    private Joystick _selectedJoystick;
     private Slider _sizeSlider;
+    private Slider _opacitySlider;
     private RectTransform _playArea;
     private RectTransform _buttonLayer;
-    private PlayerOperationRouter _router;
+    private Joystick _joystick;
     private Canvas _canvas;
     private Image _editorBackdrop;
     private GameObject _editorPanel;
-    private float _nextPlayerSearch;
-    private readonly Color _idleColor = new Color(0.92f, 0.94f, 0.97f, 0.92f);
+    private TMP_FontAsset _editorFont;
+    private bool _controlsVisible;
+    private readonly Color _idleColor = new Color(0.92f, 0.94f, 0.97f, DefaultButtonOpacity);
     private readonly Color _pressedColor = new Color(1f, 1f, 1f, 1f);
     private readonly Color _selectedColor = new Color(1f, 1f, 1f, 1f);
-    private const float IconFillScale = 1.28f;
+    private readonly Color _joystickIdleColor = new Color(1f, 1f, 1f, DefaultButtonOpacity);
     private Sprite _buttonSprite;
+    private Sprite _knobSprite;
     private readonly Dictionary<string, Sprite> _buttonSprites = new Dictionary<string, Sprite>(StringComparer.Ordinal);
+    private bool _sprintHeld;
+    private int _pinchFingerA = -1;
+    private int _pinchFingerB = -1;
+    private float _pinchPreviousDistance;
+    private float _pinchAccumulator;
 
     public bool IsLayoutEditorOpen { get { return _editing; } }
+    public bool ControlsVisible { get { return _controlsVisible; } }
     public static MobileControlSystem Instance { get; private set; }
+    public static bool FireFollowEnabled { get { return PlayerPrefs.GetInt(FireFollowPreferenceKey, 1) != 0; } }
+    public static bool AimToggleEnabled { get { return PlayerPrefs.GetInt(AimTogglePreferenceKey, 1) != 0; } }
+    public static bool HideJoystickIdleEnabled { get { return PlayerPrefs.GetInt(HideJoystickIdlePreferenceKey, 1) != 0; } }
+    public static bool UsesTouchUi
+    {
+        get
+        {
+            if (Application.platform == RuntimePlatform.Android) return true;
+            return Instance != null && Instance._controlsVisible;
+        }
+    }
+
+    private bool IsFireFollowActive
+    {
+        get { return FireFollowEnabled && _context == ControlContext.Combat; }
+    }
+
+    private bool IsToggleAction(GJInputAction action)
+    {
+        return action == GJInputAction.Aim && AimToggleEnabled;
+    }
+
+    private RectTransform SelectedRect
+    {
+        get
+        {
+            if (_selected) return _selected.Rect;
+            return _selectedJoystick ? _selectedJoystick.Area : null;
+        }
+    }
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     private static void Bootstrap()
@@ -189,13 +529,15 @@ public sealed class MobileControlSystem : MonoBehaviour
     {
         Instance = this;
         BuildDefaults();
+        ResetLegacyLayoutsIfNeeded();
         BuildCanvas();
-        if (_canvas) _canvas.enabled = ShouldShowControls();
-        ApplyContextForScene();
+        if (_canvas) _canvas.enabled = false;
+        ApplyContextForPlayer();
     }
 
     private void OnDestroy()
     {
+        ResetTouchState();
         if (Instance == this) Instance = null;
     }
 
@@ -203,23 +545,45 @@ public sealed class MobileControlSystem : MonoBehaviour
     {
         if (!ShouldShowControls())
         {
+            if (_controlsVisible) ResetTouchState();
+            _controlsVisible = false;
             if (_canvas) _canvas.enabled = false;
             return;
         }
+        _controlsVisible = true;
+        if (EventSystem.current == null) GameplayEventSystemUtility.Ensure();
         if (_canvas) _canvas.enabled = true;
-        if (Time.unscaledTime >= _nextPlayerSearch && (!_router || !_router.isActiveAndEnabled))
-        {
-            _nextPlayerSearch = Time.unscaledTime + 0.5f;
-            TryBindPlayer();
-        }
         if (_editing) return;
-        ControlContext next = IsLobbyScene() ? ControlContext.Lobby : ControlContext.Combat;
-        if (next != _context)
+        GameObject player = null;
+        if (TryResolveContext(out ControlContext next, out player) && next != _context)
         {
             _context = next;
             _plan = LoadSelectedPlan(_context);
+            ClearSelectedButton();
             ApplyLayout();
+            RefreshToolbarState();
         }
+        UpdateDynamicButtons(player);
+        UpdateJoystickVisibility();
+        UpdatePinchZoom(player);
+        foreach (KeyValuePair<string, RuntimeButton> pair in _buttons)
+        {
+            if (pair.Value) pair.Value.ReleaseDisabledToggle();
+        }
+        if (_buttons.TryGetValue("Signal", out RuntimeButton signal) && signal && signal.gameObject.activeInHierarchy)
+            signal.TickSignalHold(Time.unscaledTime);
+    }
+
+    private void ResetLegacyLayoutsIfNeeded()
+    {
+        if (PlayerPrefs.GetInt(DefaultsVersionKey, 0) >= DefaultsVersion) return;
+        for (int plan = 0; plan < PlanCount; plan++)
+        {
+            PlayerPrefs.DeleteKey(StorageKey(ControlContext.Lobby, plan));
+            PlayerPrefs.DeleteKey(StorageKey(ControlContext.Combat, plan));
+        }
+        PlayerPrefs.SetInt(DefaultsVersionKey, DefaultsVersion);
+        PlayerPrefs.Save();
     }
 
     private bool ShouldShowControls()
@@ -229,19 +593,38 @@ public sealed class MobileControlSystem : MonoBehaviour
             !scene.StartsWith("BattleField", StringComparison.Ordinal))
             return false;
 #if UNITY_EDITOR
-        return Application.isPlaying && (Application.platform == RuntimePlatform.Android ||
-            PlayerPrefs.GetInt(Prefix + "PreviewInEditor", 0) != 0);
+        if (!Application.isPlaying || (Application.platform != RuntimePlatform.Android &&
+            PlayerPrefs.GetInt(Prefix + "PreviewInEditor", 0) == 0))
+            return false;
 #else
-        return Application.platform == RuntimePlatform.Android;
+        if (Application.platform != RuntimePlatform.Android)
+            return false;
 #endif
+        if (_editing) return true;
+        if (GameplayModalSession.IsAnyActive) return false;
+        if (!TryResolveContext(out _, out GameObject player) || !player) return false;
+        if (player.TryGetComponent(out LobbyPlayerInputCtrl lobbyInput))
+            return !lobbyInput.IsGameplayInputBlocked;
+        if (player.TryGetComponent(out PlayerInputCtrl combatInput))
+            return !combatInput.IsGameplayInputBlocked;
+        return false;
     }
 
-    private void TryBindPlayer()
+    private static bool TryResolveContext(out ControlContext context, out GameObject player)
     {
-        if (LocalPlayerLocator.TryGet(out GameObject player) && player)
+        context = ControlContext.Combat;
+        if (!LocalPlayerLocator.TryGet(out player) || !player) return false;
+        if (player.TryGetComponent(out LobbyPlayerInputCtrl _))
         {
-            _router = PlayerOperationRouter.GetOrAdd(player);
+            context = ControlContext.Lobby;
+            return true;
         }
+        if (player.TryGetComponent(out PlayerInputCtrl _) || player.TryGetComponent(out PlayerActionCtrl _))
+        {
+            context = ControlContext.Combat;
+            return true;
+        }
+        return false;
     }
 
     private void BuildCanvas()
@@ -280,6 +663,11 @@ public sealed class MobileControlSystem : MonoBehaviour
         {
             _buttonSprite = Sprite.Create(buttonTexture, new Rect(0f, 0f, buttonTexture.width, buttonTexture.height), new Vector2(0.5f, 0.5f), 100f);
         }
+        Texture2D knobTexture = Resources.Load<Texture2D>("UI/Mobile/MobileJoystickKnob");
+        if (knobTexture)
+        {
+            _knobSprite = Sprite.Create(knobTexture, new Rect(0f, 0f, knobTexture.width, knobTexture.height), new Vector2(0.5f, 0.5f), 100f);
+        }
         BuildButtons();
         BuildEditorPanel(canvasObject.transform);
     }
@@ -287,9 +675,13 @@ public sealed class MobileControlSystem : MonoBehaviour
     private void BuildButtons()
     {
         List<LayoutEntry> entries = new List<LayoutEntry>();
-        entries.AddRange(_defaultCombat);
+        for (int i = 0; i < _defaultCombat.Count; i++)
+        {
+            if (_defaultCombat[i].Action != "Move") entries.Add(_defaultCombat[i]);
+        }
         for (int i = 0; i < _defaultLobby.Count; i++)
         {
+            if (_defaultLobby[i].Action == "Move") continue;
             if (!entries.Exists(entry => entry.Action == _defaultLobby[i].Action))
             {
                 entries.Add(_defaultLobby[i]);
@@ -298,15 +690,15 @@ public sealed class MobileControlSystem : MonoBehaviour
         for (int i = 0; i < entries.Count; i++)
         {
             LayoutEntry entry = entries[i];
-            GameObject buttonObject = new GameObject(entry.Action, typeof(RectTransform), typeof(Image), typeof(RuntimeButton));
+            GameObject buttonObject = new GameObject(entry.Action, typeof(RectTransform), typeof(CircleImage), typeof(RuntimeButton));
             buttonObject.transform.SetParent(_buttonLayer, false);
             RuntimeButton button = buttonObject.GetComponent<RuntimeButton>();
             button.Owner = this;
             button.Action = ParseAction(entry.Action);
-            button.IsHold = IsHoldAction(button.Action);
             button.Rect = buttonObject.GetComponent<RectTransform>();
             button.Background = buttonObject.GetComponent<Image>();
-            button.Background.color = _idleColor;
+            button.Opacity = DefaultButtonOpacity;
+            button.Background.color = WithOpacity(_idleColor, button.Opacity);
             button.Background.raycastTarget = true;
             button.Background.type = Image.Type.Simple;
             button.Background.sprite = _buttonSprite;
@@ -348,24 +740,32 @@ public sealed class MobileControlSystem : MonoBehaviour
             labelObject.SetActive(false);
             _buttons.Add(entry.Action, button);
         }
-        GameObject joystickObject = new GameObject("MoveJoystick", typeof(RectTransform), typeof(Image), typeof(Joystick));
+        GameObject joystickObject = new GameObject("MoveJoystick", typeof(RectTransform), typeof(CircleImage), typeof(Joystick));
         joystickObject.transform.SetParent(_buttonLayer, false);
         RectTransform joystickRect = joystickObject.GetComponent<RectTransform>();
         Image joystickImage = joystickObject.GetComponent<Image>();
-        joystickImage.color = new Color(1f, 1f, 1f, 0.94f);
+        joystickImage.color = WithOpacity(_joystickIdleColor, DefaultButtonOpacity);
         joystickImage.sprite = _buttonSprite;
         joystickImage.preserveAspect = true;
+        joystickImage.raycastTarget = true;
         Joystick joystick = joystickObject.GetComponent<Joystick>();
         joystick.Owner = this;
         joystick.Area = joystickRect;
+        joystick.Background = joystickImage;
+        joystick.Opacity = DefaultButtonOpacity;
+        joystick.SelectionOutline = joystickObject.AddComponent<Outline>();
+        joystick.SelectionOutline.effectColor = new Color32(242, 209, 112, 255);
+        joystick.SelectionOutline.effectDistance = new Vector2(5f, 5f);
+        joystick.SelectionOutline.useGraphicAlpha = false;
+        joystick.SelectionOutline.enabled = false;
+        _joystick = joystick;
         GameObject knobObject = new GameObject("Knob", typeof(RectTransform), typeof(Image));
         knobObject.transform.SetParent(joystickObject.transform, false);
         joystick.Knob = knobObject.GetComponent<RectTransform>();
         Image knobImage = knobObject.GetComponent<Image>();
-        Texture2D knobTexture = Resources.Load<Texture2D>("UI/Mobile/MobileJoystickKnob");
-        if (knobTexture)
+        if (_knobSprite)
         {
-            knobImage.sprite = Sprite.Create(knobTexture, new Rect(0f, 0f, knobTexture.width, knobTexture.height), new Vector2(0.5f, 0.5f), 100f);
+            knobImage.sprite = _knobSprite;
             knobImage.color = Color.white;
         }
         else
@@ -374,8 +774,26 @@ public sealed class MobileControlSystem : MonoBehaviour
             knobImage.color = new Color(0.86f, 0.88f, 0.91f, 0.94f);
         }
         knobImage.preserveAspect = true;
+        knobImage.raycastTarget = false;
+        StretchCenter(joystick.Knob, 78f);
         ApplyRect(joystickRect, new Vector2(0.14f, 0.18f), 210f);
-        ApplyRect(joystick.Knob, new Vector2(0.5f, 0.5f), 78f);
+        GameObject joystickLabelObject = new GameObject("Label", typeof(RectTransform), typeof(Text));
+        joystickLabelObject.transform.SetParent(joystickObject.transform, false);
+        joystick.Label = joystickLabelObject.GetComponent<Text>();
+        joystick.Label.alignment = TextAnchor.UpperCenter;
+        joystick.Label.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        joystick.Label.fontSize = 16;
+        joystick.Label.fontStyle = FontStyle.Bold;
+        joystick.Label.color = new Color(1f, 1f, 1f, 0.96f);
+        joystick.Label.raycastTarget = false;
+        joystick.Label.text = "移动";
+        RectTransform joystickLabelRect = joystickLabelObject.GetComponent<RectTransform>();
+        joystickLabelRect.anchorMin = new Vector2(0.5f, 0f);
+        joystickLabelRect.anchorMax = new Vector2(0.5f, 0f);
+        joystickLabelRect.pivot = new Vector2(0.5f, 1f);
+        joystickLabelRect.anchoredPosition = new Vector2(0f, -6f);
+        joystickLabelRect.sizeDelta = new Vector2(170f, 26f);
+        joystickLabelObject.SetActive(false);
     }
 
     private Sprite LoadActionSprite(string action)
@@ -412,19 +830,28 @@ public sealed class MobileControlSystem : MonoBehaviour
         CreateEditorButton("Save", "保存", new Vector2(0.85f, 0.5f), SaveLayout);
         CreateEditorButton("Close", "退出", new Vector2(0.94f, 0.5f), () => CloseLayoutEditor(false));
 
-        GameObject sliderObject = new GameObject("SelectedButtonSize", typeof(RectTransform), typeof(Slider));
+        _sizeSlider = CreateEditorSlider("SelectedButtonSize", 16f, MinimumButtonSize, MaximumButtonSize, OnSizeChanged);
+        _opacitySlider = CreateEditorSlider("SelectedButtonOpacity", -18f, MinimumButtonOpacity, 1f, OnOpacityChanged);
+        _editorPanel.SetActive(false);
+    }
+
+    private Slider CreateEditorSlider(string name, float y, float min, float max, UnityEngine.Events.UnityAction<float> callback)
+    {
+        GameObject sliderObject = new GameObject(name, typeof(RectTransform), typeof(Slider));
         sliderObject.transform.SetParent(_editorPanel.transform, false);
-        _sizeSlider = sliderObject.GetComponent<Slider>();
-        _sizeSlider.minValue = 52f;
-        _sizeSlider.maxValue = 180f;
-        _sizeSlider.onValueChanged.AddListener(OnSizeChanged);
+        Slider slider = sliderObject.GetComponent<Slider>();
+        slider.minValue = min;
+        slider.maxValue = max;
+        slider.onValueChanged.AddListener(callback);
         RectTransform sliderRect = sliderObject.GetComponent<RectTransform>();
         sliderRect.anchorMin = new Vector2(0.68f, 0.5f);
         sliderRect.anchorMax = new Vector2(0.68f, 0.5f);
-        sliderRect.sizeDelta = new Vector2(300f, 28f);
-        BuildSliderVisuals();
-        _sizeSlider.gameObject.SetActive(false);
-        _editorPanel.SetActive(false);
+        sliderRect.pivot = new Vector2(0.5f, 0.5f);
+        sliderRect.anchoredPosition = new Vector2(0f, y);
+        sliderRect.sizeDelta = new Vector2(300f, 24f);
+        BuildSliderVisuals(slider);
+        slider.gameObject.SetActive(false);
+        return slider;
     }
 
     private void CreateEditorTitle()
@@ -446,18 +873,25 @@ public sealed class MobileControlSystem : MonoBehaviour
 
     private void CreateSizeLabel()
     {
-        GameObject labelObject = new GameObject("SizeLabel", typeof(RectTransform), typeof(TextMeshProUGUI));
+        CreateSliderLabel("SizeLabel", "大小", 16f);
+        CreateSliderLabel("OpacityLabel", "透明", -18f);
+    }
+
+    private void CreateSliderLabel(string name, string value, float y)
+    {
+        GameObject labelObject = new GameObject(name, typeof(RectTransform), typeof(TextMeshProUGUI));
         labelObject.transform.SetParent(_editorPanel.transform, false);
         RectTransform rect = labelObject.GetComponent<RectTransform>();
         rect.anchorMin = new Vector2(0.598f, 0.5f);
         rect.anchorMax = new Vector2(0.598f, 0.5f);
         rect.pivot = new Vector2(1f, 0.5f);
+        rect.anchoredPosition = new Vector2(0f, y);
         rect.sizeDelta = new Vector2(96f, 40f);
         TMP_Text label = labelObject.GetComponent<TMP_Text>();
         label.fontSize = 20;
         label.alignment = TextAlignmentOptions.MidlineRight;
         label.color = Color.white;
-        label.text = "大小";
+        label.text = value;
         label.raycastTarget = false;
     }
 
@@ -468,7 +902,7 @@ public sealed class MobileControlSystem : MonoBehaviour
         RectTransform buttonRect = buttonObject.GetComponent<RectTransform>();
         buttonRect.anchorMin = anchor;
         buttonRect.anchorMax = anchor;
-        buttonRect.sizeDelta = new Vector2(112f, 48f);
+        buttonRect.sizeDelta = new Vector2(112f, 52f);
         Image image = buttonObject.GetComponent<Image>();
         image.color = new Color32(48, 48, 50, 245);
         Button button = buttonObject.GetComponent<Button>();
@@ -484,10 +918,11 @@ public sealed class MobileControlSystem : MonoBehaviour
         label.text = text;
         Stretch(labelObject.GetComponent<RectTransform>(), Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
     }
-    private void BuildSliderVisuals()
+
+    private void BuildSliderVisuals(Slider slider)
     {
         GameObject trackObject = new GameObject("Track", typeof(RectTransform), typeof(Image));
-        trackObject.transform.SetParent(_sizeSlider.transform, false);
+        trackObject.transform.SetParent(slider.transform, false);
         RectTransform trackRect = trackObject.GetComponent<RectTransform>();
         Stretch(trackRect, new Vector2(0f, 0.3f), new Vector2(1f, 0.7f), Vector2.zero, Vector2.zero);
         trackObject.GetComponent<Image>().color = new Color32(68, 68, 72, 255);
@@ -499,22 +934,64 @@ public sealed class MobileControlSystem : MonoBehaviour
         fillObject.GetComponent<Image>().color = new Color32(242, 209, 112, 255);
 
         GameObject handleObject = new GameObject("Handle", typeof(RectTransform), typeof(Image));
-        handleObject.transform.SetParent(_sizeSlider.transform, false);
+        handleObject.transform.SetParent(slider.transform, false);
         RectTransform handleRect = handleObject.GetComponent<RectTransform>();
         handleRect.sizeDelta = new Vector2(28f, 28f);
         handleObject.GetComponent<Image>().color = new Color32(248, 248, 248, 255);
-        _sizeSlider.fillRect = fillRect;
-        _sizeSlider.handleRect = handleRect;
-        _sizeSlider.targetGraphic = handleObject.GetComponent<Image>();
+        slider.fillRect = fillRect;
+        slider.handleRect = handleRect;
+        slider.targetGraphic = handleObject.GetComponent<Image>();
     }
 
     private void ClearSelectedButton()
     {
-        if (_selected && _selected.Background) _selected.Background.color = _idleColor;
+        if (_selected && _selected.Background) _selected.Background.color = WithOpacity(_idleColor, _selected.Opacity);
         if (_selected) _selected.transform.localScale = Vector3.one;
         if (_selected && _selected.SelectionOutline) _selected.SelectionOutline.enabled = false;
+        if (_selectedJoystick)
+        {
+            if (_selectedJoystick.SelectionOutline) _selectedJoystick.SelectionOutline.enabled = false;
+            _selectedJoystick.IsDragging = false;
+        }
         _selected = null;
+        _selectedJoystick = null;
+        if (_joystick) _joystick.RefreshBackground();
         if (_sizeSlider) _sizeSlider.gameObject.SetActive(false);
+        if (_opacitySlider) _opacitySlider.gameObject.SetActive(false);
+    }
+
+    private void SelectButton(RuntimeButton button)
+    {
+        if (!_editing || !button) return;
+        ClearSelectedButton();
+        _selected = button;
+        if (button.Background) button.Background.color = WithOpacity(_selectedColor, button.Opacity);
+        if (button.SelectionOutline) button.SelectionOutline.enabled = true;
+        ShowSelectionSliders(button.Rect.rect.width, button.Opacity);
+    }
+
+    private void SelectJoystick(Joystick joystick)
+    {
+        if (!_editing || !joystick) return;
+        ClearSelectedButton();
+        _selectedJoystick = joystick;
+        joystick.RefreshBackground();
+        if (joystick.SelectionOutline) joystick.SelectionOutline.enabled = true;
+        ShowSelectionSliders(joystick.Area.rect.width, joystick.Opacity);
+    }
+
+    private void ShowSelectionSliders(float size, float opacity)
+    {
+        if (_sizeSlider)
+        {
+            _sizeSlider.gameObject.SetActive(true);
+            _sizeSlider.SetValueWithoutNotify(Mathf.Clamp(size, MinimumButtonSize, MaximumButtonSize));
+        }
+        if (_opacitySlider)
+        {
+            _opacitySlider.gameObject.SetActive(true);
+            _opacitySlider.SetValueWithoutNotify(ClampOpacity(opacity));
+        }
     }
 
     private void RefreshToolbarState()
@@ -543,28 +1020,71 @@ public sealed class MobileControlSystem : MonoBehaviour
         _playArea.offsetMin = Vector2.zero;
         _playArea.offsetMax = editing ? new Vector2(0f, -92f) : Vector2.zero;
     }
+
     private void BuildDefaults()
     {
-        _defaultCombat.Add(new LayoutEntry { Action = "Fire", Position = new Vector2(0.88f, 0.25f), Size = 112f });
-        _defaultCombat.Add(new LayoutEntry { Action = "Aim", Position = new Vector2(0.76f, 0.25f), Size = 94f });
-        _defaultCombat.Add(new LayoutEntry { Action = "Reload", Position = new Vector2(0.88f, 0.40f), Size = 78f });
-        _defaultCombat.Add(new LayoutEntry { Action = "CycleWeapon", Position = new Vector2(0.76f, 0.40f), Size = 78f });
-        _defaultCombat.Add(new LayoutEntry { Action = "Slide", Position = new Vector2(0.70f, 0.18f), Size = 80f });
-        _defaultCombat.Add(new LayoutEntry { Action = "Sprint", Position = new Vector2(0.30f, 0.22f), Size = 84f });
-        _defaultCombat.Add(new LayoutEntry { Action = "JumpVault", Position = new Vector2(0.61f, 0.17f), Size = 80f });
-        _defaultCombat.Add(new LayoutEntry { Action = "Punch", Position = new Vector2(0.63f, 0.34f), Size = 76f });
-        _defaultCombat.Add(new LayoutEntry { Action = "ThrowTactical", Position = new Vector2(0.52f, 0.18f), Size = 74f });
-        _defaultCombat.Add(new LayoutEntry { Action = "ThrowDamage", Position = new Vector2(0.52f, 0.30f), Size = 74f });
-        _defaultCombat.Add(new LayoutEntry { Action = "Scoreboard", Position = new Vector2(0.94f, 0.92f), Size = 68f });
-        _defaultCombat.Add(new LayoutEntry { Action = "ToggleView", Position = new Vector2(0.84f, 0.92f), Size = 68f });
-        _defaultCombat.Add(new LayoutEntry { Action = "Interact", Position = new Vector2(0.72f, 0.92f), Size = 68f });
-        _defaultCombat.Add(new LayoutEntry { Action = "Settings", Position = new Vector2(0.06f, 0.92f), Size = 68f });
+        _defaultCombat.Add(new LayoutEntry { Action = "Move", Position = new Vector2(0.139f, 0.182f), Size = 284f, Opacity = DefaultButtonOpacity, ShowOnlyOnTouch = true });
+        _defaultCombat.Add(new LayoutEntry { Action = "Fire", Position = new Vector2(0.680f, 0.507f), Size = 194f, Opacity = DefaultButtonOpacity });
+        _defaultCombat.Add(new LayoutEntry { Action = "Aim", Position = new Vector2(0.759f, 0.548f), Size = 166f, Opacity = DefaultButtonOpacity });
+        _defaultCombat.Add(new LayoutEntry { Action = "Reload", Position = new Vector2(0.631f, 0.111f), Size = 173f, Opacity = DefaultButtonOpacity });
+        _defaultCombat.Add(new LayoutEntry { Action = "CycleWeapon", Position = new Vector2(0.562f, 0.120f), Size = 175f, Opacity = DefaultButtonOpacity });
+        _defaultCombat.Add(new LayoutEntry { Action = "DropWeapon", Position = new Vector2(0.443f, 0.120f), Size = 150f, Opacity = DefaultButtonOpacity });
+        _defaultCombat.Add(new LayoutEntry { Action = "Slide", Position = new Vector2(0.079f, 0.412f), Size = 252f, Opacity = DefaultButtonOpacity });
+        _defaultCombat.Add(new LayoutEntry { Action = "JumpVault", Position = new Vector2(0.948f, 0.359f), Size = 216f, Opacity = DefaultButtonOpacity });
+        _defaultCombat.Add(new LayoutEntry { Action = "Punch", Position = new Vector2(0.828f, 0.770f), Size = 150f, Opacity = DefaultButtonOpacity });
+        _defaultCombat.Add(new LayoutEntry { Action = "ThrowTactical", Position = new Vector2(0.947f, 0.587f), Size = 154f, Opacity = DefaultButtonOpacity });
+        _defaultCombat.Add(new LayoutEntry { Action = "ThrowDamage", Position = new Vector2(0.951f, 0.783f), Size = 156f, Opacity = DefaultButtonOpacity });
+        _defaultCombat.Add(new LayoutEntry { Action = "Scoreboard", Position = new Vector2(0.951f, 0.924f), Size = 132f, Opacity = DefaultButtonOpacity });
+        _defaultCombat.Add(new LayoutEntry { Action = "ToggleView", Position = new Vector2(0.170f, 0.694f), Size = 152f, Opacity = DefaultButtonOpacity });
+        _defaultCombat.Add(new LayoutEntry { Action = "Interact", Position = new Vector2(0.566f, 0.498f), Size = 160f, Opacity = DefaultButtonOpacity });
+        _defaultCombat.Add(new LayoutEntry { Action = "Signal", Position = new Vector2(0.262f, 0.860f), Size = 135f, Opacity = DefaultButtonOpacity });
+        _defaultCombat.Add(new LayoutEntry { Action = "Settings", Position = new Vector2(0.053f, 0.799f), Size = 137f, Opacity = DefaultButtonOpacity });
+        AddChatDefault(_defaultCombat);
+
+        _defaultLobby.Add(new LayoutEntry { Action = "Move", Position = new Vector2(0.139f, 0.181f), Size = 300f, Opacity = DefaultButtonOpacity, ShowOnlyOnTouch = true });
+        _defaultLobby.Add(new LayoutEntry { Action = "Aim", Position = new Vector2(0.749f, 0.552f), Size = 207f, Opacity = DefaultButtonOpacity });
+        _defaultLobby.Add(new LayoutEntry { Action = "Signal", Position = new Vector2(0.197f, 0.788f), Size = 82f, Opacity = DefaultButtonOpacity });
+        _defaultLobby.Add(new LayoutEntry { Action = "Interact", Position = new Vector2(0.647f, 0.541f), Size = 171f, Opacity = DefaultButtonOpacity });
+        _defaultLobby.Add(new LayoutEntry { Action = "Scoreboard", Position = new Vector2(0.939f, 0.901f), Size = 133f, Opacity = DefaultButtonOpacity });
+        _defaultLobby.Add(new LayoutEntry { Action = "Settings", Position = new Vector2(0.049f, 0.794f), Size = 148f, Opacity = DefaultButtonOpacity });
+        AddChatDefault(_defaultLobby);
     }
 
-    private void ApplyContextForScene()
+    private static void AddChatDefault(List<LayoutEntry> entries)
     {
-        _context = IsLobbyScene() ? ControlContext.Lobby : ControlContext.Combat;
-        _plan = LoadSelectedPlan(_context);
+        LayoutEntry move = entries.Find(entry => entry.Action == "Move");
+        if (move == null) return;
+        float size = move.Size * 0.5f;
+        entries.Add(new LayoutEntry
+        {
+            Action = "Chat",
+            Position = ChatPositionAbove(move, size),
+            Size = size,
+            Opacity = DefaultButtonOpacity
+        });
+    }
+
+    private static Vector2 ChatPositionAbove(LayoutEntry move, float chatSize)
+    {
+        float offset = (move.Size + chatSize) * 0.5f * ButtonVisibleScale / CanvasHeightUnits();
+        return new Vector2(move.Position.x, move.Position.y + offset);
+    }
+
+    private static float CanvasHeightUnits()
+    {
+        float width = Mathf.Max(1f, Screen.width);
+        float height = Mathf.Max(1f, Screen.height);
+        float scale = Mathf.Sqrt((width / 1920f) * (height / 1080f));
+        return height / Mathf.Max(0.0001f, scale);
+    }
+
+    private void ApplyContextForPlayer()
+    {
+        if (TryResolveContext(out ControlContext context, out _))
+        {
+            _context = context;
+            _plan = LoadSelectedPlan(_context);
+        }
         ApplyLayout();
     }
 
@@ -573,6 +1093,8 @@ public sealed class MobileControlSystem : MonoBehaviour
         LayoutDocument document = LoadLayout(_context, _plan);
         Dictionary<string, LayoutEntry> entries = new Dictionary<string, LayoutEntry>(StringComparer.Ordinal);
         for (int i = 0; i < document.Entries.Count; i++) entries[document.Entries[i].Action] = document.Entries[i];
+        _layoutActions.Clear();
+        foreach (KeyValuePair<string, LayoutEntry> pair in entries) _layoutActions.Add(pair.Key);
         foreach (KeyValuePair<string, RuntimeButton> pair in _buttons)
         {
             if (!entries.TryGetValue(pair.Key, out LayoutEntry entry))
@@ -582,11 +1104,114 @@ public sealed class MobileControlSystem : MonoBehaviour
             }
             pair.Value.gameObject.SetActive(true);
             ApplyRect(pair.Value.Rect, entry.Position, entry.Size);
+            pair.Value.Opacity = ClampOpacity(entry.Opacity);
+            pair.Value.FollowOnDrag = entry.FollowOnDrag;
+            pair.Value.ShowOnlyOnTouch = entry.ShowOnlyOnTouch;
+            if (entry.FollowOnDrag) pair.Value.transform.SetAsLastSibling();
+            if (pair.Value.Background)
+                pair.Value.Background.color = WithOpacity(pair.Value == _selected ? _selectedColor : _idleColor, pair.Value.Opacity);
             if (pair.Value.Label) pair.Value.Label.gameObject.SetActive(_editing);
         }
-        RuntimeButton selected = _selected;
-        if (selected && entries.TryGetValue(selected.name, out LayoutEntry selectedEntry) && _sizeSlider)
-            _sizeSlider.SetValueWithoutNotify(selectedEntry.Size);
+        if (_joystick)
+        {
+            if (!entries.TryGetValue("Move", out LayoutEntry moveEntry))
+                moveEntry = new LayoutEntry { Action = "Move", Position = new Vector2(0.139f, 0.181f), Size = 300f, Opacity = DefaultButtonOpacity, ShowOnlyOnTouch = true };
+            _joystick.gameObject.SetActive(true);
+            _joystick.ShowOnlyOnTouch = moveEntry.ShowOnlyOnTouch;
+            ApplyRect(_joystick.Area, moveEntry.Position, moveEntry.Size);
+            _joystick.Opacity = ClampOpacity(moveEntry.Opacity);
+            _joystick.RefreshBackground();
+            if (_joystick.Knob) StretchCenter(_joystick.Knob, Mathf.Clamp(moveEntry.Size * 0.371f, 44f, 120f));
+            if (_joystick.Label) _joystick.Label.gameObject.SetActive(_editing);
+            UpdateJoystickVisibility();
+        }
+        if (_selected && entries.TryGetValue(_selected.name, out LayoutEntry selectedEntry))
+            ShowSelectionSliders(selectedEntry.Size, selectedEntry.Opacity);
+        else if (_selectedJoystick && entries.TryGetValue("Move", out LayoutEntry selectedMove))
+            ShowSelectionSliders(selectedMove.Size, selectedMove.Opacity);
+    }
+
+    private void UpdateDynamicButtons(GameObject player)
+    {
+        if (!_buttons.TryGetValue("Interact", out RuntimeButton interactButton) || !interactButton) return;
+        bool hasInteractable = false;
+        if (player && player.TryGetComponent(out PlayerInteractionCtrl interaction))
+            hasInteractable = interaction.HasInteractable;
+        bool inLayout = _layoutActions.Contains("Interact");
+        bool shouldShow = inLayout && (_editing || hasInteractable);
+        if (interactButton.gameObject.activeSelf == shouldShow) return;
+        if (!shouldShow) interactButton.ReleaseFromOwner();
+        interactButton.gameObject.SetActive(shouldShow);
+    }
+
+    private void UpdateJoystickVisibility()
+    {
+        if (!_joystick) return;
+        bool hide = _joystick.ShowOnlyOnTouch && HideJoystickIdleEnabled && !_editing && !_joystick.IsHeld;
+        _joystick.SetIdleHidden(hide);
+    }
+
+    private void DragFollowingButton(RectTransform rect, PointerEventData eventData)
+    {
+        if (!rect || !_buttonLayer) return;
+        if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(_buttonLayer, eventData.position,
+            eventData.pressEventCamera, out Vector2 local)) return;
+        Vector2 areaSize = _buttonLayer.rect.size;
+        float halfButton = rect.rect.width * 0.5f;
+        float minX = halfButton / Mathf.Max(1f, areaSize.x);
+        float minY = halfButton / Mathf.Max(1f, areaSize.y);
+        Vector2 normalized = new Vector2((local.x + areaSize.x * 0.5f) / Mathf.Max(1f, areaSize.x),
+            (local.y + areaSize.y * 0.5f) / Mathf.Max(1f, areaSize.y));
+        normalized.x = Mathf.Clamp(normalized.x, minX, 1f - minX);
+        normalized.y = Mathf.Clamp(normalized.y, minY, 1f - minY);
+        rect.anchorMin = normalized;
+        rect.anchorMax = normalized;
+        rect.anchoredPosition = Vector2.zero;
+    }
+
+    private void UpdatePinchZoom(GameObject player)
+    {
+        if (_editing || _context != ControlContext.Lobby || !player || Input.touchCount < 2)
+        {
+            ResetPinch();
+            return;
+        }
+        Touch first = Input.GetTouch(0);
+        Touch second = Input.GetTouch(1);
+        if (first.fingerId != _pinchFingerA || second.fingerId != _pinchFingerB)
+        {
+            _pinchFingerA = first.fingerId;
+            _pinchFingerB = second.fingerId;
+            _pinchPreviousDistance = Vector2.Distance(first.position, second.position);
+            _pinchAccumulator = 0f;
+            return;
+        }
+        float distance = Vector2.Distance(first.position, second.position);
+        float delta = distance - _pinchPreviousDistance;
+        _pinchPreviousDistance = distance;
+        if (Mathf.Abs(delta) > 200f) return;
+        _pinchAccumulator += delta;
+        if (Mathf.Abs(_pinchAccumulator) < PinchStep) return;
+        LobbyPlayerCameraCtrl lobbyCamera = player.GetComponentInChildren<LobbyPlayerCameraCtrl>(true);
+        if (!lobbyCamera)
+        {
+            _pinchAccumulator = 0f;
+            return;
+        }
+        while (Mathf.Abs(_pinchAccumulator) >= PinchStep)
+        {
+            float sign = Mathf.Sign(_pinchAccumulator);
+            lobbyCamera.AdjustDistance(sign);
+            _pinchAccumulator -= sign * PinchStep;
+        }
+    }
+
+    private void ResetPinch()
+    {
+        _pinchFingerA = -1;
+        _pinchFingerB = -1;
+        _pinchPreviousDistance = 0f;
+        _pinchAccumulator = 0f;
     }
 
     public void SetContext(bool lobby)
@@ -611,7 +1236,24 @@ public sealed class MobileControlSystem : MonoBehaviour
 
     public void OpenLayoutEditor()
     {
+        OpenLayoutEditor(null);
+    }
+
+    public void OpenLayoutEditor(TMP_FontAsset font)
+    {
+        ResetTouchState();
         _editing = true;
+        _editorFont = font;
+        if (TryResolveContext(out ControlContext context, out _))
+        {
+            _context = context;
+            _plan = LoadSelectedPlan(_context);
+        }
+        if (_editorFont && _editorPanel)
+        {
+            TMP_Text[] texts = _editorPanel.GetComponentsInChildren<TMP_Text>(true);
+            for (int i = 0; i < texts.Length; i++) texts[i].font = _editorFont;
+        }
         if (_canvas) _canvas.sortingOrder = EditorCanvasOrder;
         if (_editorBackdrop)
         {
@@ -620,6 +1262,7 @@ public sealed class MobileControlSystem : MonoBehaviour
         }
         if (_editorPanel) _editorPanel.SetActive(true);
         SetPlayAreaForEditor(true);
+        ClearSelectedButton();
         ApplyLayout();
         RefreshToolbarState();
     }
@@ -637,7 +1280,7 @@ public sealed class MobileControlSystem : MonoBehaviour
         }
         if (_canvas) _canvas.sortingOrder = DefaultCanvasOrder;
         SetPlayAreaForEditor(false);
-        ApplyContextForScene();
+        ApplyContextForPlayer();
     }
 
     public void SaveLayout()
@@ -645,12 +1288,26 @@ public sealed class MobileControlSystem : MonoBehaviour
         LayoutDocument document = new LayoutDocument();
         foreach (KeyValuePair<string, RuntimeButton> pair in _buttons)
         {
-            if (!pair.Value.gameObject.activeSelf) continue;
+            if (!_layoutActions.Contains(pair.Key)) continue;
             document.Entries.Add(new LayoutEntry
             {
                 Action = pair.Key,
                 Position = NormalizedPosition(pair.Value.Rect),
-                Size = pair.Value.Rect.rect.width
+                Size = pair.Value.Rect.rect.width,
+                Opacity = ClampOpacity(pair.Value.Opacity),
+                FollowOnDrag = pair.Value.FollowOnDrag,
+                ShowOnlyOnTouch = pair.Value.ShowOnlyOnTouch
+            });
+        }
+        if (_joystick)
+        {
+            document.Entries.Add(new LayoutEntry
+            {
+                Action = "Move",
+                Position = NormalizedPosition(_joystick.Area),
+                Size = _joystick.Area.rect.width,
+                Opacity = ClampOpacity(_joystick.Opacity),
+                ShowOnlyOnTouch = _joystick.ShowOnlyOnTouch
             });
         }
         PlayerPrefs.SetString(StorageKey(_context, _plan), JsonUtility.ToJson(document));
@@ -658,27 +1315,13 @@ public sealed class MobileControlSystem : MonoBehaviour
         PlayerPrefs.Save();
     }
 
-    private void SelectButton(RuntimeButton button)
+    private void DragEditorItem(RectTransform rect, PointerEventData eventData)
     {
-        if (_selected && _selected.SelectionOutline) _selected.SelectionOutline.enabled = false;
-        if (_selected && _selected.Background) _selected.Background.color = _idleColor;
-        if (_selected) _selected.transform.localScale = Vector3.one;
-        _selected = button;
-        if (_sizeSlider)
-        {
-            _sizeSlider.gameObject.SetActive(true);
-            _sizeSlider.SetValueWithoutNotify(button.Rect.rect.width);
-        }
-        if (button.Background) button.Background.color = _selectedColor;
-        if (button.SelectionOutline) button.SelectionOutline.enabled = true;
-    }
-
-    private void DragButton(RuntimeButton button, PointerEventData eventData)
-    {
+        if (!rect || !_buttonLayer) return;
         if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(_buttonLayer, eventData.position,
             eventData.pressEventCamera, out Vector2 local)) return;
         Vector2 areaSize = _buttonLayer.rect.size;
-        float halfButton = button.Rect.rect.width * 0.5f;
+        float halfButton = rect.rect.width * 0.5f;
         float minX = halfButton / Mathf.Max(1f, areaSize.x);
         float minY = halfButton / Mathf.Max(1f, areaSize.y);
         float maxX = 1f - minX;
@@ -687,16 +1330,34 @@ public sealed class MobileControlSystem : MonoBehaviour
             (local.y + areaSize.y * 0.5f) / Mathf.Max(1f, areaSize.y));
         normalized.x = Mathf.Clamp(normalized.x, minX, maxX);
         normalized.y = Mathf.Clamp(normalized.y, minY, maxY);
-        button.Rect.anchorMin = normalized;
-        button.Rect.anchorMax = normalized;
-        button.Rect.anchoredPosition = Vector2.zero;
+        rect.anchorMin = normalized;
+        rect.anchorMax = normalized;
+        rect.anchoredPosition = Vector2.zero;
     }
 
     private void OnSizeChanged(float value)
     {
-        if (!_selected) return;
-        ApplyRect(_selected.Rect, NormalizedPosition(_selected.Rect), value);
-        ClampButtonToPlayArea(_selected.Rect);
+        RectTransform rect = SelectedRect;
+        if (!rect) return;
+        ApplyRect(rect, NormalizedPosition(rect), value);
+        ClampButtonToPlayArea(rect);
+        if (_selectedJoystick && _selectedJoystick.Knob)
+            StretchCenter(_selectedJoystick.Knob, Mathf.Clamp(value * 0.371f, 44f, 120f));
+    }
+
+    private void OnOpacityChanged(float value)
+    {
+        float opacity = ClampOpacity(value);
+        if (_selected)
+        {
+            _selected.Opacity = opacity;
+            if (_selected.Background) _selected.Background.color = WithOpacity(_selectedColor, opacity);
+        }
+        else if (_selectedJoystick)
+        {
+            _selectedJoystick.Opacity = opacity;
+            _selectedJoystick.RefreshBackground();
+        }
     }
 
     private void ClampButtonToPlayArea(RectTransform rect)
@@ -714,74 +1375,68 @@ public sealed class MobileControlSystem : MonoBehaviour
         rect.anchoredPosition = Vector2.zero;
     }
 
-    private void SubmitButton(GJInputAction action)
+    private void PressButton(GJInputAction action, bool pressed)
     {
-        if (_context == ControlContext.Lobby && IsLobbyShortcut(action))
-        {
-            LobbyShortcutButtonUI[] shortcutButtons = FindObjectsByType<LobbyShortcutButtonUI>(FindObjectsSortMode.None);
-            for (int i = 0; i < shortcutButtons.Length; i++)
-            {
-                if (shortcutButtons[i] && shortcutButtons[i].Action == action && shortcutButtons[i].gameObject.activeInHierarchy)
-                {
-                    shortcutButtons[i].Press();
-                    return;
-                }
-            }
-            return;
-        }
+        InputMgr input = InputMgr.instance;
+        if (!input) return;
         if (action == GJInputAction.CycleWeapon)
         {
-            Submit(action, PlayerInputPhase.Performed, Vector2.up);
+            if (pressed) input.AddVirtualDelta(action, Vector2.up);
             return;
         }
-        Submit(action, PlayerInputPhase.Started);
+        input.SetVirtualButton(action, pressed);
     }
 
-    private static bool IsLobbyShortcut(GJInputAction action)
+    private void TriggerQuickSignal()
     {
-        return action == GJInputAction.LobbyStartGame || action == GJInputAction.LobbyLoadout ||
-            action == GJInputAction.LobbySwitchCharacter || action == GJInputAction.LobbyToggleArea ||
-            action == GJInputAction.LobbyFriends;
+        PressButton(GJInputAction.QuickSignal, true);
+        PressButton(GJInputAction.QuickSignal, false);
     }
-    private void Submit(GJInputAction action, PlayerInputPhase phase, Vector2 value = default)
+
+    private void SetSprint(bool pressed)
     {
-        if (action == GJInputAction.Settings)
+        if (_sprintHeld == pressed) return;
+        _sprintHeld = pressed;
+        InputMgr input = InputMgr.instance;
+        if (input) input.SetVirtualButton(GJInputAction.Sprint, pressed);
+    }
+
+    private void SetMove(Vector2 value)
+    {
+        InputMgr input = InputMgr.instance;
+        if (input) input.SetVirtualVector(GJInputAction.Move, value);
+    }
+
+    private void AddLook(Vector2 delta)
+    {
+        InputMgr input = InputMgr.instance;
+        if (input) input.AddVirtualDelta(GJInputAction.Look, delta);
+    }
+
+    private void ResetTouchState()
+    {
+        foreach (KeyValuePair<string, RuntimeButton> pair in _buttons)
         {
-            if (phase == PlayerInputPhase.Started)
-            {
-                _ = OpenMobileSettingsAsync();
-            }
-            return;
+            if (pair.Value) pair.Value.ResetVisualState();
         }
-
-        if (!_router || !_router.isActiveAndEnabled) return;
-        _router.SubmitInput(new PlayerInputCommand(action, phase, value));
-    }
-
-    private async System.Threading.Tasks.Task OpenMobileSettingsAsync()
-    {
-        if (!LocalPlayerLocator.TryGet(out GameObject player) || !player) return;
-        PauseSettingsMenuUI menu = await PauseSettingsMenuBootstrap.GetOrCreateMenuAsync();
-        if (menu) menu.OpenSettings(player);
+        if (_joystick) _joystick.ResetVisualState();
+        _sprintHeld = false;
+        ResetPinch();
+        InputMgr input = InputMgr.Existing;
+        if (input) input.ClearVirtualInputs();
     }
 
     private LayoutDocument LoadLayout(ControlContext context, int plan)
     {
-        if (context == ControlContext.Lobby) return new LayoutDocument();
+        LayoutDocument loaded = null;
         string json = PlayerPrefs.GetString(StorageKey(context, plan), string.Empty);
         if (!string.IsNullOrWhiteSpace(json))
         {
             try
             {
-                LayoutDocument loaded = JsonUtility.FromJson<LayoutDocument>(json);
-                if (loaded != null && loaded.Entries != null && loaded.Entries.Count > 0)
-                {
-                    if (!loaded.Entries.Exists(entry => entry.Action == "Settings"))
-                    {
-                        loaded.Entries.Add(new LayoutEntry { Action = "Settings", Position = new Vector2(0.06f, 0.92f), Size = 68f });
-                    }
-                    return loaded;
-                }
+                LayoutDocument candidate = JsonUtility.FromJson<LayoutDocument>(json);
+                if (candidate != null && candidate.Entries != null && candidate.Entries.Count > 0)
+                    loaded = candidate;
             }
             catch (Exception exception)
             {
@@ -789,9 +1444,40 @@ public sealed class MobileControlSystem : MonoBehaviour
             }
         }
         List<LayoutEntry> defaults = context == ControlContext.Lobby ? _defaultLobby : _defaultCombat;
-        LayoutDocument result = new LayoutDocument();
-        for (int i = 0; i < defaults.Count; i++) result.Entries.Add(new LayoutEntry { Action = defaults[i].Action, Position = defaults[i].Position, Size = defaults[i].Size });
-        return result;
+        if (loaded == null)
+        {
+            loaded = new LayoutDocument();
+            for (int i = 0; i < defaults.Count; i++)
+                loaded.Entries.Add(new LayoutEntry { Action = defaults[i].Action, Position = defaults[i].Position, Size = defaults[i].Size, Opacity = ClampOpacity(defaults[i].Opacity), FollowOnDrag = defaults[i].FollowOnDrag, ShowOnlyOnTouch = defaults[i].ShowOnlyOnTouch });
+            return loaded;
+        }
+        loaded.Entries.RemoveAll(entry => entry.Action == "Sprint");
+        for (int i = 0; i < loaded.Entries.Count; i++)
+        {
+            if (loaded.Entries[i].Action == "Move") loaded.Entries[i].ShowOnlyOnTouch = true;
+        }
+        for (int i = 0; i < defaults.Count; i++)
+        {
+            if (loaded.Entries.Exists(entry => entry.Action == defaults[i].Action))
+                continue;
+            LayoutEntry added = new LayoutEntry
+            {
+                Action = defaults[i].Action,
+                Position = defaults[i].Position,
+                Size = defaults[i].Size,
+                Opacity = ClampOpacity(defaults[i].Opacity),
+                FollowOnDrag = defaults[i].FollowOnDrag,
+                ShowOnlyOnTouch = defaults[i].ShowOnlyOnTouch
+            };
+            if (added.Action == "Chat")
+            {
+                LayoutEntry move = loaded.Entries.Find(entry => entry.Action == "Move");
+                if (move == null) move = defaults.Find(entry => entry.Action == "Move");
+                if (move != null) added.Position = ChatPositionAbove(move, added.Size);
+            }
+            loaded.Entries.Add(added);
+        }
+        return loaded;
     }
 
     private string StorageKey(ControlContext context, int plan)
@@ -814,12 +1500,6 @@ public sealed class MobileControlSystem : MonoBehaviour
         PlayerPrefs.SetInt(SelectedPlanKey(context), Mathf.Clamp(plan, 0, PlanCount - 1));
     }
 
-    private static bool IsHoldAction(GJInputAction action)
-    {
-        return action == GJInputAction.Fire || action == GJInputAction.Aim || action == GJInputAction.Sprint ||
-            action == GJInputAction.Slide || action == GJInputAction.ThrowTactical || action == GJInputAction.ThrowDamage;
-    }
-
     private static GJInputAction ParseAction(string value)
     {
         if (Enum.TryParse(value, out GJInputAction action)) return action;
@@ -830,6 +1510,7 @@ public sealed class MobileControlSystem : MonoBehaviour
     {
         switch (action)
         {
+            case GJInputAction.Move: return "移动";
             case GJInputAction.Fire: return "开火";
             case GJInputAction.Aim: return "瞄准";
             case GJInputAction.Reload: return "换弹";
@@ -844,14 +1525,12 @@ public sealed class MobileControlSystem : MonoBehaviour
             case GJInputAction.ToggleView: return "视角";
             case GJInputAction.Interact: return "交互";
             case GJInputAction.Settings: return "设置";
+            case GJInputAction.Signal: return "标点";
+            case GJInputAction.QuickSignal: return "快捷标点";
+            case GJInputAction.Chat: return "发言";
+            case GJInputAction.DropWeapon: return "丢弃";
             default: return action.ToString();
         }
-    }
-
-    private static bool IsLobbyScene()
-    {
-        string scene = UnityEngine.SceneManagement.SceneManager.GetActiveScene().name;
-        return string.Equals(scene, "Lobby", StringComparison.Ordinal);
     }
 
     private static RectTransform CreateRect(string name, Transform parent)
@@ -869,21 +1548,38 @@ public sealed class MobileControlSystem : MonoBehaviour
         rect.offsetMax = offsetMax;
     }
 
+    private static void StretchCenter(RectTransform rect, float size)
+    {
+        rect.anchorMin = new Vector2(0.5f, 0.5f);
+        rect.anchorMax = new Vector2(0.5f, 0.5f);
+        rect.pivot = new Vector2(0.5f, 0.5f);
+        rect.anchoredPosition = Vector2.zero;
+        rect.sizeDelta = new Vector2(size, size);
+    }
+
     private static void ApplyRect(RectTransform rect, Vector2 normalized, float size)
     {
         rect.anchorMin = normalized;
         rect.anchorMax = normalized;
         rect.pivot = new Vector2(0.5f, 0.5f);
         rect.anchoredPosition = Vector2.zero;
-        rect.sizeDelta = new Vector2(Mathf.Clamp(size, 52f, 180f), Mathf.Clamp(size, 52f, 180f));
+        float clamped = Mathf.Clamp(size, MinimumButtonSize, MaximumButtonSize);
+        rect.sizeDelta = new Vector2(clamped, clamped);
     }
 
     private static Vector2 NormalizedPosition(RectTransform rect)
     {
         return new Vector2(Mathf.Clamp01(rect.anchorMin.x), Mathf.Clamp01(rect.anchorMin.y));
     }
+
+    private static float ClampOpacity(float opacity)
+    {
+        return Mathf.Clamp(opacity <= 0f ? DefaultButtonOpacity : opacity, MinimumButtonOpacity, 1f);
+    }
+
+    private static Color WithOpacity(Color color, float opacity)
+    {
+        color.a = opacity;
+        return color;
+    }
 }
-
-
-
-

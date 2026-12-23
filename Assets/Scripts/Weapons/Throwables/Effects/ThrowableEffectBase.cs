@@ -39,8 +39,7 @@ public abstract class ThrowableEffectBase : MonoBehaviour, IThrowableEffect
     private SpriteRenderer _warningArrowRenderer;
     private ResourceScope _warningResources;
     private readonly RaycastHit[] _warningVisibilityHits = new RaycastHit[16];
-    private readonly Collider[] _effectOverlapColliders = new Collider[256];
-    private readonly RaycastHit[] _effectVisibilityHits = new RaycastHit[32];
+    private Collider[] _effectOverlapColliders = new Collider[256];
     private readonly List<CharacterHealth> _effectTargets = new List<CharacterHealth>(16);
     private readonly HashSet<CharacterHealth> _effectTargetSet = new HashSet<CharacterHealth>();
     private bool _warningPositionInitialized;
@@ -509,13 +508,12 @@ public abstract class ThrowableEffectBase : MonoBehaviour, IThrowableEffect
             return true;
         }
 
-        int hitCount = GameplaySimulationPhysics.RaycastNonAlloc(this, viewCamera.transform.position, toEffect / distance,
-            _effectVisibilityHits, distance, Physics.DefaultRaycastLayers,
-            QueryTriggerInteraction.Ignore);
+        RaycastHit[] hits = GameplaySimulationPhysics.RaycastAll(this, viewCamera.transform.position, toEffect / distance,
+            distance, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
         Transform cameraRoot = viewCamera.transform.root;
-        for (int index = 0; index < hitCount; index++)
+        for (int index = 0; index < hits.Length; index++)
         {
-            RaycastHit hit = _effectVisibilityHits[index];
+            RaycastHit hit = hits[index];
             if (!hit.collider || hit.transform.IsChildOf(transform) || hit.transform == cameraRoot ||
                 hit.transform.IsChildOf(cameraRoot) ||
                 hit.collider.GetComponentInParent<DroppedEquipmentEntity>() ||
@@ -534,8 +532,18 @@ public abstract class ThrowableEffectBase : MonoBehaviour, IThrowableEffect
     {
         _effectTargets.Clear();
         _effectTargetSet.Clear();
-        int overlapCount = GameplaySimulationPhysics.OverlapSphereNonAlloc(this, transform.position, radius,
-            _effectOverlapColliders, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Collide);
+        int overlapCount;
+        while (true)
+        {
+            overlapCount = GameplaySimulationPhysics.OverlapSphereNonAlloc(this, transform.position, radius,
+                _effectOverlapColliders, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Collide);
+            if (overlapCount < _effectOverlapColliders.Length || _effectOverlapColliders.Length >= 8192)
+            {
+                break;
+            }
+
+            _effectOverlapColliders = new Collider[Mathf.Min(_effectOverlapColliders.Length * 2, 8192)];
+        }
         for (int index = 0; index < overlapCount; index++)
         {
             Collider collider = _effectOverlapColliders[index];
@@ -567,13 +575,13 @@ public abstract class ThrowableEffectBase : MonoBehaviour, IThrowableEffect
             return true;
         }
 
-        int hitCount = GameplaySimulationPhysics.RaycastNonAlloc(this, origin, direction / distance, _effectVisibilityHits,
+        RaycastHit[] hits = GameplaySimulationPhysics.RaycastAll(this, origin, direction / distance,
             distance, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Collide);
         float nearestDistance = float.PositiveInfinity;
         Transform nearestTransform = null;
-        for (int index = 0; index < hitCount; index++)
+        for (int index = 0; index < hits.Length; index++)
         {
-            RaycastHit hit = _effectVisibilityHits[index];
+            RaycastHit hit = hits[index];
             if (!hit.collider || hit.transform == transform || hit.transform.IsChildOf(transform) ||
                 hit.collider.GetComponentInParent<DroppedEquipmentEntity>() ||
                 hit.collider.GetComponentInParent<ThrowableEffectBase>() ||

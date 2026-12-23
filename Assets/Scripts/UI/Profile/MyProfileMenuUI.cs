@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.IO;
 using System.Runtime.InteropServices;
@@ -17,6 +18,7 @@ public sealed class MyProfileMenuUI : MonoBehaviour
     private const long MaximumAvatarFileSize = 20 * 1024 * 1024;
     private const int MaximumAvatarDimension = 8192;
     private const long MaximumAvatarPixels = 4 * 1024 * 1024;
+    private const int ImportedAvatarMaxDimension = 1024;
     public static readonly Color SelectedTabColor = new Color32(242, 209, 112, 255);
     private static readonly Color IdleTabColor = new Color32(48, 48, 50, 255);
 
@@ -91,6 +93,8 @@ public sealed class MyProfileMenuUI : MonoBehaviour
     private TMP_Text[] _tabLabels;
     private Task _loadingTask = Task.CompletedTask;
     private CareerProfilePageView _careerProfileView;
+    private Coroutine _avatarImportRoutine;
+    private bool _avatarImportPending;
 
     public bool IsOpen { get { return _isOpen; } }
     public Task LoadingTask { get { return _loadingTask; } }
@@ -184,6 +188,7 @@ public sealed class MyProfileMenuUI : MonoBehaviour
         RemoveListener(_renameCloseButton, Back);
         RemoveListener(_avatarCloseButton, Back);
         ReleaseReplayListeners();
+        StopAvatarImport();
         CloseImmediately();
     }
 
@@ -220,6 +225,7 @@ public sealed class MyProfileMenuUI : MonoBehaviour
             return;
         }
         _isOpen = false;
+        StopAvatarImport();
         _openVersion++;
         _detailVersion++;
         _profileVersion++;
@@ -762,19 +768,27 @@ public sealed class MyProfileMenuUI : MonoBehaviour
 
     private void ImportAvatar()
     {
-        if (!_isOpen || _account == null)
+        if (!_isOpen || _account == null || _avatarImportPending)
         {
             return;
         }
+#if UNITY_ANDROID && !UNITY_EDITOR
+        _avatarImportPending = true;
+        Coroutine routine = StartCoroutine(ImportAvatarFromAndroidPicker());
+        _avatarImportRoutine = _avatarImportPending ? routine : null;
+#else
         string sourcePath = OpenAvatarFilePicker();
         if (string.IsNullOrWhiteSpace(sourcePath))
         {
             return;
         }
-        string extension = Path.GetExtension(sourcePath);
-        if (!string.Equals(extension, ".png", StringComparison.OrdinalIgnoreCase) &&
-            !string.Equals(extension, ".jpg", StringComparison.OrdinalIgnoreCase) &&
-            !string.Equals(extension, ".jpeg", StringComparison.OrdinalIgnoreCase))
+        ApplyImportedAvatar(sourcePath);
+#endif
+    }
+
+    private void ApplyImportedAvatar(string sourcePath)
+    {
+        if (_account == null || string.IsNullOrWhiteSpace(sourcePath))
         {
             return;
         }
@@ -786,30 +800,57 @@ public sealed class MyProfileMenuUI : MonoBehaviour
                 return;
             }
             byte[] sourceData = File.ReadAllBytes(sourcePath);
-            if (!TryGetAvatarDimensions(sourceData, out int sourceWidth, out int sourceHeight) ||
-                !IsAvatarImageSizeAllowed(sourceWidth, sourceHeight))
-            {
-                return;
-            }
-            Texture2D texture = new Texture2D(2, 2, TextureFormat.RGBA32, false);
             byte[] pngData;
+            Texture2D decoded = new Texture2D(2, 2, TextureFormat.RGBA32, false);
             try
             {
-                if (!ImageConversion.LoadImage(texture, sourceData, false) ||
-                    texture.width != sourceWidth || texture.height != sourceHeight ||
-                    !IsAvatarImageSizeAllowed(texture.width, texture.height))
+                if (!ImageConversion.LoadImage(decoded, sourceData, false) ||
+                    decoded.width <= 0 || decoded.height <= 0)
+                {
+                    Debug.LogWarning("头像导入失败：无法解析所选图片。", this);
+                    return;
+                }
+                Texture2D output = decoded;
+                Texture2D resized = null;
+                int width = decoded.width;
+                int height = decoded.height;
+                if (width > ImportedAvatarMaxDimension || height > ImportedAvatarMaxDimension)
+                {
+                    float scale = Mathf.Min((float)ImportedAvatarMaxDimension / width,
+                        (float)ImportedAvatarMaxDimension / height);
+                    int targetWidth = Mathf.Max(1, Mathf.RoundToInt(width * scale));
+                    int targetHeight = Mathf.Max(1, Mathf.RoundToInt(height * scale));
+                    RenderTexture target = RenderTexture.GetTemporary(targetWidth, targetHeight, 0,
+                        RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+                    RenderTexture previous = RenderTexture.active;
+                    try
+                    {
+                        Graphics.Blit(decoded, target);
+                        RenderTexture.active = target;
+                        resized = new Texture2D(targetWidth, targetHeight, TextureFormat.RGBA32, false);
+                        resized.ReadPixels(new Rect(0, 0, targetWidth, targetHeight), 0, 0);
+                        resized.Apply(false, false);
+                    }
+                    finally
+                    {
+                        RenderTexture.active = previous;
+                        RenderTexture.ReleaseTemporary(target);
+                    }
+                    output = resized;
+                }
+                pngData = ImageConversion.EncodeToPNG(output);
+                if (resized)
+                {
+                    Destroy(resized);
+                }
+                if (pngData == null || pngData.Length == 0)
                 {
                     return;
                 }
-                pngData = ImageConversion.EncodeToPNG(texture);
             }
             finally
             {
-                Destroy(texture);
-            }
-            if (pngData == null || pngData.Length == 0)
-            {
-                return;
+                Destroy(decoded);
             }
             string destinationPath = PlayerAvatarLocalImage.GetImportedAvatarPath(_account.AccountId);
             Directory.CreateDirectory(Path.GetDirectoryName(destinationPath));
@@ -843,6 +884,160 @@ public sealed class MyProfileMenuUI : MonoBehaviour
             Debug.LogWarning("头像导入失败：" + exception.Message, this);
         }
     }
+
+    private void StopAvatarImport()
+    {
+        if (_avatarImportRoutine != null)
+        {
+            StopCoroutine(_avatarImportRoutine);
+            _avatarImportRoutine = null;
+        }
+        if (_avatarImportPending)
+        {
+            _avatarImportPending = false;
+#if UNITY_ANDROID && !UNITY_EDITOR
+            CancelAndroidAvatarPickerWait();
+#endif
+        }
+    }
+
+#if UNITY_ANDROID && !UNITY_EDITOR
+    private const string AndroidAvatarPickerClass = "com.gundemo.avatarpicker.AvatarPicker";
+    private const string AndroidAvatarPickerPending = "__gundemo_avatar_picker_pending__";
+    private static AndroidJavaClass _androidAvatarPicker;
+
+    private static AndroidJavaClass GetAndroidAvatarPicker()
+    {
+        if (_androidAvatarPicker == null)
+        {
+            _androidAvatarPicker = new AndroidJavaClass(AndroidAvatarPickerClass);
+        }
+        return _androidAvatarPicker;
+    }
+
+    private bool TryOpenAndroidAvatarPicker()
+    {
+        try
+        {
+            using (AndroidJavaClass player = new AndroidJavaClass("com.unity3d.player.UnityPlayer"))
+            using (AndroidJavaObject activity = player.GetStatic<AndroidJavaObject>("currentActivity"))
+            {
+                return activity != null && GetAndroidAvatarPicker().CallStatic<bool>("open", activity);
+            }
+        }
+        catch (Exception exception)
+        {
+            Debug.LogWarning("无法打开图片选择器：" + exception.Message, this);
+            return false;
+        }
+    }
+
+    private static string TryPollAndroidAvatarPicker()
+    {
+        try
+        {
+            return GetAndroidAvatarPicker().CallStatic<string>("poll");
+        }
+        catch (Exception exception)
+        {
+            Debug.LogWarning("头像导入失败：" + exception.Message);
+            return string.Empty;
+        }
+    }
+
+    private static string TryTakeAndroidAvatarPickerError()
+    {
+        try
+        {
+            return GetAndroidAvatarPicker().CallStatic<string>("lastError");
+        }
+        catch (Exception)
+        {
+            return string.Empty;
+        }
+    }
+
+    private static void CancelAndroidAvatarPickerWait()
+    {
+        try
+        {
+            GetAndroidAvatarPicker().CallStatic("cancelWait");
+        }
+        catch (Exception)
+        {
+        }
+    }
+
+    private static void DeleteTemporaryAvatarFile(string path)
+    {
+        try
+        {
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
+        }
+        catch (Exception)
+        {
+        }
+    }
+
+    private bool CanContinueAvatarImport(int version, string accountId)
+    {
+        return _isOpen && version == _openVersion && _account != null &&
+            string.Equals(_account.AccountId, accountId, StringComparison.Ordinal);
+    }
+
+    private void FinishAvatarImport()
+    {
+        _avatarImportRoutine = null;
+        _avatarImportPending = false;
+    }
+
+    private IEnumerator ImportAvatarFromAndroidPicker()
+    {
+        string accountId = _account.AccountId;
+        int version = _openVersion;
+        if (!TryOpenAndroidAvatarPicker())
+        {
+            FinishAvatarImport();
+            yield break;
+        }
+        while (true)
+        {
+            if (!CanContinueAvatarImport(version, accountId))
+            {
+                CancelAndroidAvatarPickerWait();
+                break;
+            }
+            string sourcePath = TryPollAndroidAvatarPicker();
+            if (string.Equals(sourcePath, AndroidAvatarPickerPending, StringComparison.Ordinal))
+            {
+                yield return null;
+                continue;
+            }
+            if (sourcePath.Length == 0)
+            {
+                string error = TryTakeAndroidAvatarPickerError();
+                if (!string.IsNullOrEmpty(error))
+                {
+                    Debug.LogWarning("头像导入失败：" + error, this);
+                }
+                break;
+            }
+            try
+            {
+                ApplyImportedAvatar(sourcePath);
+            }
+            finally
+            {
+                DeleteTemporaryAvatarFile(sourcePath);
+            }
+            break;
+        }
+        FinishAvatarImport();
+    }
+#endif
 
     private static bool TryGetAvatarDimensions(byte[] data, out int width, out int height)
     {

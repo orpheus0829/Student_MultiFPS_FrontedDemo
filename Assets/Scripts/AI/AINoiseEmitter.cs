@@ -3,16 +3,17 @@ using UnityEngine;
 [DisallowMultipleComponent]
 public sealed class AINoiseEmitter : MonoBehaviour
 {
-    private const float WalkNoiseRadius = 6f;
-    private const float SprintNoiseRadius = WalkNoiseRadius * 1.5f;
-    private const float SlideNoiseRadius = 20f;
-    private const float SlideNoiseInterval = 0.55f;
+    private const float WalkNoiseRadius = 3f;
+    private const float SprintNoiseRadius = WalkNoiseRadius * 1.35f;
+    private const float SlideNoiseRadius = 10f;
+    private const float SlideNoiseInterval = 0.6f;
 
     private WeaponCombatCtrl _combat;
     private PlayerWeaponViewCtrl _weaponView;
     private PlayerMoveCtrl _move;
     private LobbyPlayerMoveCtrl _lobbyMove;
     private AudioListener _selfAudioListener;
+    private PlayerInfo _playerInfo;
     private float _nextMovementNoiseTime;
 
     private void Awake()
@@ -21,6 +22,7 @@ public sealed class AINoiseEmitter : MonoBehaviour
         TryGetComponent(out _weaponView);
         TryGetComponent(out _move);
         TryGetComponent(out _lobbyMove);
+        TryGetComponent(out _playerInfo);
         if (TryGetComponent(out PlayerInputCtrl _))
         {
             _selfAudioListener = GetComponentInChildren<AudioListener>(true);
@@ -92,8 +94,19 @@ public sealed class AINoiseEmitter : MonoBehaviour
             return;
         }
         bool shootingRange = LobbyCombatModeInteraction.ActiveMode == LobbyCombatMode.ShootingRange;
+        if (ShouldMuteLocalFootstep(lobby)) return;
         FootstepAudioService.Play(transform.position, radius, running,
             gameObject.scene.name, lobby, shootingRange, crouching, _selfAudioListener);
+    }
+
+    private bool ShouldMuteLocalFootstep(bool lobby)
+    {
+        if (lobby || _selfAudioListener != null) return false;
+        MatchManager match = MatchManager.Current;
+        if (!match || !_playerInfo) return false;
+        if (!LocalPlayerLocator.TryGet(out GameObject local) || !local) return false;
+        if (!local.TryGetComponent(out PlayerInfo localInfo) || localInfo == _playerInfo) return false;
+        return match.IsFriendly(localInfo, _playerInfo);
     }
 
     private void HandleShotFired(WeaponDefinitionSO weapon)

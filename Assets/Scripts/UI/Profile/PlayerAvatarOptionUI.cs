@@ -64,7 +64,7 @@ public sealed class PlayerAvatarOptionUI : MonoBehaviour
     {
         if (_button && _import != null)
         {
-            _button.interactable = sprite;
+            _button.interactable = true;
         }
         if (_portrait)
         {
@@ -89,6 +89,11 @@ public sealed class PlayerAvatarOptionUI : MonoBehaviour
 
     private void Select()
     {
+        if (_import != null)
+        {
+            _import.Invoke();
+            return;
+        }
         _selection?.Invoke(_avatarId);
     }
 

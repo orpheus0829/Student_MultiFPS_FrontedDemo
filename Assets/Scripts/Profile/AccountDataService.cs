@@ -121,7 +121,7 @@ public sealed class AccountPreferencesData
     public List<AccountInputActivationData> ActivationModes =
         new List<AccountInputActivationData>();
     public float[] Volumes;
-    public bool AutomaticAimOnFire;
+    public bool AutomaticAimOnFire = true;
     public float LobbyLookSensitivity = 1f;
     public float LobbyZoomSensitivity = 1f;
     public float CombatFirstPersonLookSensitivity = 1f;

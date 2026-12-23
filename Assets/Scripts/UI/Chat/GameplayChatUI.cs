@@ -20,6 +20,8 @@ public sealed class GameplayChatUI : MonoBehaviour
     [SerializeField] private TMP_Text _entryTemplate;
     [SerializeField, Min(0f)] private float _historyHoldSeconds = 5f;
     [SerializeField, Min(0.1f)] private float _historyFadeSeconds = 1f;
+    [SerializeField] private Button _sendButton;
+    [SerializeField] private Sprite _sendIcon;
 
     private static readonly Color TeamColor = new Color32(90, 168, 255, 255);
     private static readonly Color GlobalColor = new Color32(255, 183, 72, 255);
@@ -39,10 +41,42 @@ public sealed class GameplayChatUI : MonoBehaviour
     private float _historyVisibleUntil;
     private int _openedFrame;
     private int _channelChangedFrame = -1;
+    private GameObject _dismissArea;
+    private RectTransform _sendButtonRect;
+    private Image _sendButtonImage;
+    private TMP_Text _sendLabel;
+    private bool _touchLayout;
+    private bool _focusPending;
 
     private void Awake()
     {
-        if (_input) _input.onValidateInput += ValidateChatCharacter;
+        if (_input)
+        {
+            _input.onValidateInput += ValidateChatCharacter;
+            _input.shouldHideMobileInput = true;
+        }
+        EnsureSendButton();
+        EnsureChannelToggle();
+        EnsureDismissArea();
+    }
+
+    private void EnsureChannelToggle()
+    {
+        if (!_channelLabel) return;
+        _channelLabel.raycastTarget = true;
+        EventTrigger trigger = _channelLabel.GetComponent<EventTrigger>();
+        if (!trigger) trigger = _channelLabel.gameObject.AddComponent<EventTrigger>();
+        trigger.triggers.RemoveAll(entry => entry.eventID == EventTriggerType.PointerClick);
+        EventTrigger.Entry click = new EventTrigger.Entry { eventID = EventTriggerType.PointerClick };
+        click.callback.AddListener(_ => ToggleChannel());
+        trigger.triggers.Add(click);
+    }
+
+    private void ToggleChannel()
+    {
+        if (!_open) return;
+        if (_context == "Match") SetChannel(!_global);
+        _focusPending = _touchLayout && _input != null;
     }
 
     private char ValidateChatCharacter(string text, int position, char value)
@@ -66,6 +100,9 @@ public sealed class GameplayChatUI : MonoBehaviour
         _global = _context == "Lobby";
         _entryTemplate.gameObject.SetActive(false);
         _inputRoot.SetActive(false);
+        if (_dismissArea) _dismissArea.SetActive(false);
+        _focusPending = false;
+        ApplyResponsiveLayout();
         _historyGroup.alpha = 0f;
         _historyGroup.blocksRaycasts = false;
         _historyGroup.interactable = false;
@@ -131,7 +168,18 @@ public sealed class GameplayChatUI : MonoBehaviour
 
     private void LateUpdate()
     {
-        if (_open && _input && !_input.isFocused)
+        if (!_open || !_input) return;
+        if (_focusPending)
+        {
+            _focusPending = false;
+            if (!_input.isFocused)
+            {
+                _input.ActivateInputField();
+                EventSystem.current?.SetSelectedGameObject(_input.gameObject);
+            }
+            return;
+        }
+        if (!_touchLayout && !_input.isFocused)
         {
             _input.ActivateInputField();
             EventSystem.current?.SetSelectedGameObject(_input.gameObject);
@@ -162,10 +210,13 @@ public sealed class GameplayChatUI : MonoBehaviour
         _openedFrame = Time.frameCount;
         RefreshIdentity();
         SetChannel(_context == "Lobby");
+        ApplyResponsiveLayout();
         _inputRoot.SetActive(true);
+        if (_dismissArea) _dismissArea.SetActive(_touchLayout);
         _input.text = string.Empty;
         _input.ActivateInputField();
         EventSystem.current?.SetSelectedGameObject(_input.gameObject);
+        _focusPending = _touchLayout;
         _historyVisibleUntil = Time.unscaledTime + _historyHoldSeconds;
         _historyGroup.alpha = 1f;
         _historyGroup.interactable = true;
@@ -179,6 +230,8 @@ public sealed class GameplayChatUI : MonoBehaviour
     {
         if (!_open) return;
         _open = false;
+        _focusPending = false;
+        if (_dismissArea) _dismissArea.SetActive(false);
         _input.DeactivateInputField();
         _inputRoot.SetActive(false);
         _historyVisibleUntil = Time.unscaledTime + _historyHoldSeconds;
@@ -227,6 +280,167 @@ public sealed class GameplayChatUI : MonoBehaviour
         _input.text = string.Empty;
         _input.ActivateInputField();
         EventSystem.current?.SetSelectedGameObject(_input.gameObject);
+        if (_touchLayout) _focusPending = true;
+    }
+
+    private void EnsureSendButton()
+    {
+        if (_sendButton)
+        {
+            _sendButton.onClick.RemoveListener(Send);
+            _sendButton.onClick.AddListener(Send);
+            _sendButtonRect = _sendButton.transform as RectTransform;
+            _sendButtonImage = _sendButton.targetGraphic as Image;
+            if (!_sendButtonImage) _sendButtonImage = _sendButton.GetComponent<Image>();
+            _sendLabel = _sendButton.GetComponentInChildren<TMP_Text>(true);
+            return;
+        }
+        if (!_inputRoot) return;
+        GameObject buttonObject = new GameObject("发言按钮", typeof(RectTransform), typeof(Image), typeof(EventTrigger));
+        buttonObject.transform.SetParent(_inputRoot.transform, false);
+        _sendButtonImage = buttonObject.GetComponent<Image>();
+        Color normalColor = new Color32(242, 209, 112, 255);
+        Color pressedColor = new Color32(214, 180, 84, 255);
+        _sendButtonImage.color = normalColor;
+        _sendButtonImage.raycastTarget = true;
+        EventTrigger trigger = buttonObject.GetComponent<EventTrigger>();
+        EventTrigger.Entry down = new EventTrigger.Entry { eventID = EventTriggerType.PointerDown };
+        down.callback.AddListener(_ => { if (_sendButtonImage) _sendButtonImage.color = pressedColor; });
+        trigger.triggers.Add(down);
+        EventTrigger.Entry up = new EventTrigger.Entry { eventID = EventTriggerType.PointerUp };
+        up.callback.AddListener(_ => { if (_sendButtonImage) _sendButtonImage.color = normalColor; });
+        trigger.triggers.Add(up);
+        EventTrigger.Entry exit = new EventTrigger.Entry { eventID = EventTriggerType.PointerExit };
+        exit.callback.AddListener(_ => { if (_sendButtonImage) _sendButtonImage.color = normalColor; });
+        trigger.triggers.Add(exit);
+        EventTrigger.Entry click = new EventTrigger.Entry { eventID = EventTriggerType.PointerClick };
+        click.callback.AddListener(_ => Send());
+        trigger.triggers.Add(click);
+
+        Sprite icon = _sendIcon;
+        if (!icon) icon = LoadChatIcon();
+        if (icon)
+        {
+            GameObject iconObject = new GameObject("图标", typeof(RectTransform), typeof(Image));
+            iconObject.transform.SetParent(buttonObject.transform, false);
+            RectTransform iconRect = iconObject.GetComponent<RectTransform>();
+            Stretch(iconRect);
+            iconRect.offsetMin = new Vector2(18f, 10f);
+            iconRect.offsetMax = new Vector2(-18f, -10f);
+            Image iconImage = iconObject.GetComponent<Image>();
+            iconImage.sprite = icon;
+            iconImage.preserveAspect = true;
+            iconImage.raycastTarget = false;
+            iconImage.color = new Color32(31, 31, 34, 255);
+        }
+        else
+        {
+            GameObject labelObject = new GameObject("文字", typeof(RectTransform), typeof(TextMeshProUGUI));
+            labelObject.transform.SetParent(buttonObject.transform, false);
+            RectTransform labelRect = labelObject.GetComponent<RectTransform>();
+            Stretch(labelRect);
+            _sendLabel = labelObject.GetComponent<TMP_Text>();
+            if (_input && _input.textComponent && _input.textComponent.font)
+                _sendLabel.font = _input.textComponent.font;
+            _sendLabel.text = "发言";
+            _sendLabel.fontSize = 22f;
+            _sendLabel.fontStyle = FontStyles.Bold;
+            _sendLabel.alignment = TextAlignmentOptions.Center;
+            _sendLabel.color = new Color32(31, 31, 34, 255);
+            _sendLabel.raycastTarget = false;
+        }
+        _sendButtonRect = buttonObject.GetComponent<RectTransform>();
+    }
+
+    private static Sprite LoadChatIcon()
+    {
+        Texture2D texture = Resources.Load<Texture2D>("UI/Mobile/Buttons/Chat");
+        if (!texture) return null;
+        return Sprite.Create(texture, new Rect(0f, 0f, texture.width, texture.height),
+            new Vector2(0.5f, 0.5f), 100f);
+    }
+
+    private void EnsureDismissArea()
+    {
+        if (_dismissArea) return;
+        _dismissArea = new GameObject("聊天外部关闭区域", typeof(RectTransform), typeof(Image), typeof(EventTrigger));
+        _dismissArea.transform.SetParent(transform, false);
+        _dismissArea.transform.SetAsFirstSibling();
+        RectTransform rect = _dismissArea.GetComponent<RectTransform>();
+        Stretch(rect);
+        Image image = _dismissArea.GetComponent<Image>();
+        image.color = new Color(0f, 0f, 0f, 0f);
+        image.raycastTarget = true;
+        EventTrigger trigger = _dismissArea.GetComponent<EventTrigger>();
+        EventTrigger.Entry click = new EventTrigger.Entry { eventID = EventTriggerType.PointerClick };
+        click.callback.AddListener(_ => { if (_open) Close(true); });
+        trigger.triggers.Add(click);
+        _dismissArea.SetActive(false);
+    }
+
+    private void ApplyResponsiveLayout()
+    {
+        _touchLayout = MobileControlSystem.UsesTouchUi;
+        if (_inputRoot)
+        {
+            RectTransform inputRect = _inputRoot.transform as RectTransform;
+            if (inputRect)
+            {
+                inputRect.anchoredPosition = _touchLayout ? new Vector2(32f, 64f) : new Vector2(32f, 194f);
+                inputRect.sizeDelta = _touchLayout ? new Vector2(980f, 64f) : new Vector2(700f, 42f);
+            }
+        }
+        if (_historyGroup)
+        {
+            RectTransform historyRect = _historyGroup.transform as RectTransform;
+            if (historyRect)
+            {
+                historyRect.anchoredPosition = _touchLayout ? new Vector2(32f, 136f) : new Vector2(32f, 236f);
+                historyRect.sizeDelta = _touchLayout ? new Vector2(980f, 420f) : new Vector2(700f, 282f);
+            }
+        }
+        if (_channelLabel)
+        {
+            RectTransform channelRect = _channelLabel.rectTransform;
+            channelRect.anchoredPosition = _touchLayout ? new Vector2(14f, 4f) : new Vector2(10f, 2f);
+            channelRect.sizeDelta = _touchLayout ? new Vector2(128f, 56f) : new Vector2(104f, 38f);
+            _channelLabel.fontSize = _touchLayout ? 28f : 25f;
+        }
+        if (_input)
+        {
+            RectTransform textArea = _input.textViewport;
+            if (!textArea)
+            {
+                Transform found = _input.transform.Find("文字区域");
+                if (found) textArea = found as RectTransform;
+            }
+            if (textArea)
+            {
+                textArea.anchoredPosition = _touchLayout ? new Vector2(150f, 4f) : new Vector2(116f, 1f);
+                textArea.sizeDelta = _touchLayout ? new Vector2(670f, 56f) : new Vector2(476f, 40f);
+            }
+            if (_input.textComponent) _input.textComponent.fontSize = _touchLayout ? 30f : 25f;
+            if (_input.placeholder is TMP_Text placeholder)
+                placeholder.fontSize = _touchLayout ? 28f : 23f;
+        }
+        if (_entryTemplate) _entryTemplate.fontSize = _touchLayout ? 28f : 25f;
+        if (_sendButtonRect)
+        {
+            _sendButtonRect.anchorMin = new Vector2(1f, 0.5f);
+            _sendButtonRect.anchorMax = new Vector2(1f, 0.5f);
+            _sendButtonRect.pivot = new Vector2(1f, 0.5f);
+            _sendButtonRect.anchoredPosition = _touchLayout ? new Vector2(-6f, 0f) : new Vector2(-4f, 0f);
+            _sendButtonRect.sizeDelta = _touchLayout ? new Vector2(140f, 52f) : new Vector2(96f, 34f);
+        }
+        if (_sendLabel) _sendLabel.fontSize = _touchLayout ? 26f : 20f;
+    }
+
+    private static void Stretch(RectTransform rect)
+    {
+        rect.anchorMin = Vector2.zero;
+        rect.anchorMax = Vector2.one;
+        rect.offsetMin = Vector2.zero;
+        rect.offsetMax = Vector2.zero;
     }
 
     private void SetChannel(bool global)

@@ -43,7 +43,7 @@ public sealed class LobbyStartScreen : MonoBehaviour
     [Header("进入大厅")]
     [SerializeField, InspectorName("大厅加载遮罩")] private SceneTransitionView _entryLoadingView;
     [SerializeField, ResourceId(typeof(AudioClip)), InspectorName("大厅音乐资源 ID")]
-    private string _lobbyMusicResourceId = "audio.music.bgm_ambient_loop_01";
+    private string _lobbyMusicResourceId = "";
     [SerializeField, Min(0f), InspectorName("标题按钮渐隐时间")] private float _fadeDuration = 0.8f;
 
     private static bool _shownThisSession;

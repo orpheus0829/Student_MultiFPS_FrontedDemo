@@ -45,6 +45,14 @@ public sealed class PlayerInteractionCtrl : MonoBehaviour
         }
     }
 
+    public bool HasInteractable
+    {
+        get
+        {
+            return _promptTarget || _commandTarget;
+        }
+    }
+
     private void Awake()
     {
         TryGetComponent(out _actionCtrl);
@@ -306,6 +314,14 @@ public sealed class PlayerInteractionCtrl : MonoBehaviour
             (viewportPosition.x - 0.5f) * canvasRect.rect.width,
             (viewportPosition.y - 0.5f) * canvasRect.rect.height);
         _actionText.text = "[" + _promptTarget.InteractionName + "]";
+        bool touchUi = MobileControlSystem.UsesTouchUi;
+        if (_keyImage && _keyImage.gameObject.activeSelf == touchUi)
+        {
+            _keyImage.gameObject.SetActive(!touchUi);
+            RectTransform actionRect = (RectTransform)_actionText.transform;
+            actionRect.anchoredPosition = touchUi ? Vector2.zero : new Vector2(88f, 0f);
+            actionRect.sizeDelta = new Vector2(touchUi ? 360f : 270f, 78f);
+        }
 
         string bindingText = GetBindingText(_promptTarget.InputAction);
         if (_lastBindingText != bindingText)

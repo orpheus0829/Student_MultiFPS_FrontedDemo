@@ -111,6 +111,7 @@ public static class GunDemoAddressableConfigurator
         RemoveEntriesByAddressPrefix(settings, "ui.character_select.arrow.", null);
         RemoveEntriesByAddressPrefix(settings, "ui.character_select.button.apply", null);
         RemoveEntriesByAddressPrefix(settings, "ui.kill.skull.", null);
+        RemoveEntriesByAddressPrefix(settings, "audio.music.", null);
         ConfigureThrowables(settings, groups[WeaponsGroup], configuredGuids, report);
         ConfigureThrowableVisuals(settings, groups[EffectsGroup], configuredGuids, report);
         ConfigureThrowableIcons(settings, groups[WeaponUiGroup], configuredGuids, report);
@@ -921,7 +922,6 @@ public static class GunDemoAddressableConfigurator
             configuredGuids,
             report);
         RegisterFootstepAudio(settings, group, configuredGuids, report);
-        RegisterLobbyMusic(settings, group, configuredGuids, report);
     }
 
     private static void ConfigureProfileAvatars(
@@ -1013,30 +1013,6 @@ public static class GunDemoAddressableConfigurator
                 path,
                 "audio.footstep." + surface + "." + gait + "." + fileName,
                 new[] { "type.audio", "audio.footstep" },
-                configuredGuids,
-                report);
-        }
-    }
-
-    private static void RegisterLobbyMusic(
-        AddressableAssetSettings settings,
-        AddressableAssetGroup group,
-        Dictionary<string, string> configuredGuids,
-        GunDemoAddressableConfigureReport report)
-    {
-        const string folder = "Assets/Resource/Audio/Music";
-        string[] guids = AssetDatabase.FindAssets("t:AudioClip", new[] { folder });
-        Array.Sort(guids, CompareAssetGuidsByPath);
-        for (int i = 0; i < guids.Length; i++)
-        {
-            string path = AssetDatabase.GUIDToAssetPath(guids[i]);
-            string fileName = Normalize(Path.GetFileNameWithoutExtension(path));
-            Register(
-                settings,
-                group,
-                path,
-                "audio.music." + fileName,
-                new[] { "type.audio", "audio.music" },
                 configuredGuids,
                 report);
         }
@@ -1453,6 +1429,7 @@ public static class GunDemoAddressableConfigurator
                 path.StartsWith("Assets/InitTestScene", StringComparison.Ordinal) ||
                 path.StartsWith("Assets/StreamingAssets/", StringComparison.Ordinal) ||
                 path.StartsWith("Assets/Addressables_Temp/", StringComparison.Ordinal) ||
+                path.StartsWith("Assets/Plugins/Android/", StringComparison.Ordinal) ||
                 path.Contains("/Editor/") || path == "Assets/Readme.asset" || AssetDatabase.IsValidFolder(path))
             {
                 continue;

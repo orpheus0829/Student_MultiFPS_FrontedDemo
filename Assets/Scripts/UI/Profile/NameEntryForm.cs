@@ -1,6 +1,7 @@
 using System;
 using TMPro;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 [DisallowMultipleComponent]
@@ -23,6 +24,11 @@ public sealed class NameEntryForm : MonoBehaviour
             return;
         }
         _applyButton.onClick.AddListener(Apply);
+        if (_nameInput)
+        {
+            _nameInput.shouldHideMobileInput = true;
+            _nameInput.lineType = TMP_InputField.LineType.SingleLine;
+        }
     }
 
     private void OnDestroy()
@@ -46,6 +52,24 @@ public sealed class NameEntryForm : MonoBehaviour
             ? LocalPlayerNameService.CurrentName : _account.Nickname;
         _message.text = string.Empty;
         _nameInput.ActivateInputField();
+        if (isActiveAndEnabled)
+        {
+            StartCoroutine(FocusInputNextFrame());
+        }
+    }
+
+    private System.Collections.IEnumerator FocusInputNextFrame()
+    {
+        yield return null;
+        if (!_nameInput || !isActiveAndEnabled)
+        {
+            yield break;
+        }
+        _nameInput.ActivateInputField();
+        if (EventSystem.current)
+        {
+            EventSystem.current.SetSelectedGameObject(_nameInput.gameObject);
+        }
     }
 
     private void Apply()

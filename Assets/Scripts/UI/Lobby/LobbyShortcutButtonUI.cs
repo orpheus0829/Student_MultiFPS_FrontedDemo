@@ -66,6 +66,11 @@ public sealed class LobbyShortcutButtonUI : MonoBehaviour
     public void RefreshBinding()
     {
         if (!_caption) return;
+        if (MobileControlSystem.UsesTouchUi)
+        {
+            _caption.text = _displayName;
+            return;
+        }
         InputBindingService bindings = InputMgr.instance.BindingService;
         string key = bindings != null ? bindings.GetDisplayString(_action, 0) : string.Empty;
         _caption.text = string.IsNullOrWhiteSpace(key)

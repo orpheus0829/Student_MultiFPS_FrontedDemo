@@ -117,8 +117,6 @@ public sealed class PlayerCombatHudUI : MonoBehaviour
     {
         if (_bombCarriedIcon)
         {
-            if (carried && !_bombCarriedIcon.gameObject.activeSelf)
-                _bombCarriedIcon.transform.SetAsLastSibling();
             _bombCarriedIcon.gameObject.SetActive(carried);
         }
     }
@@ -440,7 +438,6 @@ public sealed class PlayerCombatHudUI : MonoBehaviour
     private static void SetQueuedIconVisible(Image image, bool visible)
     {
         if (!image) return;
-        if (visible && !image.gameObject.activeSelf) image.transform.SetAsLastSibling();
         image.gameObject.SetActive(visible);
     }
 
@@ -454,6 +451,19 @@ public sealed class PlayerCombatHudUI : MonoBehaviour
         _loadedThrowableIds.Clear();
         _loadedThrowableIds.AddRange(ids);
         _ = LoadThrowableIconsAsync(ids, ++_throwableIconVersion);
+    }
+
+    private Transform ResolveThrowableIconContainer()
+    {
+        if (_equipmentStatusRoot)
+        {
+            if (_equipmentStatusRoot.GetComponent<HorizontalLayoutGroup>())
+                return _equipmentStatusRoot;
+            Transform content = _equipmentStatusRoot.Find("Content");
+            if (content && content.GetComponent<HorizontalLayoutGroup>())
+                return content;
+        }
+        return _equipmentStatusRoot;
     }
 
     private async System.Threading.Tasks.Task LoadThrowableIconsAsync(List<string> ids, int version)
@@ -475,7 +485,8 @@ public sealed class PlayerCombatHudUI : MonoBehaviour
             Image icon = index < _throwableIcons.Count ? _throwableIcons[index] : null;
             if (!icon)
             {
-                GameObject objectInstance = CreateUiObject("投掷物剪影_" + index, _equipmentStatusRoot);
+                Transform container = ResolveThrowableIconContainer();
+                GameObject objectInstance = CreateUiObject("投掷物剪影_" + index, container);
                 icon = objectInstance.AddComponent<Image>();
                 icon.preserveAspect = true;
                 icon.raycastTarget = false;
@@ -484,12 +495,18 @@ public sealed class PlayerCombatHudUI : MonoBehaviour
                 rect.anchorMax = new Vector2(0f, 0.5f);
                 rect.pivot = new Vector2(0f, 0.5f);
                 rect.sizeDelta = new Vector2(34f, 34f);
+                LayoutElement layoutElement = objectInstance.AddComponent<LayoutElement>();
+                layoutElement.minWidth = 34f;
+                layoutElement.preferredWidth = 34f;
+                layoutElement.flexibleWidth = 0f;
+                layoutElement.minHeight = 34f;
+                layoutElement.preferredHeight = 34f;
+                layoutElement.flexibleHeight = 0f;
                 _throwableIcons.Add(icon);
             }
             icon.sprite = sprite;
             icon.enabled = sprite;
             icon.gameObject.SetActive(sprite);
-            icon.rectTransform.anchoredPosition = new Vector2(index * 38f, 0f);
         }
     }
 

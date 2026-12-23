@@ -1290,7 +1290,7 @@ MonoBehaviour:
   - animation.lobby_idle.mcu_am_walllean_idle_loop_04_tapleg
   - animation.lobby_idle.mcu_am_walllean_idle_loop_06_lookdown
   _entryLoadingView: {fileID: 1118410148847057904}
-  _lobbyMusicResourceId: audio.music.bgm_ambient_loop_01
+  _lobbyMusicResourceId: 
   _fadeDuration: 0.8
 --- !u!1 &8429131035524116337
 GameObject:

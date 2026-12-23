@@ -235,13 +235,6 @@ MonoBehaviour:
     - type.animation
     - type.lobby
     FlaggedDuringContentUpdateRestriction: 0
-  - m_GUID: 4bc0a247a65d16a41adecb521ee34064
-    m_Address: audio.music.bgm_atmosphere_fmin_02_loop
-    m_ReadOnly: 0
-    m_SerializedLabels:
-    - audio.music
-    - type.audio
-    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 4e0b305e8c1ede348b72edb2b11c2097
     m_Address: animation.player.crouch.strafe.crouch_walklt135_new
     m_ReadOnly: 0
@@ -565,13 +558,6 @@ MonoBehaviour:
     - type.animation
     - type.player
     FlaggedDuringContentUpdateRestriction: 0
-  - m_GUID: a43571f34d9e4574eb6ae9b496f8bf28
-    m_Address: audio.music.bgm_atmosphere_emin_02_loop
-    m_ReadOnly: 0
-    m_SerializedLabels:
-    - audio.music
-    - type.audio
-    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: ad73125d08c23e648a6cb374d00dc71c
     m_Address: ui.bomb_shop.decor.host_note
     m_ReadOnly: 0
@@ -756,13 +742,6 @@ MonoBehaviour:
     m_SerializedLabels:
     - type.animation
     - type.player
-    FlaggedDuringContentUpdateRestriction: 0
-  - m_GUID: f66dccf6e7e577542ae760a792e6dca6
-    m_Address: audio.music.bgm_ambient_loop_01
-    m_ReadOnly: 0
-    m_SerializedLabels:
-    - audio.music
-    - type.audio
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: f898395f68b699d4c89d233b902db0e8
     m_Address: animation.player.crouch.original.crouch_walkfwdstart
