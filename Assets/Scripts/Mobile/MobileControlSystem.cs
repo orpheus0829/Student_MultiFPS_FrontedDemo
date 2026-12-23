@@ -5,10 +5,6 @@ using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
-/// <summary>
-/// Runtime mobile controls. The same action commands used by keyboard and gamepad are
-/// submitted to the local PlayerOperationRouter, so touch input follows the normal gameplay path.
-/// </summary>
 [DisallowMultipleComponent]
 public sealed class MobileControlSystem : MonoBehaviour
 {

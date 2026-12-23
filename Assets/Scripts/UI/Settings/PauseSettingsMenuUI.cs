@@ -275,7 +275,6 @@ public sealed class PauseSettingsMenuUI : MonoBehaviour
 
     private void OrderSettingsTabs()
     {
-        // 视觉顺序：游戏、控制、音量、按键映射、更多
         if (_gameTab) _gameTab.transform.SetAsLastSibling();
         if (_controlTab) _controlTab.transform.SetAsLastSibling();
         if (_volumeTab) _volumeTab.transform.SetAsLastSibling();
