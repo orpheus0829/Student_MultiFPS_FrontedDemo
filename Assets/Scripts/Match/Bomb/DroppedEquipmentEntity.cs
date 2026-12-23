@@ -75,6 +75,9 @@ public sealed class DroppedEquipmentEntity : MonoBehaviour, IWorldInteraction
             return true;
         }
         if (impulse <= 0f || !TryGetComponent(out Rigidbody body)) return false;
+        if (!IsFiniteVector(direction) || !IsFiniteVector(hitPoint) || !IsFinite(impulse)) return false;
+        impulse = Mathf.Clamp(impulse, 0f, MaxDroppedImpulse);
+        if (direction.sqrMagnitude < 0.0001f) direction = Vector3.up;
         body.isKinematic = false;
         body.AddForceAtPosition(direction.normalized * impulse, hitPoint, ForceMode.Impulse);
         body.AddTorque(Vector3.Cross(hitPoint - transform.position, direction.normalized) * impulse,
@@ -555,6 +558,22 @@ public sealed class DroppedEquipmentEntity : MonoBehaviour, IWorldInteraction
         }
 
         BoxCollider collider = dropped.AddComponent<BoxCollider>();
+        if (!IsFiniteVector(bounds.center) || !IsFiniteVector(bounds.size) ||
+            bounds.size.x < 0f || bounds.size.y < 0f || bounds.size.z < 0f)
+        {
+            Debug.LogWarning("掉落物模型包围盒无效，已改用默认碰撞盒：" + displayName);
+            bounds = new Bounds(Vector3.zero, new Vector3(0.5f, 0.2f, 0.25f));
+        }
+        else if (bounds.size.x > MaxDroppedBoundsSize || bounds.size.y > MaxDroppedBoundsSize ||
+            bounds.size.z > MaxDroppedBoundsSize)
+        {
+            Debug.LogWarning("掉落物模型包围盒异常过大(" + bounds.size.x.ToString("F2") + "," +
+                bounds.size.y.ToString("F2") + "," + bounds.size.z.ToString("F2") + ")，已裁剪：" + displayName);
+            bounds.size = new Vector3(
+                Mathf.Min(bounds.size.x, MaxDroppedBoundsSize),
+                Mathf.Min(bounds.size.y, MaxDroppedBoundsSize),
+                Mathf.Min(bounds.size.z, MaxDroppedBoundsSize));
+        }
         collider.center = bounds.center;
         Vector3 lossyScale = dropped.transform.lossyScale;
         collider.size = new Vector3(
@@ -562,10 +581,19 @@ public sealed class DroppedEquipmentEntity : MonoBehaviour, IWorldInteraction
             Mathf.Max(0.08f / Mathf.Max(0.0001f, Mathf.Abs(lossyScale.y)), bounds.size.y),
             Mathf.Max(0.08f / Mathf.Max(0.0001f, Mathf.Abs(lossyScale.z)), bounds.size.z));
         Rigidbody body = dropped.AddComponent<Rigidbody>();
-        body.mass = Mathf.Max(0.05f, mass);
+        body.mass = IsFinite(mass) ? Mathf.Clamp(mass, 0.05f, 20f) : 1f;
         body.useGravity = true;
         body.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
         body.interpolation = RigidbodyInterpolation.Interpolate;
+        body.maxAngularVelocity = 30f;
+        if (!IsFiniteVector(impulse))
+        {
+            impulse = Vector3.zero;
+        }
+        else if (impulse.sqrMagnitude > MaxDroppedImpulse * MaxDroppedImpulse)
+        {
+            impulse = impulse.normalized * MaxDroppedImpulse;
+        }
 
         DroppedEquipmentEntity entity = dropped.AddComponent<DroppedEquipmentEntity>();
         entity._isThrowable = isThrowable;
@@ -638,11 +666,32 @@ public sealed class DroppedEquipmentEntity : MonoBehaviour, IWorldInteraction
             gameObject.SetActive(true);
             if (TryGetComponent(out Rigidbody body))
             {
+                if (!IsFiniteVector(_pendingVelocity))
+                {
+                    _pendingVelocity = Vector3.zero;
+                }
+                else if (_pendingVelocity.sqrMagnitude > MaxDroppedImpulse * MaxDroppedImpulse)
+                {
+                    _pendingVelocity = _pendingVelocity.normalized * MaxDroppedImpulse;
+                }
                 body.AddForce(_pendingVelocity, ForceMode.VelocityChange);
             }
             _pendingVelocity = Vector3.zero;
         }
         return true;
+    }
+
+    private const float MaxDroppedBoundsSize = 2f;
+    private const float MaxDroppedImpulse = 60f;
+
+    private static bool IsFinite(float value)
+    {
+        return !float.IsNaN(value) && !float.IsInfinity(value);
+    }
+
+    private static bool IsFiniteVector(Vector3 value)
+    {
+        return IsFinite(value.x) && IsFinite(value.y) && IsFinite(value.z);
     }
 
     public void DiscardPrepared()

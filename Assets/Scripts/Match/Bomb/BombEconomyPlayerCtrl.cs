@@ -824,6 +824,7 @@ public sealed class BombEconomyPlayerCtrl : MonoBehaviour
             _tabletView.ItemHovered += HandleItemHovered;
             _tabletView.ItemHoverExited += HandleItemExited;
             _tabletView.ItemClicked += HandleItemClicked;
+            _tabletView.CloseRequested += HandleTabletCloseRequested;
         }
 
         _tabletView.SetBalance(_account.Money);
@@ -881,6 +882,14 @@ public sealed class BombEconomyPlayerCtrl : MonoBehaviour
         _ = PurchaseFromTabletAsync(itemId);
     }
 
+    private void HandleTabletCloseRequested()
+    {
+        if (_isLocal && _shopOpen)
+        {
+            CloseShop();
+        }
+    }
+
     private async Task PurchaseFromTabletAsync(string itemId)
     {
         await TryPurchaseAsync(itemId);
@@ -901,6 +910,7 @@ public sealed class BombEconomyPlayerCtrl : MonoBehaviour
             _tabletView.ItemHovered -= HandleItemHovered;
             _tabletView.ItemHoverExited -= HandleItemExited;
             _tabletView.ItemClicked -= HandleItemClicked;
+            _tabletView.CloseRequested -= HandleTabletCloseRequested;
         }
         _tabletView = null;
         if (_tabletInstance)

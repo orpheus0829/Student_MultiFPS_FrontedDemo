@@ -16,10 +16,10 @@ public sealed class ThrowableInventoryState
 [DisallowMultipleComponent]
 public sealed class PlayerThrowableCtrl : MonoBehaviour
 {
-    private const int PreviewSegmentCount = 256;
+    private const int PreviewSegmentCount = 192;
     private const float PreviewStopSpeed = 0.12f;
     private const float PreviewSurfaceClearance = 0.006f;
-    private const float PreviewStepDuration = 0.02f;
+    private const float PreviewStepDuration = 0.03f;
     private const int ThirdPersonLayer = 8;
     private const int FirstPersonLayer = 9;
     private const float DefaultThrowableHoldTime = 0.315f;
@@ -75,6 +75,8 @@ public sealed class PlayerThrowableCtrl : MonoBehaviour
     private GJInputAction _pendingThrow;
     private int _activeThrowableIndex = -1;
     private Task _preparationTask = Task.CompletedTask;
+    private bool _previewEnabled;
+    private float _nextPreviewPreferenceRefresh;
 
     public event Action InventoryChanged;
     public int TacticalCount { get { return SumCounts(_tacticalCounts); } }
@@ -122,10 +124,21 @@ public sealed class PlayerThrowableCtrl : MonoBehaviour
 
     private void OnEnable()
     {
+        RefreshPreviewPreference(true);
         if (_started)
         {
             Prepare();
         }
+    }
+
+    private void RefreshPreviewPreference(bool force = false)
+    {
+        if (!force && Time.unscaledTime < _nextPreviewPreferenceRefresh)
+        {
+            return;
+        }
+        _nextPreviewPreferenceRefresh = Time.unscaledTime + 0.5f;
+        _previewEnabled = PlayerPrefs.GetInt("GunDemo.Game.ThrowPreview", 0) != 0;
     }
 
     private void Start()
@@ -182,9 +195,10 @@ public sealed class PlayerThrowableCtrl : MonoBehaviour
 
     private void LateUpdate()
     {
-        if (PlayerPrefs.GetInt("GunDemo.Game.ThrowPreview", 0) == 0)
+        RefreshPreviewPreference();
+        if (!_previewEnabled)
         {
-            HideTrajectoryPreview();
+            if (_trajectoryPreview && _trajectoryPreview.enabled) HideTrajectoryPreview();
             return;
         }
 
@@ -732,14 +746,42 @@ public sealed class PlayerThrowableCtrl : MonoBehaviour
             return;
         }
         Pose pose = _presentation.GetReleasePose();
+        if (!IsFinite(pose.position) || !IsFinite(pose.rotation))
+        {
+            Debug.LogWarning("投掷物释放姿态无效，已取消本次投掷。", this);
+            CancelThrow();
+            return;
+        }
         _projectile.transform.SetPositionAndRotation(pose.position, pose.rotation);
-        _projectile.transform.localScale = Vector3.one * _activeDefinition.ModelScale;
+        float modelScale = _activeDefinition ? _activeDefinition.ModelScale : 1f;
+        if (!IsFinite(modelScale) || modelScale <= 0.0001f)
+        {
+            modelScale = 1f;
+        }
+        _projectile.transform.localScale = Vector3.one * modelScale;
         _projectile.SetActive(true);
         effect.Launch(_activeDefinition, _playerInfo, GetThrowVelocity());
         _projectile = null;
         _presentation.MarkReleased();
         HideTrajectoryPreview();
         ConsumeActiveThrowable();
+    }
+
+    private const float MaximumThrowSpeed = 60f;
+
+    private static bool IsFinite(float value)
+    {
+        return !float.IsNaN(value) && !float.IsInfinity(value);
+    }
+
+    private static bool IsFinite(Vector3 value)
+    {
+        return IsFinite(value.x) && IsFinite(value.y) && IsFinite(value.z);
+    }
+
+    private static bool IsFinite(Quaternion value)
+    {
+        return IsFinite(value.x) && IsFinite(value.y) && IsFinite(value.z) && IsFinite(value.w);
     }
 
     private Camera GetAimCamera()
@@ -785,7 +827,16 @@ public sealed class PlayerThrowableCtrl : MonoBehaviour
             ? _moveCtrl.PlayerData.ThrowForce
             : _animation.ThrowSpeed;
         Vector3 inheritedVelocity = _moveCtrl ? _moveCtrl.WorldVelocity : Vector3.zero;
-        return throwDirection.normalized * throwSpeed + inheritedVelocity;
+        Vector3 velocity = throwDirection.normalized * throwSpeed + inheritedVelocity;
+        if (!IsFinite(velocity))
+        {
+            velocity = IsFinite(forward) ? forward * Mathf.Max(0f, throwSpeed) : Vector3.zero;
+        }
+        if (velocity.sqrMagnitude > MaximumThrowSpeed * MaximumThrowSpeed)
+        {
+            velocity = velocity.normalized * MaximumThrowSpeed;
+        }
+        return velocity;
     }
 
     private void CreateTrajectoryPreview()
@@ -868,8 +919,11 @@ public sealed class PlayerThrowableCtrl : MonoBehaviour
         int pointCount = 1;
         _trajectoryPoints[0] = position;
 
-        for (int index = 0; index < PreviewSegmentCount && simulatedDuration < fuseDuration; index++)
+        GameplaySimulationPhysics.BeginBatch();
+        try
         {
+            for (int index = 0; index < PreviewSegmentCount && simulatedDuration < fuseDuration; index++)
+            {
             float step = Mathf.Min(PreviewStepDuration, fuseDuration - simulatedDuration);
             simulatedDuration += step;
             Vector3 nextVelocity = (velocity + Physics.gravity * step) / (1f + damping * step);
@@ -906,6 +960,11 @@ public sealed class PlayerThrowableCtrl : MonoBehaviour
             position = next;
             velocity = nextVelocity;
             angularVelocity /= 1f + angularDamping * step;
+        }
+        }
+        finally
+        {
+            GameplaySimulationPhysics.EndBatch();
         }
 
         return pointCount;
@@ -954,11 +1013,13 @@ public sealed class PlayerThrowableCtrl : MonoBehaviour
         for (int index = 0; index < hitCount; index++)
         {
             RaycastHit hit = _trajectoryHits[index];
-            PlayerInfo hitPlayer = hit.collider ? hit.collider.GetComponentInParent<PlayerInfo>() : null;
-            bool belongsToOwner = _playerInfo && hitPlayer == _playerInfo;
             if (!hit.collider || hit.transform == transform || hit.transform.IsChildOf(transform) ||
-                hit.transform == playerRoot || hit.transform.IsChildOf(playerRoot) || belongsToOwner ||
+                hit.transform == playerRoot || hit.transform.IsChildOf(playerRoot) ||
                 hit.distance >= nearestDistance)
+            {
+                continue;
+            }
+            if (_playerInfo && hit.collider.GetComponentInParent<PlayerInfo>() == _playerInfo)
             {
                 continue;
             }

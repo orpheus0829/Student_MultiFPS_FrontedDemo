@@ -7,6 +7,12 @@ public sealed class ThrowableEffectLifetime : MonoBehaviour
     private float _expiresAt;
     private bool _initialized;
     private bool _returnToPool;
+    private System.Action _releaseHandler;
+
+    public void SetReleaseHandler(System.Action handler)
+    {
+        _releaseHandler = handler;
+    }
 
     public static ThrowableEffectLifetime Attach(GameObject instance, float duration,
         Component owner = null, string channel = "throwable_effect", bool returnToPool = false)
@@ -67,6 +73,13 @@ public sealed class ThrowableEffectLifetime : MonoBehaviour
     private void ReleaseObject()
     {
         _initialized = false;
+        System.Action handler = _releaseHandler;
+        if (handler != null)
+        {
+            _releaseHandler = null;
+            handler();
+            return;
+        }
         if (_returnToPool && ObjectPool.instance)
         {
             ObjectPool.instance.Despawn(gameObject);

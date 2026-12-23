@@ -544,7 +544,7 @@ public sealed class GameplaySimulationContext
             GameObject[] roots = Scene.GetRootGameObjects();
             for (int i = 0; i < roots.Length; i++)
             {
-                if (roots[i].transform.GetSiblingIndex() == rootIndex)
+                if (i == rootIndex)
                 {
                     current = roots[i].transform;
                     break;
@@ -1185,6 +1185,24 @@ public static class GameplaySimulation
 
 public static class GameplaySimulationPhysics
 {
+    private static int _batchDepth;
+
+    public static void BeginBatch()
+    {
+        if (_batchDepth++ == 0)
+        {
+            Physics.SyncTransforms();
+        }
+    }
+
+    public static void EndBatch()
+    {
+        if (_batchDepth > 0)
+        {
+            _batchDepth--;
+        }
+    }
+
     public static CollisionFlags MoveCharacter(CharacterController controller, Vector3 displacement)
     {
         Physics.SyncTransforms();
@@ -1193,7 +1211,10 @@ public static class GameplaySimulationPhysics
 
     public static PhysicsScene GetScene(Component owner)
     {
-        Physics.SyncTransforms();
+        if (_batchDepth <= 0)
+        {
+            Physics.SyncTransforms();
+        }
         Scene scene = GameplaySimulation.GetScene(owner);
         return scene.IsValid() ? scene.GetPhysicsScene() : Physics.defaultPhysicsScene;
     }
@@ -1284,11 +1305,12 @@ public static class GameplaySimulationPhysics
         float distance = Mathf.Infinity, int layerMask = Physics.DefaultRaycastLayers,
         QueryTriggerInteraction query = QueryTriggerInteraction.UseGlobal)
     {
+        PhysicsScene scene = GetScene(owner);
         int capacity = 32;
         while (true)
         {
             RaycastHit[] results = new RaycastHit[capacity];
-            int count = RaycastNonAlloc(owner, origin, direction, results, distance, layerMask, query);
+            int count = scene.Raycast(origin, direction, results, distance, layerMask, query);
             if (count < capacity || capacity >= 8192)
             {
                 Array.Resize(ref results, count);
@@ -1302,11 +1324,12 @@ public static class GameplaySimulationPhysics
         float distance = Mathf.Infinity, int layerMask = Physics.DefaultRaycastLayers,
         QueryTriggerInteraction query = QueryTriggerInteraction.UseGlobal)
     {
+        PhysicsScene scene = GetScene(owner);
         int capacity = 32;
         while (true)
         {
             RaycastHit[] results = new RaycastHit[capacity];
-            int count = SphereCastNonAlloc(owner, ray, radius, results, distance, layerMask, query);
+            int count = scene.SphereCast(ray.origin, radius, ray.direction, results, distance, layerMask, query);
             if (count < capacity || capacity >= 8192)
             {
                 Array.Resize(ref results, count);

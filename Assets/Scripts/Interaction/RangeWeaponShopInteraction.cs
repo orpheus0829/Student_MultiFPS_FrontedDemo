@@ -209,6 +209,7 @@ public sealed class RangeWeaponShopInteraction : MonoBehaviour, IWorldInteractio
                 _tablet.ItemClicked += HandleItemClicked;
                 _tablet.ItemHovered += HandleItemHovered;
                 _tablet.ItemHoverExited += HandleItemHoverExited;
+                _tablet.CloseRequested += RequestClose;
                 _tablet.SetBalanceText(string.Empty);
                 _tablet.Open(true, true);
                 _open = true;
@@ -307,6 +308,7 @@ public sealed class RangeWeaponShopInteraction : MonoBehaviour, IWorldInteractio
                 _tablet.ItemClicked -= HandleItemClicked;
                 _tablet.ItemHovered -= HandleItemHovered;
                 _tablet.ItemHoverExited -= HandleItemHoverExited;
+                _tablet.CloseRequested -= RequestClose;
             }
             _tablet = null;
 

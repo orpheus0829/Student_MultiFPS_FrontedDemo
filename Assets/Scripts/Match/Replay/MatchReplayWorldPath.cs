@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 [Serializable]
 public sealed class MatchReplayDoorState
@@ -56,11 +57,7 @@ public static class MatchReplayWorldPath
             }
             if (_numeric)
             {
-                List<int> indices = new List<int>();
-                Transform current = target;
-                while (current) { indices.Add(current.GetSiblingIndex()); current = current.parent; }
-                indices.Reverse();
-                return Prefix + string.Join("/", indices);
+                return BuildNumericObjectId(target);
             }
             if (_legacyIds == null)
             {
@@ -118,6 +115,47 @@ public static class MatchReplayWorldPath
     public static string Create(Transform target)
     {
         return target ? new Index(target.gameObject.scene.GetRootGameObjects()).GetPath(target) : string.Empty;
+    }
+
+    internal static string BuildNumericObjectId(Transform target)
+    {
+        if (!target)
+        {
+            return string.Empty;
+        }
+        List<int> indices = new List<int>();
+        Transform current = target;
+        while (current)
+        {
+            Transform parent = current.parent;
+            if (!parent)
+            {
+                indices.Add(GetRootIndex(current));
+                break;
+            }
+            indices.Add(current.GetSiblingIndex());
+            current = parent;
+        }
+        indices.Reverse();
+        return Prefix + string.Join("/", indices);
+    }
+
+    private static int GetRootIndex(Transform root)
+    {
+        Scene scene = root.gameObject.scene;
+        if (!scene.IsValid())
+        {
+            return 0;
+        }
+        GameObject[] roots = scene.GetRootGameObjects();
+        for (int i = 0; i < roots.Length; i++)
+        {
+            if (roots[i] && roots[i].transform == root)
+            {
+                return i;
+            }
+        }
+        return 0;
     }
 
     public static void CaptureDoors(GameplaySimulationContext simulation, MatchReplayBootstrap bootstrap)

@@ -16,6 +16,8 @@ public sealed class AudioMgr : BaseMgr<AudioMgr>
 
     private readonly Dictionary<AudioSource, SourceBinding> _sources =
         new Dictionary<AudioSource, SourceBinding>();
+    private readonly List<AudioSource> _staleSourceBuffer = new List<AudioSource>();
+    private int _bindCounter;
     private readonly float[] _volumes = { 1f, 0.8f, 1f, 1f, 1f, 1f };
     private ResourceMgr _resources;
     private AudioSettingsSO _settings;
@@ -315,6 +317,27 @@ public sealed class AudioMgr : BaseMgr<AudioMgr>
         binding.Bus = bus;
         binding.BaseVolume = Mathf.Max(0f, baseVolume);
         source.volume = binding.BaseVolume * GetEffectiveVolume(bus);
+        if ((++_bindCounter & 63) == 0)
+        {
+            PurgeStaleSources();
+        }
+    }
+
+    private void PurgeStaleSources()
+    {
+        _staleSourceBuffer.Clear();
+        foreach (KeyValuePair<AudioSource, SourceBinding> entry in _sources)
+        {
+            if (!entry.Key)
+            {
+                _staleSourceBuffer.Add(entry.Key);
+            }
+        }
+        for (int i = 0; i < _staleSourceBuffer.Count; i++)
+        {
+            _sources.Remove(_staleSourceBuffer[i]);
+        }
+        _staleSourceBuffer.Clear();
     }
 
     private void ReleaseMusic()

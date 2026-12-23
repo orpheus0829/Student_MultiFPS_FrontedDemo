@@ -449,31 +449,7 @@ PrefabInstance:
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
-    m_AddedComponents:
-    - targetCorrespondingSourceObject: {fileID: 7379108131677910847, guid: 834c532655f335e42a0f02016f7c5cb3, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 44623155}
-    - targetCorrespondingSourceObject: {fileID: 7379108131677910847, guid: 834c532655f335e42a0f02016f7c5cb3, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 44623154}
-    - targetCorrespondingSourceObject: {fileID: 4749410520298749685, guid: 834c532655f335e42a0f02016f7c5cb3, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 44623153}
-    - targetCorrespondingSourceObject: {fileID: 4749410520298749685, guid: 834c532655f335e42a0f02016f7c5cb3, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 44623152}
-    - targetCorrespondingSourceObject: {fileID: 6723394880329252128, guid: 834c532655f335e42a0f02016f7c5cb3, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 44623151}
-    - targetCorrespondingSourceObject: {fileID: 6723394880329252128, guid: 834c532655f335e42a0f02016f7c5cb3, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 44623150}
-    - targetCorrespondingSourceObject: {fileID: 7083903382663681678, guid: 834c532655f335e42a0f02016f7c5cb3, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 1583144148}
-    - targetCorrespondingSourceObject: {fileID: 7083903382663681678, guid: 834c532655f335e42a0f02016f7c5cb3, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 1583144147}
+    m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 834c532655f335e42a0f02016f7c5cb3, type: 3}
 --- !u!4 &44623141 stripped
 Transform:
@@ -520,102 +496,6 @@ GameObject:
   m_CorrespondingSourceObject: {fileID: 7379108131677910847, guid: 834c532655f335e42a0f02016f7c5cb3, type: 3}
   m_PrefabInstance: {fileID: 44623140}
   m_PrefabAsset: {fileID: 0}
---- !u!114 &44623150
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 44623145}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 4c7df66f6ac793d4b9a95054e81412bb, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::WorldInteractable
-  _interactionName: "\u5F00\u95E8"
-  _inputAction: 14
-  _interactionBehaviour: {fileID: 44623151}
-  _interactionRadius: 3.2
-  _promptAnchor: {fileID: 0}
---- !u!114 &44623151
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 44623145}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: aac8c2832b7d5a345915e038d4989123, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::DoorRotationInteraction
-  _doorBody: {fileID: 44623144}
-  _openAngle: 95
-  _rotationDuration: 0.32
---- !u!114 &44623152
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 44623147}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 4c7df66f6ac793d4b9a95054e81412bb, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::WorldInteractable
-  _interactionName: "\u5F00\u95E8"
-  _inputAction: 14
-  _interactionBehaviour: {fileID: 44623153}
-  _interactionRadius: 3.2
-  _promptAnchor: {fileID: 0}
---- !u!114 &44623153
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 44623147}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: aac8c2832b7d5a345915e038d4989123, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::DoorRotationInteraction
-  _doorBody: {fileID: 44623146}
-  _openAngle: -95
-  _rotationDuration: 0.32
---- !u!114 &44623154
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 44623149}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 4c7df66f6ac793d4b9a95054e81412bb, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::WorldInteractable
-  _interactionName: "\u5F00\u95E8"
-  _inputAction: 14
-  _interactionBehaviour: {fileID: 44623155}
-  _interactionRadius: 3.2
-  _promptAnchor: {fileID: 0}
---- !u!114 &44623155
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 44623149}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: aac8c2832b7d5a345915e038d4989123, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::DoorRotationInteraction
-  _doorBody: {fileID: 44623148}
-  _openAngle: 95
-  _rotationDuration: 0.32
 --- !u!1001 &46170210
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -864,31 +744,7 @@ PrefabInstance:
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
-    m_AddedComponents:
-    - targetCorrespondingSourceObject: {fileID: 123365417206391771, guid: 5ab2ee669bb74af45bbb211642760298, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 51918952}
-    - targetCorrespondingSourceObject: {fileID: 123365417206391771, guid: 5ab2ee669bb74af45bbb211642760298, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 51918951}
-    - targetCorrespondingSourceObject: {fileID: 8443953937262293095, guid: 5ab2ee669bb74af45bbb211642760298, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 51918950}
-    - targetCorrespondingSourceObject: {fileID: 8443953937262293095, guid: 5ab2ee669bb74af45bbb211642760298, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 51918949}
-    - targetCorrespondingSourceObject: {fileID: 7946504713675730811, guid: 5ab2ee669bb74af45bbb211642760298, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 51918948}
-    - targetCorrespondingSourceObject: {fileID: 7946504713675730811, guid: 5ab2ee669bb74af45bbb211642760298, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 51918947}
-    - targetCorrespondingSourceObject: {fileID: 2695816714494683322, guid: 5ab2ee669bb74af45bbb211642760298, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 1745738139}
-    - targetCorrespondingSourceObject: {fileID: 2695816714494683322, guid: 5ab2ee669bb74af45bbb211642760298, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 1745738138}
+    m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 5ab2ee669bb74af45bbb211642760298, type: 3}
 --- !u!4 &51918938 stripped
 Transform:
@@ -935,139 +791,11 @@ GameObject:
   m_CorrespondingSourceObject: {fileID: 123365417206391771, guid: 5ab2ee669bb74af45bbb211642760298, type: 3}
   m_PrefabInstance: {fileID: 51918937}
   m_PrefabAsset: {fileID: 0}
---- !u!114 &51918947
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 51918942}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 4c7df66f6ac793d4b9a95054e81412bb, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::WorldInteractable
-  _interactionName: "\u5F00\u95E8"
-  _inputAction: 14
-  _interactionBehaviour: {fileID: 51918948}
-  _interactionRadius: 3.2
-  _promptAnchor: {fileID: 0}
---- !u!114 &51918948
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 51918942}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: aac8c2832b7d5a345915e038d4989123, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::DoorRotationInteraction
-  _doorBody: {fileID: 51918941}
-  _openAngle: 95
-  _rotationDuration: 0.32
---- !u!114 &51918949
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 51918944}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 4c7df66f6ac793d4b9a95054e81412bb, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::WorldInteractable
-  _interactionName: "\u5F00\u95E8"
-  _inputAction: 14
-  _interactionBehaviour: {fileID: 51918950}
-  _interactionRadius: 3.2
-  _promptAnchor: {fileID: 0}
---- !u!114 &51918950
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 51918944}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: aac8c2832b7d5a345915e038d4989123, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::DoorRotationInteraction
-  _doorBody: {fileID: 51918943}
-  _openAngle: -95
-  _rotationDuration: 0.32
---- !u!114 &51918951
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 51918946}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 4c7df66f6ac793d4b9a95054e81412bb, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::WorldInteractable
-  _interactionName: "\u5F00\u95E8"
-  _inputAction: 14
-  _interactionBehaviour: {fileID: 51918952}
-  _interactionRadius: 3.2
-  _promptAnchor: {fileID: 0}
---- !u!114 &51918952
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 51918946}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: aac8c2832b7d5a345915e038d4989123, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::DoorRotationInteraction
-  _doorBody: {fileID: 51918945}
-  _openAngle: 95
-  _rotationDuration: 0.32
 --- !u!4 &56702554 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 8421879891353018733, guid: a9e15d4d413c0fd4bb73121e28dc7b35, type: 3}
   m_PrefabInstance: {fileID: 1864532895}
   m_PrefabAsset: {fileID: 0}
---- !u!114 &60681443
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1348471835}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 4c7df66f6ac793d4b9a95054e81412bb, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::WorldInteractable
-  _interactionName: "\u5F00\u95E8"
-  _inputAction: 14
-  _interactionBehaviour: {fileID: 60681444}
-  _interactionRadius: 3.2
-  _promptAnchor: {fileID: 0}
---- !u!114 &60681444
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1348471835}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: aac8c2832b7d5a345915e038d4989123, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::DoorRotationInteraction
-  _doorBody: {fileID: 1348471834}
-  _openAngle: -95
-  _rotationDuration: 0.32
 --- !u!1001 &71777989
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -1139,70 +867,6 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 7157930402260622495, guid: d1cfed935124eb146ba871d0756ded44, type: 3}
   m_PrefabInstance: {fileID: 1167803520}
   m_PrefabAsset: {fileID: 0}
---- !u!114 &74598442
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 599713410}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 4c7df66f6ac793d4b9a95054e81412bb, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::WorldInteractable
-  _interactionName: "\u5F00\u95E8"
-  _inputAction: 14
-  _interactionBehaviour: {fileID: 74598443}
-  _interactionRadius: 3.2
-  _promptAnchor: {fileID: 0}
---- !u!114 &74598443
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 599713410}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: aac8c2832b7d5a345915e038d4989123, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::DoorRotationInteraction
-  _doorBody: {fileID: 599713409}
-  _openAngle: -95
-  _rotationDuration: 0.32
---- !u!114 &76857975
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 111718899}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 4c7df66f6ac793d4b9a95054e81412bb, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::WorldInteractable
-  _interactionName: "\u5F00\u95E8"
-  _inputAction: 14
-  _interactionBehaviour: {fileID: 76857976}
-  _interactionRadius: 3.2
-  _promptAnchor: {fileID: 0}
---- !u!114 &76857976
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 111718899}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: aac8c2832b7d5a345915e038d4989123, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::DoorRotationInteraction
-  _doorBody: {fileID: 111718898}
-  _openAngle: 95
-  _rotationDuration: 0.32
 --- !u!1001 &78134651
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -1763,31 +1427,7 @@ PrefabInstance:
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
-    m_AddedComponents:
-    - targetCorrespondingSourceObject: {fileID: 6766627348052037620, guid: 84ea8c4a9ac38c44b8c2d8114c42c0bb, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 111718911}
-    - targetCorrespondingSourceObject: {fileID: 6766627348052037620, guid: 84ea8c4a9ac38c44b8c2d8114c42c0bb, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 111718910}
-    - targetCorrespondingSourceObject: {fileID: 5768279324152687427, guid: 84ea8c4a9ac38c44b8c2d8114c42c0bb, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 111718909}
-    - targetCorrespondingSourceObject: {fileID: 5768279324152687427, guid: 84ea8c4a9ac38c44b8c2d8114c42c0bb, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 111718908}
-    - targetCorrespondingSourceObject: {fileID: 6666751050973120309, guid: 84ea8c4a9ac38c44b8c2d8114c42c0bb, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 111718907}
-    - targetCorrespondingSourceObject: {fileID: 6666751050973120309, guid: 84ea8c4a9ac38c44b8c2d8114c42c0bb, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 111718906}
-    - targetCorrespondingSourceObject: {fileID: 1197302511575652629, guid: 84ea8c4a9ac38c44b8c2d8114c42c0bb, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 76857976}
-    - targetCorrespondingSourceObject: {fileID: 1197302511575652629, guid: 84ea8c4a9ac38c44b8c2d8114c42c0bb, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 76857975}
+    m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 84ea8c4a9ac38c44b8c2d8114c42c0bb, type: 3}
 --- !u!4 &111718897 stripped
 Transform:
@@ -1834,102 +1474,6 @@ GameObject:
   m_CorrespondingSourceObject: {fileID: 6766627348052037620, guid: 84ea8c4a9ac38c44b8c2d8114c42c0bb, type: 3}
   m_PrefabInstance: {fileID: 111718896}
   m_PrefabAsset: {fileID: 0}
---- !u!114 &111718906
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 111718901}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 4c7df66f6ac793d4b9a95054e81412bb, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::WorldInteractable
-  _interactionName: "\u5F00\u95E8"
-  _inputAction: 14
-  _interactionBehaviour: {fileID: 111718907}
-  _interactionRadius: 3.2
-  _promptAnchor: {fileID: 0}
---- !u!114 &111718907
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 111718901}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: aac8c2832b7d5a345915e038d4989123, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::DoorRotationInteraction
-  _doorBody: {fileID: 111718900}
-  _openAngle: -95
-  _rotationDuration: 0.32
---- !u!114 &111718908
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 111718903}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 4c7df66f6ac793d4b9a95054e81412bb, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::WorldInteractable
-  _interactionName: "\u5F00\u95E8"
-  _inputAction: 14
-  _interactionBehaviour: {fileID: 111718909}
-  _interactionRadius: 3.2
-  _promptAnchor: {fileID: 0}
---- !u!114 &111718909
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 111718903}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: aac8c2832b7d5a345915e038d4989123, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::DoorRotationInteraction
-  _doorBody: {fileID: 111718902}
-  _openAngle: 95
-  _rotationDuration: 0.32
---- !u!114 &111718910
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 111718905}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 4c7df66f6ac793d4b9a95054e81412bb, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::WorldInteractable
-  _interactionName: "\u5F00\u95E8"
-  _inputAction: 14
-  _interactionBehaviour: {fileID: 111718911}
-  _interactionRadius: 3.2
-  _promptAnchor: {fileID: 0}
---- !u!114 &111718911
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 111718905}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: aac8c2832b7d5a345915e038d4989123, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::DoorRotationInteraction
-  _doorBody: {fileID: 111718904}
-  _openAngle: -95
-  _rotationDuration: 0.32
 --- !u!1001 &112461542
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -2182,31 +1726,7 @@ PrefabInstance:
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
-    m_AddedComponents:
-    - targetCorrespondingSourceObject: {fileID: 6766627348052037620, guid: 84ea8c4a9ac38c44b8c2d8114c42c0bb, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 140741468}
-    - targetCorrespondingSourceObject: {fileID: 6766627348052037620, guid: 84ea8c4a9ac38c44b8c2d8114c42c0bb, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 140741467}
-    - targetCorrespondingSourceObject: {fileID: 5768279324152687427, guid: 84ea8c4a9ac38c44b8c2d8114c42c0bb, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 140741466}
-    - targetCorrespondingSourceObject: {fileID: 5768279324152687427, guid: 84ea8c4a9ac38c44b8c2d8114c42c0bb, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 140741465}
-    - targetCorrespondingSourceObject: {fileID: 6666751050973120309, guid: 84ea8c4a9ac38c44b8c2d8114c42c0bb, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 140741464}
-    - targetCorrespondingSourceObject: {fileID: 6666751050973120309, guid: 84ea8c4a9ac38c44b8c2d8114c42c0bb, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 140741463}
-    - targetCorrespondingSourceObject: {fileID: 1197302511575652629, guid: 84ea8c4a9ac38c44b8c2d8114c42c0bb, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 1341316721}
-    - targetCorrespondingSourceObject: {fileID: 1197302511575652629, guid: 84ea8c4a9ac38c44b8c2d8114c42c0bb, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 1341316720}
+    m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 84ea8c4a9ac38c44b8c2d8114c42c0bb, type: 3}
 --- !u!4 &140741454 stripped
 Transform:
@@ -2253,102 +1773,6 @@ GameObject:
   m_CorrespondingSourceObject: {fileID: 6766627348052037620, guid: 84ea8c4a9ac38c44b8c2d8114c42c0bb, type: 3}
   m_PrefabInstance: {fileID: 140741453}
   m_PrefabAsset: {fileID: 0}
---- !u!114 &140741463
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 140741458}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 4c7df66f6ac793d4b9a95054e81412bb, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::WorldInteractable
-  _interactionName: "\u5F00\u95E8"
-  _inputAction: 14
-  _interactionBehaviour: {fileID: 140741464}
-  _interactionRadius: 3.2
-  _promptAnchor: {fileID: 0}
---- !u!114 &140741464
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 140741458}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: aac8c2832b7d5a345915e038d4989123, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::DoorRotationInteraction
-  _doorBody: {fileID: 140741457}
-  _openAngle: -95
-  _rotationDuration: 0.32
---- !u!114 &140741465
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 140741460}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 4c7df66f6ac793d4b9a95054e81412bb, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::WorldInteractable
-  _interactionName: "\u5F00\u95E8"
-  _inputAction: 14
-  _interactionBehaviour: {fileID: 140741466}
-  _interactionRadius: 3.2
-  _promptAnchor: {fileID: 0}
---- !u!114 &140741466
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 140741460}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: aac8c2832b7d5a345915e038d4989123, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::DoorRotationInteraction
-  _doorBody: {fileID: 140741459}
-  _openAngle: 95
-  _rotationDuration: 0.32
---- !u!114 &140741467
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 140741462}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 4c7df66f6ac793d4b9a95054e81412bb, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::WorldInteractable
-  _interactionName: "\u5F00\u95E8"
-  _inputAction: 14
-  _interactionBehaviour: {fileID: 140741468}
-  _interactionRadius: 3.2
-  _promptAnchor: {fileID: 0}
---- !u!114 &140741468
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 140741462}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: aac8c2832b7d5a345915e038d4989123, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::DoorRotationInteraction
-  _doorBody: {fileID: 140741461}
-  _openAngle: -95
-  _rotationDuration: 0.32
 --- !u!4 &143368541 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 4967483237219140321, guid: f1e45201c61ba4644bf9c8fcd1390668, type: 3}
@@ -3588,31 +3012,7 @@ PrefabInstance:
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
-    m_AddedComponents:
-    - targetCorrespondingSourceObject: {fileID: 7279270809322026746, guid: f01055b5a6b803a4cabf7e8bfcc990a3, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 281747635}
-    - targetCorrespondingSourceObject: {fileID: 7279270809322026746, guid: f01055b5a6b803a4cabf7e8bfcc990a3, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 281747634}
-    - targetCorrespondingSourceObject: {fileID: 6718905046576904981, guid: f01055b5a6b803a4cabf7e8bfcc990a3, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 281747633}
-    - targetCorrespondingSourceObject: {fileID: 6718905046576904981, guid: f01055b5a6b803a4cabf7e8bfcc990a3, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 281747632}
-    - targetCorrespondingSourceObject: {fileID: 546958057910483750, guid: f01055b5a6b803a4cabf7e8bfcc990a3, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 281747631}
-    - targetCorrespondingSourceObject: {fileID: 546958057910483750, guid: f01055b5a6b803a4cabf7e8bfcc990a3, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 281747630}
-    - targetCorrespondingSourceObject: {fileID: 7843997369843015789, guid: f01055b5a6b803a4cabf7e8bfcc990a3, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 1137307437}
-    - targetCorrespondingSourceObject: {fileID: 7843997369843015789, guid: f01055b5a6b803a4cabf7e8bfcc990a3, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 1137307436}
+    m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: f01055b5a6b803a4cabf7e8bfcc990a3, type: 3}
 --- !u!4 &281747621 stripped
 Transform:
@@ -3659,102 +3059,6 @@ GameObject:
   m_CorrespondingSourceObject: {fileID: 7279270809322026746, guid: f01055b5a6b803a4cabf7e8bfcc990a3, type: 3}
   m_PrefabInstance: {fileID: 281747620}
   m_PrefabAsset: {fileID: 0}
---- !u!114 &281747630
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 281747625}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 4c7df66f6ac793d4b9a95054e81412bb, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::WorldInteractable
-  _interactionName: "\u5F00\u95E8"
-  _inputAction: 14
-  _interactionBehaviour: {fileID: 281747631}
-  _interactionRadius: 3.2
-  _promptAnchor: {fileID: 0}
---- !u!114 &281747631
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 281747625}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: aac8c2832b7d5a345915e038d4989123, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::DoorRotationInteraction
-  _doorBody: {fileID: 281747624}
-  _openAngle: 95
-  _rotationDuration: 0.32
---- !u!114 &281747632
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 281747627}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 4c7df66f6ac793d4b9a95054e81412bb, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::WorldInteractable
-  _interactionName: "\u5F00\u95E8"
-  _inputAction: 14
-  _interactionBehaviour: {fileID: 281747633}
-  _interactionRadius: 3.2
-  _promptAnchor: {fileID: 0}
---- !u!114 &281747633
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 281747627}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: aac8c2832b7d5a345915e038d4989123, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::DoorRotationInteraction
-  _doorBody: {fileID: 281747626}
-  _openAngle: -95
-  _rotationDuration: 0.32
---- !u!114 &281747634
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 281747629}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 4c7df66f6ac793d4b9a95054e81412bb, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::WorldInteractable
-  _interactionName: "\u5F00\u95E8"
-  _inputAction: 14
-  _interactionBehaviour: {fileID: 281747635}
-  _interactionRadius: 3.2
-  _promptAnchor: {fileID: 0}
---- !u!114 &281747635
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 281747629}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: aac8c2832b7d5a345915e038d4989123, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::DoorRotationInteraction
-  _doorBody: {fileID: 281747628}
-  _openAngle: 95
-  _rotationDuration: 0.32
 --- !u!1001 &284972246
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -3821,38 +3125,6 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 925162599483885847, guid: 84bd9e2d41da1ac4784216826143e2df, type: 3}
   m_PrefabInstance: {fileID: 2090941291}
   m_PrefabAsset: {fileID: 0}
---- !u!114 &292005042
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 381245204}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 4c7df66f6ac793d4b9a95054e81412bb, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::WorldInteractable
-  _interactionName: "\u5F00\u95E8"
-  _inputAction: 14
-  _interactionBehaviour: {fileID: 292005043}
-  _interactionRadius: 3.2
-  _promptAnchor: {fileID: 0}
---- !u!114 &292005043
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 381245204}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: aac8c2832b7d5a345915e038d4989123, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::DoorRotationInteraction
-  _doorBody: {fileID: 381245203}
-  _openAngle: 95
-  _rotationDuration: 0.32
 --- !u!4 &293474357 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 805471529122741250, guid: 76ebf1681ec65a84b9b566d9fdd99df6, type: 3}
@@ -4054,31 +3326,7 @@ PrefabInstance:
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
-    m_AddedComponents:
-    - targetCorrespondingSourceObject: {fileID: 7379108131677910847, guid: 834c532655f335e42a0f02016f7c5cb3, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 325339176}
-    - targetCorrespondingSourceObject: {fileID: 7379108131677910847, guid: 834c532655f335e42a0f02016f7c5cb3, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 325339175}
-    - targetCorrespondingSourceObject: {fileID: 4749410520298749685, guid: 834c532655f335e42a0f02016f7c5cb3, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 325339174}
-    - targetCorrespondingSourceObject: {fileID: 4749410520298749685, guid: 834c532655f335e42a0f02016f7c5cb3, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 325339173}
-    - targetCorrespondingSourceObject: {fileID: 6723394880329252128, guid: 834c532655f335e42a0f02016f7c5cb3, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 325339172}
-    - targetCorrespondingSourceObject: {fileID: 6723394880329252128, guid: 834c532655f335e42a0f02016f7c5cb3, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 325339171}
-    - targetCorrespondingSourceObject: {fileID: 7083903382663681678, guid: 834c532655f335e42a0f02016f7c5cb3, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 1166950159}
-    - targetCorrespondingSourceObject: {fileID: 7083903382663681678, guid: 834c532655f335e42a0f02016f7c5cb3, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 1166950158}
+    m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 834c532655f335e42a0f02016f7c5cb3, type: 3}
 --- !u!4 &325339162 stripped
 Transform:
@@ -4125,134 +3373,6 @@ GameObject:
   m_CorrespondingSourceObject: {fileID: 7379108131677910847, guid: 834c532655f335e42a0f02016f7c5cb3, type: 3}
   m_PrefabInstance: {fileID: 325339161}
   m_PrefabAsset: {fileID: 0}
---- !u!114 &325339171
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 325339166}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 4c7df66f6ac793d4b9a95054e81412bb, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::WorldInteractable
-  _interactionName: "\u5F00\u95E8"
-  _inputAction: 14
-  _interactionBehaviour: {fileID: 325339172}
-  _interactionRadius: 3.2
-  _promptAnchor: {fileID: 0}
---- !u!114 &325339172
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 325339166}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: aac8c2832b7d5a345915e038d4989123, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::DoorRotationInteraction
-  _doorBody: {fileID: 325339165}
-  _openAngle: 95
-  _rotationDuration: 0.32
---- !u!114 &325339173
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 325339168}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 4c7df66f6ac793d4b9a95054e81412bb, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::WorldInteractable
-  _interactionName: "\u5F00\u95E8"
-  _inputAction: 14
-  _interactionBehaviour: {fileID: 325339174}
-  _interactionRadius: 3.2
-  _promptAnchor: {fileID: 0}
---- !u!114 &325339174
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 325339168}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: aac8c2832b7d5a345915e038d4989123, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::DoorRotationInteraction
-  _doorBody: {fileID: 325339167}
-  _openAngle: -95
-  _rotationDuration: 0.32
---- !u!114 &325339175
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 325339170}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 4c7df66f6ac793d4b9a95054e81412bb, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::WorldInteractable
-  _interactionName: "\u5F00\u95E8"
-  _inputAction: 14
-  _interactionBehaviour: {fileID: 325339176}
-  _interactionRadius: 3.2
-  _promptAnchor: {fileID: 0}
---- !u!114 &325339176
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 325339170}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: aac8c2832b7d5a345915e038d4989123, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::DoorRotationInteraction
-  _doorBody: {fileID: 325339169}
-  _openAngle: 95
-  _rotationDuration: 0.32
---- !u!114 &325733088
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 351760767}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 4c7df66f6ac793d4b9a95054e81412bb, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::WorldInteractable
-  _interactionName: "\u5F00\u95E8"
-  _inputAction: 14
-  _interactionBehaviour: {fileID: 325733089}
-  _interactionRadius: 3.2
-  _promptAnchor: {fileID: 0}
---- !u!114 &325733089
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 351760767}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: aac8c2832b7d5a345915e038d4989123, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::DoorRotationInteraction
-  _doorBody: {fileID: 351760766}
-  _openAngle: -95
-  _rotationDuration: 0.32
 --- !u!1001 &340300748
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -4439,31 +3559,7 @@ PrefabInstance:
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
-    m_AddedComponents:
-    - targetCorrespondingSourceObject: {fileID: 7279270809322026746, guid: f01055b5a6b803a4cabf7e8bfcc990a3, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 351760779}
-    - targetCorrespondingSourceObject: {fileID: 7279270809322026746, guid: f01055b5a6b803a4cabf7e8bfcc990a3, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 351760778}
-    - targetCorrespondingSourceObject: {fileID: 6718905046576904981, guid: f01055b5a6b803a4cabf7e8bfcc990a3, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 351760777}
-    - targetCorrespondingSourceObject: {fileID: 6718905046576904981, guid: f01055b5a6b803a4cabf7e8bfcc990a3, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 351760776}
-    - targetCorrespondingSourceObject: {fileID: 546958057910483750, guid: f01055b5a6b803a4cabf7e8bfcc990a3, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 351760775}
-    - targetCorrespondingSourceObject: {fileID: 546958057910483750, guid: f01055b5a6b803a4cabf7e8bfcc990a3, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 351760774}
-    - targetCorrespondingSourceObject: {fileID: 7843997369843015789, guid: f01055b5a6b803a4cabf7e8bfcc990a3, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 325733089}
-    - targetCorrespondingSourceObject: {fileID: 7843997369843015789, guid: f01055b5a6b803a4cabf7e8bfcc990a3, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 325733088}
+    m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: f01055b5a6b803a4cabf7e8bfcc990a3, type: 3}
 --- !u!4 &351760765 stripped
 Transform:
@@ -4510,102 +3606,6 @@ GameObject:
   m_CorrespondingSourceObject: {fileID: 7279270809322026746, guid: f01055b5a6b803a4cabf7e8bfcc990a3, type: 3}
   m_PrefabInstance: {fileID: 351760764}
   m_PrefabAsset: {fileID: 0}
---- !u!114 &351760774
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 351760769}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 4c7df66f6ac793d4b9a95054e81412bb, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::WorldInteractable
-  _interactionName: "\u5F00\u95E8"
-  _inputAction: 14
-  _interactionBehaviour: {fileID: 351760775}
-  _interactionRadius: 3.2
-  _promptAnchor: {fileID: 0}
---- !u!114 &351760775
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 351760769}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: aac8c2832b7d5a345915e038d4989123, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::DoorRotationInteraction
-  _doorBody: {fileID: 351760768}
-  _openAngle: 95
-  _rotationDuration: 0.32
---- !u!114 &351760776
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 351760771}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 4c7df66f6ac793d4b9a95054e81412bb, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::WorldInteractable
-  _interactionName: "\u5F00\u95E8"
-  _inputAction: 14
-  _interactionBehaviour: {fileID: 351760777}
-  _interactionRadius: 3.2
-  _promptAnchor: {fileID: 0}
---- !u!114 &351760777
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 351760771}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: aac8c2832b7d5a345915e038d4989123, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::DoorRotationInteraction
-  _doorBody: {fileID: 351760770}
-  _openAngle: -95
-  _rotationDuration: 0.32
---- !u!114 &351760778
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 351760773}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 4c7df66f6ac793d4b9a95054e81412bb, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::WorldInteractable
-  _interactionName: "\u5F00\u95E8"
-  _inputAction: 14
-  _interactionBehaviour: {fileID: 351760779}
-  _interactionRadius: 3.2
-  _promptAnchor: {fileID: 0}
---- !u!114 &351760779
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 351760773}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: aac8c2832b7d5a345915e038d4989123, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::DoorRotationInteraction
-  _doorBody: {fileID: 351760772}
-  _openAngle: 95
-  _rotationDuration: 0.32
 --- !u!4 &353881795 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 3542981997183232059, guid: 1edf724d66fc0e047a6f74abfa2badfe, type: 3}
@@ -4675,31 +3675,7 @@ PrefabInstance:
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
-    m_AddedComponents:
-    - targetCorrespondingSourceObject: {fileID: 7927746212875837016, guid: bc4a43e0c78344443b6835fcaaeec347, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 381245216}
-    - targetCorrespondingSourceObject: {fileID: 7927746212875837016, guid: bc4a43e0c78344443b6835fcaaeec347, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 381245215}
-    - targetCorrespondingSourceObject: {fileID: 1156470452073560754, guid: bc4a43e0c78344443b6835fcaaeec347, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 381245214}
-    - targetCorrespondingSourceObject: {fileID: 1156470452073560754, guid: bc4a43e0c78344443b6835fcaaeec347, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 381245213}
-    - targetCorrespondingSourceObject: {fileID: 1155803218526895132, guid: bc4a43e0c78344443b6835fcaaeec347, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 381245212}
-    - targetCorrespondingSourceObject: {fileID: 1155803218526895132, guid: bc4a43e0c78344443b6835fcaaeec347, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 381245211}
-    - targetCorrespondingSourceObject: {fileID: 6155823796093769513, guid: bc4a43e0c78344443b6835fcaaeec347, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 292005043}
-    - targetCorrespondingSourceObject: {fileID: 6155823796093769513, guid: bc4a43e0c78344443b6835fcaaeec347, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 292005042}
+    m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: bc4a43e0c78344443b6835fcaaeec347, type: 3}
 --- !u!4 &381245202 stripped
 Transform:
@@ -4746,134 +3722,6 @@ GameObject:
   m_CorrespondingSourceObject: {fileID: 7927746212875837016, guid: bc4a43e0c78344443b6835fcaaeec347, type: 3}
   m_PrefabInstance: {fileID: 381245201}
   m_PrefabAsset: {fileID: 0}
---- !u!114 &381245211
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 381245206}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 4c7df66f6ac793d4b9a95054e81412bb, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::WorldInteractable
-  _interactionName: "\u5F00\u95E8"
-  _inputAction: 14
-  _interactionBehaviour: {fileID: 381245212}
-  _interactionRadius: 3.2
-  _promptAnchor: {fileID: 0}
---- !u!114 &381245212
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 381245206}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: aac8c2832b7d5a345915e038d4989123, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::DoorRotationInteraction
-  _doorBody: {fileID: 381245205}
-  _openAngle: -95
-  _rotationDuration: 0.32
---- !u!114 &381245213
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 381245208}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 4c7df66f6ac793d4b9a95054e81412bb, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::WorldInteractable
-  _interactionName: "\u5F00\u95E8"
-  _inputAction: 14
-  _interactionBehaviour: {fileID: 381245214}
-  _interactionRadius: 3.2
-  _promptAnchor: {fileID: 0}
---- !u!114 &381245214
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 381245208}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: aac8c2832b7d5a345915e038d4989123, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::DoorRotationInteraction
-  _doorBody: {fileID: 381245207}
-  _openAngle: 95
-  _rotationDuration: 0.32
---- !u!114 &381245215
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 381245210}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 4c7df66f6ac793d4b9a95054e81412bb, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::WorldInteractable
-  _interactionName: "\u5F00\u95E8"
-  _inputAction: 14
-  _interactionBehaviour: {fileID: 381245216}
-  _interactionRadius: 3.2
-  _promptAnchor: {fileID: 0}
---- !u!114 &381245216
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 381245210}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: aac8c2832b7d5a345915e038d4989123, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::DoorRotationInteraction
-  _doorBody: {fileID: 381245209}
-  _openAngle: -95
-  _rotationDuration: 0.32
---- !u!114 &390872490
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1949531255}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 4c7df66f6ac793d4b9a95054e81412bb, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::WorldInteractable
-  _interactionName: "\u5F00\u95E8"
-  _inputAction: 14
-  _interactionBehaviour: {fileID: 390872491}
-  _interactionRadius: 3.2
-  _promptAnchor: {fileID: 0}
---- !u!114 &390872491
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1949531255}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: aac8c2832b7d5a345915e038d4989123, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::DoorRotationInteraction
-  _doorBody: {fileID: 1949531254}
-  _openAngle: -95
-  _rotationDuration: 0.32
 --- !u!1001 &397831539
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -5406,31 +4254,7 @@ PrefabInstance:
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
-    m_AddedComponents:
-    - targetCorrespondingSourceObject: {fileID: 7540019419699741360, guid: e4607a8eb3839454fa45089cecd65cb2, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 448199430}
-    - targetCorrespondingSourceObject: {fileID: 7540019419699741360, guid: e4607a8eb3839454fa45089cecd65cb2, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 448199429}
-    - targetCorrespondingSourceObject: {fileID: 8582129731645186624, guid: e4607a8eb3839454fa45089cecd65cb2, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 448199428}
-    - targetCorrespondingSourceObject: {fileID: 8582129731645186624, guid: e4607a8eb3839454fa45089cecd65cb2, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 448199427}
-    - targetCorrespondingSourceObject: {fileID: 5487960573016309339, guid: e4607a8eb3839454fa45089cecd65cb2, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 448199426}
-    - targetCorrespondingSourceObject: {fileID: 5487960573016309339, guid: e4607a8eb3839454fa45089cecd65cb2, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 448199425}
-    - targetCorrespondingSourceObject: {fileID: 6472919381164541637, guid: e4607a8eb3839454fa45089cecd65cb2, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 859629804}
-    - targetCorrespondingSourceObject: {fileID: 6472919381164541637, guid: e4607a8eb3839454fa45089cecd65cb2, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 859629803}
+    m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: e4607a8eb3839454fa45089cecd65cb2, type: 3}
 --- !u!4 &448199416 stripped
 Transform:
@@ -5477,102 +4301,6 @@ GameObject:
   m_CorrespondingSourceObject: {fileID: 7540019419699741360, guid: e4607a8eb3839454fa45089cecd65cb2, type: 3}
   m_PrefabInstance: {fileID: 448199415}
   m_PrefabAsset: {fileID: 0}
---- !u!114 &448199425
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 448199420}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 4c7df66f6ac793d4b9a95054e81412bb, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::WorldInteractable
-  _interactionName: "\u5F00\u95E8"
-  _inputAction: 14
-  _interactionBehaviour: {fileID: 448199426}
-  _interactionRadius: 3.2
-  _promptAnchor: {fileID: 0}
---- !u!114 &448199426
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 448199420}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: aac8c2832b7d5a345915e038d4989123, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::DoorRotationInteraction
-  _doorBody: {fileID: 448199419}
-  _openAngle: 95
-  _rotationDuration: 0.32
---- !u!114 &448199427
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 448199422}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 4c7df66f6ac793d4b9a95054e81412bb, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::WorldInteractable
-  _interactionName: "\u5F00\u95E8"
-  _inputAction: 14
-  _interactionBehaviour: {fileID: 448199428}
-  _interactionRadius: 3.2
-  _promptAnchor: {fileID: 0}
---- !u!114 &448199428
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 448199422}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: aac8c2832b7d5a345915e038d4989123, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::DoorRotationInteraction
-  _doorBody: {fileID: 448199421}
-  _openAngle: -95
-  _rotationDuration: 0.32
---- !u!114 &448199429
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 448199424}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 4c7df66f6ac793d4b9a95054e81412bb, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::WorldInteractable
-  _interactionName: "\u5F00\u95E8"
-  _inputAction: 14
-  _interactionBehaviour: {fileID: 448199430}
-  _interactionRadius: 3.2
-  _promptAnchor: {fileID: 0}
---- !u!114 &448199430
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 448199424}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: aac8c2832b7d5a345915e038d4989123, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::DoorRotationInteraction
-  _doorBody: {fileID: 448199423}
-  _openAngle: 95
-  _rotationDuration: 0.32
 --- !u!1001 &456438405
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -5837,38 +4565,6 @@ PrefabInstance:
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 31e42c6ee1dbb624ab8db2936b984cc8, type: 3}
---- !u!114 &487577879
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1203471809}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 4c7df66f6ac793d4b9a95054e81412bb, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::WorldInteractable
-  _interactionName: "\u5F00\u95E8"
-  _inputAction: 14
-  _interactionBehaviour: {fileID: 487577880}
-  _interactionRadius: 3.2
-  _promptAnchor: {fileID: 0}
---- !u!114 &487577880
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1203471809}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: aac8c2832b7d5a345915e038d4989123, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::DoorRotationInteraction
-  _doorBody: {fileID: 1203471808}
-  _openAngle: -95
-  _rotationDuration: 0.32
 --- !u!1001 &493864052
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -6654,38 +5350,6 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 7310016763586826741, guid: 3ca9c8c12988f3f4aac78b8ec9684c35, type: 3}
   m_PrefabInstance: {fileID: 564284495}
   m_PrefabAsset: {fileID: 0}
---- !u!114 &578180899
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1912129027}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 4c7df66f6ac793d4b9a95054e81412bb, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::WorldInteractable
-  _interactionName: "\u5F00\u95E8"
-  _inputAction: 14
-  _interactionBehaviour: {fileID: 578180900}
-  _interactionRadius: 3.2
-  _promptAnchor: {fileID: 0}
---- !u!114 &578180900
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1912129027}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: aac8c2832b7d5a345915e038d4989123, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::DoorRotationInteraction
-  _doorBody: {fileID: 1912129026}
-  _openAngle: -95
-  _rotationDuration: 0.32
 --- !u!1001 &589299028
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -6811,31 +5475,7 @@ PrefabInstance:
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
-    m_AddedComponents:
-    - targetCorrespondingSourceObject: {fileID: 7379108131677910847, guid: 834c532655f335e42a0f02016f7c5cb3, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 599713422}
-    - targetCorrespondingSourceObject: {fileID: 7379108131677910847, guid: 834c532655f335e42a0f02016f7c5cb3, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 599713421}
-    - targetCorrespondingSourceObject: {fileID: 4749410520298749685, guid: 834c532655f335e42a0f02016f7c5cb3, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 599713420}
-    - targetCorrespondingSourceObject: {fileID: 4749410520298749685, guid: 834c532655f335e42a0f02016f7c5cb3, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 599713419}
-    - targetCorrespondingSourceObject: {fileID: 6723394880329252128, guid: 834c532655f335e42a0f02016f7c5cb3, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 599713418}
-    - targetCorrespondingSourceObject: {fileID: 6723394880329252128, guid: 834c532655f335e42a0f02016f7c5cb3, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 599713417}
-    - targetCorrespondingSourceObject: {fileID: 7083903382663681678, guid: 834c532655f335e42a0f02016f7c5cb3, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 74598443}
-    - targetCorrespondingSourceObject: {fileID: 7083903382663681678, guid: 834c532655f335e42a0f02016f7c5cb3, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 74598442}
+    m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 834c532655f335e42a0f02016f7c5cb3, type: 3}
 --- !u!4 &599713408 stripped
 Transform:
@@ -6882,102 +5522,6 @@ GameObject:
   m_CorrespondingSourceObject: {fileID: 7379108131677910847, guid: 834c532655f335e42a0f02016f7c5cb3, type: 3}
   m_PrefabInstance: {fileID: 599713407}
   m_PrefabAsset: {fileID: 0}
---- !u!114 &599713417
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 599713412}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 4c7df66f6ac793d4b9a95054e81412bb, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::WorldInteractable
-  _interactionName: "\u5F00\u95E8"
-  _inputAction: 14
-  _interactionBehaviour: {fileID: 599713418}
-  _interactionRadius: 3.2
-  _promptAnchor: {fileID: 0}
---- !u!114 &599713418
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 599713412}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: aac8c2832b7d5a345915e038d4989123, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::DoorRotationInteraction
-  _doorBody: {fileID: 599713411}
-  _openAngle: 95
-  _rotationDuration: 0.32
---- !u!114 &599713419
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 599713414}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 4c7df66f6ac793d4b9a95054e81412bb, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::WorldInteractable
-  _interactionName: "\u5F00\u95E8"
-  _inputAction: 14
-  _interactionBehaviour: {fileID: 599713420}
-  _interactionRadius: 3.2
-  _promptAnchor: {fileID: 0}
---- !u!114 &599713420
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 599713414}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: aac8c2832b7d5a345915e038d4989123, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::DoorRotationInteraction
-  _doorBody: {fileID: 599713413}
-  _openAngle: -95
-  _rotationDuration: 0.32
---- !u!114 &599713421
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 599713416}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 4c7df66f6ac793d4b9a95054e81412bb, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::WorldInteractable
-  _interactionName: "\u5F00\u95E8"
-  _inputAction: 14
-  _interactionBehaviour: {fileID: 599713422}
-  _interactionRadius: 3.2
-  _promptAnchor: {fileID: 0}
---- !u!114 &599713422
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 599713416}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: aac8c2832b7d5a345915e038d4989123, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::DoorRotationInteraction
-  _doorBody: {fileID: 599713415}
-  _openAngle: 95
-  _rotationDuration: 0.32
 --- !u!1001 &600116193
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -7656,38 +6200,6 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 925162599483885847, guid: 84bd9e2d41da1ac4784216826143e2df, type: 3}
   m_PrefabInstance: {fileID: 1767471101}
   m_PrefabAsset: {fileID: 0}
---- !u!114 &701725800
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1219639893}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 4c7df66f6ac793d4b9a95054e81412bb, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::WorldInteractable
-  _interactionName: "\u5F00\u95E8"
-  _inputAction: 14
-  _interactionBehaviour: {fileID: 701725801}
-  _interactionRadius: 3.2
-  _promptAnchor: {fileID: 0}
---- !u!114 &701725801
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1219639893}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: aac8c2832b7d5a345915e038d4989123, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::DoorRotationInteraction
-  _doorBody: {fileID: 1219639892}
-  _openAngle: -95
-  _rotationDuration: 0.32
 --- !u!4 &710422628 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 8339745948015059090, guid: 637b4625204e7bf4b9744f9ec8cbef35, type: 3}
@@ -8076,38 +6588,6 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 805471529122741250, guid: 76ebf1681ec65a84b9b566d9fdd99df6, type: 3}
   m_PrefabInstance: {fileID: 1018856992}
   m_PrefabAsset: {fileID: 0}
---- !u!114 &804489750
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1063362279}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 4c7df66f6ac793d4b9a95054e81412bb, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::WorldInteractable
-  _interactionName: "\u5F00\u95E8"
-  _inputAction: 14
-  _interactionBehaviour: {fileID: 804489751}
-  _interactionRadius: 3.2
-  _promptAnchor: {fileID: 0}
---- !u!114 &804489751
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1063362279}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: aac8c2832b7d5a345915e038d4989123, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::DoorRotationInteraction
-  _doorBody: {fileID: 1063362278}
-  _openAngle: -95
-  _rotationDuration: 0.32
 --- !u!1001 &808842885
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -8367,38 +6847,6 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 6047516792017652172, guid: e765dc9e76bc34446ae2b22ac6fc4253, type: 3}
   m_PrefabInstance: {fileID: 1390666271}
   m_PrefabAsset: {fileID: 0}
---- !u!114 &836082613
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 2031757479}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 4c7df66f6ac793d4b9a95054e81412bb, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::WorldInteractable
-  _interactionName: "\u5F00\u95E8"
-  _inputAction: 14
-  _interactionBehaviour: {fileID: 836082614}
-  _interactionRadius: 3.2
-  _promptAnchor: {fileID: 0}
---- !u!114 &836082614
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 2031757479}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: aac8c2832b7d5a345915e038d4989123, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::DoorRotationInteraction
-  _doorBody: {fileID: 2031757478}
-  _openAngle: -95
-  _rotationDuration: 0.32
 --- !u!1001 &838526708
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -8607,38 +7055,6 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 2521505818394883017, guid: cc51848f6f455dc4dac86ba096adc0e0, type: 3}
   m_PrefabInstance: {fileID: 260740379}
   m_PrefabAsset: {fileID: 0}
---- !u!114 &859629803
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 448199418}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 4c7df66f6ac793d4b9a95054e81412bb, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::WorldInteractable
-  _interactionName: "\u5F00\u95E8"
-  _inputAction: 14
-  _interactionBehaviour: {fileID: 859629804}
-  _interactionRadius: 3.2
-  _promptAnchor: {fileID: 0}
---- !u!114 &859629804
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 448199418}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: aac8c2832b7d5a345915e038d4989123, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::DoorRotationInteraction
-  _doorBody: {fileID: 448199417}
-  _openAngle: -95
-  _rotationDuration: 0.32
 --- !u!4 &860206113 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 3542981997183232059, guid: 1edf724d66fc0e047a6f74abfa2badfe, type: 3}
@@ -9351,31 +7767,7 @@ PrefabInstance:
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
-    m_AddedComponents:
-    - targetCorrespondingSourceObject: {fileID: 6766627348052037620, guid: 84ea8c4a9ac38c44b8c2d8114c42c0bb, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 966569930}
-    - targetCorrespondingSourceObject: {fileID: 6766627348052037620, guid: 84ea8c4a9ac38c44b8c2d8114c42c0bb, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 966569929}
-    - targetCorrespondingSourceObject: {fileID: 5768279324152687427, guid: 84ea8c4a9ac38c44b8c2d8114c42c0bb, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 966569928}
-    - targetCorrespondingSourceObject: {fileID: 5768279324152687427, guid: 84ea8c4a9ac38c44b8c2d8114c42c0bb, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 966569927}
-    - targetCorrespondingSourceObject: {fileID: 6666751050973120309, guid: 84ea8c4a9ac38c44b8c2d8114c42c0bb, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 966569926}
-    - targetCorrespondingSourceObject: {fileID: 6666751050973120309, guid: 84ea8c4a9ac38c44b8c2d8114c42c0bb, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 966569925}
-    - targetCorrespondingSourceObject: {fileID: 1197302511575652629, guid: 84ea8c4a9ac38c44b8c2d8114c42c0bb, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 1735231602}
-    - targetCorrespondingSourceObject: {fileID: 1197302511575652629, guid: 84ea8c4a9ac38c44b8c2d8114c42c0bb, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 1735231601}
+    m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 84ea8c4a9ac38c44b8c2d8114c42c0bb, type: 3}
 --- !u!4 &966569916 stripped
 Transform:
@@ -9422,102 +7814,6 @@ GameObject:
   m_CorrespondingSourceObject: {fileID: 6766627348052037620, guid: 84ea8c4a9ac38c44b8c2d8114c42c0bb, type: 3}
   m_PrefabInstance: {fileID: 966569915}
   m_PrefabAsset: {fileID: 0}
---- !u!114 &966569925
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 966569920}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 4c7df66f6ac793d4b9a95054e81412bb, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::WorldInteractable
-  _interactionName: "\u5F00\u95E8"
-  _inputAction: 14
-  _interactionBehaviour: {fileID: 966569926}
-  _interactionRadius: 3.2
-  _promptAnchor: {fileID: 0}
---- !u!114 &966569926
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 966569920}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: aac8c2832b7d5a345915e038d4989123, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::DoorRotationInteraction
-  _doorBody: {fileID: 966569919}
-  _openAngle: -95
-  _rotationDuration: 0.32
---- !u!114 &966569927
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 966569922}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 4c7df66f6ac793d4b9a95054e81412bb, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::WorldInteractable
-  _interactionName: "\u5F00\u95E8"
-  _inputAction: 14
-  _interactionBehaviour: {fileID: 966569928}
-  _interactionRadius: 3.2
-  _promptAnchor: {fileID: 0}
---- !u!114 &966569928
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 966569922}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: aac8c2832b7d5a345915e038d4989123, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::DoorRotationInteraction
-  _doorBody: {fileID: 966569921}
-  _openAngle: 95
-  _rotationDuration: 0.32
---- !u!114 &966569929
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 966569924}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 4c7df66f6ac793d4b9a95054e81412bb, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::WorldInteractable
-  _interactionName: "\u5F00\u95E8"
-  _inputAction: 14
-  _interactionBehaviour: {fileID: 966569930}
-  _interactionRadius: 3.2
-  _promptAnchor: {fileID: 0}
---- !u!114 &966569930
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 966569924}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: aac8c2832b7d5a345915e038d4989123, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::DoorRotationInteraction
-  _doorBody: {fileID: 966569923}
-  _openAngle: -95
-  _rotationDuration: 0.32
 --- !u!4 &971420194 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 5388292346071124618, guid: 2c11bcd620a84d24dbaec58c287c40dc, type: 3}
@@ -10368,31 +8664,7 @@ PrefabInstance:
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
-    m_AddedComponents:
-    - targetCorrespondingSourceObject: {fileID: 7379108131677910847, guid: 834c532655f335e42a0f02016f7c5cb3, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 1063362291}
-    - targetCorrespondingSourceObject: {fileID: 7379108131677910847, guid: 834c532655f335e42a0f02016f7c5cb3, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 1063362290}
-    - targetCorrespondingSourceObject: {fileID: 4749410520298749685, guid: 834c532655f335e42a0f02016f7c5cb3, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 1063362289}
-    - targetCorrespondingSourceObject: {fileID: 4749410520298749685, guid: 834c532655f335e42a0f02016f7c5cb3, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 1063362288}
-    - targetCorrespondingSourceObject: {fileID: 6723394880329252128, guid: 834c532655f335e42a0f02016f7c5cb3, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 1063362287}
-    - targetCorrespondingSourceObject: {fileID: 6723394880329252128, guid: 834c532655f335e42a0f02016f7c5cb3, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 1063362286}
-    - targetCorrespondingSourceObject: {fileID: 7083903382663681678, guid: 834c532655f335e42a0f02016f7c5cb3, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 804489751}
-    - targetCorrespondingSourceObject: {fileID: 7083903382663681678, guid: 834c532655f335e42a0f02016f7c5cb3, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 804489750}
+    m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 834c532655f335e42a0f02016f7c5cb3, type: 3}
 --- !u!4 &1063362277 stripped
 Transform:
@@ -10439,102 +8711,6 @@ GameObject:
   m_CorrespondingSourceObject: {fileID: 7379108131677910847, guid: 834c532655f335e42a0f02016f7c5cb3, type: 3}
   m_PrefabInstance: {fileID: 1063362276}
   m_PrefabAsset: {fileID: 0}
---- !u!114 &1063362286
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1063362281}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 4c7df66f6ac793d4b9a95054e81412bb, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::WorldInteractable
-  _interactionName: "\u5F00\u95E8"
-  _inputAction: 14
-  _interactionBehaviour: {fileID: 1063362287}
-  _interactionRadius: 3.2
-  _promptAnchor: {fileID: 0}
---- !u!114 &1063362287
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1063362281}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: aac8c2832b7d5a345915e038d4989123, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::DoorRotationInteraction
-  _doorBody: {fileID: 1063362280}
-  _openAngle: 95
-  _rotationDuration: 0.32
---- !u!114 &1063362288
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1063362283}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 4c7df66f6ac793d4b9a95054e81412bb, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::WorldInteractable
-  _interactionName: "\u5F00\u95E8"
-  _inputAction: 14
-  _interactionBehaviour: {fileID: 1063362289}
-  _interactionRadius: 3.2
-  _promptAnchor: {fileID: 0}
---- !u!114 &1063362289
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1063362283}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: aac8c2832b7d5a345915e038d4989123, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::DoorRotationInteraction
-  _doorBody: {fileID: 1063362282}
-  _openAngle: -95
-  _rotationDuration: 0.32
---- !u!114 &1063362290
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1063362285}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 4c7df66f6ac793d4b9a95054e81412bb, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::WorldInteractable
-  _interactionName: "\u5F00\u95E8"
-  _inputAction: 14
-  _interactionBehaviour: {fileID: 1063362291}
-  _interactionRadius: 3.2
-  _promptAnchor: {fileID: 0}
---- !u!114 &1063362291
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1063362285}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: aac8c2832b7d5a345915e038d4989123, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::DoorRotationInteraction
-  _doorBody: {fileID: 1063362284}
-  _openAngle: 95
-  _rotationDuration: 0.32
 --- !u!1001 &1084874391
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -10658,31 +8834,7 @@ PrefabInstance:
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
-    m_AddedComponents:
-    - targetCorrespondingSourceObject: {fileID: 123365417206391771, guid: 5ab2ee669bb74af45bbb211642760298, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 1084874406}
-    - targetCorrespondingSourceObject: {fileID: 123365417206391771, guid: 5ab2ee669bb74af45bbb211642760298, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 1084874405}
-    - targetCorrespondingSourceObject: {fileID: 8443953937262293095, guid: 5ab2ee669bb74af45bbb211642760298, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 1084874404}
-    - targetCorrespondingSourceObject: {fileID: 8443953937262293095, guid: 5ab2ee669bb74af45bbb211642760298, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 1084874403}
-    - targetCorrespondingSourceObject: {fileID: 7946504713675730811, guid: 5ab2ee669bb74af45bbb211642760298, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 1084874402}
-    - targetCorrespondingSourceObject: {fileID: 7946504713675730811, guid: 5ab2ee669bb74af45bbb211642760298, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 1084874401}
-    - targetCorrespondingSourceObject: {fileID: 2695816714494683322, guid: 5ab2ee669bb74af45bbb211642760298, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 2104544651}
-    - targetCorrespondingSourceObject: {fileID: 2695816714494683322, guid: 5ab2ee669bb74af45bbb211642760298, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 2104544650}
+    m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 5ab2ee669bb74af45bbb211642760298, type: 3}
 --- !u!4 &1084874392 stripped
 Transform:
@@ -10729,102 +8881,6 @@ GameObject:
   m_CorrespondingSourceObject: {fileID: 123365417206391771, guid: 5ab2ee669bb74af45bbb211642760298, type: 3}
   m_PrefabInstance: {fileID: 1084874391}
   m_PrefabAsset: {fileID: 0}
---- !u!114 &1084874401
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1084874396}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 4c7df66f6ac793d4b9a95054e81412bb, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::WorldInteractable
-  _interactionName: "\u5F00\u95E8"
-  _inputAction: 14
-  _interactionBehaviour: {fileID: 1084874402}
-  _interactionRadius: 3.2
-  _promptAnchor: {fileID: 0}
---- !u!114 &1084874402
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1084874396}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: aac8c2832b7d5a345915e038d4989123, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::DoorRotationInteraction
-  _doorBody: {fileID: 1084874395}
-  _openAngle: 95
-  _rotationDuration: 0.32
---- !u!114 &1084874403
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1084874398}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 4c7df66f6ac793d4b9a95054e81412bb, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::WorldInteractable
-  _interactionName: "\u5F00\u95E8"
-  _inputAction: 14
-  _interactionBehaviour: {fileID: 1084874404}
-  _interactionRadius: 3.2
-  _promptAnchor: {fileID: 0}
---- !u!114 &1084874404
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1084874398}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: aac8c2832b7d5a345915e038d4989123, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::DoorRotationInteraction
-  _doorBody: {fileID: 1084874397}
-  _openAngle: -95
-  _rotationDuration: 0.32
---- !u!114 &1084874405
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1084874400}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 4c7df66f6ac793d4b9a95054e81412bb, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::WorldInteractable
-  _interactionName: "\u5F00\u95E8"
-  _inputAction: 14
-  _interactionBehaviour: {fileID: 1084874406}
-  _interactionRadius: 3.2
-  _promptAnchor: {fileID: 0}
---- !u!114 &1084874406
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1084874400}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: aac8c2832b7d5a345915e038d4989123, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::DoorRotationInteraction
-  _doorBody: {fileID: 1084874399}
-  _openAngle: 95
-  _rotationDuration: 0.32
 --- !u!4 &1088103876 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 3542981997183232059, guid: 1edf724d66fc0e047a6f74abfa2badfe, type: 3}
@@ -11299,38 +9355,6 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 4953980334243412476, guid: 047361aee1ecf2a418e2f0143a2d2a61, type: 3}
   m_PrefabInstance: {fileID: 1666735628}
   m_PrefabAsset: {fileID: 0}
---- !u!114 &1137307436
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 281747623}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 4c7df66f6ac793d4b9a95054e81412bb, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::WorldInteractable
-  _interactionName: "\u5F00\u95E8"
-  _inputAction: 14
-  _interactionBehaviour: {fileID: 1137307437}
-  _interactionRadius: 3.2
-  _promptAnchor: {fileID: 0}
---- !u!114 &1137307437
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 281747623}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: aac8c2832b7d5a345915e038d4989123, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::DoorRotationInteraction
-  _doorBody: {fileID: 281747622}
-  _openAngle: -95
-  _rotationDuration: 0.32
 --- !u!1001 &1151565940
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -11592,38 +9616,6 @@ PrefabInstance:
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 3307b3730ce58814c9677bab176f7e66, type: 3}
---- !u!114 &1166950158
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 325339164}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 4c7df66f6ac793d4b9a95054e81412bb, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::WorldInteractable
-  _interactionName: "\u5F00\u95E8"
-  _inputAction: 14
-  _interactionBehaviour: {fileID: 1166950159}
-  _interactionRadius: 3.2
-  _promptAnchor: {fileID: 0}
---- !u!114 &1166950159
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 325339164}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: aac8c2832b7d5a345915e038d4989123, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::DoorRotationInteraction
-  _doorBody: {fileID: 325339163}
-  _openAngle: -95
-  _rotationDuration: 0.32
 --- !u!1001 &1167803520
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -11685,38 +9677,6 @@ PrefabInstance:
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: d1cfed935124eb146ba871d0756ded44, type: 3}
---- !u!114 &1170763205
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1526232061}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 4c7df66f6ac793d4b9a95054e81412bb, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::WorldInteractable
-  _interactionName: "\u5F00\u95E8"
-  _inputAction: 14
-  _interactionBehaviour: {fileID: 1170763206}
-  _interactionRadius: 3.2
-  _promptAnchor: {fileID: 0}
---- !u!114 &1170763206
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1526232061}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: aac8c2832b7d5a345915e038d4989123, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::DoorRotationInteraction
-  _doorBody: {fileID: 1526232060}
-  _openAngle: -95
-  _rotationDuration: 0.32
 --- !u!1001 &1185616888
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -12113,31 +10073,7 @@ PrefabInstance:
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
-    m_AddedComponents:
-    - targetCorrespondingSourceObject: {fileID: 7379108131677910847, guid: 834c532655f335e42a0f02016f7c5cb3, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 1203471821}
-    - targetCorrespondingSourceObject: {fileID: 7379108131677910847, guid: 834c532655f335e42a0f02016f7c5cb3, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 1203471820}
-    - targetCorrespondingSourceObject: {fileID: 4749410520298749685, guid: 834c532655f335e42a0f02016f7c5cb3, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 1203471819}
-    - targetCorrespondingSourceObject: {fileID: 4749410520298749685, guid: 834c532655f335e42a0f02016f7c5cb3, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 1203471818}
-    - targetCorrespondingSourceObject: {fileID: 6723394880329252128, guid: 834c532655f335e42a0f02016f7c5cb3, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 1203471817}
-    - targetCorrespondingSourceObject: {fileID: 6723394880329252128, guid: 834c532655f335e42a0f02016f7c5cb3, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 1203471816}
-    - targetCorrespondingSourceObject: {fileID: 7083903382663681678, guid: 834c532655f335e42a0f02016f7c5cb3, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 487577880}
-    - targetCorrespondingSourceObject: {fileID: 7083903382663681678, guid: 834c532655f335e42a0f02016f7c5cb3, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 487577879}
+    m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 834c532655f335e42a0f02016f7c5cb3, type: 3}
 --- !u!4 &1203471807 stripped
 Transform:
@@ -12184,102 +10120,6 @@ GameObject:
   m_CorrespondingSourceObject: {fileID: 7379108131677910847, guid: 834c532655f335e42a0f02016f7c5cb3, type: 3}
   m_PrefabInstance: {fileID: 1203471806}
   m_PrefabAsset: {fileID: 0}
---- !u!114 &1203471816
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1203471811}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 4c7df66f6ac793d4b9a95054e81412bb, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::WorldInteractable
-  _interactionName: "\u5F00\u95E8"
-  _inputAction: 14
-  _interactionBehaviour: {fileID: 1203471817}
-  _interactionRadius: 3.2
-  _promptAnchor: {fileID: 0}
---- !u!114 &1203471817
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1203471811}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: aac8c2832b7d5a345915e038d4989123, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::DoorRotationInteraction
-  _doorBody: {fileID: 1203471810}
-  _openAngle: 95
-  _rotationDuration: 0.32
---- !u!114 &1203471818
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1203471813}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 4c7df66f6ac793d4b9a95054e81412bb, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::WorldInteractable
-  _interactionName: "\u5F00\u95E8"
-  _inputAction: 14
-  _interactionBehaviour: {fileID: 1203471819}
-  _interactionRadius: 3.2
-  _promptAnchor: {fileID: 0}
---- !u!114 &1203471819
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1203471813}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: aac8c2832b7d5a345915e038d4989123, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::DoorRotationInteraction
-  _doorBody: {fileID: 1203471812}
-  _openAngle: -95
-  _rotationDuration: 0.32
---- !u!114 &1203471820
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1203471815}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 4c7df66f6ac793d4b9a95054e81412bb, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::WorldInteractable
-  _interactionName: "\u5F00\u95E8"
-  _inputAction: 14
-  _interactionBehaviour: {fileID: 1203471821}
-  _interactionRadius: 3.2
-  _promptAnchor: {fileID: 0}
---- !u!114 &1203471821
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1203471815}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: aac8c2832b7d5a345915e038d4989123, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::DoorRotationInteraction
-  _doorBody: {fileID: 1203471814}
-  _openAngle: 95
-  _rotationDuration: 0.32
 --- !u!1001 &1205149758
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -12537,31 +10377,7 @@ PrefabInstance:
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
-    m_AddedComponents:
-    - targetCorrespondingSourceObject: {fileID: 123365417206391771, guid: 5ab2ee669bb74af45bbb211642760298, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 1219639905}
-    - targetCorrespondingSourceObject: {fileID: 123365417206391771, guid: 5ab2ee669bb74af45bbb211642760298, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 1219639904}
-    - targetCorrespondingSourceObject: {fileID: 8443953937262293095, guid: 5ab2ee669bb74af45bbb211642760298, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 1219639903}
-    - targetCorrespondingSourceObject: {fileID: 8443953937262293095, guid: 5ab2ee669bb74af45bbb211642760298, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 1219639902}
-    - targetCorrespondingSourceObject: {fileID: 7946504713675730811, guid: 5ab2ee669bb74af45bbb211642760298, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 1219639901}
-    - targetCorrespondingSourceObject: {fileID: 7946504713675730811, guid: 5ab2ee669bb74af45bbb211642760298, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 1219639900}
-    - targetCorrespondingSourceObject: {fileID: 2695816714494683322, guid: 5ab2ee669bb74af45bbb211642760298, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 701725801}
-    - targetCorrespondingSourceObject: {fileID: 2695816714494683322, guid: 5ab2ee669bb74af45bbb211642760298, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 701725800}
+    m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 5ab2ee669bb74af45bbb211642760298, type: 3}
 --- !u!4 &1219639891 stripped
 Transform:
@@ -12608,102 +10424,6 @@ GameObject:
   m_CorrespondingSourceObject: {fileID: 123365417206391771, guid: 5ab2ee669bb74af45bbb211642760298, type: 3}
   m_PrefabInstance: {fileID: 1219639890}
   m_PrefabAsset: {fileID: 0}
---- !u!114 &1219639900
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1219639895}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 4c7df66f6ac793d4b9a95054e81412bb, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::WorldInteractable
-  _interactionName: "\u5F00\u95E8"
-  _inputAction: 14
-  _interactionBehaviour: {fileID: 1219639901}
-  _interactionRadius: 3.2
-  _promptAnchor: {fileID: 0}
---- !u!114 &1219639901
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1219639895}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: aac8c2832b7d5a345915e038d4989123, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::DoorRotationInteraction
-  _doorBody: {fileID: 1219639894}
-  _openAngle: 95
-  _rotationDuration: 0.32
---- !u!114 &1219639902
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1219639897}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 4c7df66f6ac793d4b9a95054e81412bb, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::WorldInteractable
-  _interactionName: "\u5F00\u95E8"
-  _inputAction: 14
-  _interactionBehaviour: {fileID: 1219639903}
-  _interactionRadius: 3.2
-  _promptAnchor: {fileID: 0}
---- !u!114 &1219639903
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1219639897}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: aac8c2832b7d5a345915e038d4989123, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::DoorRotationInteraction
-  _doorBody: {fileID: 1219639896}
-  _openAngle: -95
-  _rotationDuration: 0.32
---- !u!114 &1219639904
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1219639899}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 4c7df66f6ac793d4b9a95054e81412bb, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::WorldInteractable
-  _interactionName: "\u5F00\u95E8"
-  _inputAction: 14
-  _interactionBehaviour: {fileID: 1219639905}
-  _interactionRadius: 3.2
-  _promptAnchor: {fileID: 0}
---- !u!114 &1219639905
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1219639899}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: aac8c2832b7d5a345915e038d4989123, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::DoorRotationInteraction
-  _doorBody: {fileID: 1219639898}
-  _openAngle: 95
-  _rotationDuration: 0.32
 --- !u!1001 &1220533437
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -13448,38 +11168,6 @@ PrefabInstance:
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 76ebf1681ec65a84b9b566d9fdd99df6, type: 3}
---- !u!114 &1323322746
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1799242550}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 4c7df66f6ac793d4b9a95054e81412bb, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::WorldInteractable
-  _interactionName: "\u5F00\u95E8"
-  _inputAction: 14
-  _interactionBehaviour: {fileID: 1323322747}
-  _interactionRadius: 3.2
-  _promptAnchor: {fileID: 0}
---- !u!114 &1323322747
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1799242550}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: aac8c2832b7d5a345915e038d4989123, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::DoorRotationInteraction
-  _doorBody: {fileID: 1799242549}
-  _openAngle: -95
-  _rotationDuration: 0.32
 --- !u!1001 &1329790927
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -13690,38 +11378,6 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 1967580336199073099, guid: 682e43300cd010845b8f441b5f2fa6e5, type: 3}
   m_PrefabInstance: {fileID: 1333988806}
   m_PrefabAsset: {fileID: 0}
---- !u!114 &1341316720
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 140741456}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 4c7df66f6ac793d4b9a95054e81412bb, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::WorldInteractable
-  _interactionName: "\u5F00\u95E8"
-  _inputAction: 14
-  _interactionBehaviour: {fileID: 1341316721}
-  _interactionRadius: 3.2
-  _promptAnchor: {fileID: 0}
---- !u!114 &1341316721
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 140741456}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: aac8c2832b7d5a345915e038d4989123, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::DoorRotationInteraction
-  _doorBody: {fileID: 140741455}
-  _openAngle: 95
-  _rotationDuration: 0.32
 --- !u!4 &1341461947 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 4640642161777581603, guid: 31e42c6ee1dbb624ab8db2936b984cc8, type: 3}
@@ -14053,31 +11709,7 @@ PrefabInstance:
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
-    m_AddedComponents:
-    - targetCorrespondingSourceObject: {fileID: 7540019419699741360, guid: e4607a8eb3839454fa45089cecd65cb2, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 1348471847}
-    - targetCorrespondingSourceObject: {fileID: 7540019419699741360, guid: e4607a8eb3839454fa45089cecd65cb2, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 1348471846}
-    - targetCorrespondingSourceObject: {fileID: 8582129731645186624, guid: e4607a8eb3839454fa45089cecd65cb2, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 1348471845}
-    - targetCorrespondingSourceObject: {fileID: 8582129731645186624, guid: e4607a8eb3839454fa45089cecd65cb2, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 1348471844}
-    - targetCorrespondingSourceObject: {fileID: 5487960573016309339, guid: e4607a8eb3839454fa45089cecd65cb2, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 1348471843}
-    - targetCorrespondingSourceObject: {fileID: 5487960573016309339, guid: e4607a8eb3839454fa45089cecd65cb2, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 1348471842}
-    - targetCorrespondingSourceObject: {fileID: 6472919381164541637, guid: e4607a8eb3839454fa45089cecd65cb2, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 60681444}
-    - targetCorrespondingSourceObject: {fileID: 6472919381164541637, guid: e4607a8eb3839454fa45089cecd65cb2, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 60681443}
+    m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: e4607a8eb3839454fa45089cecd65cb2, type: 3}
 --- !u!4 &1348471833 stripped
 Transform:
@@ -14124,102 +11756,6 @@ GameObject:
   m_CorrespondingSourceObject: {fileID: 7540019419699741360, guid: e4607a8eb3839454fa45089cecd65cb2, type: 3}
   m_PrefabInstance: {fileID: 1348471832}
   m_PrefabAsset: {fileID: 0}
---- !u!114 &1348471842
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1348471837}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 4c7df66f6ac793d4b9a95054e81412bb, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::WorldInteractable
-  _interactionName: "\u5F00\u95E8"
-  _inputAction: 14
-  _interactionBehaviour: {fileID: 1348471843}
-  _interactionRadius: 3.2
-  _promptAnchor: {fileID: 0}
---- !u!114 &1348471843
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1348471837}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: aac8c2832b7d5a345915e038d4989123, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::DoorRotationInteraction
-  _doorBody: {fileID: 1348471836}
-  _openAngle: 95
-  _rotationDuration: 0.32
---- !u!114 &1348471844
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1348471839}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 4c7df66f6ac793d4b9a95054e81412bb, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::WorldInteractable
-  _interactionName: "\u5F00\u95E8"
-  _inputAction: 14
-  _interactionBehaviour: {fileID: 1348471845}
-  _interactionRadius: 3.2
-  _promptAnchor: {fileID: 0}
---- !u!114 &1348471845
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1348471839}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: aac8c2832b7d5a345915e038d4989123, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::DoorRotationInteraction
-  _doorBody: {fileID: 1348471838}
-  _openAngle: -95
-  _rotationDuration: 0.32
---- !u!114 &1348471846
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1348471841}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 4c7df66f6ac793d4b9a95054e81412bb, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::WorldInteractable
-  _interactionName: "\u5F00\u95E8"
-  _inputAction: 14
-  _interactionBehaviour: {fileID: 1348471847}
-  _interactionRadius: 3.2
-  _promptAnchor: {fileID: 0}
---- !u!114 &1348471847
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1348471841}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: aac8c2832b7d5a345915e038d4989123, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::DoorRotationInteraction
-  _doorBody: {fileID: 1348471840}
-  _openAngle: 95
-  _rotationDuration: 0.32
 --- !u!1001 &1352280096
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -15639,31 +13175,7 @@ PrefabInstance:
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
-    m_AddedComponents:
-    - targetCorrespondingSourceObject: {fileID: 7379108131677910847, guid: 834c532655f335e42a0f02016f7c5cb3, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 1526232073}
-    - targetCorrespondingSourceObject: {fileID: 7379108131677910847, guid: 834c532655f335e42a0f02016f7c5cb3, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 1526232072}
-    - targetCorrespondingSourceObject: {fileID: 4749410520298749685, guid: 834c532655f335e42a0f02016f7c5cb3, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 1526232071}
-    - targetCorrespondingSourceObject: {fileID: 4749410520298749685, guid: 834c532655f335e42a0f02016f7c5cb3, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 1526232070}
-    - targetCorrespondingSourceObject: {fileID: 6723394880329252128, guid: 834c532655f335e42a0f02016f7c5cb3, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 1526232069}
-    - targetCorrespondingSourceObject: {fileID: 6723394880329252128, guid: 834c532655f335e42a0f02016f7c5cb3, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 1526232068}
-    - targetCorrespondingSourceObject: {fileID: 7083903382663681678, guid: 834c532655f335e42a0f02016f7c5cb3, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 1170763206}
-    - targetCorrespondingSourceObject: {fileID: 7083903382663681678, guid: 834c532655f335e42a0f02016f7c5cb3, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 1170763205}
+    m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 834c532655f335e42a0f02016f7c5cb3, type: 3}
 --- !u!4 &1526232059 stripped
 Transform:
@@ -15710,102 +13222,6 @@ GameObject:
   m_CorrespondingSourceObject: {fileID: 7379108131677910847, guid: 834c532655f335e42a0f02016f7c5cb3, type: 3}
   m_PrefabInstance: {fileID: 1526232058}
   m_PrefabAsset: {fileID: 0}
---- !u!114 &1526232068
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1526232063}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 4c7df66f6ac793d4b9a95054e81412bb, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::WorldInteractable
-  _interactionName: "\u5F00\u95E8"
-  _inputAction: 14
-  _interactionBehaviour: {fileID: 1526232069}
-  _interactionRadius: 3.2
-  _promptAnchor: {fileID: 0}
---- !u!114 &1526232069
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1526232063}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: aac8c2832b7d5a345915e038d4989123, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::DoorRotationInteraction
-  _doorBody: {fileID: 1526232062}
-  _openAngle: 95
-  _rotationDuration: 0.32
---- !u!114 &1526232070
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1526232065}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 4c7df66f6ac793d4b9a95054e81412bb, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::WorldInteractable
-  _interactionName: "\u5F00\u95E8"
-  _inputAction: 14
-  _interactionBehaviour: {fileID: 1526232071}
-  _interactionRadius: 3.2
-  _promptAnchor: {fileID: 0}
---- !u!114 &1526232071
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1526232065}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: aac8c2832b7d5a345915e038d4989123, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::DoorRotationInteraction
-  _doorBody: {fileID: 1526232064}
-  _openAngle: -95
-  _rotationDuration: 0.32
---- !u!114 &1526232072
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1526232067}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 4c7df66f6ac793d4b9a95054e81412bb, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::WorldInteractable
-  _interactionName: "\u5F00\u95E8"
-  _inputAction: 14
-  _interactionBehaviour: {fileID: 1526232073}
-  _interactionRadius: 3.2
-  _promptAnchor: {fileID: 0}
---- !u!114 &1526232073
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1526232067}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: aac8c2832b7d5a345915e038d4989123, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::DoorRotationInteraction
-  _doorBody: {fileID: 1526232066}
-  _openAngle: 95
-  _rotationDuration: 0.32
 --- !u!4 &1529172170 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 3215167810508100278, guid: f344f2596a7a80d4c9e419217d3cfc0f, type: 3}
@@ -16467,38 +13883,6 @@ PrefabInstance:
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 1edf724d66fc0e047a6f74abfa2badfe, type: 3}
---- !u!114 &1583144147
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 44623143}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 4c7df66f6ac793d4b9a95054e81412bb, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::WorldInteractable
-  _interactionName: "\u5F00\u95E8"
-  _inputAction: 14
-  _interactionBehaviour: {fileID: 1583144148}
-  _interactionRadius: 3.2
-  _promptAnchor: {fileID: 0}
---- !u!114 &1583144148
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 44623143}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: aac8c2832b7d5a345915e038d4989123, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::DoorRotationInteraction
-  _doorBody: {fileID: 44623142}
-  _openAngle: -95
-  _rotationDuration: 0.32
 --- !u!4 &1584322231 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 1141271970246736939, guid: 7f759f522d476c74fb16da45e8f13721, type: 3}
@@ -16509,38 +13893,6 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 8256822496242743960, guid: 4cbedef9897326743a8e60148083b775, type: 3}
   m_PrefabInstance: {fileID: 1458247018}
   m_PrefabAsset: {fileID: 0}
---- !u!114 &1596807138
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 2060533915}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 4c7df66f6ac793d4b9a95054e81412bb, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::WorldInteractable
-  _interactionName: "\u5F00\u95E8"
-  _inputAction: 14
-  _interactionBehaviour: {fileID: 1596807139}
-  _interactionRadius: 3.2
-  _promptAnchor: {fileID: 0}
---- !u!114 &1596807139
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 2060533915}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: aac8c2832b7d5a345915e038d4989123, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::DoorRotationInteraction
-  _doorBody: {fileID: 2060533914}
-  _openAngle: -95
-  _rotationDuration: 0.32
 --- !u!1001 &1608629433
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -17844,38 +15196,6 @@ PrefabInstance:
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: e765dc9e76bc34446ae2b22ac6fc4253, type: 3}
---- !u!114 &1731228819
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1912496056}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 4c7df66f6ac793d4b9a95054e81412bb, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::WorldInteractable
-  _interactionName: "\u5F00\u95E8"
-  _inputAction: 14
-  _interactionBehaviour: {fileID: 1731228820}
-  _interactionRadius: 3.2
-  _promptAnchor: {fileID: 0}
---- !u!114 &1731228820
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1912496056}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: aac8c2832b7d5a345915e038d4989123, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::DoorRotationInteraction
-  _doorBody: {fileID: 1912496055}
-  _openAngle: -95
-  _rotationDuration: 0.32
 --- !u!1001 &1734174107
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -17942,38 +15262,6 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 1782841075814784695, guid: e7761dd525940d84981ff84519760892, type: 3}
   m_PrefabInstance: {fileID: 1734174107}
   m_PrefabAsset: {fileID: 0}
---- !u!114 &1735231601
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 966569918}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 4c7df66f6ac793d4b9a95054e81412bb, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::WorldInteractable
-  _interactionName: "\u5F00\u95E8"
-  _inputAction: 14
-  _interactionBehaviour: {fileID: 1735231602}
-  _interactionRadius: 3.2
-  _promptAnchor: {fileID: 0}
---- !u!114 &1735231602
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 966569918}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: aac8c2832b7d5a345915e038d4989123, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::DoorRotationInteraction
-  _doorBody: {fileID: 966569917}
-  _openAngle: 95
-  _rotationDuration: 0.32
 --- !u!4 &1740046573 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 8389807024331328510, guid: f7081633c30d9b144b05a224329b7627, type: 3}
@@ -17989,38 +15277,6 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 1638867095094978193, guid: f6c255e8c32938e47a9b2b52e4784811, type: 3}
   m_PrefabInstance: {fileID: 1398915976}
   m_PrefabAsset: {fileID: 0}
---- !u!114 &1745738138
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 51918940}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 4c7df66f6ac793d4b9a95054e81412bb, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::WorldInteractable
-  _interactionName: "\u5F00\u95E8"
-  _inputAction: 14
-  _interactionBehaviour: {fileID: 1745738139}
-  _interactionRadius: 3.2
-  _promptAnchor: {fileID: 0}
---- !u!114 &1745738139
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 51918940}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: aac8c2832b7d5a345915e038d4989123, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::DoorRotationInteraction
-  _doorBody: {fileID: 51918939}
-  _openAngle: -95
-  _rotationDuration: 0.32
 --- !u!1001 &1748121212
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -18527,31 +15783,7 @@ PrefabInstance:
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
-    m_AddedComponents:
-    - targetCorrespondingSourceObject: {fileID: 7379108131677910847, guid: 834c532655f335e42a0f02016f7c5cb3, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 1799242562}
-    - targetCorrespondingSourceObject: {fileID: 7379108131677910847, guid: 834c532655f335e42a0f02016f7c5cb3, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 1799242561}
-    - targetCorrespondingSourceObject: {fileID: 4749410520298749685, guid: 834c532655f335e42a0f02016f7c5cb3, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 1799242560}
-    - targetCorrespondingSourceObject: {fileID: 4749410520298749685, guid: 834c532655f335e42a0f02016f7c5cb3, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 1799242559}
-    - targetCorrespondingSourceObject: {fileID: 6723394880329252128, guid: 834c532655f335e42a0f02016f7c5cb3, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 1799242558}
-    - targetCorrespondingSourceObject: {fileID: 6723394880329252128, guid: 834c532655f335e42a0f02016f7c5cb3, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 1799242557}
-    - targetCorrespondingSourceObject: {fileID: 7083903382663681678, guid: 834c532655f335e42a0f02016f7c5cb3, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 1323322747}
-    - targetCorrespondingSourceObject: {fileID: 7083903382663681678, guid: 834c532655f335e42a0f02016f7c5cb3, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 1323322746}
+    m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 834c532655f335e42a0f02016f7c5cb3, type: 3}
 --- !u!4 &1799242548 stripped
 Transform:
@@ -18598,102 +15830,6 @@ GameObject:
   m_CorrespondingSourceObject: {fileID: 7379108131677910847, guid: 834c532655f335e42a0f02016f7c5cb3, type: 3}
   m_PrefabInstance: {fileID: 1799242547}
   m_PrefabAsset: {fileID: 0}
---- !u!114 &1799242557
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1799242552}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 4c7df66f6ac793d4b9a95054e81412bb, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::WorldInteractable
-  _interactionName: "\u5F00\u95E8"
-  _inputAction: 14
-  _interactionBehaviour: {fileID: 1799242558}
-  _interactionRadius: 3.2
-  _promptAnchor: {fileID: 0}
---- !u!114 &1799242558
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1799242552}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: aac8c2832b7d5a345915e038d4989123, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::DoorRotationInteraction
-  _doorBody: {fileID: 1799242551}
-  _openAngle: 95
-  _rotationDuration: 0.32
---- !u!114 &1799242559
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1799242554}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 4c7df66f6ac793d4b9a95054e81412bb, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::WorldInteractable
-  _interactionName: "\u5F00\u95E8"
-  _inputAction: 14
-  _interactionBehaviour: {fileID: 1799242560}
-  _interactionRadius: 3.2
-  _promptAnchor: {fileID: 0}
---- !u!114 &1799242560
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1799242554}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: aac8c2832b7d5a345915e038d4989123, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::DoorRotationInteraction
-  _doorBody: {fileID: 1799242553}
-  _openAngle: -95
-  _rotationDuration: 0.32
---- !u!114 &1799242561
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1799242556}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 4c7df66f6ac793d4b9a95054e81412bb, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::WorldInteractable
-  _interactionName: "\u5F00\u95E8"
-  _inputAction: 14
-  _interactionBehaviour: {fileID: 1799242562}
-  _interactionRadius: 3.2
-  _promptAnchor: {fileID: 0}
---- !u!114 &1799242562
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1799242556}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: aac8c2832b7d5a345915e038d4989123, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::DoorRotationInteraction
-  _doorBody: {fileID: 1799242555}
-  _openAngle: 95
-  _rotationDuration: 0.32
 --- !u!1001 &1800472293
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -19759,31 +16895,7 @@ PrefabInstance:
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
-    m_AddedComponents:
-    - targetCorrespondingSourceObject: {fileID: 7379108131677910847, guid: 834c532655f335e42a0f02016f7c5cb3, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 1912129039}
-    - targetCorrespondingSourceObject: {fileID: 7379108131677910847, guid: 834c532655f335e42a0f02016f7c5cb3, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 1912129038}
-    - targetCorrespondingSourceObject: {fileID: 4749410520298749685, guid: 834c532655f335e42a0f02016f7c5cb3, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 1912129037}
-    - targetCorrespondingSourceObject: {fileID: 4749410520298749685, guid: 834c532655f335e42a0f02016f7c5cb3, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 1912129036}
-    - targetCorrespondingSourceObject: {fileID: 6723394880329252128, guid: 834c532655f335e42a0f02016f7c5cb3, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 1912129035}
-    - targetCorrespondingSourceObject: {fileID: 6723394880329252128, guid: 834c532655f335e42a0f02016f7c5cb3, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 1912129034}
-    - targetCorrespondingSourceObject: {fileID: 7083903382663681678, guid: 834c532655f335e42a0f02016f7c5cb3, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 578180900}
-    - targetCorrespondingSourceObject: {fileID: 7083903382663681678, guid: 834c532655f335e42a0f02016f7c5cb3, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 578180899}
+    m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 834c532655f335e42a0f02016f7c5cb3, type: 3}
 --- !u!4 &1912129025 stripped
 Transform:
@@ -19830,102 +16942,6 @@ GameObject:
   m_CorrespondingSourceObject: {fileID: 7379108131677910847, guid: 834c532655f335e42a0f02016f7c5cb3, type: 3}
   m_PrefabInstance: {fileID: 1912129024}
   m_PrefabAsset: {fileID: 0}
---- !u!114 &1912129034
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1912129029}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 4c7df66f6ac793d4b9a95054e81412bb, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::WorldInteractable
-  _interactionName: "\u5F00\u95E8"
-  _inputAction: 14
-  _interactionBehaviour: {fileID: 1912129035}
-  _interactionRadius: 3.2
-  _promptAnchor: {fileID: 0}
---- !u!114 &1912129035
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1912129029}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: aac8c2832b7d5a345915e038d4989123, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::DoorRotationInteraction
-  _doorBody: {fileID: 1912129028}
-  _openAngle: 95
-  _rotationDuration: 0.32
---- !u!114 &1912129036
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1912129031}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 4c7df66f6ac793d4b9a95054e81412bb, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::WorldInteractable
-  _interactionName: "\u5F00\u95E8"
-  _inputAction: 14
-  _interactionBehaviour: {fileID: 1912129037}
-  _interactionRadius: 3.2
-  _promptAnchor: {fileID: 0}
---- !u!114 &1912129037
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1912129031}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: aac8c2832b7d5a345915e038d4989123, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::DoorRotationInteraction
-  _doorBody: {fileID: 1912129030}
-  _openAngle: -95
-  _rotationDuration: 0.32
---- !u!114 &1912129038
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1912129033}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 4c7df66f6ac793d4b9a95054e81412bb, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::WorldInteractable
-  _interactionName: "\u5F00\u95E8"
-  _inputAction: 14
-  _interactionBehaviour: {fileID: 1912129039}
-  _interactionRadius: 3.2
-  _promptAnchor: {fileID: 0}
---- !u!114 &1912129039
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1912129033}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: aac8c2832b7d5a345915e038d4989123, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::DoorRotationInteraction
-  _doorBody: {fileID: 1912129032}
-  _openAngle: 95
-  _rotationDuration: 0.32
 --- !u!1001 &1912496053
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -19985,31 +17001,7 @@ PrefabInstance:
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
-    m_AddedComponents:
-    - targetCorrespondingSourceObject: {fileID: 123365417206391771, guid: 5ab2ee669bb74af45bbb211642760298, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 1912496068}
-    - targetCorrespondingSourceObject: {fileID: 123365417206391771, guid: 5ab2ee669bb74af45bbb211642760298, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 1912496067}
-    - targetCorrespondingSourceObject: {fileID: 8443953937262293095, guid: 5ab2ee669bb74af45bbb211642760298, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 1912496066}
-    - targetCorrespondingSourceObject: {fileID: 8443953937262293095, guid: 5ab2ee669bb74af45bbb211642760298, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 1912496065}
-    - targetCorrespondingSourceObject: {fileID: 7946504713675730811, guid: 5ab2ee669bb74af45bbb211642760298, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 1912496064}
-    - targetCorrespondingSourceObject: {fileID: 7946504713675730811, guid: 5ab2ee669bb74af45bbb211642760298, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 1912496063}
-    - targetCorrespondingSourceObject: {fileID: 2695816714494683322, guid: 5ab2ee669bb74af45bbb211642760298, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 1731228820}
-    - targetCorrespondingSourceObject: {fileID: 2695816714494683322, guid: 5ab2ee669bb74af45bbb211642760298, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 1731228819}
+    m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 5ab2ee669bb74af45bbb211642760298, type: 3}
 --- !u!4 &1912496054 stripped
 Transform:
@@ -20056,102 +17048,6 @@ GameObject:
   m_CorrespondingSourceObject: {fileID: 123365417206391771, guid: 5ab2ee669bb74af45bbb211642760298, type: 3}
   m_PrefabInstance: {fileID: 1912496053}
   m_PrefabAsset: {fileID: 0}
---- !u!114 &1912496063
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1912496058}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 4c7df66f6ac793d4b9a95054e81412bb, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::WorldInteractable
-  _interactionName: "\u5F00\u95E8"
-  _inputAction: 14
-  _interactionBehaviour: {fileID: 1912496064}
-  _interactionRadius: 3.2
-  _promptAnchor: {fileID: 0}
---- !u!114 &1912496064
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1912496058}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: aac8c2832b7d5a345915e038d4989123, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::DoorRotationInteraction
-  _doorBody: {fileID: 1912496057}
-  _openAngle: 95
-  _rotationDuration: 0.32
---- !u!114 &1912496065
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1912496060}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 4c7df66f6ac793d4b9a95054e81412bb, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::WorldInteractable
-  _interactionName: "\u5F00\u95E8"
-  _inputAction: 14
-  _interactionBehaviour: {fileID: 1912496066}
-  _interactionRadius: 3.2
-  _promptAnchor: {fileID: 0}
---- !u!114 &1912496066
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1912496060}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: aac8c2832b7d5a345915e038d4989123, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::DoorRotationInteraction
-  _doorBody: {fileID: 1912496059}
-  _openAngle: -95
-  _rotationDuration: 0.32
---- !u!114 &1912496067
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1912496062}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 4c7df66f6ac793d4b9a95054e81412bb, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::WorldInteractable
-  _interactionName: "\u5F00\u95E8"
-  _inputAction: 14
-  _interactionBehaviour: {fileID: 1912496068}
-  _interactionRadius: 3.2
-  _promptAnchor: {fileID: 0}
---- !u!114 &1912496068
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1912496062}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: aac8c2832b7d5a345915e038d4989123, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::DoorRotationInteraction
-  _doorBody: {fileID: 1912496061}
-  _openAngle: 95
-  _rotationDuration: 0.32
 --- !u!1001 &1917100695
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -20692,31 +17588,7 @@ PrefabInstance:
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
-    m_AddedComponents:
-    - targetCorrespondingSourceObject: {fileID: 7279270809322026746, guid: f01055b5a6b803a4cabf7e8bfcc990a3, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 1949531267}
-    - targetCorrespondingSourceObject: {fileID: 7279270809322026746, guid: f01055b5a6b803a4cabf7e8bfcc990a3, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 1949531266}
-    - targetCorrespondingSourceObject: {fileID: 6718905046576904981, guid: f01055b5a6b803a4cabf7e8bfcc990a3, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 1949531265}
-    - targetCorrespondingSourceObject: {fileID: 6718905046576904981, guid: f01055b5a6b803a4cabf7e8bfcc990a3, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 1949531264}
-    - targetCorrespondingSourceObject: {fileID: 546958057910483750, guid: f01055b5a6b803a4cabf7e8bfcc990a3, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 1949531263}
-    - targetCorrespondingSourceObject: {fileID: 546958057910483750, guid: f01055b5a6b803a4cabf7e8bfcc990a3, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 1949531262}
-    - targetCorrespondingSourceObject: {fileID: 7843997369843015789, guid: f01055b5a6b803a4cabf7e8bfcc990a3, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 390872491}
-    - targetCorrespondingSourceObject: {fileID: 7843997369843015789, guid: f01055b5a6b803a4cabf7e8bfcc990a3, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 390872490}
+    m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: f01055b5a6b803a4cabf7e8bfcc990a3, type: 3}
 --- !u!4 &1949531253 stripped
 Transform:
@@ -20763,102 +17635,6 @@ GameObject:
   m_CorrespondingSourceObject: {fileID: 7279270809322026746, guid: f01055b5a6b803a4cabf7e8bfcc990a3, type: 3}
   m_PrefabInstance: {fileID: 1949531252}
   m_PrefabAsset: {fileID: 0}
---- !u!114 &1949531262
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1949531257}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 4c7df66f6ac793d4b9a95054e81412bb, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::WorldInteractable
-  _interactionName: "\u5F00\u95E8"
-  _inputAction: 14
-  _interactionBehaviour: {fileID: 1949531263}
-  _interactionRadius: 3.2
-  _promptAnchor: {fileID: 0}
---- !u!114 &1949531263
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1949531257}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: aac8c2832b7d5a345915e038d4989123, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::DoorRotationInteraction
-  _doorBody: {fileID: 1949531256}
-  _openAngle: 95
-  _rotationDuration: 0.32
---- !u!114 &1949531264
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1949531259}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 4c7df66f6ac793d4b9a95054e81412bb, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::WorldInteractable
-  _interactionName: "\u5F00\u95E8"
-  _inputAction: 14
-  _interactionBehaviour: {fileID: 1949531265}
-  _interactionRadius: 3.2
-  _promptAnchor: {fileID: 0}
---- !u!114 &1949531265
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1949531259}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: aac8c2832b7d5a345915e038d4989123, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::DoorRotationInteraction
-  _doorBody: {fileID: 1949531258}
-  _openAngle: -95
-  _rotationDuration: 0.32
---- !u!114 &1949531266
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1949531261}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 4c7df66f6ac793d4b9a95054e81412bb, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::WorldInteractable
-  _interactionName: "\u5F00\u95E8"
-  _inputAction: 14
-  _interactionBehaviour: {fileID: 1949531267}
-  _interactionRadius: 3.2
-  _promptAnchor: {fileID: 0}
---- !u!114 &1949531267
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1949531261}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: aac8c2832b7d5a345915e038d4989123, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::DoorRotationInteraction
-  _doorBody: {fileID: 1949531260}
-  _openAngle: 95
-  _rotationDuration: 0.32
 --- !u!1001 &1949760414
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -21891,31 +18667,7 @@ PrefabInstance:
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
-    m_AddedComponents:
-    - targetCorrespondingSourceObject: {fileID: 7379108131677910847, guid: 834c532655f335e42a0f02016f7c5cb3, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 2031757491}
-    - targetCorrespondingSourceObject: {fileID: 7379108131677910847, guid: 834c532655f335e42a0f02016f7c5cb3, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 2031757490}
-    - targetCorrespondingSourceObject: {fileID: 4749410520298749685, guid: 834c532655f335e42a0f02016f7c5cb3, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 2031757489}
-    - targetCorrespondingSourceObject: {fileID: 4749410520298749685, guid: 834c532655f335e42a0f02016f7c5cb3, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 2031757488}
-    - targetCorrespondingSourceObject: {fileID: 6723394880329252128, guid: 834c532655f335e42a0f02016f7c5cb3, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 2031757487}
-    - targetCorrespondingSourceObject: {fileID: 6723394880329252128, guid: 834c532655f335e42a0f02016f7c5cb3, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 2031757486}
-    - targetCorrespondingSourceObject: {fileID: 7083903382663681678, guid: 834c532655f335e42a0f02016f7c5cb3, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 836082614}
-    - targetCorrespondingSourceObject: {fileID: 7083903382663681678, guid: 834c532655f335e42a0f02016f7c5cb3, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 836082613}
+    m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 834c532655f335e42a0f02016f7c5cb3, type: 3}
 --- !u!4 &2031757477 stripped
 Transform:
@@ -21962,102 +18714,6 @@ GameObject:
   m_CorrespondingSourceObject: {fileID: 7379108131677910847, guid: 834c532655f335e42a0f02016f7c5cb3, type: 3}
   m_PrefabInstance: {fileID: 2031757476}
   m_PrefabAsset: {fileID: 0}
---- !u!114 &2031757486
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 2031757481}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 4c7df66f6ac793d4b9a95054e81412bb, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::WorldInteractable
-  _interactionName: "\u5F00\u95E8"
-  _inputAction: 14
-  _interactionBehaviour: {fileID: 2031757487}
-  _interactionRadius: 3.2
-  _promptAnchor: {fileID: 0}
---- !u!114 &2031757487
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 2031757481}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: aac8c2832b7d5a345915e038d4989123, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::DoorRotationInteraction
-  _doorBody: {fileID: 2031757480}
-  _openAngle: 95
-  _rotationDuration: 0.32
---- !u!114 &2031757488
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 2031757483}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 4c7df66f6ac793d4b9a95054e81412bb, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::WorldInteractable
-  _interactionName: "\u5F00\u95E8"
-  _inputAction: 14
-  _interactionBehaviour: {fileID: 2031757489}
-  _interactionRadius: 3.2
-  _promptAnchor: {fileID: 0}
---- !u!114 &2031757489
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 2031757483}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: aac8c2832b7d5a345915e038d4989123, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::DoorRotationInteraction
-  _doorBody: {fileID: 2031757482}
-  _openAngle: -95
-  _rotationDuration: 0.32
---- !u!114 &2031757490
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 2031757485}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 4c7df66f6ac793d4b9a95054e81412bb, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::WorldInteractable
-  _interactionName: "\u5F00\u95E8"
-  _inputAction: 14
-  _interactionBehaviour: {fileID: 2031757491}
-  _interactionRadius: 3.2
-  _promptAnchor: {fileID: 0}
---- !u!114 &2031757491
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 2031757485}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: aac8c2832b7d5a345915e038d4989123, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::DoorRotationInteraction
-  _doorBody: {fileID: 2031757484}
-  _openAngle: 95
-  _rotationDuration: 0.32
 --- !u!1001 &2033589369
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -22244,31 +18900,7 @@ PrefabInstance:
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
-    m_AddedComponents:
-    - targetCorrespondingSourceObject: {fileID: 7279270809322026746, guid: f01055b5a6b803a4cabf7e8bfcc990a3, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 2060533927}
-    - targetCorrespondingSourceObject: {fileID: 7279270809322026746, guid: f01055b5a6b803a4cabf7e8bfcc990a3, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 2060533926}
-    - targetCorrespondingSourceObject: {fileID: 6718905046576904981, guid: f01055b5a6b803a4cabf7e8bfcc990a3, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 2060533925}
-    - targetCorrespondingSourceObject: {fileID: 6718905046576904981, guid: f01055b5a6b803a4cabf7e8bfcc990a3, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 2060533924}
-    - targetCorrespondingSourceObject: {fileID: 546958057910483750, guid: f01055b5a6b803a4cabf7e8bfcc990a3, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 2060533923}
-    - targetCorrespondingSourceObject: {fileID: 546958057910483750, guid: f01055b5a6b803a4cabf7e8bfcc990a3, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 2060533922}
-    - targetCorrespondingSourceObject: {fileID: 7843997369843015789, guid: f01055b5a6b803a4cabf7e8bfcc990a3, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 1596807139}
-    - targetCorrespondingSourceObject: {fileID: 7843997369843015789, guid: f01055b5a6b803a4cabf7e8bfcc990a3, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 1596807138}
+    m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: f01055b5a6b803a4cabf7e8bfcc990a3, type: 3}
 --- !u!4 &2060533913 stripped
 Transform:
@@ -22315,102 +18947,6 @@ GameObject:
   m_CorrespondingSourceObject: {fileID: 7279270809322026746, guid: f01055b5a6b803a4cabf7e8bfcc990a3, type: 3}
   m_PrefabInstance: {fileID: 2060533912}
   m_PrefabAsset: {fileID: 0}
---- !u!114 &2060533922
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 2060533917}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 4c7df66f6ac793d4b9a95054e81412bb, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::WorldInteractable
-  _interactionName: "\u5F00\u95E8"
-  _inputAction: 14
-  _interactionBehaviour: {fileID: 2060533923}
-  _interactionRadius: 3.2
-  _promptAnchor: {fileID: 0}
---- !u!114 &2060533923
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 2060533917}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: aac8c2832b7d5a345915e038d4989123, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::DoorRotationInteraction
-  _doorBody: {fileID: 2060533916}
-  _openAngle: 95
-  _rotationDuration: 0.32
---- !u!114 &2060533924
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 2060533919}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 4c7df66f6ac793d4b9a95054e81412bb, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::WorldInteractable
-  _interactionName: "\u5F00\u95E8"
-  _inputAction: 14
-  _interactionBehaviour: {fileID: 2060533925}
-  _interactionRadius: 3.2
-  _promptAnchor: {fileID: 0}
---- !u!114 &2060533925
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 2060533919}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: aac8c2832b7d5a345915e038d4989123, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::DoorRotationInteraction
-  _doorBody: {fileID: 2060533918}
-  _openAngle: -95
-  _rotationDuration: 0.32
---- !u!114 &2060533926
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 2060533921}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 4c7df66f6ac793d4b9a95054e81412bb, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::WorldInteractable
-  _interactionName: "\u5F00\u95E8"
-  _inputAction: 14
-  _interactionBehaviour: {fileID: 2060533927}
-  _interactionRadius: 3.2
-  _promptAnchor: {fileID: 0}
---- !u!114 &2060533927
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 2060533921}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: aac8c2832b7d5a345915e038d4989123, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::DoorRotationInteraction
-  _doorBody: {fileID: 2060533920}
-  _openAngle: 95
-  _rotationDuration: 0.32
 --- !u!1001 &2063558246
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -22710,38 +19246,6 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 6682949563500887717, guid: 2dd49c4111f87c149bad6e23c014e0dc, type: 3}
   m_PrefabInstance: {fileID: 1368033917}
   m_PrefabAsset: {fileID: 0}
---- !u!114 &2104544650
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1084874394}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 4c7df66f6ac793d4b9a95054e81412bb, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::WorldInteractable
-  _interactionName: "\u5F00\u95E8"
-  _inputAction: 14
-  _interactionBehaviour: {fileID: 2104544651}
-  _interactionRadius: 3.2
-  _promptAnchor: {fileID: 0}
---- !u!114 &2104544651
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1084874394}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: aac8c2832b7d5a345915e038d4989123, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::DoorRotationInteraction
-  _doorBody: {fileID: 1084874393}
-  _openAngle: -95
-  _rotationDuration: 0.32
 --- !u!1001 &2104781369
 PrefabInstance:
   m_ObjectHideFlags: 0

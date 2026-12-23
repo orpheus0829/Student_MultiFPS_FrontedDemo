@@ -6,6 +6,7 @@ using UnityEngine.SceneManagement;
 public abstract class ThrowableEffectBase : MonoBehaviour, IThrowableEffect
 {
     private const string WarningArrowResourceId = "ui.throwable.direction.arrow";
+    private const float WarningIconRefreshInterval = 0.033f;
     private static readonly List<ThrowableEffectBase> ActiveEffects =
         new List<ThrowableEffectBase>();
     public static IReadOnlyList<ThrowableEffectBase> ActiveWarnings { get { return ActiveEffects; } }
@@ -43,6 +44,7 @@ public abstract class ThrowableEffectBase : MonoBehaviour, IThrowableEffect
     private readonly List<CharacterHealth> _effectTargets = new List<CharacterHealth>(16);
     private readonly HashSet<CharacterHealth> _effectTargetSet = new HashSet<CharacterHealth>();
     private bool _warningPositionInitialized;
+    private float _nextWarningIconRefreshTime;
     private float _nextThrowableObservationTime;
     public const float BounceFriction = 0.6f;
 
@@ -108,7 +110,11 @@ public abstract class ThrowableEffectBase : MonoBehaviour, IThrowableEffect
 
     protected virtual void LateUpdate()
     {
-        RefreshWarningIcon();
+        if (Time.unscaledTime >= _nextWarningIconRefreshTime)
+        {
+            _nextWarningIconRefreshTime = Time.unscaledTime + WarningIconRefreshInterval;
+            RefreshWarningIcon();
+        }
         if (!_hasDetonated && Definition && _rigidbody && !_rigidbody.isKinematic && !GameplaySimulation.IsReplay(this) &&
             _rigidbody.linearVelocity.sqrMagnitude > 0.01f && Time.time >= _nextThrowableObservationTime)
         {
@@ -341,7 +347,17 @@ public abstract class ThrowableEffectBase : MonoBehaviour, IThrowableEffect
         {
             LoadWarningIconAsync(definition.WarningIconResourceId);
         }
+        if (!IsFiniteVector(velocity))
+        {
+            Debug.LogWarning($"{name} 投掷速度无效，已重置为零。", this);
+            velocity = Vector3.zero;
+        }
+        else if (velocity.sqrMagnitude > MaxThrowVelocity * MaxThrowVelocity)
+        {
+            velocity = velocity.normalized * MaxThrowVelocity;
+        }
         _rigidbody.isKinematic = false;
+        _rigidbody.maxAngularVelocity = MaxAngularSpeed;
         _rigidbody.linearVelocity = velocity;
         _rigidbody.angularVelocity = Vector3.zero;
         IgnoreInstigatorCollisions();
@@ -533,16 +549,24 @@ public abstract class ThrowableEffectBase : MonoBehaviour, IThrowableEffect
         _effectTargets.Clear();
         _effectTargetSet.Clear();
         int overlapCount;
-        while (true)
+        GameplaySimulationPhysics.BeginBatch();
+        try
         {
-            overlapCount = GameplaySimulationPhysics.OverlapSphereNonAlloc(this, transform.position, radius,
-                _effectOverlapColliders, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Collide);
-            if (overlapCount < _effectOverlapColliders.Length || _effectOverlapColliders.Length >= 8192)
+            while (true)
             {
-                break;
-            }
+                overlapCount = GameplaySimulationPhysics.OverlapSphereNonAlloc(this, transform.position, radius,
+                    _effectOverlapColliders, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Collide);
+                if (overlapCount < _effectOverlapColliders.Length || _effectOverlapColliders.Length >= 8192)
+                {
+                    break;
+                }
 
-            _effectOverlapColliders = new Collider[Mathf.Min(_effectOverlapColliders.Length * 2, 8192)];
+                _effectOverlapColliders = new Collider[Mathf.Min(_effectOverlapColliders.Length * 2, 8192)];
+            }
+        }
+        finally
+        {
+            GameplaySimulationPhysics.EndBatch();
         }
         for (int index = 0; index < overlapCount; index++)
         {
@@ -722,8 +746,33 @@ public abstract class ThrowableEffectBase : MonoBehaviour, IThrowableEffect
             _definition.Elasticity, BounceFriction, Physics.bounceThreshold,
             out Vector3 outgoingRelativeVelocity, out Vector3 outgoingAngularVelocity);
 
-        _rigidbody.linearVelocity = surfaceVelocity + outgoingRelativeVelocity;
+        Vector3 nextLinearVelocity = surfaceVelocity + outgoingRelativeVelocity;
+        float maxSpeed = MaxThrowVelocity;
+        if (!IsFiniteVector(nextLinearVelocity) || !IsFiniteVector(outgoingAngularVelocity))
+        {
+            return;
+        }
+        if (nextLinearVelocity.sqrMagnitude > maxSpeed * maxSpeed)
+        {
+            nextLinearVelocity = nextLinearVelocity.normalized * maxSpeed;
+        }
+        float angularSpeed = outgoingAngularVelocity.magnitude;
+        if (angularSpeed > MaxAngularSpeed)
+        {
+            outgoingAngularVelocity = outgoingAngularVelocity * (MaxAngularSpeed / angularSpeed);
+        }
+        _rigidbody.linearVelocity = nextLinearVelocity;
         _rigidbody.angularVelocity = outgoingAngularVelocity;
+    }
+
+    private const float MaxThrowVelocity = 60f;
+    private const float MaxAngularSpeed = 12f;
+
+    private static bool IsFiniteVector(Vector3 value)
+    {
+        return !float.IsNaN(value.x) && !float.IsInfinity(value.x) &&
+            !float.IsNaN(value.y) && !float.IsInfinity(value.y) &&
+            !float.IsNaN(value.z) && !float.IsInfinity(value.z);
     }
 
     private static float GetColliderRadius(Collider collider)

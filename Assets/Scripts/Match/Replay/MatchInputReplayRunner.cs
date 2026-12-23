@@ -751,16 +751,8 @@ public sealed class MatchInputReplayRunner : IDisposable
                 {
                     actor.Life.SetRespawnDelayOverride(actor.Bootstrap.RespawnDelay);
                 }
-                PlayerSpawnZone spawnZone = null;
-                if (!string.IsNullOrEmpty(actor.Bootstrap.SpawnZoneObjectId))
-                {
-                    GameObject spawnZoneObject = _simulation.ResolveRegisteredObject(
-                        actor.Bootstrap.SpawnZoneObjectId);
-                    if (spawnZoneObject)
-                    {
-                        spawnZone = spawnZoneObject.GetComponent<PlayerSpawnZone>();
-                    }
-                }
+                PlayerSpawnZone spawnZone = ResolveSpawnZone(
+                    actor.Bootstrap.SpawnZoneObjectId, actor.Bootstrap.Team);
                 actor.Life.BindSpawnZone(spawnZone);
                 actor.Life.RestoreSimulationState();
             }
@@ -780,11 +772,8 @@ public sealed class MatchInputReplayRunner : IDisposable
                         "回放待复活对象不存在：slot=" + request.ActorSlot);
                 }
 
-                GameObject spawnZoneObject = _simulation.ResolveRegisteredObject(
-                    request.ZoneObjectId);
-                PlayerSpawnZone spawnZone = spawnZoneObject
-                    ? spawnZoneObject.GetComponent<PlayerSpawnZone>()
-                    : null;
+                PlayerSpawnZone spawnZone = ResolveSpawnZone(
+                    request.ZoneObjectId, actor.Bootstrap.Team);
                 if (!spawnZone)
                 {
                     throw new InvalidOperationException(
@@ -888,9 +877,7 @@ public sealed class MatchInputReplayRunner : IDisposable
             case MatchParticipantChangeKind.Respawn:
                 if (actor.Life && actor.Life.IsDead && change.RespawnRemaining >= 0f)
                 {
-                    PlayerSpawnZone zone = null;
-                    if (!string.IsNullOrEmpty(change.SpawnZoneObjectId))
-                        zone = _simulation.ResolveRegisteredObject(change.SpawnZoneObjectId)?.GetComponent<PlayerSpawnZone>();
+                    PlayerSpawnZone zone = ResolveSpawnZone(change.SpawnZoneObjectId, actor.Bootstrap.Team);
                     actor.Life.SetAutoRespawn(change.AutoRespawnEnabled);
                     actor.Life.SetRespawnDelayOverride(change.RespawnDelay);
                     actor.Life.BindSpawnZone(zone);
@@ -1011,7 +998,7 @@ public sealed class MatchInputReplayRunner : IDisposable
             UnityEngine.Object.DestroyImmediate(clone.gameObject);
             return;
         }
-        _simulation.RegisterObject("map/" + BuildMapPath(original), clone.gameObject);
+        _simulation.RegisterObject(MatchReplayWorldPath.BuildNumericObjectId(original), clone.gameObject);
         for (int i = original.childCount - 1; i >= 0; i--)
         {
             if (i < clone.childCount)
@@ -1019,13 +1006,31 @@ public sealed class MatchInputReplayRunner : IDisposable
         }
     }
 
-    private static string BuildMapPath(Transform target)
+    private PlayerSpawnZone ResolveSpawnZone(string zoneObjectId, int team)
     {
-        List<int> indices = new List<int>();
-        Transform current = target;
-        while (current) { indices.Add(current.GetSiblingIndex()); current = current.parent; }
-        indices.Reverse();
-        return string.Join("/", indices);
+        if (!string.IsNullOrEmpty(zoneObjectId))
+        {
+            GameObject zoneObject = _simulation.ResolveRegisteredObject(zoneObjectId);
+            PlayerSpawnZone zone = zoneObject ? zoneObject.GetComponent<PlayerSpawnZone>() : null;
+            if (zone)
+            {
+                return zone;
+            }
+        }
+        GameObject[] roots = _scene.GetRootGameObjects();
+        for (int i = 0; i < roots.Length; i++)
+        {
+            PlayerSpawnZone[] zones = roots[i].GetComponentsInChildren<PlayerSpawnZone>(true);
+            for (int j = 0; j < zones.Length; j++)
+            {
+                PlayerSpawnZone zone = zones[j];
+                if (zone && zone.Mode == PlayerSpawnZoneMode.Team && zone.Team == team)
+                {
+                    return zone;
+                }
+            }
+        }
+        return null;
     }
 
     private void RegisterWorldTree(IReadOnlyDictionary<string, string> objectIds, Transform original, Transform clone)

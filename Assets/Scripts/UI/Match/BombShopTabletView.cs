@@ -20,6 +20,7 @@ public sealed class BombShopTabletView : MonoBehaviour
     [SerializeField] private CanvasGroup _canvasGroup;
     [SerializeField] private RectTransform _motionRoot;
     [SerializeField] private Vector2 _hiddenOffset = new Vector2(0f, -1180f);
+    [SerializeField] private Button _closeButton;
 
     [Header("监控画面")]
     [SerializeField] private RawImage _monitorImage;
@@ -50,12 +51,17 @@ public sealed class BombShopTabletView : MonoBehaviour
     public event Action<string> ItemHovered;
     public event Action ItemHoverExited;
     public event Action<string> ItemClicked;
+    public event Action CloseRequested;
 
     private void Awake()
     {
         if (_motionRoot)
         {
             _shownPosition = _motionRoot.anchoredPosition;
+        }
+        if (_closeButton)
+        {
+            _closeButton.onClick.AddListener(HandleCloseClicked);
         }
         SetVisibleState(false);
         SubscribeSlots(_pistolSlots);
@@ -71,6 +77,10 @@ public sealed class BombShopTabletView : MonoBehaviour
     {
         RestoreSortingPriority();
         StopHoverExitRoutine();
+        if (_closeButton)
+        {
+            _closeButton.onClick.RemoveListener(HandleCloseClicked);
+        }
         UnsubscribeSlots(_pistolSlots);
         UnsubscribeSlots(_lightSlots);
         UnsubscribeSlots(_mediumSlots);
@@ -417,6 +427,11 @@ public sealed class BombShopTabletView : MonoBehaviour
     private void HandleClicked(BombShopItemView item)
     {
         ItemClicked?.Invoke(item.ItemId);
+    }
+
+    private void HandleCloseClicked()
+    {
+        CloseRequested?.Invoke();
     }
 
     private static void ClearSlots(BombShopItemView[] slots)

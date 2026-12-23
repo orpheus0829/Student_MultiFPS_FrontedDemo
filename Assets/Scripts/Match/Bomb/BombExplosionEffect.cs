@@ -1,13 +1,31 @@
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 [DisallowMultipleComponent]
 public sealed class BombExplosionEffect : MonoBehaviour
 {
-    private readonly List<Material> _runtimeMaterials = new List<Material>();
-    private Texture2D _particleTexture;
+    private const float LifetimeSeconds = 6f;
+    private const int MaxPooledInstances = 6;
+    private const string FlashObjectName = "C4_Explosion";
+    private const string ExplosionChannel = "throwable_explosion";
+
+    private static readonly Stack<BombExplosionEffect> Pool = new Stack<BombExplosionEffect>();
+    private static Shader _cachedParticleShader;
+    private static Texture2D _sharedParticleTexture;
+    private static Material _sharedFireMaterial;
+    private static Material _sharedSmokeMaterial;
+    private static Material _sharedSparkMaterial;
+    private static bool _sharedAssetsReady;
+
+    private ParticleSystem _fireball;
+    private ParticleSystem _smoke;
+    private ParticleSystem _sparks;
+    private ParticleSystem _shockwave;
     private Light _flashLight;
     private float _flashStartedAt;
+    private bool _canPool;
+    private System.Action _releaseHandler;
 
     private void Update()
     {
@@ -19,155 +37,239 @@ public sealed class BombExplosionEffect : MonoBehaviour
         if (normalized <= 0f) _flashLight.enabled = false;
     }
 
-    private void OnDestroy()
+    public static void Spawn(Vector3 worldPosition, float scale, Component owner = null)
     {
-        for (int i = 0; i < _runtimeMaterials.Count; i++)
+        float clampedScale = Mathf.Max(0.01f, scale);
+        bool allowPool = !owner || GameplaySimulation.GetContext(owner) == null;
+
+        BombExplosionEffect effect = null;
+        if (allowPool)
         {
-            if (_runtimeMaterials[i])
+            while (Pool.Count > 0)
             {
-                Destroy(_runtimeMaterials[i]);
+                BombExplosionEffect candidate = Pool.Pop();
+                if (candidate)
+                {
+                    effect = candidate;
+                    break;
+                }
             }
         }
 
-        if (_particleTexture)
+        Vector3 position = worldPosition + Vector3.up * 0.3f;
+        if (effect)
         {
-            Destroy(_particleTexture);
+            effect.transform.position = position;
+            effect._canPool = true;
+            effect.Replay(clampedScale, owner);
+            return;
         }
-    }
 
-    public static void Spawn(Vector3 worldPosition, float scale, Component owner = null)
-    {
-        GameObject root = new GameObject("C4_Explosion");
+        GameObject root = new GameObject(FlashObjectName);
         if (owner)
         {
-            UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(root, GameplaySimulation.GetScene(owner));
+            SceneManager.MoveGameObjectToScene(root, GameplaySimulation.GetScene(owner));
         }
-        root.transform.position = worldPosition + Vector3.up * 0.3f;
-        BombExplosionEffect effect = root.AddComponent<BombExplosionEffect>();
-        effect.Build(Mathf.Max(0.01f, scale));
-        ThrowableEffectLifetime.Attach(root, 6f, owner, "throwable_explosion");
+        root.transform.position = position;
+        effect = root.AddComponent<BombExplosionEffect>();
+        effect._canPool = allowPool;
+        effect._releaseHandler = effect.ReturnToPool;
+        effect.Build(clampedScale);
     }
 
     private void Build(float scale)
     {
-        _particleTexture = CreateSoftParticleTexture();
-        Material fireMaterial = CreateMaterial(
-            "C4 Fire",
-            new Color(1f, 0.22f, 0.015f, 1f));
-        Material smokeMaterial = CreateMaterial(
-            "C4 Smoke",
-            new Color(0.12f, 0.1f, 0.085f, 0.78f));
-        Material sparkMaterial = CreateMaterial(
-            "C4 Sparks",
-            new Color(1f, 0.58f, 0.08f, 1f));
-
-        CreateFireball(scale, fireMaterial);
-        CreateSmoke(scale, smokeMaterial);
-        CreateSparks(scale, sparkMaterial);
-        CreateShockwave(scale, fireMaterial);
-        CreateFlash(scale);
+        EnsureSharedAssets();
+        _fireball = CreateSystem("Fireball", _sharedFireMaterial);
+        _smoke = CreateSystem("Smoke", _sharedSmokeMaterial);
+        _sparks = CreateSystem("Sparks", _sharedSparkMaterial);
+        _shockwave = CreateSystem("Shockwave", _sharedFireMaterial);
+        _shockwave.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+        _flashLight = gameObject.AddComponent<Light>();
+        _flashLight.type = LightType.Point;
+        _flashLight.color = new Color(1f, 0.31f, 0.055f, 1f);
+        _flashLight.shadows = LightShadows.None;
+        ApplyScale(scale);
+        PlayParticles();
+        AttachLifetime(null);
     }
 
-    private void CreateFireball(float scale, Material material)
+    private void Replay(float scale, Component owner)
     {
-        ParticleSystem particles = CreateSystem("Fireball", material);
-        ParticleSystem.MainModule main = particles.main;
-        main.duration = 1.2f;
-        main.startLifetime = new ParticleSystem.MinMaxCurve(0.45f, 1.15f);
-        main.startSpeed = new ParticleSystem.MinMaxCurve(3f * scale, 11f * scale);
-        main.startSize = new ParticleSystem.MinMaxCurve(4f * scale, 10f * scale);
-        main.startColor = new ParticleSystem.MinMaxGradient(
-            new Color(1f, 0.78f, 0.14f, 1f),
-            new Color(1f, 0.08f, 0.01f, 0.92f));
-        main.maxParticles = 100;
+        if (!gameObject.activeSelf)
+        {
+            gameObject.SetActive(true);
+        }
+        if (owner)
+        {
+            Scene ownerScene = GameplaySimulation.GetScene(owner);
+            if (ownerScene.IsValid() && gameObject.scene != ownerScene)
+            {
+                SceneManager.MoveGameObjectToScene(gameObject, ownerScene);
+            }
+        }
+        ApplyScale(scale);
+        PlayParticles();
+        AttachLifetime(owner);
+    }
 
-        ParticleSystem.ShapeModule shape = particles.shape;
-        shape.shapeType = ParticleSystemShapeType.Sphere;
-        shape.radius = 1.7f * scale;
+    private void AttachLifetime(Component owner)
+    {
+        ThrowableEffectLifetime lifetime = ThrowableEffectLifetime.Attach(
+            gameObject, LifetimeSeconds, owner, ExplosionChannel);
+        if (lifetime && _canPool && _releaseHandler != null)
+        {
+            lifetime.SetReleaseHandler(_releaseHandler);
+        }
+    }
 
-        SetBurst(particles, 86);
-        SetFadeGradient(
-            particles,
-            new Color(1f, 0.82f, 0.18f, 1f),
-            new Color(0.72f, 0.04f, 0.005f, 0f));
+    private void ReturnToPool()
+    {
+        if (!this) return;
+        if (_flashLight) _flashLight.enabled = false;
+        StopParticles();
+        if (_canPool && Pool.Count < MaxPooledInstances)
+        {
+            if (gameObject.activeSelf) gameObject.SetActive(false);
+            Pool.Push(this);
+        }
+        else
+        {
+            Destroy(gameObject);
+        }
+    }
+
+    private void ApplyScale(float scale)
+    {
+        if (_fireball)
+        {
+            ParticleSystem.MainModule main = _fireball.main;
+            main.duration = 1.2f;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(0.45f, 1.15f);
+            main.startSpeed = new ParticleSystem.MinMaxCurve(3f * scale, 11f * scale);
+            main.startSize = new ParticleSystem.MinMaxCurve(4f * scale, 10f * scale);
+            main.startColor = new ParticleSystem.MinMaxGradient(
+                new Color(1f, 0.78f, 0.14f, 1f),
+                new Color(1f, 0.08f, 0.01f, 0.92f));
+            main.maxParticles = 100;
+
+            ParticleSystem.ShapeModule shape = _fireball.shape;
+            shape.shapeType = ParticleSystemShapeType.Sphere;
+            shape.radius = 1.7f * scale;
+
+            SetBurst(_fireball, 86);
+            SetFadeGradient(
+                _fireball,
+                new Color(1f, 0.82f, 0.18f, 1f),
+                new Color(0.72f, 0.04f, 0.005f, 0f));
+        }
+
+        if (_smoke)
+        {
+            ParticleSystem.MainModule main = _smoke.main;
+            main.duration = 2.8f;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(2.6f, 4.8f);
+            main.startSpeed = new ParticleSystem.MinMaxCurve(2f * scale, 7f * scale);
+            main.startSize = new ParticleSystem.MinMaxCurve(5f * scale, 13f * scale);
+            main.startColor = new ParticleSystem.MinMaxGradient(
+                new Color(0.24f, 0.21f, 0.18f, 0.8f),
+                new Color(0.055f, 0.05f, 0.045f, 0.72f));
+            main.gravityModifier = -0.22f;
+            main.maxParticles = 80;
+
+            ParticleSystem.ShapeModule shape = _smoke.shape;
+            shape.shapeType = ParticleSystemShapeType.Sphere;
+            shape.radius = 2.1f * scale;
+
+            SetBurst(_smoke, 58);
+            SetFadeGradient(
+                _smoke,
+                new Color(0.25f, 0.2f, 0.16f, 0.72f),
+                new Color(0.03f, 0.03f, 0.03f, 0f));
+        }
+
+        if (_sparks)
+        {
+            ParticleSystem.MainModule main = _sparks.main;
+            main.duration = 1.5f;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(0.55f, 1.8f);
+            main.startSpeed = new ParticleSystem.MinMaxCurve(12f * scale, 30f * scale);
+            main.startSize = new ParticleSystem.MinMaxCurve(0.1f * scale, 0.38f * scale);
+            main.startColor = new ParticleSystem.MinMaxGradient(
+                new Color(1f, 0.92f, 0.42f, 1f),
+                new Color(1f, 0.2f, 0.015f, 1f));
+            main.gravityModifier = 1.6f;
+            main.maxParticles = 180;
+
+            ParticleSystem.ShapeModule shape = _sparks.shape;
+            shape.shapeType = ParticleSystemShapeType.Sphere;
+            shape.radius = 0.9f * scale;
+
+            SetBurst(_sparks, 150);
+            SetFadeGradient(
+                _sparks,
+                new Color(1f, 0.9f, 0.32f, 1f),
+                new Color(1f, 0.08f, 0.005f, 0f));
+        }
+
+        if (_shockwave)
+        {
+            ParticleSystem.MainModule main = _shockwave.main;
+            main.duration = 0.7f;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(0.42f, 0.7f);
+            main.startSpeed = new ParticleSystem.MinMaxCurve(22f * scale, 32f * scale);
+            main.startSize = new ParticleSystem.MinMaxCurve(1.2f * scale, 2.8f * scale);
+            main.startColor = new Color(1f, 0.56f, 0.09f, 0.82f);
+            main.maxParticles = 100;
+
+            ParticleSystem.ShapeModule shape = _shockwave.shape;
+            shape.shapeType = ParticleSystemShapeType.Circle;
+            shape.radius = 1.3f * scale;
+            shape.radiusThickness = 0f;
+
+            SetBurst(_shockwave, 84);
+            SetFadeGradient(
+                _shockwave,
+                new Color(1f, 0.72f, 0.18f, 0.82f),
+                new Color(1f, 0.1f, 0.01f, 0f));
+        }
+
+        if (_flashLight)
+        {
+            _flashLight.intensity = 26000f * scale;
+            _flashLight.range = 38f * scale;
+            _flashLight.enabled = true;
+            _flashStartedAt = GameplaySimulation.Time(this);
+        }
+    }
+
+    private void PlayParticles()
+    {
+        PlaySystem(_fireball);
+        PlaySystem(_smoke);
+        PlaySystem(_sparks);
+        PlaySystem(_shockwave);
+    }
+
+    private void StopParticles()
+    {
+        StopSystem(_fireball);
+        StopSystem(_smoke);
+        StopSystem(_sparks);
+        StopSystem(_shockwave);
+    }
+
+    private static void PlaySystem(ParticleSystem particles)
+    {
+        if (!particles) return;
+        particles.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
         particles.Play(true);
     }
 
-    private void CreateSmoke(float scale, Material material)
+    private static void StopSystem(ParticleSystem particles)
     {
-        ParticleSystem particles = CreateSystem("Smoke", material);
-        ParticleSystem.MainModule main = particles.main;
-        main.duration = 2.8f;
-        main.startLifetime = new ParticleSystem.MinMaxCurve(2.6f, 4.8f);
-        main.startSpeed = new ParticleSystem.MinMaxCurve(2f * scale, 7f * scale);
-        main.startSize = new ParticleSystem.MinMaxCurve(5f * scale, 13f * scale);
-        main.startColor = new ParticleSystem.MinMaxGradient(
-            new Color(0.24f, 0.21f, 0.18f, 0.8f),
-            new Color(0.055f, 0.05f, 0.045f, 0.72f));
-        main.gravityModifier = -0.22f;
-        main.maxParticles = 80;
-
-        ParticleSystem.ShapeModule shape = particles.shape;
-        shape.shapeType = ParticleSystemShapeType.Sphere;
-        shape.radius = 2.1f * scale;
-
-        SetBurst(particles, 58);
-        SetFadeGradient(
-            particles,
-            new Color(0.25f, 0.2f, 0.16f, 0.72f),
-            new Color(0.03f, 0.03f, 0.03f, 0f));
-        particles.Play(true);
-    }
-
-    private void CreateSparks(float scale, Material material)
-    {
-        ParticleSystem particles = CreateSystem("Sparks", material);
-        ParticleSystem.MainModule main = particles.main;
-        main.duration = 1.5f;
-        main.startLifetime = new ParticleSystem.MinMaxCurve(0.55f, 1.8f);
-        main.startSpeed = new ParticleSystem.MinMaxCurve(12f * scale, 30f * scale);
-        main.startSize = new ParticleSystem.MinMaxCurve(0.1f * scale, 0.38f * scale);
-        main.startColor = new ParticleSystem.MinMaxGradient(
-            new Color(1f, 0.92f, 0.42f, 1f),
-            new Color(1f, 0.2f, 0.015f, 1f));
-        main.gravityModifier = 1.6f;
-        main.maxParticles = 180;
-
-        ParticleSystem.ShapeModule shape = particles.shape;
-        shape.shapeType = ParticleSystemShapeType.Sphere;
-        shape.radius = 0.9f * scale;
-
-        SetBurst(particles, 150);
-        SetFadeGradient(
-            particles,
-            new Color(1f, 0.9f, 0.32f, 1f),
-            new Color(1f, 0.08f, 0.005f, 0f));
-        particles.Play(true);
-    }
-
-    private void CreateShockwave(float scale, Material material)
-    {
-        ParticleSystem particles = CreateSystem("Shockwave", material);
-        particles.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
-        ParticleSystem.MainModule main = particles.main;
-        main.duration = 0.7f;
-        main.startLifetime = new ParticleSystem.MinMaxCurve(0.42f, 0.7f);
-        main.startSpeed = new ParticleSystem.MinMaxCurve(22f * scale, 32f * scale);
-        main.startSize = new ParticleSystem.MinMaxCurve(1.2f * scale, 2.8f * scale);
-        main.startColor = new Color(1f, 0.56f, 0.09f, 0.82f);
-        main.maxParticles = 100;
-
-        ParticleSystem.ShapeModule shape = particles.shape;
-        shape.shapeType = ParticleSystemShapeType.Circle;
-        shape.radius = 1.3f * scale;
-        shape.radiusThickness = 0f;
-
-        SetBurst(particles, 84);
-        SetFadeGradient(
-            particles,
-            new Color(1f, 0.72f, 0.18f, 0.82f),
-            new Color(1f, 0.1f, 0.01f, 0f));
-        particles.Play(true);
+        if (!particles) return;
+        particles.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
     }
 
     private ParticleSystem CreateSystem(string objectName, Material material)
@@ -187,42 +289,6 @@ public sealed class BombExplosionEffect : MonoBehaviour
         particleRenderer.renderMode = ParticleSystemRenderMode.Billboard;
         particleRenderer.material = material;
         return particles;
-    }
-
-    private void CreateFlash(float scale)
-    {
-        _flashLight = gameObject.AddComponent<Light>();
-        _flashLight.type = LightType.Point;
-        _flashLight.color = new Color(1f, 0.31f, 0.055f, 1f);
-        _flashLight.intensity = 26000f * scale;
-        _flashLight.range = 38f * scale;
-        _flashLight.shadows = LightShadows.None;
-        _flashStartedAt = GameplaySimulation.Time(this);
-    }
-
-    private Material CreateMaterial(string materialName, Color color)
-    {
-        Shader shader = Shader.Find("Universal Render Pipeline/Particles/Unlit");
-        if (!shader)
-        {
-            shader = Shader.Find("Particles/Standard Unlit");
-        }
-        if (!shader)
-        {
-            shader = Shader.Find("Sprites/Default");
-        }
-
-        Material material = new Material(shader);
-        material.name = materialName;
-        material.color = color;
-        material.mainTexture = _particleTexture;
-        if (material.HasProperty("_BaseMap"))
-        {
-            material.SetTexture("_BaseMap", _particleTexture);
-        }
-        material.renderQueue = 3100;
-        _runtimeMaterials.Add(material);
-        return material;
     }
 
     private static void SetBurst(ParticleSystem particles, short count)
@@ -255,6 +321,45 @@ public sealed class BombExplosionEffect : MonoBehaviour
         color.color = new ParticleSystem.MinMaxGradient(gradient);
     }
 
+    private static void EnsureSharedAssets()
+    {
+        if (_sharedAssetsReady) return;
+        _sharedAssetsReady = true;
+
+        _cachedParticleShader = Shader.Find("Universal Render Pipeline/Particles/Unlit");
+        if (!_cachedParticleShader)
+        {
+            _cachedParticleShader = Shader.Find("Particles/Standard Unlit");
+        }
+        if (!_cachedParticleShader)
+        {
+            _cachedParticleShader = Shader.Find("Sprites/Default");
+        }
+        if (!_cachedParticleShader)
+        {
+            return;
+        }
+
+        _sharedParticleTexture = CreateSoftParticleTexture();
+        _sharedFireMaterial = CreateSharedMaterial("C4 Fire", new Color(1f, 0.22f, 0.015f, 1f));
+        _sharedSmokeMaterial = CreateSharedMaterial("C4 Smoke", new Color(0.12f, 0.1f, 0.085f, 0.78f));
+        _sharedSparkMaterial = CreateSharedMaterial("C4 Sparks", new Color(1f, 0.58f, 0.08f, 1f));
+    }
+
+    private static Material CreateSharedMaterial(string materialName, Color color)
+    {
+        Material material = new Material(_cachedParticleShader);
+        material.name = materialName;
+        material.color = color;
+        material.mainTexture = _sharedParticleTexture;
+        if (material.HasProperty("_BaseMap"))
+        {
+            material.SetTexture("_BaseMap", _sharedParticleTexture);
+        }
+        material.renderQueue = 3100;
+        return material;
+    }
+
     private static Texture2D CreateSoftParticleTexture()
     {
         const int size = 64;
@@ -283,7 +388,16 @@ public sealed class BombExplosionEffect : MonoBehaviour
         texture.Apply(false, true);
         return texture;
     }
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void ResetCachedAssets()
+    {
+        Pool.Clear();
+        _cachedParticleShader = null;
+        _sharedParticleTexture = null;
+        _sharedFireMaterial = null;
+        _sharedSmokeMaterial = null;
+        _sharedSparkMaterial = null;
+        _sharedAssetsReady = false;
+    }
 }
-
-
-

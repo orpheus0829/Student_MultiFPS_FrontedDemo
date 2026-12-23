@@ -160,6 +160,21 @@ public sealed class PlayerRagdollCtrl : MonoBehaviour
         Vector3 direction = hitDirection.sqrMagnitude > 0.001f
             ? hitDirection.normalized
             : transform.forward;
+        if (float.IsNaN(direction.x) || float.IsNaN(direction.y) || float.IsNaN(direction.z) ||
+            float.IsInfinity(direction.x) || float.IsInfinity(direction.y) || float.IsInfinity(direction.z))
+        {
+            direction = transform.forward;
+        }
+        if (float.IsNaN(hitImpulse) || float.IsInfinity(hitImpulse))
+        {
+            hitImpulse = 0f;
+        }
+        if (float.IsNaN(hitPoint.x) || float.IsNaN(hitPoint.y) || float.IsNaN(hitPoint.z) ||
+            float.IsInfinity(hitPoint.x) || float.IsInfinity(hitPoint.y) || float.IsInfinity(hitPoint.z))
+        {
+            hitPoint = closest.worldCenterOfMass;
+        }
+        hitImpulse = Mathf.Clamp(hitImpulse, 0f, 60f);
         Vector3 forcePoint = (hitPoint - closest.worldCenterOfMass).sqrMagnitude <= 0.49f
             ? hitPoint
             : closest.worldCenterOfMass;
@@ -183,6 +198,7 @@ public sealed class PlayerRagdollCtrl : MonoBehaviour
         for (int i = 0; i < _bodies.Count; i++)
         {
             _bodies[i].interpolation = RigidbodyInterpolation.Interpolate;
+            _bodies[i].maxAngularVelocity = 25f;
             _bodies[i].isKinematic = false;
             _bodies[i].useGravity = true;
             _colliders[i].enabled = true;
@@ -269,9 +285,15 @@ public sealed class PlayerRagdollCtrl : MonoBehaviour
         body.interpolation = RigidbodyInterpolation.None;
         body.linearDamping = 0.5f;
         body.angularDamping = 3f;
-        body.solverIterations = 12;
+        body.solverIterations = 8;
+        body.maxAngularVelocity = 25f;
         body.isKinematic = true;
         body.useGravity = false;
+        if (float.IsNaN(radius) || float.IsInfinity(radius) || radius <= 0f)
+        {
+            radius = 0.1f;
+        }
+        radius = Mathf.Clamp(radius, 0.03f, 0.4f);
 
         GameObject shape = new GameObject("布娃娃碰撞体");
         shape.transform.SetParent(bone, false);
